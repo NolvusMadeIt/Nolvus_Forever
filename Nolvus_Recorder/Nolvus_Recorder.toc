@@ -1,0 +1,32 @@
+## Interface: 16001
+## Title: Nolvus Guides Recorder
+## Notes: Records quests, routes and world data while you play, for authoring Nolvus Guides guides. /ngrec
+## Author: Nolvus Guides; a fork of Polestar by The Polestar authors
+## X-License: GPL-3.0-only
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## SavedVariables: NolvusRecorderDB
+## SavedVariablesPerCharacter: NolvusRecorderCharDB
+## OptionalDeps: Nolvus_Guides
+
+Ack.lua
+Recorder.lua
+Locales\deDE.lua
+Locales\esMX.lua
+Locales\frFR.lua
+Locales\esES.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\koKR.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Quests.lua
+World.lua
+Finds.lua
+Progress.lua
+Route.lua
+Trail.lua
+Spots.lua
+Panel.lua
+Commands.lua

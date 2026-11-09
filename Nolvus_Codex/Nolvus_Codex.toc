@@ -1,0 +1,36 @@
+## Interface: 16001
+## Title: Nolvus Guides Codex
+## Notes: Part of Nolvus Guides: items, mounts, pets, NPCs, quests and where to get them, dungeons and rares, for Lookup, Dungeons and Rares. Loaded on demand.
+## Author: Nolvus Guides; a fork of Polestar by The Polestar authors
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## LoadOnDemand: 1
+## Dependencies: Nolvus_Guides
+
+Meta.lua
+Skills1.lua
+Items1.lua
+Items2.lua
+Items3.lua
+Items4.lua
+Items5.lua
+Mounts1.lua
+Pets1.lua
+Recipes1.lua
+Tabards1.lua
+Npcs1.lua
+Npcs2.lua
+Npcs3.lua
+Rares1.lua
+Roles1.lua
+Objects1.lua
+Treasures1.lua
+Quests1.lua
+Quests2.lua
+Instances1.lua
+Zones1.lua
+Factions1.lua
+Spells1.lua
+Index.lua
+Dungeons1.lua

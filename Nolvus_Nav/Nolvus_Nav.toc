@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: Nolvus Guides Nav
+## Notes: Part of Nolvus Guides: walking routes for the arrow, by the walking router of Polestar (The Polestar authors), started from Shortest Path Forever's pathing (Cillian Berragan, github.com/cjber/shortest-path-forever, used with his permission). Loaded on demand.
+## Author: Nolvus Guides; a fork of Polestar by The Polestar authors; router started from Cillian Berragan's Shortest Path Forever
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## LoadOnDemand: 1
+## Dependencies: Nolvus_Guides
+## X-License: GPL-3.0-or-later
+
+Nav\Nav.xml
+Routing\Costs.lua
+Routing\PathGrid.lua
+Routing\Path.lua
+Routing\PathJobs.lua
+API.lua

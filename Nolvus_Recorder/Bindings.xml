@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="NOLVUS_RECORDER_TRAIL" category="ADDONS">
+		NolvusRecorder_Command("trail toggle")
+	</Binding>
+	<Binding name="NOLVUS_RECORDER_WINDOW" category="ADDONS">
+		NolvusRecorder_Command("ui")
+	</Binding>
+</Bindings>

@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Nolvus Guides Item Data
+## Notes: Item stats for Nolvus Guides's gear advice. Loaded on demand.
+## Author: Nolvus Guides; a fork of Polestar by The Polestar authors
+## X-License: GPL-3.0-only
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## LoadOnDemand: 1
+## Dependencies: Nolvus_Guides
+
+Items.lua
+Forever.lua
