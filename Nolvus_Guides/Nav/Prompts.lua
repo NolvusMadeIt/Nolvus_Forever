@@ -1,31 +1,3 @@
--- Travel prompts: the route's cast button and the manual leg step.
---
--- Adapted from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
--- used with permission): its cast prompt (a Hearthstone or teleport leg shows
--- the item or spell to use in the arrow's place, UI/Arrow.lua) and its
--- "complete this step" with a refused Hearthstone left out of the rest of the
--- journey (Journey/Journey.lua). Polestar's prompt is a clickable secure
--- button rather than a picture of one.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
---
---   The travel button (PolestarTravelButton, bindable as
---   `CLICK PolestarTravelButton:LeftButton`): while the route's current leg
---   is a Hearthstone, teleport or item leg (leg.kind "hearth", leg.item,
---   leg.spell) and you have the item or know the spell, a secure button just
---   under the arrow casts it with a left click. It is created, filled, moved,
---   shown and hidden only out of combat: a change asked for in combat waits
---   for PLAYER_REGEN_ENABLED (the last request wins) while the button keeps
---   doing what it did. Icon and cooldown are plain textures and repaint at
---   any time. Off with nav.castPrompt, and while the guide is hidden. A
---   step's own Hearthstone button (QoL/Buttons.lua) already showing the same
---   item wins.
---
---   Skip a leg: right-click the arrow (or the travel button), or
---   /polestar skipleg. A Hearthstone, teleport, flight, ride or portal leg
---   ("Skip this leg") is left out and the rest of this trip planned without
---   it; a walk or lift step ("Mark this leg done") is marked done and the
---   arrow moves on (Nav.travel.SkipLeg, Nav.travel.SkipReplans).
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 local L = ns.L
@@ -39,14 +11,9 @@ ns.RegisterDefaults("nav", { castPrompt = true })
 
 local HEARTHSTONE = 6948
 local SIZE = 36
-local GAP = 6                   -- px between the arrow's foot and the button
-local DEFAULT_Y = -262          -- under the arrow's default spot when it is hidden
+local GAP = 6
+local DEFAULT_Y = -262
 local NAME = "NolvusTravelButton"
-
----------------------------------------------------------------------------
--- Secure changes: now, or once combat ends (as QoL.Secure does for the
--- quest buttons; Nav loads before QoL and keeps its own queue)
----------------------------------------------------------------------------
 
 local queued = {}
 
@@ -104,8 +71,6 @@ local function spellName(id)
 	return id
 end
 
--- "item", itemID | "spell", spellID | nil: the action a leg asks for, when
--- the player can take it.
 function Prompts.ActionOf(leg)
 	if type(leg) ~= "table" then return nil end
 	local spell = tonumber(leg.spell)
@@ -125,14 +90,12 @@ local function currentLeg()
 	return legs[ci], ci, #legs
 end
 
--- A step's own Hearthstone button showing this item already.
 local function stepButtonHas(kind, id)
 	local Q = ns.QoL
 	local b = kind == "item" and Q and Q.Buttons and Q.Buttons.hearth
 	return b and b.itemID == id and b:IsShown() and true or false
 end
 
--- kind, id the button should hold now (nil: hidden).
 function Prompts.Wanted()
 	if not ns.Get("nav.castPrompt") or not ns.GuideShown() then return nil end
 	local kind, id = Prompts.ActionOf((currentLeg()))
@@ -145,8 +108,8 @@ end
 ---------------------------------------------------------------------------
 
 local button
-local want = {}      -- kind, id asked for
-local applied = {}   -- kind, id the secure attributes hold
+local want = {}
+local applied = {}
 
 local function themeColor(region, name, alpha)
 	local r, g, b = Nav.RGB(name)
@@ -188,7 +151,7 @@ local function iconOf(kind, id)
 		end
 		if GetSpellTexture then return GetSpellTexture(id) end
 	end
-	return 134400 -- the question mark
+	return 134400
 end
 
 local function cooldownOf(kind, id)
@@ -201,7 +164,6 @@ local function cooldownOf(kind, id)
 	end
 end
 
--- Icon and cooldown: plain regions, any time.
 local function paint()
 	if not button or not applied.kind then return end
 	button.Icon:SetTexture(iconOf(applied.kind, applied.id))
@@ -258,7 +220,6 @@ local function create()
 		end)
 	end
 
-	-- Left click casts (type1 only); right click is left to the menu.
 	b:HookScript("PostClick", function(self, mouse, down)
 		if mouse == "RightButton" and not down then openMenu(self) end
 	end)
@@ -282,7 +243,6 @@ local function create()
 	Prompts.button = b
 end
 
--- Just under the arrow, in UIParent's space; the arrow may be scaled.
 local function place()
 	local a = Nav.arrow and Nav.arrow.frame
 	local x, bottom
@@ -298,7 +258,6 @@ local function place()
 	end
 end
 
--- The one secure change: create, place, fill and show, or empty and hide.
 local function sync()
 	local kind, id = want.kind, want.id
 	if not kind then
@@ -333,7 +292,6 @@ local function update()
 	secure("travel", sync)
 end
 
--- The arrow moved or came back: follow it (out of combat).
 local function replace()
 	if applied.kind then secure("travel", sync) end
 end
@@ -342,8 +300,6 @@ end
 -- Skipping a leg
 ---------------------------------------------------------------------------
 
--- The leg a skip would act on: a current leg that is not the route's last
--- (the final walk is the arrow's own target).
 local function skippable()
 	local T = Nav.travel
 	if not (T and T.Active and T.Active()) then return nil end
@@ -370,7 +326,6 @@ end
 
 local function skip() Prompts.SkipLeg() end
 
--- The menu's rows for the current leg, or nil when nothing can be skipped.
 function Prompts.MenuItems()
 	local leg = skippable()
 	if not leg then return nil end
@@ -410,7 +365,6 @@ local function hookArrow()
 	a:HookScript("OnShow", replace)
 end
 
--- Nav calls these: the once-a-second tick, nav.* settings.
 Prompts.Update = update
 function Prompts:Refresh() update() end
 function Prompts:OnSettings()
@@ -433,12 +387,6 @@ ns.OnLogin(function()
 	hookArrow()
 	update()
 end)
-
----------------------------------------------------------------------------
--- Options: Guide > Arrow & routes > Along the route (Alerts.lua adds its
--- own), and Quality of Life > Travel > Along the route: one setting, a fresh
--- control per page (the registry keeps per-control state).
----------------------------------------------------------------------------
 
 if ns.RegisterOptions then
 	local function castPrompt()

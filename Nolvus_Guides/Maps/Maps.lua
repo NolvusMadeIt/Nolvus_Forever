@@ -1,14 +1,3 @@
--- Polestar.Maps (docs/ARCHITECTURE.md, "Maps"): the world
--- map without fog of war, coordinates, zone level ranges, dungeon entrance and
--- travel icons, the flight timer and the instance tracker. This file holds the
--- namespace, the settings and their options page, and helpers the feature
--- files share.
---
--- Every client call goes through Polestar.Compat where Compat has it; the few
--- Maps needs that Compat lacks (taxi, saved instances, instance info) are
--- wrapped in Maps.Client below, each checked against the Forever 1.60.1
--- FrameXML/API documentation and guarded so a missing one degrades to nil.
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -18,25 +7,24 @@ local Maps = {}
 ns.Maps = Maps
 
 ns.RegisterDefaults("maps", {
-	zoneLevels = true,      -- level ranges on the continent and zone maps
-	coords = true,          -- player and cursor coordinates on the world map
-	minimapCoords = false,  -- a small player coordinate readout on the minimap
-	-- A Polestar button on the minimap's edge. On by default with the gamepad
-	-- interface, which has no slash commands (Core/Init.lua, ns.GamepadUI).
+	zoneLevels = true,
+	coords = true,
+	minimapCoords = false,
 	minimapButton = ns.GamepadUI(),
-	minimapButtonAngle = 225, -- where on the edge, degrees (0 = east, counter-clockwise)
-	reveal = "tint",        -- unexplored areas: "off" | "on" (revealed) | "tint" (revealed, tinted)
-	dungeonPins = false,    -- dungeon entrances on the world map (from the Codex pack)
-	taxiPins = false,       -- flight masters
-	dockPins = false,       -- boats, zeppelins, tram
-	innPins = false,        -- inns
-	travelMinimap = false,  -- travel icons on the minimap too
+	minimapButtonAngle = 225,
+	updatePulse = true,
+	reveal = "tint",
+	dungeonPins = false,
+	taxiPins = false,
+	dockPins = false,
+	innPins = false,
+	travelMinimap = false,
 	flightTimer = true,
-	instances = true,       -- record instance entries and runs
-	instanceDisplay = false, -- compact tracker on screen, opt in
-	perHour = 5,            -- Classic: 5 instances per hour per account
-	perDay = 30,            -- Classic Era: 30 instances per day per account (0 = no daily cap)
-	timerPos = false,       -- { point, x, y } once dragged
+	instances = true,
+	instanceDisplay = false,
+	perHour = 5,
+	perDay = 30,
+	timerPos = false,
 	trackerPos = false,
 })
 
@@ -44,7 +32,6 @@ ns.RegisterDefaults("maps", {
 -- Shared helpers
 ---------------------------------------------------------------------------
 
--- 75 -> "1:15", 3725 -> "1:02:05".
 function Maps.FormatTime(seconds)
 	seconds = floor((seconds or 0) + 0.5)
 	if seconds < 0 then seconds = 0 end
@@ -55,15 +42,11 @@ function Maps.FormatTime(seconds)
 	return format("%d:%02d", m, s)
 end
 
--- Map percent (0-100) to one decimal: 42.04, 30 -> "42.0, 30.0"; nil -> "—".
--- Rounded half up on the tenth, so the readout never flickers between two
--- renderings of the same position.
 function Maps.FormatCoords(x, y)
 	if not (type(x) == "number" and type(y) == "number") then return "—" end
 	return format("%.1f, %.1f", floor(x * 10 + 0.5) / 10, floor(y * 10 + 0.5) / 10)
 end
 
--- 1 Alliance, 2 Horde, 0 anything else (TravelData faction masks).
 function Maps.Faction()
 	local C = ns.Compat
 	local info = C and C.GetPlayerInfo and C.GetPlayerInfo()
@@ -71,19 +54,16 @@ function Maps.Faction()
 	return f == "Alliance" and 1 or f == "Horde" and 2 or 0
 end
 
--- A faction mask this character may use (3 = both).
 function Maps.Allowed(mask, faction)
 	return mask == 3 or (faction ~= 0 and mask == faction)
 end
 
--- A saved table under CharState(), recreated when SavedVariables came back nil.
 function Maps.CharTable(key)
 	local s = ns.CharState()
 	if type(s[key]) ~= "table" then s[key] = {} end
 	return s[key]
 end
 
--- Account-wide data (the instance cap is per account): PolestarDB[key].
 function Maps.AccountTable(key)
 	local db = ns.DB()
 	if type(db[key]) ~= "table" then db[key] = {} end
@@ -99,7 +79,6 @@ Maps.Client = Client
 
 local readable = ns.Compat.Readable
 
--- name, instanceType ("party"|"raid"|...), difficultyID, instanceID (map) | nil
 function Client.GetInstance()
 	if not (IsInInstance and GetInstanceInfo) then return nil end
 	local inside, kind = IsInInstance()
@@ -108,9 +87,6 @@ function Client.GetInstance()
 	return name, itype or kind, difficultyID, instanceID
 end
 
--- { { name, id, reset (seconds), difficulty, locked, extended, isRaid, maxPlayers,
---     difficultyName, total, done }, ... }   (GetSavedInstanceInfo, as
--- Blizzard_GroupFinder_VanillaStyle reads it on Forever)
 function Client.GetSavedInstances()
 	local out = {}
 	if not (GetNumSavedInstances and GetSavedInstanceInfo) then return out end
@@ -132,7 +108,6 @@ function Client.RequestRaidInfo()
 	if RequestRaidInfo then RequestRaidInfo() end
 end
 
--- XP state: level, xp, xpMax (UnitXP may be secret in combat: nil then).
 function Client.GetXP()
 	local level = readable(UnitLevel and UnitLevel("player"))
 	local xp = readable(UnitXP and UnitXP("player"))
@@ -140,9 +115,6 @@ function Client.GetXP()
 	return level, xp, xpMax
 end
 
--- The taxi map's nodes: current node and the node in `slot`, as
--- (nodeID or nil, name). C_TaxiMap.GetAllTaxiNodes gives node IDs; the slot
--- API (TaxiNodeName/TaxiNodeGetType) gives names on any client.
 function Client.TaxiSlot(slot)
 	local id, name
 	local mapID = GetTaxiMapID and GetTaxiMapID()
@@ -172,12 +144,6 @@ function Client.TaxiCurrent()
 	end
 	return nil
 end
-
----------------------------------------------------------------------------
--- Options: the map features on the Map page (its sections are declared by
--- the options window, UI/Options.lua); the flight timer and the instance
--- tracker on the Quality of Life page (Travel and Trackers)
----------------------------------------------------------------------------
 
 local function off(key)
 	return function() return not ns.Get(key) end
@@ -218,8 +184,6 @@ register({
 	},
 })
 
--- Coordinates and the minimap button, also on Quality of Life > Map: one
--- setting, a fresh control per page (the registry keeps per-control state).
 local function coords()
 	return { kind = "toggle", key = "maps.coords", label = L["Coordinates"], search = "coords, position, location, xy, cursor",
 		help = L["Shows your position and the cursor's position under the world map."] }
@@ -228,18 +192,20 @@ local function minimapCoords()
 	return { kind = "toggle", key = "maps.minimapCoords", label = L["Coordinates on the minimap"], search = "coords, position, location, xy",
 		help = L["A small readout of your position at the bottom of the minimap."] }
 end
+local function updatePulse()
+	return { kind = "toggle", key = "maps.updatePulse", label = L["Pulse for updates"], search = "update, new version, pulse, glow, minimap, reload, restart",
+		help = L["The minimap button pulses when a newer Nolvus Guides is seen in your guild or group, or right after you update, until you click it. Click it to read the notice."] }
+end
 local function minimapButton()
 	return { kind = "toggle", key = "maps.minimapButton", label = L["Minimap button"], search = "minimap icon, minimap button, hide button, launcher",
 		help = L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] }
 end
 
 register({ page = MAP, tab = L["Zones"], section = L["Coordinates"], controls = { coords(), minimapCoords() } })
-register({ page = MAP, tab = L["Guide & quests"], section = L["Guide"], controls = { minimapButton() } })
-register({ page = L["Quality of Life"], tab = L["Map"], section = L["Minimap"], controls = { minimapButton() } })
+register({ page = MAP, tab = L["Guide & quests"], section = L["Guide"], controls = { minimapButton(), updatePulse() } })
+register({ page = L["Quality of Life"], tab = L["Map"], section = L["Minimap"], controls = { minimapButton(), updatePulse() } })
 register({ page = L["Quality of Life"], tab = L["Map"], section = L["Coordinates"], controls = { coords(), minimapCoords() } })
 
--- The flight timer and the instance tracker join Quality of Life's Travel
--- and Trackers tabs; their sections are declared there, in order.
 do
 	local QOL = L["Quality of Life"]
 	register({
@@ -285,7 +251,6 @@ end
 -- Draggable compact frames (flight timer, instance tracker)
 ---------------------------------------------------------------------------
 
--- A small panel on UIParent; its position persists in setting `posKey`.
 function Maps.CompactFrame(name, posKey, defaultPoint, dx, dy)
 	local f = CreateFrame("Frame", name, UIParent)
 	f:SetFrameStrata("MEDIUM")

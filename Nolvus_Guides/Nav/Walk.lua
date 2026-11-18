@@ -1,175 +1,3 @@
--- Walking paths: the arrow follows real paths on the ground instead of a
--- straight line, from Polestar's walking router in the load-on-demand addon
--- Polestar_Nav, started from the walking engine of Shortest Path Forever by
--- Cillian Berragan (https://github.com/cjber/shortest-path-forever, GPL-3.0-or-later).
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever v1.16.0, Journey/JourneySearch.lua's goal batch, GPL-3.0-or-later); adapted for Polestar, 2026-10-16.
---
--- The travel planner (Travel.lua) picks flights, rides, the Hearthstone and
--- teleports; the walks into the target are priced by one reversed
--- Path.FindMany per target from here (Walk.Measure, below), the others by
--- straight-line estimates. Here the
--- walk the arrow is on right now (the player to the current walk leg's end,
--- or to the target) is searched asynchronously with Path.Find on the
--- player's continent; once the path arrives the arrow aims at its next point.
--- Straying more than STRAY yards from it (asked again at most every ASK_EVERY
--- seconds, ASK_FAR_EVERY on a walk of more than ASK_FAR yards), or a new goal, asks again (a stale
--- search is cancelled); nothing is asked for in combat. Hand-made walks win:
--- a crossing, an approach chain past its mouth (Travel's leg.handmade), and a
--- guide goal after a guide `goto` (the author's way in, a cave mouth) keep
--- the straight arrow. No engine, nav.navRouting off, no walking data for the
--- continent, or a failed search: the straight arrow, as without this file.
--- Every later walk leg is sketched at once (Path.FindCoarse, its border
--- crossings), then searched once after it (Walk.LegPath), for the route
--- lines and its price; the arrow's own walk is drawn by its sketch until its
--- path is in. Walks on another continent than the player's are neither
--- measured nor searched until its walking maps are in memory (canSearch: a
--- continent's part of Polestar_Nav loads when the player gets there); until
--- then they keep the planner's straight estimates.
---
--- Baked legs: a guide step whose walk was routed at build time (Nav/Baked.lua,
--- a race part's Legs.lua) needs no search: for a new goal that the current
--- step's leg ends at, with the player within STRAY yards of the leg, the
--- arrow follows the leg from the player's place on it (takeBaked). Straying
--- from it (more than STRAY yards, with no point ahead on it in sight across
--- open ground: Nav/Follow.lua) asks for a search as from any path (the re-plan); a goal the leg
--- does not end at (a walk leg's end before a flight, a hand-set target) is
--- searched as before.
---
--- Floors: a goal at the target's point carries the target's height (a guide
--- goal at an NPC or object: its spawn's z, Nav.GetTargetWorld) to Path.Find,
--- so the path ends on that floor (an Undercity quarter, not the street
--- above); a walk leg's end with a height of its own (a dock's board point on
--- a pier deck, a tram, zeppelin or portal end's floor, Nav/Travel.lua)
--- carries that one, so the walk ends on the deck or at the tram's entrance,
--- not in the water under it or on the roof above it. A search with the height that fails, or whose
--- path ends more than Z_OFF yards above or below it (the last engine point
--- before the goal), is asked once more without it, and that answer is the
--- one used. A hand-set target has no height: searched as before.
---
--- The player's floor (#234, Ruling 36): Forever's client gives no player
--- height (Compat reads its 0 as none), and a search from a point without one
--- starts from the cheapest surface within a cell of it: a roof, rock top,
--- bridge or upper floor above the player. So Walk follows the height of the
--- surface under the player as they move: from Walk.Aim, at most every EVERY
--- (0.25) seconds, reading the cell's surfaces (Path.SurfacesAt, into one
--- reused table: nothing is allocated) only after moving MOVE (1) yard.
---   Seed (the floor unknown): the cell's surfaces all within ZTOL (10, the
---     router's: it stands on them alike): the lowest of them. Else, when the
---     client says whether the player is indoors (Compat.IsIndoors) and the
---     surfaces differ in it (an indoor or indoor city class against the
---     rest), indoors the indoor ones when they lie within ZTOL: off the
---     Undercity's lifts, the city under Tirisfal's outdoor ground. Outdoors
---     says nothing (a city's streets and gates are of the indoor city class
---     under the open sky: Stormwind's over its canal, Ironforge's gate under
---     the mountain). Never to override a followed floor (a doorway can
---     disagree for a moment).
---   Candidates (seed cannot tell: the Undercity, every cell with indoor
---     layers more than ZTOL apart): each surface read (indoors: the indoor
---     ones) is a floor the player may be on; each follows the surface within
---     ZTOL of it at every read, and one with none there two reads in a row is
---     gone. While any are followed they decide (not seed). One left: the
---     floor. A few dozen yards on the Trade Quarter's ring rule out the
---     entrance hall above it. Indoors, until then, a search from the player
---     starts only on the candidate floors (Path.Find's from.floors): the
---     canal ring keeps canal and walkway under every step, never the roofs.
---   Named: on a map whose surfaces carry their area (Path.AreaFormat: each
---     WMO group's WMOAreaTable row), the surfaces the client's subzone names
---     (Compat.GetZoneText; the rows' English names, Path.AreaName; other
---     languages wait for WMOAreaTable names in Polestar_Names)
---     are the floor at once when they lie within ZTOL, before seed and the
---     candidates, and they correct a followed floor on another level. A
---     subzone two levels share, or none, leaves it to movement.
---   Follow: the surface nearest the floor, never more than RISE (4) yards
---     above it (a ramp or stairs at mount speed, plus a jump); any drop (a
---     fall). None: unknown.
---   Unknown again: another continent; more than JUMP (30) yards since the
---     last read (a hearth, teleport, landing, loading screen); moving after
---     more than FRESH (2) seconds without a check; on a taxi, a transport
---     (Transit.Riding) or within LIFT (8) yards of a lift (Transit.LiftNear:
---     it changes level without moving); a ghost state change; a read that
---     raises an error.
---   Decoding: the read never decodes. A cell whose cluster is not decoded
---     reads nil and the router decodes it under its frame budget
---     (Path.Prefetch, as a search's clusters; not in combat); meanwhile the
---     floor is kept, checked but not read again, so JUMP and NEAR still
---     count from where it was last read, and it is followed from there once
---     the cluster is in. The router keeps that one cluster decoded at rest
---     until Path.ReleaseSurfaces: the target cleared (Walk:OnTarget) or no
---     Walk.Aim for FRESH seconds (Walk:Refresh); never on Walk.Clear alone (a
---     style change, a level-up, a hand-made walk: the arrow goes on).
--- The arrow's search starts from the client's height when it gives one, else
--- from the floor when it is known, checked within FRESH seconds and read
--- within NEAR (5) yards of the player; a search with it that finds nothing is
--- asked once more without it, keeping the goal's height (Z2 still drops the
--- goal's, keeping the start as it was). The player's place in Walk.Measure
--- takes the same height. Unknown: searched without a height, as before; and
--- when the floor then becomes known within REASK (5) seconds of that search
--- (an arrival: login, hearth, a landing; ambiguous ground walked off), asked
--- once more with it (Ruling 36b), once per such search, never in combat.
---
--- Steps: the walk is split at the lifts Nav/Transit.lua knows, and keeps the
--- crossings, approach chains and guide gotos the planner already makes legs
--- of. Gates, bridges, tunnels, passes, lift landings and cave or building
--- mouths come from Polestar_Nav's PolestarNavChokepoints (Nav/Chokepoints.lua,
--- generated by `nav pack`); without it, the lifts Nav/Transit.lua knows.
---
---   Walk.Aim(pc, px, py, gc, gx, gy, handmade, gz, stop) -> c, wx, wy, left | nil
---     where to point for walking from the player to (gc, gx, gy; gz: its
---     height, else the target's when it is the target's point): Nav/Follow.lua's
---     aim along the path (the furthest point within 35 yd of the player and
---     45 yd along it, sliding between points, stopped at a corner, another
---     floor and path point `stop`, a piece of a split walk's last point
---     before its chokepoint; outdoors, beside the path in open ground up to
---     100 yd from it, the furthest point ahead up to 150 yd along it the
---     player can walk to straight, Path.Sight checking the line); and the
---     yards left along the path from the
---     player's place on it plus their way to it; nil = straight at the goal.
---     Allocation-free once the path is in. Strays more than STRAY yards off
---     the path ask for a new one, unless the aim is such a point in sight.
---   Walk.Progress(c, x, y) -> along, off | nil: at the last Aim for that goal,
---     the yards along the path from its start to the player's place on it,
---     and the yards between the player and that place
---   Walk.SightAim() -> c, wx, wy | nil: the last Aim's point when it was in
---     sight beside the path (the route line's walk starts toward it)
---   Walk.Left(c, x, y) -> yards left along the path to that goal at the last Aim | nil
---   Walk.Passed(c, x, y, seg) -> the player is past segment `seg` of that goal's path
---   Walk.Stops(pc, px, py) -> stops, total: the chokepoints along the path
---   Walk.Split(): Travel.SplitWalk at them (on each path, and after a fresh plan);
---     with none, the walk leg takes the path's yards and time, and goes back
---     to its straight estimate when the path fails or is cleared (Travel.RestoreWalk)
---   Walk.FollowsGoto(target) -> true when the guide's last located goal before
---     this target is a `goto` the player has reached (Engine.GoalDone)
---   Walk.Clear()
---   Walk.Measure(c, x, y, water, places): measure the walks into that target
---     from the planner's places (one FindMany; Travel.Remeasured when in)
---   Walk.Measured(c, x, y, water) -> walkCost(c, wx, wy, start) -> cost, yards | false | nil, or nil
---   Walk.LegPath(from, to) -> yards along that later walk's searched path, its hubs | nil
---   Nav.GetRouteGeometry() -> { legs = { { kind, pts = { { c, wx, wy }, ... },
---     current, choke }, ... } } or nil without a target or while handed off
---     (Nav.HandedOff); NAV_ROUTE_GEOMETRY on change.
---     kind: walk | flight | boat | zeppelin | tram | portal | hearth | teleport | lift.
---
--- Every search goes with opts { waterWalking, profile, style, danger }: the
--- player's faction (Compat.GetPlayerFaction; none when neutral or unread),
--- the Route style option (nav.routeStyle: "fastest", "balanced" (the default)
--- or "roads"; the router reads anything else as Balanced) and the zones far
--- above the player's level (Nav/Danger.lua's table at the player's level,
--- without the walk's own start and goal zones, Path.ZoneAt), so the router
--- prices each step by its ground in that style (roads cheaper, slopes and
--- indoors dearer), the other faction's towns twenty times over and a step
--- into a dangerous zone three or twenty times. A change of style, or a level-up
--- (PLAYER_LEVEL_UP), drops the arrow's path, the measures and the later
--- walks' paths, and re-plans at once (Walk:OnSettings, searchAgain): every
--- walk is searched and measured again in it. The router's cost chooses (the
--- planner's walkCost); every distance and time shown comes from yards: the
--- arrow's walk from its path's points (the drawn line, Find's job.yards), a
--- later walk from Find's job.yards, a measured walk from FindMany's
--- job.yards[i] (the no-profile path's yards per graph edge: low for a walk
--- that goes round a hostile town inside one cluster). Find's job.hubs, the
--- hostile towns the drawn line enters, go to the walk's leg (leg.hubs:
--- Travel.SplitWalk for the arrow's walk, every piece of a split one; Travel.PricePaths for later ones).
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 
@@ -182,20 +10,16 @@ Nav.walk = Walk
 ns.RegisterDefaults("nav", { navRouting = true, routeStyle = "balanced" })
 
 local PACK = "Nolvus_Nav"
-local STRAY = 25            -- yards off the path: ask again
-local JOIN = 50             -- yards from a path's start: its first turn there, outdoors, is joining a road (Nav/Follow.lua)
-local ASK_EVERY = 2         -- seconds between asks for the same goal
-local ASK_FAR, ASK_FAR_EVERY = 2000, 10 -- yards left along the path past which a stray is asked again at most this often
-local GOAL_MOVED = 1        -- yards: the goal is another one
-local FAIL_RETRY, FAIL_MOVED = 15, 25 -- a failed search is asked again this late, this far away
-local Z_OFF = 30            -- yards: a path ending this far above or below the goal's height missed its floor
-
----------------------------------------------------------------------------
--- The engine (Polestar_Nav's API.lua hands it over as Polestar_NavEngine)
----------------------------------------------------------------------------
+local STRAY = 25
+local JOIN = 50
+local ASK_EVERY = 2
+local ASK_FAR, ASK_FAR_EVERY = 2000, 10
+local GOAL_MOVED = 1
+local FAIL_RETRY, FAIL_MOVED = 15, 25
+local Z_OFF = 30
 
 local loadTried = false
-local styleSeen             -- nav.routeStyle the searches were made in (nil until the first settings pass)
+local styleSeen
 
 local function inCombat()
 	local C = ns.Compat
@@ -203,9 +27,6 @@ local function inCombat()
 	return InCombatLockdown ~= nil and InCombatLockdown() and true or false
 end
 
--- Load Polestar_Nav once (at login or later, never in combat: loading builds
--- about 26 MB of packed map strings), and never while Shortest Path Forever
--- guides instead (Nav/Handoff.lua): it walks its own maps.
 local function load()
 	if Nav.Path or loadTried then return end
 	if inCombat() or Nav.HandedOff() then return end
@@ -222,11 +43,6 @@ local function engine()
 	return Nav.Path
 end
 
--- May the router search walks on continent c now? Its maps are in memory
--- (Path.Resident: Polestar_Nav's own, or the continent's part addon loaded),
--- or c is the player's continent: its part loads with the first search there.
--- A walk on another continent keeps the planner's straight estimate until the
--- player gets there, so Polestar holds one continent's walking maps at a time.
 local function canSearch(P, c)
 	if P.Available and not P.Available(c) then return false end
 	if not P.Resident or P.Resident(c) then return true end
@@ -234,20 +50,6 @@ local function canSearch(P, c)
 	return C and C.GetPlayerWorldPosition and C.GetPlayerWorldPosition() == c or false
 end
 
--- The router's options (Routing/Path.lua): water walking (a ghost), the
--- player's faction (Compat.GetPlayerFaction: nil when neutral or unread),
--- the route style (nav.routeStyle, as saved: the router reads an unknown one
--- as Balanced) and the danger table (Nav.danger.Table at Nav.danger.Level,
--- without the zones (Nav.danger.ZoneAt) of the walk's start (sx, sy) and
--- goal (tx, ty) on map; nil for either leaves no zone out there), so each
--- step is priced for them: roads cheaper, slopes and indoors dearer, the
--- other faction's towns twenty times over, a zone far above the player three
--- or twenty times. A walk that starts or ends in a town of the other faction
--- (Path.HubAt at its start, its goal, or (hx, hy): the player's place in a
--- measure) is priced as for no faction (opts.homeHub): it leaves or enters
--- by the town's own streets and gate, never by the shortest way off the
--- town's ground over its walls or the mountains (a Tauren in Stormwind), and
--- the towns its line enters are still named.
 local function opts(water, map, sx, sy, tx, ty, hx, hy)
 	local C = ns.Compat
 	local profile = C and C.GetPlayerFaction and C.GetPlayerFaction() or nil
@@ -265,30 +67,29 @@ end
 -- The current walk
 ---------------------------------------------------------------------------
 
-local gc, gx, gy             -- the goal searched for (nil: none)
-local gzFor                  -- the target's height when that goal was taken (targetZ; false: none)
-local gz                     -- the height searches still send (nil: none, or dropped after a miss)
-local token                  -- the live search's identity
-local job                    -- its Cancel handle
-local sketchJob              -- its shape's (Path.FindCoarse) Cancel handle
-local ptsX, ptsY, ptsZ = {}, {}, {} -- the path, reused (z false where unknown)
-local hubs                   -- the other faction's towns the path enters (Find's job.hubs; nil: none)
-local left = {}              -- left[i] = yards from point i to the end of the path
-local lastLeft               -- yards left along the path at the last Aim
-local count = 0              -- points in the path (0: none yet)
-local idx = 1                -- the end point of the segment the player is on (Nav/Follow.lua)
-local fstate = {}           -- the follower's state (Nav/Follow.lua's Follow.Step)
-local wanted = false         -- a search is owed (deferred in combat)
+local gc, gx, gy
+local gzFor
+local gz
+local token
+local job
+local sketchJob
+local ptsX, ptsY, ptsZ = {}, {}, {}
+local hubs
+local left = {}
+local lastLeft
+local count = 0
+local idx = 1
+local fstate = {}
+local wanted = false
 local askedAt = -huge
 local failed = false
 local failAt, failX, failY = 0, 0, 0
-local shape                  -- the live search's abstract route ({ xs, ys, n }; Find's coarse), drawn until the path is in
+local shape
 local geomVersion = 0
-local pumpLegs              -- searches the route's later walks (below)
-local pumpShapes            -- draws the route's later walks' abstract routes at once (below)
-local release               -- lets the router drop the floor's cluster (below, "The walking floor")
+local pumpLegs
+local pumpShapes
+local release
 
--- A search's points as flat lists for drawing: xs, ys, n (points with x and y) and the yards along them.
 local function line(points)
 	local xs, ys, n, yards = {}, {}, 0, 0
 	for i = 1, #points do
@@ -328,7 +129,6 @@ local function cancel()
 	dropSketch()
 end
 
--- The walk the path measured goes back to its straight estimate (Travel.RestoreWalk).
 local function restore(c, x, y)
 	local T = Nav.travel
 	if c and T and T.RestoreWalk then T.RestoreWalk(c, x, y) end
@@ -369,8 +169,6 @@ local function took(points)
 	Nav.follow.Reset(fstate)
 end
 
--- The player's height, when the client gives it on this continent (picks the
--- floor), through Compat's one player-position gate.
 local function playerZ(pc)
 	local C = ns.Compat
 	if not (C and C.GetPlayerUnitPosition) then return nil end
@@ -379,37 +177,29 @@ local function playerZ(pc)
 	return nil
 end
 
----------------------------------------------------------------------------
--- The walking floor (#234, Ruling 36): Forever gives no player height, so
--- the height of the surface under the player is followed as they move
--- (Path.SurfacesAt), from Walk.Aim. The rules are in the header ("The
--- player's floor").
----------------------------------------------------------------------------
+local RISE = 4
+local MOVE = 1
+local EVERY = 0.25
+local JUMP = 30
+local FRESH = 2
+local NEAR = 5
+local ZTOL = 10
+local LIFT = 8
+local INDOOR = 2
 
-local RISE = 4        -- yards a reading may climb above the floor: a ramp or stairs at mount speed, plus a jump
-local MOVE = 1        -- yards moved before the surfaces are read again
-local EVERY = 0.25    -- seconds between checks
-local JUMP = 30       -- yards between checks: a hearth, a teleport, a landing, a loading screen
-local FRESH = 2       -- seconds: a floor checked longer ago is not used (and moving after such a gap loses it)
-local NEAR = 5        -- yards from where the floor was read: farther, it is not used
-local ZTOL = 10       -- Routing/PathGrid.lua's ZTOL: surfaces this close the router stands on alike
-local LIFT = 8        -- yards from a lift (Transit.LiftNear): it changes level without moving
-local INDOOR = 2      -- Path.SURFACE_INDOOR
+local surf = {}
+local surfArea = {}
+local areaNames = {}
+local isNamed = {}
+local floorZ
+local cand, candMiss, candN = {}, {}, 0
+local candIndoor = false
+local fC, fX, fY, fAt, fGhost = nil, 0, 0, -huge, false
+local aimAt
+local flatAt
+local floorAsk = false
+local REASK = 5
 
-local surf = {}       -- Path.SurfacesAt's out, reused
-local surfArea = {}   -- Path.SurfacesAt's areas (each surface's AreaTable id, 0: none), reused
-local areaNames = {}  -- WMOAreaTable row id -> its English name (false: none), read once each
-local isNamed = {}    -- per surface of the last read: its area is the client's subzone (named), reused
-local floorZ          -- the floor's height (nil: unknown)
-local cand, candMiss, candN = {}, {}, 0 -- while the floor is unknown and seed cannot tell: the floors the player may be on, and reads each has missed (reused)
-local candIndoor = false  -- the candidates are the indoor surfaces (the client said indoors): the player is on one of them
-local fC, fX, fY, fAt, fGhost = nil, 0, 0, -huge, false -- the last check: continent, point read, time, ghost
-local aimAt               -- GetTime of the last Walk.Aim (nil: the reader's cluster released)
-local flatAt              -- GetTime of the last ask sent without a start height (nil: none owed a re-ask)
-local floorAsk = false    -- the floor became known soon after that ask: ask once more with it (Ruling 36b)
-local REASK = 5           -- seconds after a flat ask within which a floor found re-asks
-
--- On a taxi, a transport (Transit.Riding) or at a lift: the floor can change without walking.
 local function carried(pc, px, py)
 	local C, X = ns.Compat, ns.Transit
 	if C and C.IsOnTaxi and C.IsOnTaxi() then return true end
@@ -417,13 +207,6 @@ local function carried(pc, px, py)
 	return X and X.LiftNear and X.LiftNear(pc, px, py, LIFT) ~= nil or false
 end
 
--- An unknown floor from the n surfaces read: their height when they lie
--- within ZTOL (the lowest); else, when the client says the player is indoors
--- and the surfaces differ in it, the indoor ones (an indoor or indoor city
--- class) when they lie within ZTOL; else nil. Outdoors says nothing: a city's
--- streets and gates are of the indoor city class under the open sky
--- (Stormwind's Trade District over its canal, Ironforge's gate under the
--- mountain), so the one outdoor surface there is the ground below or above.
 local function seed(n)
 	if n == 0 then return nil end
 	local lo, hi = huge, -huge
@@ -449,8 +232,6 @@ local function seed(n)
 	return nil
 end
 
--- A known floor from the n surfaces read: the one nearest it, never more
--- than RISE above it (any drop is a fall); none: unknown.
 local function follow(n)
 	local best, gap = nil, huge
 	for i = 1, n do
@@ -460,18 +241,10 @@ local function follow(n)
 	return best
 end
 
--- Whether surface i of the read may be where the player stands, by what the client says of indoors: only indoors is
--- evidence (an indoor or city surface); outdoors is none, as a city's open streets are city class (Stormwind's).
 local function fits(i, indoors)
 	return not indoors or surf[-i] % (2 * INDOOR) >= INDOOR
 end
 
--- Where seed cannot tell (the Undercity: every cell has indoor layers more than ZTOL apart), the floor is found by
--- walking: each surface of the first read (those matching indoors, when any do) is a candidate, and at each read every
--- candidate follows the surface nearest it within ZTOL (the router stands on such surfaces alike: a seed of -48 beside
--- -43 is the street at -43 too). A candidate with no surface there
--- for MISSES reads in a row is gone (the real floor may miss one read: a fall, a step between reads); candidates
--- within ZTOL merge. The one left is the floor; none left: unknown, and the next read starts again. -> it, or nil.
 local MISSES = 2
 local function candidates(n)
 	local C = ns.Compat
@@ -520,7 +293,6 @@ local function candidates(n)
 	end
 	for j = kept + 1, candN do cand[j], candMiss[j] = nil, nil end
 	candN = kept
-	-- One left, and on a surface of this read (not one riding out a miss).
 	if candN == 1 and candMiss[1] == 0 then
 		local z = cand[1]
 		candN, cand[1], candMiss[1] = 0, nil, nil
@@ -529,18 +301,11 @@ local function candidates(n)
 	return nil
 end
 
--- Forget the candidates (the floor is lost, or found by seed).
 local function dropCandidates()
 	for j = 1, candN do cand[j], candMiss[j] = nil, nil end
 	candN, candIndoor = 0, false
 end
 
--- The floor the client names: of the n surfaces read, those whose area (the WMO group's WMOAreaTable row, maps with
--- areas: Path.AreaFormat; its English name Path.AreaName) is named as the client's subzone (the Undercity's "The
--- Canals", its quarters, the "Ruins of Lordaeron" hall over them), when they lie within ZTOL: the lowest. nil when the
--- map has no areas, the client names no subzone, or no surface or surfaces on several floors match (an area shared
--- by two levels: movement decides). English names only: on another client's language no subzone matches until
--- Polestar_Names carries WMOAreaTable names, and movement decides as before.
 local function named(P, pc, n)
 	if not (P.AreaFormat and P.AreaFormat(pc)) then return nil end
 	local C = ns.Compat
@@ -569,9 +334,6 @@ local function named(P, pc, n)
 	return lo
 end
 
--- The subzone names surfaces on several levels (the Undercity's hall at 62 and its gallery at 74, both "Ruins of
--- Lordaeron"; the Trade Quarter's ring, walkway and canal): the candidate floors are kept to those levels (seeded from
--- them when none is), so the planner and the searches from the player know at least which part of the city it is.
 local function restrict(n)
 	local kept = 0
 	for j = 1, candN do
@@ -623,10 +385,6 @@ local function track(P, pc, px, py)
 		fC, fX, fY, fAt, fGhost = pc, px, py, now, ghost
 		return
 	end
-	-- Decoded clusters only: nil queues the cluster's decode under the router's
-	-- frame budget (Path.Prefetch), and the floor is kept meanwhile, checked
-	-- now but read where it was (so the JUMP and NEAR checks still count from
-	-- there). An error is unknown.
 	local ok, n = pcall(P.SurfacesAt, pc, px, py, surf, surfArea)
 	if ok and n == nil then
 		fC, fAt, fGhost = pc, now, ghost
@@ -637,9 +395,6 @@ local function track(P, pc, px, py)
 		floorZ = nil
 		dropCandidates()
 	elseif floorZ == nil then
-		-- Candidates being followed decide (a cell whose one level is the hall above, the street missing under it,
-		-- is no seed for a player followed on the street); else seed, and the candidates start where it cannot tell.
-		-- The client's subzone first, where the map names each floor's area; else movement.
 		local z, several = named(P, pc, n)
 		if several then restrict(n) end
 		if z ~= nil then
@@ -652,8 +407,6 @@ local function track(P, pc, px, py)
 			if floorZ == nil then candidates(n) end
 		end
 		if floorZ ~= nil and flatAt and now - flatAt <= REASK then flatAt, floorAsk = nil, true end
-		-- Still unknown, indoors: a path asked without a height that starts on no candidate floor left (the
-		-- entrance hall over the Trade Quarter, ruled out a few steps on) is asked again from those left.
 		if floorZ == nil and flatAt and candIndoor and count > 1 and type(ptsZ[2]) == "number" then
 			local on = false
 			for j = 1, candN do
@@ -662,23 +415,17 @@ local function track(P, pc, px, py)
 			if not on then flatAt, floorAsk = nil, true end
 		end
 	else
-		-- Known: followed, unless the client's subzone names another floor here (a floor found by elimination on
-		-- the wrong level, or a fall the follow missed).
 		local z = named(P, pc, n)
 		if z ~= nil and abs(z - floorZ) > ZTOL then floorZ = z else floorZ = follow(n) end
 	end
 end
 
--- The router may drop the cluster the floor reads (at rest it keeps only
--- that one): no target, or no Walk.Aim for FRESH seconds.
 release = function()
 	aimAt = nil
 	local P = Nav.Path
 	if P and P.ReleaseSurfaces then pcall(P.ReleaseSurfaces) end
 end
 
--- The tracked floor under (px, py) on pc: known, checked within FRESH
--- seconds and read within NEAR yards of it; else nil.
 local function trackedZ(pc, px, py)
 	if floorZ == nil or fC ~= pc or GetTime() - fAt > FRESH then return nil end
 	local dx, dy = px - fX, py - fY
@@ -686,8 +433,6 @@ local function trackedZ(pc, px, py)
 	return floorZ
 end
 
--- The height a walk from the player at (px, py) starts from: the client's,
--- else the tracked floor; nil, tracked.
 local function startZ(pc, px, py)
 	local z = playerZ(pc)
 	if z ~= nil then return z, false end
@@ -695,14 +440,8 @@ local function startZ(pc, px, py)
 	return z, z ~= nil
 end
 
--- The follower's line check (Nav/Follow.lua `sight`): can the player at (x1, y1)
--- walk straight to the path point (x2, y2, z2: false where unknown), from the
--- height and on the continent Walk.Aim set (sightC, sightZ)? Path.Sight on
--- the walking grid, for the player's faction; false on an error, and while the
--- line crosses a cluster the router has not decoded (nil: it decodes nothing).
--- One function for every Aim, so passing it allocates nothing.
 local sightC, sightZ
-local sightAimC, sightAimX, sightAimY -- the arrow's last aim when it was by sight (Walk.SightAim)
+local sightAimC, sightAimX, sightAimY
 local function sight(x1, y1, x2, y2, z2)
 	local P = Nav.Path
 	local C = ns.Compat
@@ -711,9 +450,6 @@ local function sight(x1, y1, x2, y2, z2)
 	return ok and clear == true
 end
 
--- While the floor is unknown indoors: the candidate floors (a new list) the player stands on one of, checked within
--- FRESH seconds and read within NEAR yards; nil otherwise. A search from the player starts only on surfaces near them
--- (Path.Find's from.floors): in the Undercity its canals and streets, never the roofs or the Ruins over them.
 local function startFloors(pc, px, py)
 	if floorZ ~= nil or candN == 0 or not candIndoor or fC ~= pc or GetTime() - fAt > FRESH then return nil end
 	local dx, dy = px - fX, py - fY
@@ -723,19 +459,14 @@ local function startFloors(pc, px, py)
 	return out
 end
 
--- While the floor is unknown indoors: the floors the player may be on (a new list, Nav/Travel.lua: a chain node with
--- a height holds the start when every one of them lies on its floor), or nil.
 function Walk.Floors(pc, px, py)
 	return startFloors(pc, px, py)
 end
 
--- The player's floor at (px, py) on pc for the planner (Nav/Travel.lua: a crossing end with a height is reached
--- only on its floor): the client's height, else the tracked floor; nil while unknown.
 function Walk.Floor(pc, px, py)
 	return (startZ(pc, px, py))
 end
 
--- The target's height when the goal (c, x, y) is the target's own point.
 local function targetZ(c, x, y)
 	local tc, tx, ty, tz = Nav.GetTargetWorld()
 	if tz == nil or tc ~= c then return nil end
@@ -744,9 +475,6 @@ local function targetZ(c, x, y)
 	return tz
 end
 
--- A path searched with height z that ends on another floor: its last engine
--- point before the goal (the last point is the goal itself) is more than
--- Z_OFF yards from z.
 local function offFloor(points, z)
 	for i = #points - 1, 2, -1 do
 		local pz = type(points[i]) == "table" and points[i].z
@@ -755,13 +483,9 @@ local function offFloor(points, z)
 	return false
 end
 
--- flat: the retry without the tracked floor. A search with it that finds
--- nothing is asked again without it (the goal's height kept); one with the
--- goal's height that finds nothing or ends off its floor, again without that
--- (Z2, for good), the start as it was.
 local function ask(P, pc, px, py, flat)
 	wanted = true
-	if inCombat() then return end -- after combat, on the next sample
+	if inCombat() then return end
 	wanted = false
 	askedAt, failed = GetTime(), false
 	cancel()
@@ -775,13 +499,11 @@ local function ask(P, pc, px, py, flat)
 	local z = gz
 	local sz, tracked = startZ(pc, px, py)
 	if flat and tracked then sz, tracked = nil, false end
-	-- The floor unknown indoors: from the candidate floors; a search with them that finds nothing is asked flat.
 	local floors = sz == nil and not flat and startFloors(pc, px, py) or nil
 	if floors then tracked = true end
-	-- A start without a height (not the retry that dropped the floor) owes one re-ask once the floor is found.
 	floorAsk = false
 	if sz == nil and not flat then flatAt = GetTime() else flatAt = nil end
-	local o = opts(ghost, pc, px, py, gx, gy) -- a ghost walks on water
+	local o = opts(ghost, pc, px, py, gx, gy)
 	local ok, handle = pcall(P.Find, pc, { x = px, y = py, z = sz, floors = floors }, { x = gx, y = gy, z = z }, function(points, reason, answer)
 		if token ~= mine then return end
 		token, job = nil, nil
@@ -806,7 +528,6 @@ local function ask(P, pc, px, py, flat)
 			failed, failAt, failX, failY = true, GetTime(), px, py
 			count, hubs, shape = 0, nil, nil
 			restore(gc, gx, gy)
-			-- No walk joins the player to the goal at all: a portal there may be out of reach (Travel.WalkUnreachable).
 			local T = Nav.travel
 			if reason == "unreachable" and T and T.WalkUnreachable then T.WalkUnreachable(gc, gx, gy) end
 		end
@@ -824,7 +545,6 @@ local function ask(P, pc, px, py, flat)
 		return
 	end
 	if token == mine then job = handle end
-	-- No path yet: the walk's shape at once (Path.FindCoarse across clusters), drawn until the path is in.
 	if count == 0 and not shape and P.FindCoarse then
 		local okShape, h = pcall(P.FindCoarse, pc, { x = px, y = py, z = sz }, { x = gx, y = gy, z = z }, function(points)
 			if token ~= mine then return end
@@ -839,13 +559,7 @@ local function ask(P, pc, px, py, flat)
 	end
 end
 
--- The current step's baked leg (Nav/Baked.lua) as the path to the goal just
--- taken, from the player's place on it: the nearest point of the leg, then
--- its points after that. Taken when the leg is on the player's continent,
--- ends at this goal (its last point within its tail and BAKED_END yards of
--- it) and the player is within STRAY yards of it; else false (search as
--- before). Straying from it later asks for a search like any path (Walk.Aim).
-local BAKED_END = 3 -- yards: a leg's end this much past its tail is another goal's
+local BAKED_END = 3
 local function takeBaked(pc, px, py)
 	local E = ns.Engine
 	local step = E and E.GetStepIndex and E.GetStepIndex()
@@ -907,8 +621,6 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 		if had then changed() end
 		if not takeBaked(pc, px, py) then ask(P, pc, px, py) end
 	elseif floorAsk then
-		-- Ruling 36b: arrived (login, hearth, a landing) or off ambiguous ground,
-		-- the floor found after a search without a height: once more with it.
 		floorAsk = false
 		ask(P, pc, px, py)
 	elseif failed then
@@ -919,10 +631,6 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 	end
 	if count == 0 then return nil end
 
-	-- Outdoors, the path's first turn near its start (joining a road) may be cut
-	-- (Nav/Follow.lua `join`); indoors every turn is a wall's. Outdoors, with the
-	-- floor under the player known, the follower may aim ahead by sight beside
-	-- the path (open ground; Path.Sight checks the line).
 	local outdoors = not (IsIndoors and IsIndoors())
 	local join = outdoors and JOIN or nil
 	local look
@@ -936,20 +644,9 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 		lastLeft = nil
 		return nil
 	end
-	-- Yards left: straight to the end of the segment the player is on, then along the path.
 	local ix, iy = ptsX[idx] or ptsX[count], ptsY[idx] or ptsY[count]
 	local dx, dy = ix - px, iy - py
 	lastLeft = sqrt(dx * dx + dy * dy) + left[idx <= count and idx or count]
-	-- Re-ask only when the player has strayed from the path: walking beside it,
-	-- or coming at it from the side, is the follower's to handle, and so is
-	-- running up to Follow.OPEN yards beside it with a point ahead on it in
-	-- sight (fstate.sighted: open ground). (A stale path
-	-- left behind the player cannot hold the arrow back: the follower's
-	-- projection moves on with the player, and past WINDOW yards the player is
-	-- off the path and STRAY asks again.)
-	-- On a long walk (ASK_FAR yards left) a stray asks again at most every ASK_FAR_EVERY seconds: each ask searches the
-	-- whole walk again, and a mounted player cutting corners strayed every few seconds (a search every 4-5 s, ~1 MB of
-	-- garbage a second). A stray that long after the last ask still asks at once.
 	local every = lastLeft > ASK_FAR and ASK_FAR_EVERY or ASK_EVERY
 	if fstate.sighted then sightAimC, sightAimX, sightAimY = pc, ax, ay end
 	if fstate.off > STRAY and not fstate.sighted and token == nil and not wanted and GetTime() - askedAt >= every then ask(P, pc, px, py) end
@@ -960,90 +657,34 @@ local function isGoal(c, x, y)
 	return count > 0 and gc == c and (x - gx) * (x - gx) + (y - gy) * (y - gy) <= GOAL_MOVED * GOAL_MOVED
 end
 
--- Yards left along the path to (c, x, y) at the last Aim, or nil (no path for it).
 function Walk.Left(c, x, y)
 	if not isGoal(c, x, y) then return nil end
 	return lastLeft
 end
 
--- At the last Aim for (c, x, y): yards along the path from its start to the
--- player's place on it, and yards between the player and that place; or nil.
 function Walk.Progress(c, x, y)
 	if not isGoal(c, x, y) or fstate.off == nil then return nil end
 	return fstate.along, fstate.off
 end
 
--- The arrow's aim at the last Aim when it was a point ahead on the path in
--- sight beside it (Nav/Follow.lua, open ground): c, wx, wy; else nil. The
--- route line's walk starts from the player toward it (Maps/RouteLines.lua).
 function Walk.SightAim()
 	if count == 0 or not fstate.sighted then return nil end
 	return sightAimC, sightAimX, sightAimY
 end
 
--- Has the player gone past segment `seg` of the path to (c, x, y)?
 function Walk.Passed(c, x, y, seg)
 	return seg ~= nil and isGoal(c, x, y) and idx > seg + 1
 end
 
----------------------------------------------------------------------------
--- The planner's walks into the target (Travel.lua: p.walkCost, p.places)
---
--- One Path.FindMany per target, from the target to the places a walk to it
--- can start from, reversed so each cost is the walk from that place to the
--- target (after Shortest Path Forever's goal batch, Journey/JourneySearch.lua).
--- Travel prices those walks by these running yards instead of straight x1.25.
---   Places: those on the target's continent within MEASURE_YARDS of it, the
---     nearest MEASURE_MAX, the player among them. Farther ones keep their
---     straight estimate. With no place but the player nothing is measured (a
---     lone walk is the arrow's own search, above).
---   No walk found (false: a flight master on a tower the engine cannot snap
---     from, Thunder Bluff's), a failed batch, or none found at all (the target
---     snapped off the ground): those keep their straight estimate.
---   The player's measure holds within START_NEAR yards of where it was taken;
---     farther, the player's walk is measured again with the next plan (once
---     per replan; alone, a batch of one, when the measure has every other
---     place: remeasureStart), and until it lands it is that measure less the
---     yards moved, never less than the straight distance (x1.0: a walk is
---     never priced dearer for having come closer). Within MEASURE_NEAR of the
---     target, where nothing is measured again, the straight estimate instead:
---     a winding walk measured from far away, less the yards moved, still
---     counted thousands of yards beside the target, and the route went to a
---     place with a short measured walk in and back (#1053, Thunder Bluff's
---     Elder Rise: to the north lift's top and back, round and round).
---   Fixed per target and kept for the last MEASURE_KEEP targets, so plans
---     never flip-flop on them: a target is measured again only when its plan
---     has a place the measure lacks (a flight master learned, a new bind, the
---     player come within reach or walked away, above).
---     When a measure lands, Travel.Remeasured plans once more and changes the
---     route only if it goes another way (the same way takes its new prices).
---   The target's height (Nav.GetTargetWorld) goes with the batch, so a walk
---     into an Undercity quarter is measured to that floor; a batch with it
---     that finds nothing is asked once more without it (as Z2).
---   The batch's danger table leaves out the target's zone only: one batch
---     takes one opts for all its places, so a place inside a dangerous zone
---     is priced through its own zone (the walk out of it).
---   One batch at a time; a new target cancels the old one's. None is started
---     in combat (owed until it ends; the engine pauses a running one), with
---     Walk real paths off, or while Shortest Path Forever guides.
---   None for a target within MEASURE_NEAR yards of the player: its plan keeps
---     the straight estimates (as before 0.3.0), and the arrow's own search
---     still draws the walk. A batch costs about a second of router work and
---     a guide sets a near waypoint at every turn-in, so measuring those
---     stuttered the frame rate for little: a hearth or a flight seldom beats
---     a walk that short. A target measured from farther keeps its measure,
---     the player's own walk in it only within START_NEAR of where it was taken.
----------------------------------------------------------------------------
+local MEASURE_YARDS = 3000
+local MEASURE_MAX = 16
+local MEASURE_KEEP = 4
+local START_NEAR = 50
+local MEASURE_NEAR = 400
 
-local MEASURE_YARDS = 3000  -- straight yards from the target: places farther keep the estimate
-local MEASURE_MAX = 16      -- places measured, nearest first
-local MEASURE_KEEP = 4      -- targets whose measures are kept
-local START_NEAR = 50       -- yards from where the player's walk was measured: its measure holds
-local MEASURE_NEAR = 400    -- straight yards from the player: a nearer target is not measured
-
-local measures = {}         -- finished measures, oldest first
-local measuring             -- the measure being taken: { c, x, y, water, pts, si, sx, sy, job }
-local measureOwed           -- { c, x, y, water, places } put off by combat
+local measures = {}
+local measuring
+local measureOwed
 
 local function sameTarget(e, c, x, y, water)
 	local dx, dy = x - e.x, y - e.y
@@ -1074,7 +715,6 @@ local function storeMeasure(e)
 	if #measures > MEASURE_KEEP then table.remove(measures, 1) end
 end
 
--- The index of the place (x, y) among a measure's points (not the player's), or nil.
 local function placeIndex(e, x, y)
 	local pts = e.pts
 	for i = 1, #pts do
@@ -1083,14 +723,6 @@ local function placeIndex(e, x, y)
 	return nil
 end
 
--- The walk from (c, wx, wy) to the measure's target (the player's walk when
--- start): its cost (chooses) and its yards (times it; FindMany's job.yards[i],
--- the cost itself from a router without them), false when the engine found
--- no walk from there (unreachable, or off its maps), or nil for the straight
--- estimate. The player's walk measured more than START_NEAR yards away is
--- that walk's yards less the yards moved, never below the straight distance,
--- its cost scaled alike (and no answer when none was found); within
--- MEASURE_NEAR of the target, where it is not measured again, no answer.
 local function measuredCost(e, c, wx, wy, start)
 	if c ~= e.c then return nil end
 	local costs, yards = e.costs, e.yards
@@ -1119,15 +751,12 @@ local function measuredCost(e, c, wx, wy, start)
 	return y * rate, y
 end
 
--- The target's measured walks for the planner: walkCost(c, wx, wy, start) -> cost, yards | false (no walk) | nil, or nil (none).
 function Walk.Measured(c, x, y, water)
 	if not engine() then return nil end
 	local e = findMeasure(c, x, y, water or false)
 	return e and e.lookup
 end
 
--- A measure landed: kept (either way: a target whose measure found nothing is
--- not asked again), and the plan told when it found walks.
 local function measured(mine, found)
 	measuring = nil
 	if found then
@@ -1140,9 +769,6 @@ local function measured(mine, found)
 	pumpLegs()
 end
 
--- One FindMany for a measure: from the target (at height z, when it has one) to
--- its places, reversed. A batch with the height that finds nothing is asked once
--- more without it.
 local function batch(P, mine, z)
 	local pts, water = mine.pts, mine.water
 	mine.z, mine.o = z, mine.o or opts(water, mine.c, nil, nil, mine.x, mine.y, mine.sx, mine.sy)
@@ -1167,7 +793,6 @@ local function batch(P, mine, z)
 	if measuring == mine then mine.job = handle end
 end
 
--- Two batches' opts alike (Walk's opts: the danger table compared by its entries).
 local function sameOpts(a, b)
 	if not (a and b) or a.waterWalking ~= b.waterWalking or a.profile ~= b.profile or a.style ~= b.style or a.homeHub ~= b.homeHub then return false end
 	local da, db = a.danger, b.danger
@@ -1182,14 +807,6 @@ local function sameOpts(a, b)
 	return true
 end
 
--- The player alone has walked away from where their walk into e's target was
--- measured: only their walk is measured again (a batch of one, from the target
--- at the height and with the opts e's batch found its walks with), the other
--- places' walks kept: a batch's walks are each the cheapest from its place, so
--- the player's move changes none of theirs, and the 16-place batch measured
--- again cost 20-70 MB of garbage per replan near the target. Only when another
--- place's walk was found (the batch measured again would then find walks at the
--- same height, not ask once more without it). -> started.
 local function remeasureStart(P, e, c, x, y, water, p)
 	if not (e.lookup and e.costs and e.pts) or e.z ~= targetZ(c, x, y) then return false end
 	local other = false
@@ -1232,15 +849,11 @@ local function remeasureStart(P, e, c, x, y, water, p)
 	return true
 end
 
--- Measure the walks into the target (c, x, y) from the plan's places (Travel's
--- p.places), unless they are measured or being measured, or c's walking maps
--- may not be searched yet (canSearch: the target is on another continent).
 function Walk.Measure(c, x, y, water, places)
 	water = water or false
 	if measuring and not sameTarget(measuring, c, x, y, water) then cancelMeasure() end
 	local P = engine()
 	if not (P and P.FindMany) or type(places) ~= "table" or not canSearch(P, c) then return end
-	-- A near target: the straight estimates (the player's place is the plan's start).
 	for _, p in ipairs(places) do
 		if p.start then
 			local dx, dy = p.wx - x, p.wy - y
@@ -1257,7 +870,6 @@ function Walk.Measure(c, x, y, water, places)
 	end
 	measureOwed = nil
 	if measuring then return end
-	-- The nearest places within MEASURE_YARDS, nearest first.
 	local pick, far = {}, {}
 	local reach = MEASURE_YARDS * MEASURE_YARDS
 	local others = false
@@ -1283,7 +895,6 @@ function Walk.Measure(c, x, y, water, places)
 		local start, other = nil, false
 		for _, p in ipairs(pick) do
 			if p.start then
-				-- The player was out of reach, or has walked away from where their walk was measured.
 				local dx, dy = p.wx - (e.sx or p.wx), p.wy - (e.sy or p.wy)
 				if not e.si or dx * dx + dy * dy > START_NEAR * START_NEAR then start = p end
 			elseif not placeIndex(e, p.wx, p.wy) then
@@ -1294,7 +905,6 @@ function Walk.Measure(c, x, y, water, places)
 		if not (start or other) then return end
 		if start and not other and remeasureStart(P, e, c, x, y, water, start) then return end
 	end
-	-- The places picked, the player's walk, and those the last measure had.
 	local pts, si = {}, nil
 	for _, p in ipairs(pick) do
 		local z = p.z or (p.start and (startZ(c, p.wx, p.wy))) or nil
@@ -1317,38 +927,13 @@ function Walk.Measure(c, x, y, water, places)
 	batch(P, mine, targetZ(c, x, y))
 end
 
----------------------------------------------------------------------------
--- Every later walk's own path (Travel.PricePaths, the route lines)
---
--- As soon as the route is planned, each later walk leg's abstract route
--- (Path.FindCoarse: its border crossings, in milliseconds) is asked for, one
--- at a time and whatever else runs, so the route lines follow the ground at
--- once. Once the plan has settled (no measure being taken) and the arrow's
--- own search for the walk it is on is in (or there is none: a flight, a
--- ride, a hand-made walk), each one is searched with Path.Find, one at a
--- time; the path replaces the abstract route (which prices nothing) and is
--- kept by its ends and water mode (the last LEG_KEEP), so the route lines
--- and the journey draw it along the ground and price it by its path. A walk
--- with neither is drawn straight and keeps its estimate; a failed search is
--- kept too, and its leg stays straight. The last walk goes with the target's
--- height (once more without it, as Z2). Hand-made walks along an approach
--- chain, the pieces of a split walk and the last walk to a target after a
--- guide `goto` (the arrow goes straight from the mouth) are never searched;
--- a crossing, walked straight by the arrow, is searched for its line, which
--- keeps the data's straight one when the path is more than CROSS_DETOUR
--- times as long, and is never priced by it. A search whose leg leaves the
--- route is cancelled; none starts in combat, with Walk real paths off, or
--- while Shortest Path Forever guides.
----------------------------------------------------------------------------
-
 local LEG_KEEP = 32
 local CROSS_DETOUR = 2
--- [ends] = { xs, ys, n, yards, hubs, coarse (the abstract route: n 0 when it found none) } | false (no path); keys oldest first
 local legPaths, legOrder = {}, {}
-local legToken, legJob, legKey    -- the leg search in flight
-local legsWanted = false          -- a leg search waits for its turn
-local shapeToken, shapeJob, shapeKey -- the abstract route asked for
-local shapesOwed = false          -- abstract routes wait for the engine to load
+local legToken, legJob, legKey
+local legsWanted = false
+local shapeToken, shapeJob, shapeKey
+local shapesOwed = false
 
 local function ghostNow()
 	local T = Nav.travel
@@ -1383,46 +968,32 @@ local function keepLeg(key, e)
 	if #legOrder > LEG_KEEP then legPaths[table.remove(legOrder, 1)] = nil end
 end
 
--- The line of the walk from `from` to `to`: its searched path, else its abstract route; or nil.
 local function legPath(from, to)
 	if not (from and to and from.c == to.c and from.wx and to.wx) then return nil end
 	local e = legPaths[legKeyOf(from, to, ghostNow())]
 	return e and e.n > 1 and e or nil
 end
 
--- The searched path of the walk from `from` to `to`: its yards (Find's
--- job.yards, the drawn line's length, never its cost) and the other faction's
--- towns it enters (job.hubs; nil: none), or nil (an abstract route is none).
 function Walk.LegPath(from, to)
 	local e = legPath(from, to)
 	if not e or e.coarse then return nil end
 	return e.yards, e.hubs
 end
 
--- Leg i of the route is the last walk to a target after a guide `goto`: straight.
 local function afterGoto(legs, i)
 	return i == #legs and Walk.FollowsGoto(Nav.GetTarget())
 end
 
--- Leg i is a walk drawn from its own search: not a piece of a split walk,
--- not along an approach chain (a crossing is), on one continent with walking
--- data the router may search now (canSearch), and not the last walk after a
--- guide `goto`.
 local function searchable(legs, i, P)
 	local leg = legs[i]
 	return leg.kind == "walk" and (not leg.handmade or leg.crossing ~= nil) and not leg.parent and leg.from.c == leg.to.c
 		and canSearch(P, leg.from.c) and not afterGoto(legs, i)
 end
 
--- The first leg drawn from its own search: the one after the arrow's, or the
--- arrow's own when it walks it hand-made (a crossing, straight).
 local function firstOwn(legs, ci)
 	return legs[ci] and legs[ci].handmade and ci or ci + 1
 end
 
--- The arrow's own search for the walk it is on is still to come or running:
--- the current leg is a walk it searches (not hand-made) whose goal (the whole
--- walk's end, for a piece of a split walk) has no answer yet.
 local function arrowPending(legs, ci)
 	local leg = legs[ci]
 	if not (leg and leg.kind == "walk") or leg.handmade or afterGoto(legs, ci) then return false end
@@ -1433,10 +1004,6 @@ local function arrowPending(legs, ci)
 	return count == 0 and not failed
 end
 
--- Search one later walk (to at height z, when it has one; from at its own
--- height, a dock's board point on a deck); its answer is kept by key. A
--- search with a height that fails, or that ends off the goal's floor, is
--- asked once more without either (flat).
 local function searchLeg(P, mine, key, from, to, z, ghost, flat)
 	local T = Nav.travel
 	local fz = not flat and from.z or nil
@@ -1458,7 +1025,6 @@ local function searchLeg(P, mine, key, from, to, z, ghost, flat)
 			end
 		end
 		keepLeg(key, e)
-		-- Priced: ROUTE_CHANGED redraws; a failure keeps the straight line.
 		if not (e and T and T.PricePaths and T.PricePaths()) then changed() end
 		pumpLegs()
 	end, opts(ghost, from.c, from.wx, from.wy, to.wx, to.wy))
@@ -1500,7 +1066,6 @@ pumpLegs = function()
 		legsWanted = false
 		return
 	end
-	-- After the plan settles and the arrow's own search (its answer pumps again).
 	if measuring or token or wanted or inCombat() or arrowPending(legs, ci) then
 		legsWanted = true
 		return
@@ -1511,11 +1076,6 @@ pumpLegs = function()
 	searchLeg(P, mine, nextKey, nextLeg.from, to, (nextAt == #legs and targetZ(to.c, to.wx, to.wy)) or to.z, ghost)
 end
 
--- The shape of the next later walk with no line yet (Path.FindCoarse),
--- whatever else runs: its abstract route, or for a walk inside one cluster
--- its path itself, kept as its search's answer (one ending off the goal's
--- floor is drawn, and searched again as later walks are). Without the engine
--- yet (loaded on demand) it is owed (Walk:Refresh).
 pumpShapes = function()
 	local P = engine()
 	local T = Nav.travel
@@ -1526,7 +1086,6 @@ pumpShapes = function()
 		return
 	end
 	local ghost = ghostNow()
-	-- Every sketch first (milliseconds each), then the walks inside one cluster (their search, once the arrow's own is in).
 	local nextLeg, nextKey, nextAt, kept, whole = nil, nil, nil, false, false
 	local oneLeg, oneKey, oneAt
 	for i = firstOwn(legs, ci), #legs do
@@ -1546,7 +1105,6 @@ pumpShapes = function()
 	if shapeJob and not kept then cancelShape() end
 	if shapeToken then return end
 	if not nextLeg then
-		-- A whole search is a later walk's: never ahead of the arrow's own (Walk:Refresh asks again).
 		if oneLeg and (token or wanted or arrowPending(legs, ci)) then
 			shapesOwed = true
 			return
@@ -1560,7 +1118,6 @@ pumpShapes = function()
 	local ok, handle = pcall(P.FindCoarse, from.c, { x = from.wx, y = from.wy, z = from.z }, { x = to.wx, y = to.wy, z = z }, function(points, reason, answer)
 		if shapeToken ~= mine then return end
 		shapeToken, shapeJob, shapeKey = nil, nil, nil
-		-- Never over the walk's own path (its search may have answered first).
 		local was = legPaths[nextKey]
 		if was == nil or was.cluster then
 			local e = { coarse = true, n = 0, cluster = not whole and reason == "cluster" or nil }
@@ -1574,7 +1131,6 @@ pumpShapes = function()
 				end
 			end
 			keepLeg(nextKey, e)
-			-- Priced (a path): ROUTE_CHANGED redraws.
 			if e.n > 1 and not (not e.coarse and T.PricePaths and T.PricePaths()) then changed() end
 		end
 		pumpShapes()
@@ -1587,31 +1143,12 @@ pumpShapes = function()
 	if shapeToken == mine then shapeJob = handle end
 end
 
----------------------------------------------------------------------------
--- Chokepoints: the walk is split where its path passes a lift, gate,
--- bridge, tunnel, pass, or a cave or building mouth (Polestar_Nav's
--- PolestarNavChokepoints[map], else the lifts Nav/Transit.lua knows).
--- Travel.SplitWalk turns them into legs with captions; this finds them. A
--- chokepoint counts within its radius of the path (2D) and, when both have a
--- height, on the path's floor: one more than STOP_DZ yards above or below the
--- path's segment there is on another floor (the Undercity's canals 110 yd
--- under the Ruins) and is no stop. STOP_DZ is generous: the engine's path
--- heights are coarse and a mouth's packed height is its indoor floor (the
--- Fargodeep Mine's is 14-34 yd under the path's points beside it).
---   stop = { kind, name, zone, to (passages: the area beyond), wx, wy (on the
---     path), r, along (yards from here), seg, lift (Transit id), side
---     ("top"|"bottom": the landing boarded), endX, endY (the other landing) }
---   (name, zone, to in the client's language when it names them: the
---   chokepoints' AreaTable areas and lift objects, Polestar.Names)
----------------------------------------------------------------------------
+local SNAP = 15
+local MIN_STEP = 20
+local LOOK = 25
+local STOP_DZ = 30
+local RIDE_DZ = 20
 
-local SNAP = 15        -- yards: a chokepoint without a radius counts within this of the path
-local MIN_STEP = 20    -- yards: closer stops, or this close to either end, are dropped
-local LOOK = 25        -- yards past a passage that tell which side is ahead
-local STOP_DZ = 30     -- yards above or below the path: a chokepoint on another floor
-local RIDE_DZ = 20     -- yards the path's height changes across a lift it rides
-
--- Nearest point on the path to (x, y): distance, segment, point, yards from the path's start.
 local function project(x, y)
 	local bestD, bestA, bestT = huge, 1, 0
 	for a = 1, count - 1 do
@@ -1632,7 +1169,6 @@ local function project(x, y)
 	return sqrt(bestD), a, ptsX[a] + dx * bestT, ptsY[a] + dy * bestT, left[1] - left[a] + sqrt(dx * dx + dy * dy) * bestT
 end
 
--- The point `along` yards from the path's start.
 local function pointAt(along)
 	local total = left[1] - left[count]
 	if along >= total then return ptsX[count], ptsY[count] end
@@ -1646,15 +1182,12 @@ local function pointAt(along)
 	return ptsX[count], ptsY[count]
 end
 
--- The path's height a little before and after segment a: which way a lift goes.
 local function climbs(a)
 	local before, after = ptsZ[a > 1 and a - 1 or 1], ptsZ[a + 2 <= count and a + 2 or count]
 	if not (before and after) or before == after then return nil end
 	return after > before
 end
 
--- Whether the path rides a lift at segment a: its height changes RIDE_DZ yards or more from the point before the
--- segment to the one after it (the walking engine's path steps from one landing to the other).
 local function rides(a)
 	local before, after = ptsZ[a > 1 and a - 1 or 1], ptsZ[a + 2 <= count and a + 2 or count]
 	return type(before) == "number" and type(after) == "number" and abs(after - before) >= RIDE_DZ
@@ -1668,14 +1201,11 @@ local function liftId(c, wx, wy)
 	return nil
 end
 
--- A chokepoint's area name in the client's language, else the pack's English.
 local function areaName(id, english)
 	local N = ns.Names
 	return (N and id and N.Area(id)) or english
 end
 
--- The stops along the current path from where the player is, in order.
--- -> stops, total (yards along the path from the player to the goal)
 function Walk.Stops(pc, px, py)
 	if count < 2 or not gc then return nil end
 	local _, _, _, _, here = project(px, py)
@@ -1694,13 +1224,8 @@ function Walk.Stops(pc, px, py)
 		if e.wx + r < minX or e.wx - r > maxX or e.wy + r < minY or e.wy - r > maxY then return end
 		local d, a, sx, sy, along = project(e.wx, e.wy)
 		along = along - here
-		-- A lift the path rides is a step however near the walk's ends (the Great Lift's
-		-- bottom landing a few yards from the Thousand Needles crossing).
 		local ridden = kind == "lift" and rides(a)
 		if d > r or along < (ridden and -r or MIN_STEP) or (not ridden and along > total - MIN_STEP) then return end
-		-- Another floor: the path's segment there runs STOP_DZ yards or more above or below the
-		-- chokepoint at both its ends (a cave entry at the Undercity's canals under a walk over the Ruins);
-		-- never a lift the path rides (its landings join the floors).
 		local ez, za, zb = tonumber(e.z), ptsZ[a], ptsZ[a + 1]
 		if not ridden and ez and za and zb and abs(za - ez) > STOP_DZ and abs(zb - ez) > STOP_DZ then return end
 		found[#found + 1] = { kind = kind, entry = e, wx = sx, wy = sy, r = r < 5 and 5 or r > 20 and 20 or r, along = along, seg = a, ridden = ridden }
@@ -1728,10 +1253,6 @@ function Walk.Stops(pc, px, py)
 		if not used[e] and (f.along - lastAlong >= MIN_STEP or f.ridden) then
 			local s = { kind = f.kind, name = areaName(e.area, e.name), zone = areaName(e.zoneArea, e.zone), wx = f.wx, wy = f.wy, r = f.r, along = f.along, seg = f.seg }
 			if f.kind == "lift" then
-				-- The landing boarded and the ride to its pair. The side comes from
-				-- the path's height when it has one (K4): a packed lift's two
-				-- landings lie a few yards apart, too close for the order along
-				-- the path to tell them apart; else the landing reached first.
 				local other = packed and e.pair and packed[e.pair]
 				local up = climbs(f.seg)
 				local side = up ~= nil and (up and "bottom" or "top") or e.liftEnd
@@ -1746,8 +1267,6 @@ function Walk.Stops(pc, px, py)
 				s.side = side
 				local id, name = liftId(gc, e.wx, e.wy)
 				if packed then
-					-- The lift object's own name; on another client's language,
-					-- else the Transit lift's (its area's), before the English.
 					local N = ns.Names
 					local own = N and e.liftObject and N.Object(e.liftObject)
 					s.lift, s.name = id or e.id, own or (N and N.Localised() and name) or e.lift or name or s.name
@@ -1755,7 +1274,6 @@ function Walk.Stops(pc, px, py)
 					s.lift, s.name = e.id or id, e.name or name
 				end
 			elseif type(e.sides) == "table" then
-				-- A passage: the side the path reaches after it is where it leads.
 				local ax, ay = pointAt(f.along + here + LOOK)
 				local best, bestD = nil, huge
 				for _, side in ipairs(e.sides) do
@@ -1774,8 +1292,6 @@ function Walk.Stops(pc, px, py)
 	return stops, total
 end
 
--- Split the walk the arrow is on at its chokepoints (Travel.SplitWalk), once
--- per path and once per plan.
 function Walk.Split()
 	local T = Nav.travel
 	if not (T and T.SplitWalk and gc) or count < 2 then return end
@@ -1792,25 +1308,14 @@ end
 ---------------------------------------------------------------------------
 
 local gotoTarget, gotoStep, gotoGoal
--- yards: a way in this far or nearer the target leads into it (a cave's
--- mouth and the cave); a goto farther off, or on another continent, is the
--- last trip's end, not a way in (the zeppelin tower before the Barrens, #1128)
 local WAY_IN_YD = 500
 
--- The goal's point in world yards: c, wx, wy | nil.
 local function worldOf(t)
 	local C = ns.Compat
 	if not (C and C.MapToWorld and t.map and t.x and t.y) then return nil end
 	return C.MapToWorld(t.map, t.x, t.y, t.f)
 end
 
--- The guide's last located goal before this target is a `goto` the player
--- has reached (Engine.GoalDone): the author's way in (a cave's mouth), so
--- the arrow goes straight from there. Until then the target is walked like
--- any other, so a goal aimed at ahead of its way in never leads onto the
--- hill above the cave (#914). Only a goto on the target's continent within
--- WAY_IN_YD of it is a way in. The goto is found once per target; its state
--- is asked every time.
 function Walk.FollowsGoto(target)
 	if target ~= gotoTarget then
 		gotoTarget, gotoStep, gotoGoal = target, nil, nil
@@ -1856,15 +1361,12 @@ local function pt(list, c, wx, wy)
 	if c and wx and wy then list[#list + 1] = { c, wx, wy } end
 end
 
--- The engine's path points a..b into `pts` when the path is for the goal (c, wx, wy).
 local function walkPoints(pts, c, wx, wy, a, b)
 	if not isGoal(c, wx, wy) then return false end
 	for i = a or 1, b or count do pt(pts, c, ptsX[i], ptsY[i]) end
 	return true
 end
 
--- The arrow's search's abstract route into `pts` while its path is still to
--- come, when that search is for the goal (c, wx, wy).
 local function shapePoints(pts, c, wx, wy)
 	local s = shape
 	if not s or count > 0 or gc ~= c or (wx - gx) * (wx - gx) + (wy - gy) * (wy - gy) > GOAL_MOVED * GOAL_MOVED then return false end
@@ -1872,9 +1374,6 @@ local function shapePoints(pts, c, wx, wy)
 	return true
 end
 
--- The line of later walk leg i (or the arrow's own hand-made one) from its
--- own search, else its abstract route; a crossing's only when it is at most
--- CROSS_DETOUR times as long as the data's straight line; or nil.
 local function ownLine(legs, i, ci, P)
 	local leg = legs[i]
 	if i == ci and not leg.handmade then return nil end
@@ -1914,7 +1413,6 @@ local function build()
 				end
 			end
 			if leg.kind == "walk" and P then
-				-- A piece of a split walk: its stretch of the path.
 				pt(pts, from.c, from.wx, from.wy)
 				walkPoints(pts, P.c, P.wx, P.wy, prevSeg + 1, leg.seg)
 				if leg.seg then
@@ -1922,10 +1420,6 @@ local function build()
 					prevSeg = leg.seg
 				end
 			elseif leg.kind == "walk" then
-				-- A later walk (or a crossing the arrow walks straight) along its own searched
-				-- path or abstract route; the current one along the arrow's path, or its
-				-- search's abstract route until that is in (a walk after a guide goto:
-				-- straight from the mouth).
 				local lp = ownLine(legs, i, ci, E)
 				if lp then
 					for k = 1, lp.n do pt(pts, from.c, lp.xs[k], lp.ys[k]) end
@@ -1968,9 +1462,6 @@ function Nav.GetRouteGeometry()
 	return geom
 end
 
--- A fresh plan of the same walk (a zone change, a re-plan on the way) is
--- split again from the path already in: the steps stay the same. Its later
--- walks are drawn along their abstract routes at once and searched in turn.
 ns.On("ROUTE_CHANGED", function(legs)
 	local _, ci = Nav.GetRoute()
 	local leg = legs and ci and legs[ci]
@@ -2000,11 +1491,6 @@ function Walk:OnTarget(target)
 	changed()
 end
 
--- Every walk priced under the old options (a route style, a level) is
--- dropped: the arrow's path (straight until the new one is in), the measure
--- in flight and the kept measures, the later walk in flight and the kept
--- later paths; then the route is planned again at once, so each is measured
--- and searched again under the new ones.
 local function searchAgain()
 	Walk.Clear()
 	cancelMeasure()
@@ -2025,25 +1511,19 @@ function Walk:OnSettings()
 		cancelLeg()
 		cancelShape()
 	end
-	-- Another route style: every walk priced in the old one is searched again (searchAgain).
 	local style = ns.Get("nav.routeStyle")
 	if styleSeen ~= nil and style ~= styleSeen then searchAgain() end
 	styleSeen = style
 end
 
--- A level-up: the zones far above the player are others now (Nav/Danger.lua,
--- whose own handler, run first, keeps the event's level: the client's can lag
--- it), so every walk priced at the old level is searched again (searchAgain).
 ns.RegisterEvent("PLAYER_LEVEL_UP", function()
 	searchAgain()
 end)
 
 function Walk:Refresh()
 	if ns.Get("nav.navRouting") and not Nav.Path and not loadTried then load() end
-	-- No arrow update for FRESH seconds (a taxi, an instance, arrived): the floor's cluster may go.
 	if aimAt and GetTime() - aimAt > FRESH then release() end
 	if not engine() then
-		-- Off, or Shortest Path Forever guides: nothing of ours runs.
 		if measuring or measureOwed then cancelMeasure() end
 		if legToken then cancelLeg() end
 		if shapeToken then cancelShape() end

@@ -1,39 +1,3 @@
--- Nearby services: the nearest trainer, vendor, inn, bank and the like, by
--- travel time, as the arrow's target.
---
--- Adapted from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
--- used with permission): UI/Nearby.lua (the services, the tracking-menu
--- entry and the command), here on Polestar's own data.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
---
---   /polestar near <kind> [profession]   kinds: trainer, class, repair, reagents, vendor,
---                                        innkeeper, bank, mailbox, auction, flight, stable;
---                                        `/polestar near mining` = trainer mining
---   Nearby.Find(kind, line) -> place, seconds | nil, reason
---       reason "kind" | "combat" | "none" | a Codex failure: "missing" (not installed, or no
---       Codex module), "disabled" (off in the AddOns list), "empty" (loaded, but its NPC roles
---       read as nothing: a broken install), else Data.Pack's reason ("interface_version", "error"...)
---   Nearby.Go(kind, line) -> true | false   points the arrow there, says so in one line
---   Nearby.Rank(places, here, estimate) -> place, seconds   pure, for the tests
---   place = { id, name, map, x, y, f, z? }   z: the class trainer's height (Core/ClassTrainers.lua);
---           the Codex's places carry none
---
--- Data: the Codex's NPC roles (Polestar_Codex, loaded on demand, never in
--- combat), faction-filtered, outside instances; profession trainers by skill
--- line ("trainer:<line>"); reagent vendors from QoL.data.reagentVendors (qol
--- build); the class trainer from Engine.NearestClassTrainer, which ranks the
--- character's own trainers already; mailboxes from the Codex's objects
--- (Codex.Object(id).mailbox, with their side). Each role's spawns are placed
--- once per session.
---
--- Ranking: the nearest spawn of each NPC by straight line, the player's
--- continent first; the RANKED nearest of those get the route planner's
--- estimate (Journey.Estimate: flights, boats, the Hearthstone) and the
--- quickest wins.
---
--- The world map's and the minimap's tracking menus carry a "Nearby services"
--- submenu (nav.nearbyMenu).
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 local L = ns.L
@@ -48,17 +12,9 @@ ns.RegisterDefaults("nav", { nearbyMenu = true, nearbyButton = true })
 
 local RANKED = 6
 local RUN_SPEED = 7
-local RIDING = 762 -- Compat.SKILL_LINES' riding: no trainer role
+local RIDING = 762
 local FACTION = { Alliance = "A", Horde = "H" }
 
--- `stop`: the stop kind the target carries (Nav.SetTarget), for Shortest Path Forever's badge.
--- `without`: NPCs with that role too are left out (a profession trainer the
--- data also lists as a vendor sells only its trade's goods, if anything).
--- `titled`: the target and the chat line name the NPC's title ("Keina
--- (Bowyer)"). `under`: a kind on the vendor's page, not in the list itself.
--- `uses`: shown only to a class that can use one of these weapon subclasses.
--- `object`: the Codex objects with that flag, not NPCs (the mailbox).
--- (Gear.PROFICIENCY: 2 bows, 3 guns, 18 crossbows).
 local KINDS = {
 	{ key = "trainer", label = L["Profession trainer"], stop = "trainer" },
 	{ key = "class", label = L["Class trainer"], stop = "trainer" },
@@ -66,8 +22,6 @@ local KINDS = {
 	{ key = "repair", role = "repair", label = L["Repair"] },
 	{ key = "reagents", role = "vendor", only = "reagentVendors", label = L["Reagents"] },
 	{ key = "vendor", role = "vendor", without = "trainer", titled = true, label = L["Vendor"] },
-	-- By what they sell (the Codex's "sells:" roles, from the item's class;
-	-- general goods from the NPC's title).
 	{ key = "food", role = "sells:food", without = "trainer", titled = true, under = "vendor", label = L["Food & drink"] },
 	{ key = "general", role = "sells:general", without = "trainer", titled = true, under = "vendor", label = L["General goods"] },
 	{ key = "arrows", role = "sells:arrows", without = "trainer", titled = true, under = "vendor", uses = { 2, 18 }, label = L["Arrows"] },
@@ -95,24 +49,17 @@ Nearby.KINDS = KINDS
 -- Weapon masters
 ---------------------------------------------------------------------------
 
--- The weapon skills each weapon master teaches (the game's skill line ids),
--- and its side. From Ding! by Yendi (GPL-3.0, v1.8.1, commit fb0a06a,
--- tools/data/corrections/10_weapon_masters.lua): noted by hand and checked
--- against the trainer lists of cMaNGOS classic-db (GPL-3.0).
 local WEAPON_MASTERS = {
-	[11867] = { "A", 43, 55, 136, 173, 226, 229 }, -- Woo Ping, Stormwind
-	[11865] = { "A", 44, 46, 54, 160, 172, 473 },  -- Buliwyf Stonehand, Ironforge
-	[13084] = { "A", 173, 176, 226 },              -- Bixi Wobblebonk, Ironforge
-	[11866] = { "A", 45, 136, 173, 176, 473 },     -- Ilyenia Moonfire, Darnassus
-	[2704] = { "H", 44, 45, 136, 172, 176 },       -- Hanashi, Orgrimmar
-	[11868] = { "H", 44, 45, 172, 173, 176, 473 }, -- Sayoc, Orgrimmar
-	[11869] = { "H", 46, 54, 136, 160 },           -- Ansekhwa, Thunder Bluff
-	[11870] = { "H", 43, 55, 173, 226, 229 },      -- Archibald, Undercity
+	[11867] = { "A", 43, 55, 136, 173, 226, 229 },
+	[11865] = { "A", 44, 46, 54, 160, 172, 473 },
+	[13084] = { "A", 173, 176, 226 },
+	[11866] = { "A", 45, 136, 173, 176, 473 },
+	[2704] = { "H", 44, 45, 136, 172, 176 },
+	[11868] = { "H", 44, 45, 172, 173, 176, 473 },
+	[11869] = { "H", 46, 54, 136, 160 },
+	[11870] = { "H", 43, 55, 173, 226, 229 },
 }
 
--- The weapons a master teaches: skill line, item subclass (Gear.PROFICIENCY's
--- weapons), the weapon skill's spell (known by its id in any language) and the
--- level it can be learned from.
 local WEAPONS = {
 	{ line = 43, subclass = 7, spell = 201, label = L["Swords"] },
 	{ line = 55, subclass = 8, spell = 202, label = L["Two-handed swords"] },
@@ -143,11 +90,6 @@ local function teaches(id, line, code)
 	return false
 end
 
--- The weapons the character's class can use that a master of its side
--- teaches, in WEAPONS' order: { line, label, known, level }. `known`: true
--- (the character has the skill's spell), false (it has not), nil (the client
--- cannot tell). `level`: the level it can be learned from, when above the
--- character's. Nothing for a class the gear tables do not know.
 function Nearby.Weapons()
 	local C = ns.Compat
 	local info = C.GetPlayerInfo and C.GetPlayerInfo() or {}
@@ -171,9 +113,6 @@ function Nearby.Weapons()
 	return out
 end
 
--- Whether kind k is for this character: one with `uses` only for a class
--- that can use one of those weapon subclasses (arrows for bows and
--- crossbows, bullets for guns).
 function Nearby.Fits(k)
 	if not k.uses then return true end
 	local C = ns.Compat
@@ -187,8 +126,6 @@ function Nearby.Fits(k)
 	return false
 end
 
--- The vendor's page: the nearest vendor, then each kind under it this
--- character fits ({ key, label } each).
 function Nearby.VendorPage()
 	local out = { { key = "vendor", label = L["Nearest"] } }
 	for _, k in ipairs(KINDS) do
@@ -201,7 +138,6 @@ end
 -- Professions
 ---------------------------------------------------------------------------
 
--- Profession skill lines, sorted by name.
 local function professionLines()
 	local out = {}
 	for _, line in pairs(ns.Compat.SKILL_LINES or {}) do
@@ -211,9 +147,6 @@ local function professionLines()
 	return out
 end
 
--- A profession's name in the client's language: the client's skill-line
--- name, else its English name (the Lookup.PROFESSIONS keys, DATA_KEYS in
--- tools/lib/i18n/keys.js) through L.
 function Nearby.ProfessionName(line)
 	local client = ns.Compat.GetSkillLineName and ns.Compat.GetSkillLineName(line)
 	if client then return client end
@@ -226,7 +159,6 @@ function Nearby.ProfessionName(line)
 	return tostring(line)
 end
 
--- A profession named in any case, English or the client's: its skill line.
 local function professionLine(text)
 	text = lower(text or "")
 	if text == "" then return nil end
@@ -241,10 +173,8 @@ end
 -- Places
 ---------------------------------------------------------------------------
 
-local index = {} -- role -> { place, ... } with world c, wx, wy
+local index = {}
 
--- A Codex that can answer: true | false, reason (see Nearby.Find). A loaded
--- Codex with no vendors at all is a broken one, not a world without vendors.
 local function codexReady()
 	local X = ns.Codex
 	if not (X and X.IsLoaded and X.WithRole and X.Npc) then return false, "missing" end
@@ -284,8 +214,6 @@ local function rolePlaces(role)
 	return list
 end
 
--- The spawns of the Codex objects carrying `flag` (the mailbox) on the
--- player's side: their side is A, H or AH, none when unknown or hostile.
 local function objectPlaces(flag)
 	local key = "object:" .. flag
 	local list = index[key]
@@ -311,12 +239,9 @@ local function objectPlaces(flag)
 	return list
 end
 
--- Places carry the NPC's name as read: drop them when the names pack lands
--- late, or when an NPC's learned name changes.
 ns.On("NAMES_LOADED", function() index = {} end)
 ns.On("NAME_LEARNED", function(kind) if kind == "npc" then index = {} end end)
 
--- The candidate places of a kind: list | nil, reason.
 local function candidates(kind, line)
 	local ok, why = codexReady()
 	if not ok then return nil, why end
@@ -379,11 +304,6 @@ end
 -- Ranking
 ---------------------------------------------------------------------------
 
--- places with world c, wx, wy; here = { c, wx, wy } | nil; estimate(place)
--- -> seconds | nil. The nearest spawn of each NPC by straight line (the
--- player's continent first), the RANKED nearest of those estimated, the
--- quickest returned with its seconds (a straight-line run when the planner
--- has no answer on this continent; nil when nothing could be measured).
 function Nearby.Rank(places, here, estimate)
 	local nearest, tier, dist = {}, {}, {}
 	for _, p in ipairs(places) do
@@ -450,20 +370,13 @@ local function kindLabel(key, line)
 	return BY_KEY[key].label
 end
 
--- A trip to a service: the arrow's target until the player gets there, or
--- picks "Back to the guide" (the guide window's banner, the Nearby menu).
--- Then the arrow is back on the guide's step. Any other target (a step change,
--- a goal clicked, a map click) ends it too.
 local trip
 
--- The trip under way: { target, name, label }, or nil.
 function Nearby.Trip()
 	if trip and not (Nav.IsOverride() and Nav.GetTarget() == trip.target) then trip = nil end
 	return trip
 end
 
--- Back to the guide: the trip's target lets go. `arrived`: said as "At <name>".
--- False when there is no trip.
 function Nearby.EndTrip(arrived)
 	local t = Nearby.Trip()
 	if not t then return false end
@@ -474,7 +387,6 @@ function Nearby.EndTrip(arrived)
 	return true
 end
 
--- There: the arrow goes back to the guide, after the arrival is drawn.
 ns.On("NAV_ARRIVED", function(target)
 	if not (trip and trip.target == target) then return end
 	ns.After(0, function()
@@ -482,7 +394,6 @@ ns.On("NAV_ARRIVED", function(target)
 	end)
 end)
 
--- Another target took over: the trip is over, without a word.
 ns.On("WAYPOINT_CHANGED", function()
 	if trip and not Nearby.Trip() then ns.Fire("NEARBY_TRIP", nil) end
 end)
@@ -526,7 +437,6 @@ function Nearby.Go(key, line)
 	return true
 end
 
--- "/polestar near <kind> [profession]"; a profession alone means its trainer.
 function Nearby.Command(rest)
 	local text = lower((rest or ""):match("^%s*(.-)%s*$"))
 	local word, more = text:match("^(%S+)%s*(.-)$")
@@ -583,7 +493,6 @@ local function addMenu(_, root)
 				vendors:CreateButton(v.label, function() Nearby.Go(key) end)
 			end
 		elseif k.under then
-			-- On the vendor's page.
 		else
 			local key = k.key
 			sub:CreateButton(k.label, function() Nearby.Go(key) end)
@@ -592,11 +501,6 @@ local function addMenu(_, root)
 end
 Nearby.AddMenu = addMenu
 
--- The guide window's "Nearby" button (UI/GuideFrame.lua): the everyday
--- services first, then a trainer for each profession the character has (any
--- profession trainer when it has none), then the rest. Each entry is
--- { key, line, label, icon }, for Nearby.Go(key, line); the vendor and the
--- weapon master are pages of their own (`page`, `weapons`).
 local BUTTON_ORDER = { "vendor", "repair", "innkeeper", "flight", "class", "trainer", "weapon", "-", "reagents", "bank", "mailbox", "auction", "stable" }
 local ICONS = { vendor = "icon-vendor", repair = "icon-buy", innkeeper = "icon-sethome", flight = "icon-fly",
 	class = "icon-train", trainer = "icon-skill", weapon = "icon-train" }
@@ -617,10 +521,8 @@ function Nearby.MenuItems()
 			end
 			if known == 0 then items[#items + 1] = { key = key, label = BY_KEY[key].label, icon = ICONS.trainer } end
 		elseif key == "vendor" then
-			-- What to buy, to pick from: { key, label } each.
 			items[#items + 1] = { key = key, label = BY_KEY[key].label, icon = ICONS.vendor, page = Nearby.VendorPage() }
 		elseif key == "weapon" then
-			-- Its weapons, to pick from: { key, line, label, known, level } each.
 			local weapons = {}
 			for _, w in ipairs(Nearby.Weapons()) do
 				weapons[#weapons + 1] = { key = key, line = w.line, label = w.label, known = w.known, level = w.level }
@@ -633,8 +535,6 @@ function Nearby.MenuItems()
 	return items
 end
 
--- Not with the gamepad interface (ns.GamepadUI): the game's menus join its
--- focus as they open, and an entry of Polestar's runs in that flow.
 ns.OnLogin(function()
 	if ns.GamepadUI() or not (Menu and Menu.ModifyMenu) then return end
 	Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", addMenu)
@@ -645,8 +545,6 @@ ns.RegisterCommand("near", Nearby.Command,
 	L["Point the arrow at the nearest trainer, class trainer, repair, reagents, vendor, innkeeper, bank, mailbox, auction house, flight or stable master"])
 
 if ns.RegisterOptions then
-	-- Also on Quality of Life > Travel > Nearby services: one setting, a fresh
-	-- control per page (the registry keeps per-control state).
 	local function controls()
 		return {
 			{ kind = "toggle", key = "nav.nearbyMenu", label = L["Nearby services in map menus"],

@@ -1,28 +1,11 @@
--- Polestar core: the namespace every other file hangs off, and the plumbing
--- they share: lifecycle, message bus, game events, settings, slash commands.
--- Contract: docs/ARCHITECTURE.md, "Core".
---
--- SavedVariables can come back nil after a cold client restart on Forever
--- beta builds, so nothing here keeps a reference to PolestarDB or
--- PolestarCharDB: every access goes through DB()/CharState(), which recreate
--- them on demand.
-
 local ADDON, ns = ...
 Nolvus = ns
 
 ns.name = ADDON
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
--- The release stage, the one place it is set: shown as a chip beside the
--- version (the shell sidebar, About). nil once Polestar is released.
-ns.stage = "Beta"
--- The leveling routes are planned and played in the simulator but not yet
--- followed through the live game: the welcome (UI/Welcome.lua) says so on
--- its own page while this is true. The owner turns it off once they have
--- been.
+ns.stage = "Alpha - test"
 ns.routesBeta = true
 
--- The pack docs online: the TOC's X-Website (the public repository, added at
--- publication) plus the path of docs/PACKS.md. nil without that field.
 function ns.DocsURL()
 	local site = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "X-Website")
 	site = type(site) == "string" and site:gsub("/+$", "") or ""
@@ -30,8 +13,6 @@ function ns.DocsURL()
 	return site .. "/blob/HEAD/docs/PACKS.md"
 end
 
--- The Polestar Discord's invite: where players report problems (UI/Report.lua).
--- Nolvus Guides: every link comes from Links.lua (empty = not set yet).
 do
 	local L0 = type(NOLVUS_LINKS) == "table" and NOLVUS_LINKS or {}
 	local function link(k) local v = L0[k]; return type(v) == "string" and (v:gsub("^%s+", ""):gsub("%s+$", "")) or "" end
@@ -39,28 +20,17 @@ do
 	ns.LinkOrNote = function(url) return (type(url) == "string" and url ~= "") and url or "Not set yet: add this link in Interface/AddOns/Nolvus_Guides/Links.lua" end
 end
 ns.DiscordURL = ns.Links.discord
--- A new issue on Polestar's GitHub: the report window fills one in (UI/Report.lua).
 ns.IssueURL = ns.Links.bugs
 
 local pcall, type, pairs, select, tostring = pcall, type, pairs, select, tostring
 
--- Translations: a key is the English text, and a missing key renders as
--- itself. A locale file loaded right after this one fills L for its client,
--- so nothing in this file reads L at load: the commands with their help
--- lines register in Commands.lua.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
--- A word with more than one meaning ("Chest": a dungeon boss that is a loot
--- chest, or a gear slot) gets a key per meaning, so each can be translated on
--- its own: ns.LC("boss", "Chest") is the translation of "boss: Chest", and
--- "Chest" while there is none.
 function ns.LC(context, text)
 	return rawget(L, context .. ": " .. text) or text
 end
 
--- An amount of copper as the guide window writes it: "1g 50s", "7s", "25c"
--- (parts that are zero left out; "0c" for none).
 function ns.MoneyText(copper)
 	copper = math.floor(copper or 0)
 	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
@@ -71,20 +41,12 @@ function ns.MoneyText(copper)
 	return #parts > 0 and table.concat(parts, " ") or "0c"
 end
 
--- The interface's translations made with AI (tools/lib/i18n/locales.js,
--- status "ai"; tests/i18n.test.js keeps the two lists equal).
 ns.AI_LOCALES = { koKR = true, ptBR = true, ruRU = true, zhCN = true, zhTW = true }
 
--- True when this client reads an AI-made translation: its locale is one of
--- AI_LOCALES and its file filled L. Options' About then says so.
 function ns.AITranslation()
 	return (GetLocale and ns.AI_LOCALES[GetLocale()] == true and next(L) ~= nil) or false
 end
 
--- Game terms in the client's own words, so they read as the game writes them
--- in every language (docs/ARCHITECTURE.md, "Localisation"); nil where the
--- client has none. A reputation standing, 1 (Hated) to 8 (Exalted), in the
--- character's gender where the language has one.
 function ns.StandingName(n)
 	if type(n) ~= "number" then return nil end
 	local tag = "FACTION_STANDING_LABEL" .. n
@@ -92,7 +54,6 @@ function ns.StandingName(n)
 	return GetText and GetText(tag, UnitSex and UnitSex("player")) or _G[tag]
 end
 
--- An item quality, 0 (Poor) to 6 (Artifact).
 function ns.QualityName(q)
 	if type(q) ~= "number" then return nil end
 	local s = _G["ITEM_QUALITY" .. q .. "_DESC"]
@@ -100,7 +61,6 @@ function ns.QualityName(q)
 	return nil
 end
 
--- A faction: "Alliance" or "A", "Horde" or "H".
 local FACTION_TAG = { Alliance = "FACTION_ALLIANCE", A = "FACTION_ALLIANCE", Horde = "FACTION_HORDE", H = "FACTION_HORDE" }
 function ns.FactionName(f)
 	local tag = FACTION_TAG[f]
@@ -109,18 +69,12 @@ function ns.FactionName(f)
 	return nil
 end
 
--- Text that prints literally in a FontString: every `|` (the client's escape
--- character) doubled. Packs' strings go through this once, at registration.
 function ns.EscapeText(s)
 	if type(s) ~= "string" then s = tostring(s) end
 	if not s:find("|", 1, true) then return s end
 	return (s:gsub("|", "||"))
 end
 
--- A distance in yards (the game's unit) as the player reads it, in the unit
--- of the nav.distanceUnit setting: "120 yd", or "110 m" and "1.2 km" from
--- 1000 m. opts.round = 5 rounds to the nearest 5 (the rares' toasts);
--- opts.compact = true writes yards from 1000 as "1.2k yd".
 local YARD_METRES = 0.9144
 function ns.FormatDistance(yards, opts)
 	local round = opts and opts.round or 1
@@ -134,10 +88,6 @@ function ns.FormatDistance(yards, opts)
 	return L["%d yd"]:format(math.floor(yards / round + 0.5) * round)
 end
 
--- The rolling debug log: the last DEBUG_LINES lines Polestar noted (ns.Debug,
--- caught errors, blocked calls), kept whether or not debug output is on, so
--- a report carries what led up to a problem (UI/Report.lua). A ring: one
--- string per line, nothing else kept.
 local DEBUG_LINES = 200
 local debugLog, debugNext, debugCount = {}, 1, 0
 function ns.Log(text)
@@ -145,7 +95,6 @@ function ns.Log(text)
 	debugNext = debugNext % DEBUG_LINES + 1
 	if debugCount < DEBUG_LINES then debugCount = debugCount + 1 end
 end
--- The last n lines (all kept by default), oldest first.
 function ns.DebugLog(n)
 	n = math.min(n or debugCount, debugCount)
 	local out = {}
@@ -155,10 +104,6 @@ function ns.DebugLog(n)
 	return out
 end
 
--- The errors Polestar caught this session, for the report a player copies
--- (UI/Report.lua): each message's first line with how often it came, oldest
--- first, the last few kept. seq, shared with the blocked calls below, says
--- which came last, so the report lists the newest few of both.
 local MAX_ERRORS = 5
 local errors = {}
 local seq = 0
@@ -177,15 +122,6 @@ function ns.NoteError(err)
 end
 function ns.Errors() return errors end
 
--- The protected calls the game blocked from Polestar this session
--- (ADDON_ACTION_BLOCKED, ADDON_ACTION_FORBIDDEN: the addon blamed, then the
--- function), for the report: taint is no Lua error, so without these a
--- report on a broken gamepad or button reads "Errors: none". The last few,
--- oldest first, each with the Polestar addon blamed, how often and when it
--- last came. Only our own addons count: another author's "Polestar_..."
--- folder (Polestar_Mob_Markers, #1123) is not ours. `where` is the first line
--- of our code under the blocked call (the event fires inside it), since the
--- game names a namespaced or anonymous frame's function only "UNKNOWN()".
 local MAX_BLOCKED = 5
 local blocked = {}
 local function ownAddon(addon)
@@ -200,7 +136,6 @@ local function blockedSite()
 	local stack = debugstack(2, 40, 0) or ""
 	for path, line in stack:gmatch("AddOns[/\\](Nolvus_[%w_]*[/\\][^:\"%]\n]-%.lua)\"?%]?:(%d+)") do
 		local rel = path:gsub("\\", "/")
-		-- This handler and the event dispatch in this file.
 		if rel ~= ADDON .. "/Core/Init.lua" then return rel .. ":" .. line end
 	end
 	return nil
@@ -226,9 +161,6 @@ function ns.NoteBlocked(addon, fn)
 end
 function ns.Blocked() return blocked end
 
--- An error passed on to the game's handler (BugGrabber, the error frame): the
--- same message at most once every REPEAT_SECONDS, so a loop that keeps
--- failing (an OnUpdate, a ticker) does not flood it. Every one is still noted.
 local REPEAT_SECONDS = 30
 local raisedAt = {}
 local function raise(err)
@@ -240,7 +172,6 @@ local function raise(err)
 	geterrorhandler()(err)
 end
 
--- Run a callback; report its error without stopping the caller's loop.
 local function call(fn, ...)
 	local ok, err = pcall(fn, ...)
 	if not ok then
@@ -250,49 +181,21 @@ local function call(fn, ...)
 end
 ns.SafeCall = call
 
--- fn wrapped so its errors are caught, noted and passed on like an event
--- handler's (nil stays nil): for OnUpdate scripts and timer callbacks, which
--- the client would otherwise run bare.
 function ns.Safe(fn)
 	if fn == nil then return nil end
 	return function(...) call(fn, ...) end
 end
 
--- C_Timer's After, NewTicker and NewTimer with the callback through ns.Safe.
 function ns.After(seconds, fn) return C_Timer.After(seconds, ns.Safe(fn)) end
 function ns.NewTicker(seconds, fn, n) return C_Timer.NewTicker(seconds, ns.Safe(fn), n) end
 function ns.NewTimer(seconds, fn) return C_Timer.NewTimer(seconds, ns.Safe(fn)) end
 
--- A frame of Polestar's that goes under the game's own UI (the world map's
--- canvas, the minimap, a quest reward or talent button): made with no parent,
--- then set under it. The gamepad interface hooks CreateFrame and, when the
--- parent is inside one of its open panels (the world map, the quest frame,
--- the talents...), rebuilds that panel's button list inside the caller's
--- code: called from Polestar, the panel is left tainted and the next gamepad
--- action there is blocked. SetParent is not hooked. Every Polestar frame
--- whose parent is a game frame, or is under one, is made through this.
 function ns.CreateFrameUnder(kind, name, parent, template)
 	local f = CreateFrame(kind, name, nil, template)
 	if parent then f:SetParent(parent) end
 	return f
 end
 
--- Forever's Gamepad interface style (Options, Gamepad, Enable Gamepad UI).
--- Its navigation (Blizzard_GamepadSmartNavigation, FrameControlsManager)
--- opens, closes and focuses the game's windows, popups, menus and chat box
--- from Blizzard's code, and in the same execution makes protected calls
--- (SetPreferredGamepadInteractTarget, RunBinding). When addon code runs in
--- that flow (a slash command the chat box calls before it closes, a menu or
--- popup shown, a window closed, a hook on a button it focuses), the calls
--- are blocked, and the "AddOn blocked" popup's own gamepad handling blocks
--- the next one, until the client freezes. With it on, Polestar keeps to its
--- own windows: every reach into the game's UI asks ns.GamepadUI() first
--- (the list: docs/ARCHITECTURE.md, "Gamepad interface"; the test:
--- tests/gamepad-ui.test.js). The style is read once, as the addon loads:
--- the client reloads the UI when it changes, and the slash commands are
--- registered then. C_InputInterfaceStyle is the answer: the CVar
--- InputDeviceInterfaceStyle can stay "1" (Gamepad) on a client playing with
--- the keyboard and mouse, so it is read only on a client without the API.
 local function readGamepadUI()
 	local E = Enum and Enum.InputDeviceInterfaceType
 	if not (E and E.Gamepad) then return false end
@@ -304,9 +207,6 @@ end
 local gamepadUI = readGamepadUI()
 function ns.GamepadUI() return gamepadUI end
 
--- A Polestar window that Escape closes: listed in UISpecialFrames, which
--- the gamepad interface's menus also read and close, so not with it on
--- (the window's own close button, and B where it takes the gamepad).
 function ns.CloseOnEscape(name)
 	if gamepadUI or not (UISpecialFrames and name) then return end
 	tinsert(UISpecialFrames, name)
@@ -324,12 +224,7 @@ local function compact(list)
 	for i = #list, j + 1, -1 do list[i] = nil end
 end
 
----------------------------------------------------------------------------
--- Message bus. Handlers removed mid-dispatch are only marked, then
--- compacted once the outermost dispatch returns, so iteration never skips.
----------------------------------------------------------------------------
-
-local listeners = {} -- msg -> { { msg, fn, live }, ... }
+local listeners = {}
 local busDepth, busDirty = 0, false
 
 function ns.On(msg, fn)
@@ -373,7 +268,7 @@ end
 ---------------------------------------------------------------------------
 
 local eventFrame = CreateFrame("Frame")
-local gameHandlers = {} -- event -> { { fn, live }, ... }
+local gameHandlers = {}
 local eventDepth, eventsDirty = 0, false
 
 local function settle(event)
@@ -386,8 +281,6 @@ local function settle(event)
 	end
 end
 
--- Returns false for an event this client does not know (modern clients throw
--- on RegisterEvent for unknown names; Forever is not Era or Retail).
 function ns.RegisterEvent(event, fn)
 	local list = gameHandlers[event]
 	if not list then
@@ -435,13 +328,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
----------------------------------------------------------------------------
--- Settings. Values equal to their default are not stored, so a changed
--- default reaches every user and the SavedVariables file stays small.
----------------------------------------------------------------------------
-
 local defaults = {}
-local pathKeys = {} -- "ui.scale" -> { "ui", "scale" }
+local pathKeys = {}
 
 local function keysOf(path)
 	local keys = pathKeys[path]
@@ -482,8 +370,6 @@ function ns.RegisterDefaults(section, tbl)
 	for k, v in pairs(tbl) do d[k] = v end
 end
 
--- Values are shared, not copied: treat returned tables as read-only and Set a
--- new table to change one.
 function ns.Get(path)
 	local keys = keysOf(path)
 	local v = lookup(DB().settings, keys)
@@ -508,23 +394,15 @@ function ns.Set(path, value)
 	ns.Fire("SETTING_CHANGED", path, ns.Get(path))
 end
 
--- The arrow, the action buttons and the timers: with ui.lockHud on, a drag
--- moves them only while Shift is held, so a stray drag does nothing.
 function ns.DragLocked()
 	return ns.Get("ui.lockHud") and not ns.Compat.IsShiftKeyDown() and true or false
 end
 
--- The guide window's on/off (ui.shown): the action buttons, the party panel
--- and the rare and transport alerts go with it, the arrow only with
--- nav.hideArrowWithGuide on (Nav.HiddenWithGuide). An instance hide
--- (ui.instance "hide") takes them too; a combat hide leaves them.
 local awayInside = false
 function ns.GuideShown()
 	return ns.Get("ui.shown") ~= false and not awayInside
 end
 
--- UI/GuideFrame.lua: whether the window is waiting out an instance. A change
--- fires GUIDE_SHOWN, for what goes and comes back with the guide.
 function ns.SetGuideAwayInside(away)
 	away = away and true or false
 	if away == awayInside then return end
@@ -532,7 +410,6 @@ function ns.SetGuideAwayInside(away)
 	ns.Fire("GUIDE_SHOWN", ns.GuideShown())
 end
 
--- Forget stored values for one section (or all), back to defaults.
 function ns.ResetSettings(section)
 	local settings = DB().settings
 	if section then
@@ -552,22 +429,15 @@ function ns.CharState()
 	if s.schema == nil then s.schema = 1 end
 	if type(s.manual) ~= "table" then s.manual = {} end
 	if type(s.skipped) ~= "table" then s.skipped = {} end
-	-- Per guide, per step: true when its `when` held as the route passed it, or it was unskipped (Engine.lua, Own.latchWhen, Own.keep; a failed one is stored in `skipped`); an unskipped step's `skipto` takes no jump.
 	if type(s.when) ~= "table" then s.when = {} end
-	-- Map id -> true: the dungeons the player chose to run in leveling guides (`when dungeon`; Engine.ChooseDungeon).
 	if type(s.dungeons) ~= "table" then s.dungeons = {} end
-	-- Quest id -> "do" | "skip": the player's answer at a group quest in leveling guides (`when group`; Engine.AnswerGroup).
 	if type(s.groupQuests) ~= "table" then s.groupQuests = {} end
 	if type(s.flags) ~= "table" then s.flags = {} end
-	-- Quest id -> true: the quests the player pinned as along the way (#644; Engine.PinQuest).
 	if type(s.pinnedQuests) ~= "table" then s.pinnedQuests = {} end
-	-- Guide id -> true: the leveling guides whose end the player reached (Engine.lua, Own.noteEnd), told once.
 	if type(s.guideEnds) ~= "table" then s.guideEnds = {} end
 	return s
 end
 
--- A character Polestar had never seen: no saved PolestarCharDB when the addon
--- loaded. A /reload loads the saved table again, so it reads false after one.
 local newCharacter = false
 
 function ns.IsNewCharacter()
@@ -631,8 +501,6 @@ function ns.Print(...)
 end
 
 ns.debug = false
--- A debug line: always into the rolling log (ns.Log), to chat while
--- /polestar debug is on.
 function ns.Debug(...)
 	local n = select("#", ...)
 	local parts = {}
@@ -640,13 +508,6 @@ function ns.Debug(...)
 	ns.Log(table.concat(parts, " "))
 	if ns.debug then ns.Print("|cff8a8f98[debug]|r", ...) end
 end
-
----------------------------------------------------------------------------
--- Slash commands: /polestar and /pole. Not with the gamepad interface: the
--- chat box calls a command's function and then closes itself in that
--- function's taint, which blocks the gamepad's actions (ns.GamepadUI).
--- The minimap button and the key bindings open Polestar then.
----------------------------------------------------------------------------
 
 local commands, commandOrder = {}, {}
 

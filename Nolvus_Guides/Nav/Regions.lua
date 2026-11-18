@@ -1,29 +1,3 @@
--- Polestar.Regions: spawn spots grouped into soft areas, shared by the guide's
--- spawn regions (Nav/Layers.lua) and the quest objective areas
--- (Quests/Tracker.lua).
---
---   Regions.Of(cs, xs, ys, rs [, work]) -> regions | nil
---     cs, xs, ys, rs: one entry per spot, its continent, world yards (Compat.MapToWorld)
---     and the radius (yards) its spawns cover.
---     regions = { { c, wx, wy (its centre), hull = { wx1, wy1, ... }, members = { i, ... }
---     (the spots it covers, ascending) }, ... }, in the order of each region's first spot;
---     nil when grouping would compare more than `work` pairs (default WORK).
---
--- Each region is the convex hull of its spots' discs (at least MIN_RADIUS, PAD
--- wider) as a SIDES-gon around it. Spots whose discs come within LINK yards of
--- each other join, nearest first, while the region stays at most MAX_SPAN
--- across: where the player hunts, not one camp at a time, and a long coast of
--- spawns is a chain of regions, not one hull over the sea. Every polygon side
--- is tangent to the hull, so the polygon covers every spawn. A region
--- narrower than SMALL yards is an 8-gon (a handful of pixels on the world
--- map), the others SIDES-gons.
--- WORK caps the spot pairs one grouping compares (the sweep and the joins
--- together); the busiest built-in guide goal (438 spots) compares about
--- 11,000. Past the cap (a crafted guide) the caller draws its spots another
--- way instead of freezing the game on a quadratic grouping. The sweep pairs
--- spots on one continent only. Callers build regions once per goal or quest
--- log change, never per frame.
-
 local ADDON, ns = ...
 
 local sqrt, floor, ceil, min, max, abs = math.sqrt, math.floor, math.ceil, math.min, math.max, math.abs
@@ -50,8 +24,6 @@ for _, k in ipairs({ 8, SIDES }) do
 	sides[k] = t
 end
 
--- The polygon whose sides touch the hull of the discs (members of cs, xs,
--- ys, rs listed in group, span yards across) from outside.
 local function regionOf(group, span, cs, xs, ys, rs)
 	local t = sides[span < SMALL and 8 or SIDES]
 	local K, cosK, sinK = t.n, t.cos, t.sin
@@ -64,7 +36,6 @@ local function regionOf(group, span, cs, xs, ys, rs)
 		end
 		h[k] = best
 	end
-	-- Corner k: where side k meets side k + 1.
 	local hull, sx, sy, m = {}, 0, 0, 0
 	for k = 1, K do
 		local j = k % K + 1
@@ -87,12 +58,6 @@ function Regions.Of(cs, xs, ys, radii, work)
 		rs[i] = max(radii[i] or 0, MIN_RADIUS) + PAD
 		groupOf[i], members[i], span[i] = i, { i }, 2 * rs[i]
 	end
-	-- Pairs close enough to join, nearest (smallest gap between discs) first:
-	-- a sweep along wx within each continent (no pair further apart along wx
-	-- than LINK plus both radii, the widest of them for the one still to come),
-	-- each pair one number (the gap in hundredths of a yard, then i, then j),
-	-- so the sort compares plain numbers. Distances are compared squared and
-	-- a square root taken only for a pair that joins.
 	local order, maxR = {}, 0
 	for i = 1, n do
 		order[i] = i
@@ -127,7 +92,6 @@ function Regions.Of(cs, xs, ys, radii, work)
 		end
 	end
 	table.sort(near)
-	-- Groups found too wide together stay apart: groups only grow.
 	local apart = {}
 	local function keepApart(a, b)
 		apart[a] = apart[a] or {}
@@ -137,9 +101,6 @@ function Regions.Of(cs, xs, ys, radii, work)
 	for _, key in ipairs(near) do
 		local a, b = groupOf[floor(key / B) % B], groupOf[key % B]
 		if a ~= b and not (apart[a] and apart[a][b]) then
-			-- The joined group's span: the widest of the two, or a pair across
-			-- them further apart (centre distance plus both radii); a pair whose
-			-- centres are closer than the span so far less its radii cannot be.
 			local s = max(span[a], span[b])
 			local mb = members[b]
 			for _, i in ipairs(members[a]) do

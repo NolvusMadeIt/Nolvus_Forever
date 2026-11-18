@@ -1,28 +1,3 @@
--- The "While you're here" toast (PolestarWhileHereToast). The guide window
--- shows Dynamic Questing's suggestions in its "While you're here" panel under
--- the step, in every mode and style (UI/GuideFrame.lua, GF.FillHere;
--- Core/Engine.lua, Engine.GetWhileHereList). While the window is
--- hidden, a new line comes as this one small card near the top of
--- the screen instead: the accent edge and the verb's glyph, "While you're
--- here" in the accent, then what to do and how far. Once per line: it slides
--- down into place as it fades in (Anim.BASE, strong ease-out) and leaves back
--- up, faster (Anim.FAST), after SECONDS (held while the cursor is on it) or as
--- soon as the line goes. Left-click leads the arrow there
--- (Engine.AimWhileHere), right-click dismisses it around here (twice: for the zone)
--- (Engine.DismissWhileHere). Under ui.reduceMotion it only fades (Anim).
---
--- Each new line also plays a soft chime (with behavior.whileHereSound; a
--- line coming back counts as new, one already up never chimes again; at
--- least SOUND_EVERY seconds apart, so several at once chime once, on the game's sound effects channel), as
--- the minimap's mark pings (Nav/Layers.lua, Pins `ping`), so the player knows
--- to glance at it. Media/Sounds/while-here.ogg, "star twinkle", was made for
--- Polestar: synthesized, no third-party source. Three quick rising glass-bell
--- notes, E6, G#6 and B6, 75 ms apart, each with bell partials at 1, 2.76 and
--- 5.4 times its pitch, a light reverb; 0.9 s with a soft fade, mono, peak
--- -12 dB. Regenerate it with tools/sounds/while-here-chime.py.
---
---   UI.WhileHereToast.Show(view), .Hide(), .Chime(), .frame (once built)
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -40,12 +15,10 @@ local SOUND_EVERY = 5
 local soundAt = -math.huge
 
 local f
-local shownKey -- "<step>:<goal>" of the line the toast shows
-local seen = 0 -- the newest line's `appeared` chimed for (Engine serials only grow)
-local token = 0 -- the current show; a timer or fade of an older one does nothing
+local shownKey
+local seen = 0
+local token = 0
 
--- The toast's line's place in Engine.GetWhileHereList (its rows change
--- order), else 1.
 local function shownIndex()
 	local E = ns.Engine
 	local list = E and E.GetWhileHereList and E.GetWhileHereList() or {}
@@ -55,7 +28,6 @@ local function shownIndex()
 	return 1
 end
 
--- Whether the guide window shows the line itself (compact included).
 local function windowShows()
 	local GF = UI.GuideFrame
 	local F = GF and GF.frame
@@ -74,7 +46,6 @@ local function build()
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	-- A toast: the game's looks give it the guide window's light frame.
 	f.psLight = true
 	Theme.Skin(f, "window")
 	Anim.Anchor(f, "TOP", UIParent, "TOP", 0, TOP_Y)
@@ -145,8 +116,6 @@ function T.Hide()
 	end)
 end
 
--- The chime for a new line, unless off or one played less than SOUND_EVERY
--- seconds ago. True when it played.
 function T.Chime()
 	if not (ns.Get("behavior.whileHereSound") and PlaySoundFile) then return false end
 	local now = GetTime()
@@ -156,10 +125,6 @@ function T.Chime()
 	return true
 end
 
--- A line that appears (a new `appeared`, also one coming back after a dismiss,
--- an expiry or a walk away) chimes, wherever it sits among the rows, and is
--- the toast's while the window is hidden. A line the toast shows follows its
--- count; once it goes, so does the toast.
 ns.On("WHILE_HERE_CHANGED", function()
 	local E = ns.Engine
 	local list = E and E.GetWhileHereList and E.GetWhileHereList() or {}

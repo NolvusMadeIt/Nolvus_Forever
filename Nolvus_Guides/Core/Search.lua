@@ -1,41 +1,3 @@
--- Polestar.Search: one search over guides and every Codex entity, shared by
--- the guide menu's search box and the Lookup window. Contract:
--- docs/ARCHITECTURE.md, "Core services: Data, Hooks, Search".
---
---   Search.Query(text, opts) -> results, counts, more
---     opts = { kinds = { item = true, ... } | nil (all), limit = 60, perKind = n,
---              offset = n (per kind, for paging), subtitles = false (leave them to Search.Subtitle) }
---     result = { kind, id, title, subtitle|nil, quality|nil, score, status|nil, curated|nil }
---       status: Codex item status ("retired" = no longer obtainable, "nosource");
---       curated: a guide of the suggestion source or Polestar's own `collects`
---       the item, as Lookup's curated guide looks
---     Order: items a curated guide collects first, then everything else,
---     then retired or sourceless items; then exact > prefix > word prefix >
---     substring (> every word somewhere), then Search.KINDS order, then
---     shorter names. counts[kind] = matches of that kind before the caps
---     (perKind: 20 with several kinds, else limit). A one-letter query
---     matches the first 250 name prefixes per kind only; more[kind] = true
---     when there were more (counts then say "at least").
---   Search.Subtitle(result) -> text|nil   -- guides "Zone · 1-6"; Codex entities Lookup.Subtitle
---   Search.KINDS = { { key, label }, ... }   -- display order
---   Search.Status() -> codexLoaded, reason   -- reason: Data.Pack's code
---     ("missing", "disabled", "combat", ...), "loading" while the pack loads,
---     "notloaded" before any try, or "off" when the Lookup module is switched
---     off (lookup.enabled): then queries list guides only and never load the Codex.
---
--- Speed: the Codex ships a prebuilt index per kind (Codex.Index: one string
--- of folded names), so a keystroke is a handful of plain string.find calls
--- over it and never decodes a record; only the results returned are named
--- (Codex.Name) and, unless asked not to, given subtitles. Guide headers are
--- folded once, again when the guide list changes. Guide keywords match one
--- tier below the title. Generated Lookup guides (ids "lookup/...") are not
--- listed.
---
--- On a client in another language a quest, NPC, item, treasure or zone is
--- also found by its name in that language (Polestar.Names, the client's map
--- names) and listed under it: each kind's index gets, once, a line per id
--- whose name differs from the English, and a match counts an id once.
-
 local ADDON, ns = ...
 
 local Search = {}
@@ -79,7 +41,6 @@ local DEFAULT_PER_KIND = 20
 -- Folding
 ---------------------------------------------------------------------------
 
--- Two-byte UTF-8 letters -> folded: Latin-1 (lead byte 0xC3) to ASCII, Œ œ, Cyrillic case.
 local FOLD = {}
 do
 	local runs = {
@@ -95,22 +56,17 @@ do
 	for _, r in ipairs(runs) do
 		for b = r[1], r[2] do FOLD["\195" .. string.char(b)] = r[3] end
 	end
-	-- Œ œ (lead byte 0xC5) -> "oe".
 	FOLD["\197\146"], FOLD["\197\147"] = "oe", "oe"
-	-- Cyrillic capitals to lower case (string.lower leaves them), Ё and ё as е:
-	-- a Russian name matches whatever case the player types.
 	for b = 0x90, 0x9F do FOLD["\208" .. string.char(b)] = "\208" .. string.char(b + 0x20) end
 	for b = 0xA0, 0xAF do FOLD["\208" .. string.char(b)] = "\209" .. string.char(b - 0x20) end
 	FOLD["\208\129"], FOLD["\209\145"] = "\208\181", "\208\181"
 end
 
--- " folded name" (leading space, single spaces), so a word prefix is a plain
--- find of " " .. query.
 local function fold(s)
 	s = lower(s)
 	if find(s, "[\128-\255]") then
 		s = gsub(s, "[\195\197\208\209][\128-\191]", FOLD)
-		s = gsub(s, "\226\128\153", "") -- right single quotation mark
+		s = gsub(s, "\226\128\153", "")
 	end
 	s = gsub(s, "'", "")
 	s = gsub(s, "[%p%c]", " ")
@@ -127,8 +83,6 @@ Search.Fold = fold
 
 local EXACT, PREFIX, WORD, SUBSTRING, WORDS = 4, 3, 2, 1, 0
 
--- q: a folded query (" black stallion"); words: its words with a leading
--- space each, when it has several. -> tier | nil
 local function tier(f, q, body, short, words)
 	if f == q then return EXACT end
 	local pos = find(f, body, 2, true)
@@ -150,11 +104,6 @@ local function tier(f, q, body, short, words)
 	return nil
 end
 
--- standing: 2 items a curated guide collects, 1 everything else (guides,
--- places, items to be had), 0 items no longer obtainable or without a known
--- source. It outranks the match tier, so among items the ones a guide covers
--- come first and a retired mount never sits above the ones on sale. (The
--- UIs group results by kind, so this mostly reorders within a kind.)
 local function score(t, kind, len, standing)
 	return (standing or 1) * 10000000 + t * 1000000 - (KIND_INDEX[kind] or 99) * 10000 - min(len, 9999)
 end
@@ -164,18 +113,12 @@ end
 ---------------------------------------------------------------------------
 
 local guideIndex, guideCount, guideSource
--- item id -> true when a guide of the suggestion source or ours `collects` it
 local curated = {}
 
--- The Lookup module's switch; nil (no Lookup module) counts as on.
 local function codexOn()
 	return ns.Get("lookup.enabled") ~= false
 end
 
--- The Codex's prebuilt name index of a kind (Codex.Index): one string of
--- lines "\2<folded name>\1<id>,<quality>,<status letter>,<name length>\n",
--- folded exactly as Search.Fold (without its leading space). nil while the
--- Codex is not loaded or Lookup is off.
 local function codexBlob(kind)
 	if not codexOn() then return nil end
 	local C = ns.Codex
@@ -183,19 +126,15 @@ local function codexBlob(kind)
 	return C.Index(kind)
 end
 
--- Codex kinds named in the client's language, by Polestar.Names' kind; zones
--- by the client's map names.
 local NAMES_KIND = { item = "item", mount = "item", pet = "item", recipe = "item", tabard = "item",
 	npc = "npc", rare = "npc", quest = "quest", treasure = "object", zone = "zone" }
-local localIndex = {} -- kind -> { base = the Codex's blob, blob = it plus the localised lines }
+local localIndex = {}
 
 local function localised()
 	local N = ns.Names
 	return N and N.Localised() or false
 end
 
--- A Codex entity's name in the client's language, or nil; never asks the
--- server (Names.Cached). A dungeon or raid by its map (Names.Instance).
 local function localName(kind, id)
 	if kind == "instance" then
 		local C = ns.Codex
@@ -224,7 +163,6 @@ local function blobOf(kind)
 		end
 	end
 	local full = table.concat(lines)
-	-- Kept once the names pack is in (or will not come this session).
 	if ns.Names.Ready() then localIndex[kind] = { base = blob, blob = full } end
 	return full
 end
@@ -250,7 +188,6 @@ local function guideList()
 				end
 			end
 			local where = {}
-			-- The zone as the client names it (its language), else the guide's English.
 			local zone = type(h.zone) == "number" and ns.Compat.MapName(h.zone) or h.zoneName
 			if type(h.zoneName) == "string" then where[#where + 1] = fold(h.zoneName) end
 			if type(zone) == "string" and zone ~= h.zoneName then where[#where + 1] = fold(zone) end
@@ -268,7 +205,6 @@ local function guideList()
 end
 
 if ns.On then
-	-- Guides.List leaves hidden packs' guides out: re-index when one switches.
 	ns.On("GUIDES_REGISTERED", function() guideIndex = nil end)
 	ns.On("PACKS_CHANGED", function() guideIndex = nil end)
 end
@@ -277,7 +213,6 @@ end
 -- Query
 ---------------------------------------------------------------------------
 
--- Keeps the best `cap` (score, key) pairs of one kind, best first.
 local function keep(top, cap, s, i)
 	local n = top.n
 	if n >= cap and s <= top.s[n] then return end
@@ -293,38 +228,25 @@ end
 
 local META = "^([^,]*),(%d*),(%a?),(%d+)"
 
--- Candidates read per kind and query, best tiers first. A broad query ("s",
--- "in", "gar eth") can touch thousands of names; past this the rest only
--- counts as "more", which keeps a keystroke within a few milliseconds.
 local BUDGET = 200
 
--- One kind's matches in its index blob, best `cap` kept in `top` (keys are
--- the positions of the lines' "\1"). Every line is matched by plain finds
--- over the one string, tier by tier: name prefixes ("\2" .. q), then (2+
--- letters) word prefixes (" " .. q), anywhere, and (several words) lines
--- holding every word. A line counts once, at its best tier. -> matches, more
 local function scanBlob(blob, kind, body, short, words, cap, top)
 	local seen, ids, n, reads = {}, {}, 0, 0
 	local function hit(e, t)
 		if seen[e] then return end
 		seen[e] = true
 		local id, _, st, len = match(blob, META, e + 1)
-		-- An id found by its English and its localised name counts once, at
-		-- the better tier (the tiers run best first).
 		if ids[id] then return end
 		ids[id] = true
 		n = n + 1
 		local standing = st ~= "" and 0 or curated[tonumber(id)] and 2 or 1
 		keep(top, cap, score(t, kind, tonumber(len) or 0, standing), e)
 	end
-	-- -> true when the budget ran out with candidates left
 	local function each(q, tierOf)
 		local at = find(blob, q, 1, true)
 		while at do
 			local e = find(blob, "\1", at, true)
 			if not e then return false end
-			-- A find past the name (in a line's id or numbers) shows as the
-			-- next line's "\2" before the next "\1".
 			local s2 = find(blob, "\2", at + 1, true)
 			if s2 and s2 < e then
 				at = find(blob, q, s2, true)
@@ -371,7 +293,6 @@ local function guideTier(g, q, body, short, words)
 	if best == EXACT then return best end
 	for i = 1, #g.keys do
 		local t = tier(g.keys[i], q, body, short, words)
-		-- A keyword is an alternative name, one tier below the title.
 		if t then t = t - 1 end
 		if t and (not best or t > best) then best = t end
 	end
@@ -407,8 +328,6 @@ function Search.Query(text, opts)
 	local cap = opts.perKind or (several > 1 and min(DEFAULT_PER_KIND, limit) or limit)
 	local keepN = cap + offset
 
-	-- Built (and cached) even when guides are not asked for: it holds the
-	-- curated `collects` set that ranks items.
 	local list = guideList()
 	if wants(kinds, "guide") then
 		local top, n = { n = 0, s = {}, i = {} }, 0
@@ -427,7 +346,6 @@ function Search.Query(text, opts)
 		end
 	end
 
-	-- The Codex kinds load the Codex pack on the first query that wants them.
 	local wantCodex = false
 	for _, k in ipairs(Search.KINDS) do
 		if k.key ~= "guide" and wants(kinds, k.key) and codexOn() then wantCodex = true end
@@ -465,14 +383,10 @@ function Search.Query(text, opts)
 	return results, counts, more
 end
 
--- A result's name in the client's language (Polestar.Names, the client's map
--- name), or nil on an English client or when nothing has one.
 function Search.LocalName(kind, id)
 	return localised() and localName(kind, id) or nil
 end
 
--- Fills (once) and returns a result's subtitle: one record decode for a
--- Codex entity, so a list asks only for the rows it shows.
 function Search.Subtitle(r)
 	if r.subtitle == nil and r.kind ~= "guide" then
 		local subtitle = ns.Lookup and ns.Lookup.Subtitle

@@ -1,23 +1,3 @@
--- Class trainer: learn every spell the trainer offers now, when it opens
--- (qol.trainAll, default off; Shift skips). One purchase at a time: buying
--- brings the list back from the server (TRAINER_UPDATE) with its indexes
--- moved, so it is read again before each purchase, and a spell already bought
--- this visit is never bought again. The next purchase waits until the last
--- one has landed (its service is no longer "available"), whatever else
--- updates the list; one that has not landed after LAND_WAIT seconds was
--- refused, and ends the run. Closing the window, or stopping the run (the
--- setting off, Shift), counts a purchase still on its way: it was sent while
--- available and affordable, and is paid for whether or not the list has caught
--- up. Only "available" services you can afford
--- are bought, and only from a class trainer of your class that
--- Core/ClassTrainers.lua knows (Engine.IsClassTrainer): riding, weapon, pet
--- and profession trainers are left alone. Prints what was learned, and what
--- the rest would cost when the money ran out.
---
--- Client: IsTradeskillTrainer, GetNumTrainerServices, GetTrainerServiceInfo,
--- GetTrainerServiceCost, BuyTrainerService (Forever Blizzard_TrainerUI);
--- TRAINER_SHOW, TRAINER_UPDATE, TRAINER_CLOSED (TrainerDocumentation).
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -31,14 +11,13 @@ QoL.Trainer = Trainer
 local LAND_WAIT = 2
 
 local active = false
-local bought = {}         -- "name\0rank" of the spells bought this visit
-local pending, pendingCost -- the purchase that has not landed yet
+local bought = {}
+local pending, pendingCost
 local learned, spent = 0, 0
-local purchases = 0       -- which purchase a LAND_WAIT timer belongs to
+local purchases = 0
 
 local function keyOf(name, rank) return name and (name .. "\0" .. (rank or "")) end
 
--- Whether the service `key` is still listed as available.
 local function stillAvailable(key)
 	for i = 1, GetNumTrainerServices() do
 		local name, kind, _, _, rank = GetTrainerServiceInfo(i)
@@ -47,8 +26,6 @@ local function stillAvailable(key)
 	return false
 end
 
--- The first service that can be learned now and that `money` covers:
--- index, key, cost; then how many more could be learned and what they cost.
 function Trainer.Next(money)
 	local index, key, cost
 	local short, shortCost = 0, 0
@@ -80,8 +57,6 @@ end
 
 local function cancel()
 	purchases = purchases + 1
-	-- A purchase on its way was sent while available and affordable: it
-	-- lands and is paid for, so it counts in the summary (as on close).
 	if active and pending then
 		learned, spent = learned + 1, spent + pendingCost
 	end

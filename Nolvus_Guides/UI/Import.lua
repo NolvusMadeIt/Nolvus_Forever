@@ -1,19 +1,3 @@
--- The Import page, a section of the hub at the rail's foot above Options
--- (UI.RegisterSection with `foot`; `/polestar import` and SHOW_IMPORT open
--- it). It sets the two ways to bring someone else's guides into Polestar
--- side by side (an import string for one small guide, a community addon for
--- a route or a set), then:
---
---   Paste a string: a box; what is pasted is read at once (Core/Import.lua,
---     Import.Preview) and shown before anything is saved, "Title · by
---     Author · 14 steps · levels 30–40 · Alliance and Horde · CC-BY-4.0",
---     with Import (Update when an older version is imported) and Cancel, or
---     why the string is refused. Nothing is saved until Import.
---   Your imported guides: title, author, version and licence, Delete on each
---     (a second click within three seconds confirms).
---   Want more than one guide?: community addons in three steps, and a link to
---     docs/GUIDE_PACKS.md.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -29,8 +13,6 @@ local KEY = "Import"
 local root, scroll, content, hub
 local parts = {}
 local rows = {}
--- What the page shows now: the preview (Import.Preview's info) or why the
--- pasted text was refused, and the line left by the last import.
 local preview, refusal, done
 
 local function Import() return ns.Import end
@@ -55,8 +37,6 @@ local function oneLine(fs)
 	return fs
 end
 
--- docs/GUIDE_PACKS.md online, beside the handbook ns.DocsURL names; nil
--- without the TOC's X-Website (as the Community guides page).
 local function guidePacksURL()
 	local url = ns.DocsURL and ns.DocsURL()
 	return url and (url:gsub("/PACKS%.md$", "/GUIDE_PACKS.md")) or nil
@@ -64,7 +44,6 @@ end
 
 local function count(n, one, many) return n == 1 and one or many:format(n) end
 
--- "Title · by Author · 14 steps · levels 30–40 · Alliance and Horde · CC-BY-4.0"
 function IV.PreviewText(info)
 	local out = { info.title }
 	if info.author then out[#out + 1] = format(L["by %s"], info.author) end
@@ -77,8 +56,6 @@ function IV.PreviewText(info)
 	return table.concat(out, DOT)
 end
 
--- What the pasted guide is to the player: new, a newer version of one
--- imported, the same, or older. -> the line under the preview, or nil
 local function stateNote(info)
 	if info.state == "update" then
 		local note = format(L["You have version %s of this guide. Update replaces it and keeps your progress where its steps are unchanged."], tostring(info.have))
@@ -113,7 +90,6 @@ function IV.Clear()
 	relayout()
 end
 
--- Import or Update what the preview shows.
 function IV.Apply()
 	local I = Import()
 	if not (I and preview and (preview.state == "new" or preview.state == "update")) then return end
@@ -139,9 +115,6 @@ end
 -- Building
 ---------------------------------------------------------------------------
 
--- An edit box lays out its whole text, which freezes the game for a string of
--- hundreds of kilobytes. The box holds little; a paste's characters come one
--- by one in the same frame (OnChar) and are joined on the next.
 local PASTE_BOX_BYTES = 2500
 local PASTE_MIN = 20
 
@@ -224,7 +197,6 @@ function IV.Build(parent, shell)
 
 	parts.Intro = text(content, "note", "textDim")
 	parts.Intro:SetText(L["Two ways to bring someone else's guides into Nolvus Guides. Pick the one that fits."])
-	-- The two ways, side by side.
 	parts.Ways = {}
 	local ways = {
 		{ L["Import string"], {
@@ -310,7 +282,6 @@ local function layout()
 	content:SetWidth(width + SH.pad * 2)
 	y = block(parts.Intro, parts.Intro:GetText(), width, x, y) + 4
 
-	-- The two ways in two columns.
 	local gap = 24
 	local colW = floor((width - gap) / 2)
 	local tallest = 0
@@ -351,7 +322,6 @@ local function layout()
 	end
 	y = y + 8
 
-	-- Your imported guides.
 	local I = Import()
 	local list = I and I.List() or {}
 	W.SetSection(parts.ListH, L["Your imported guides"], #list)
@@ -390,7 +360,6 @@ local function layout()
 	for i = #list + 1, #rows do rows[i]:Hide() end
 	y = y + 16
 
-	-- Want more than one guide?
 	parts.MoreH:SetWidth(width)
 	place(parts.MoreH, x, y)
 	y = y + 44 + 4
@@ -426,7 +395,6 @@ function IV.Render()
 	W.SetScrollContent(scroll, layout())
 end
 
--- What the page shows, for the tests.
 function IV.Shown()
 	local list = {}
 	for i, row in ipairs(rows) do

@@ -1,8 +1,3 @@
--- The talent settings on the Questing options page's Talents tab
--- (docs/ARCHITECTURE.md, "Options registry"). talents.enabled switches the
--- module off: no plan, no marks on the talent frame, no reminders. The plan
--- itself is chosen per character in the Talents section.
-
 local ADDON, ns = ...
 local T = ns.Talents
 local L = ns.L
@@ -13,7 +8,6 @@ ns.On("SETTING_CHANGED", function(path)
 	if type(path) == "string" and path:find("^talents%.") then T.Refresh() end
 end)
 
--- Coming soon (Talents.lua, T.SOON): no settings for plans that are not there.
 if not ns.RegisterOptions or T.SOON then return end
 
 local function off() return not T.Get("enabled") end

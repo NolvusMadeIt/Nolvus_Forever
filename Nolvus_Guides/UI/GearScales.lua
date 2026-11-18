@@ -1,47 +1,29 @@
--- The window for the gear advice's custom stat weights (Gear/Pawn.lua): paste a
--- Pawn scale string to import it, and keep the scales of every class. One
--- window: the input panel on top (the paste box, or the name box while a scale
--- is renamed), then a row per scale with Use, Rename, Export, Delete and
--- Details: its weights, each a box to change, a menu to add a stat and a
--- remove button, a Reset to the string as imported, and the Pawn stats it left
--- out. "Copy a built-in spec" starts a scale from Polestar's own weights.
--- Export is UI.ShowCopy (UI/Copy.lua).
---
---   UI.ShowScales()        open the window
---   UI.ShowScaleImport()   open it with the cursor in the paste box
---   UI.ScalesView          what it shows, for the tests: { frame, rows }
---
--- Drag the grip in the bottom-right corner to resize it (never smaller than
--- MIN_W x MIN_H); the size is kept in PolestarDB.gearScalesWindow.
---
--- Built on first use; colours are Theme tokens only.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
 
 local format, max, floor = string.format, math.max, math.floor
 
-local WIDTH = 560 -- the size it opens at the first time
+local WIDTH = 560
 local HEIGHT = 640
 local MIN_W, MIN_H = 480, 460
 local MAX_W, MAX_H = 1100, 1400
 local PAD = 24
 local HEAD_H = 56
 local GRIP = 18
-local INPUT_H = 80 -- the paste box's height: the room the input area keeps
+local INPUT_H = 80
 local PASTE_LINES = 4
 local ROW_H = 86
-local LINE_H = 26 -- a weight's line in the details
+local LINE_H = 26
 local COL_GAP = 16
-local SCROLL_W = 12 -- room for the scroll bar
+local SCROLL_W = 12
 
 local F
 local restoredSize, saveSize
-local mode = "import" -- "import" | "rename"
-local renaming -- { class, id } while renaming
+local mode = "import"
+local renaming
 local rows = {}
-local expanded = {} -- scale id -> its details are open
+local expanded = {}
 
 local function gear() return ns.Gear end
 
@@ -84,7 +66,6 @@ end
 -- What a scale says about itself
 ---------------------------------------------------------------------------
 
--- A stat in plain words (Pawn's names, in the exported string, are for Pawn).
 local STAT_LABEL = {
 	str = L["Strength"], agi = L["Agility"], sta = L["Stamina"], int = L["Intellect"], spi = L["Spirit"],
 	armor = L["Armor"], health = L["Health"], mana = L["Mana"],
@@ -102,8 +83,6 @@ local STAT_LABEL = {
 
 local function nameOf(key) return STAT_LABEL[key] or gear().Pawn.NameOf(key) end
 
--- The weights of a scale as { { key, name, value }, ... } in the order of
--- Gear.STAT_KEYS (the main stats first, weapon DPS last).
 local function weightList(scale)
 	local list = {}
 	for i, key in ipairs(gear().STAT_KEYS) do
@@ -195,7 +174,6 @@ end
 -- The list
 ---------------------------------------------------------------------------
 
--- A weight's line: its Pawn name, a box for the value, a remove button.
 local function newLine(row)
 	local line = CreateFrame("Frame", nil, row)
 	line:SetHeight(LINE_H)
@@ -238,7 +216,6 @@ local function newLine(row)
 	return line
 end
 
--- The stats this scale has no weight for, in a menu.
 local function addMenu(row, anchor)
 	local scale = gear().Scales.Get(row.psClass, row.psId)
 	if not scale then return end
@@ -398,8 +375,6 @@ local function clamp(v, lo, hi)
 	return math.max(lo, math.min(hi, v))
 end
 
--- The size the window opens at: the one it was left at, else the default, kept
--- inside the limits and the screen.
 function restoredSize()
 	local saved = ns.DB().gearScalesWindow
 	local w, h = WIDTH, HEIGHT
@@ -455,10 +430,8 @@ local function build()
 	F.Hint:SetPoint("RIGHT", F, "RIGHT", -PAD, 0)
 	F.Hint:SetJustifyH("LEFT")
 	F.Hint:SetWordWrap(true)
-	F.Hint:SetHeight(32) -- two lines, so the rest does not move as the window narrows
+	F.Hint:SetHeight(32)
 
-	-- The input area keeps the paste box's height in both modes, so the list
-	-- does not jump when a scale is renamed.
 	F.Input = CreateFrame("Frame", nil, F)
 	F.Input:SetPoint("TOPLEFT", F.Hint, "BOTTOMLEFT", 0, -8)
 	F.Input:SetPoint("RIGHT", F, "RIGHT", -PAD, 0)
@@ -476,7 +449,7 @@ local function build()
 	F.Status:SetPoint("RIGHT", F, "RIGHT", -PAD, 0)
 	F.Status:SetJustifyH("LEFT")
 	F.Status:SetWordWrap(true)
-	F.Status:SetHeight(56) -- up to four lines: the list does not jump when it fills
+	F.Status:SetHeight(56)
 
 	F.Ok = W.Button(F, L["Import"], onOk, { primary = true, height = 28 })
 	F.Cancel = W.Button(F, L["Clear"], onCancel, { height = 28 })
@@ -516,8 +489,6 @@ local function build()
 	F.Scroll:SetPoint("TOPLEFT", F.ListH, "BOTTOMLEFT", 0, -4)
 	F.Scroll:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -PAD, GRIP + 4)
 
-	-- The grip: drag to resize. The window is re-anchored by its top-left
-	-- corner first, so the corner opposite the grip stays where it is.
 	local grip = CreateFrame("Button", nil, F)
 	grip:SetSize(GRIP, GRIP)
 	grip:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -4, 4)
@@ -556,7 +527,6 @@ local function build()
 	ns.CloseOnEscape("NolvusScales")
 	if ns.Gamepad and ns.Gamepad.Register then ns.Gamepad.Register(F, {}) end
 
-	-- The list follows the scales and the chosen one, wherever they change.
 	ns.On("GEAR_UPDATED", function() if F:IsShown() then relist() end end)
 	ns.On("SETTING_CHANGED", function(path)
 		if F:IsShown() and type(path) == "string" and path:sub(1, 9) == "gear.spec" then relist() end

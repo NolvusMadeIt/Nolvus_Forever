@@ -1,28 +1,3 @@
--- Restock (qol.restock, on by default): drinks, food, ammunition and any
--- other item (reagents, say) topped up to amounts the player sets for this
--- character, at any merchant that sells them, on a press of the Restock
--- button under the merchant window. Nothing is bought without that press.
---
--- The amounts: Drinks, Food and Ammunition on the options page (Quality of
--- Life > Vendors > Restock), and any item with `/polestar restock <item>
--- <amount>` (0 forgets it). Drinks, food and ammunition go by kind, so they
--- keep up with your level: everything of that kind in the bags counts
--- towards the amount, and the merchant's best one you can use now is bought
--- (the highest level, then the dearest).
---   drink: a consumable whose use is the spell named like spell 430 (the
---     client's "Drink"; Refreshing Spring Water's, item 159);
---   food: likewise spell 433 ("Food"; Tough Hunk of Bread's, item 4540)
---     (cmangos classicdb item_template spellid_1);
---   ammunition: arrows for a bow or crossbow worn, shot for a gun
---     (Projectile class 6, subclass 2 and 3 there); nothing without one.
--- What is still on its way from an earlier purchase counts (QoL/Buy.lua), a
--- press spends at most Buy.MAX_SPEND, money short is said, and goods for
--- other currencies or items are left alone.
---
--- Client: GetMerchantNumItems, GetMerchantItemID, C_MerchantFrame.GetItemInfo
--- (isUsable), C_Item.GetItemSpell, C_Spell.GetSpellName, GetInventoryItemID;
--- MERCHANT_SHOW, MERCHANT_UPDATE, MERCHANT_CLOSED.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -36,17 +11,13 @@ QoL.Restock = Restock
 
 local DRINK_SPELL, FOOD_SPELL = 430, 433
 local ARROW, BULLET = 2, 3
--- The ranged weapons that shoot (ItemWeaponSubclass): bows and crossbows
--- take arrows, guns take shot.
 local SHOOTS = { [2] = ARROW, [18] = ARROW, [3] = BULLET }
 local KINDS = { "drink", "food", "ammo" }
--- The options page's slider ends: five stacks of drinks or food, ten of arrows.
 Restock.LIMITS = { drink = 100, food = 100, ammo = 2000 }
 
 local open = false
 local button
 
--- Per-character amounts: { drink, food, ammo, items = { [itemID] = n } }.
 local function amounts()
 	local s = QoL.State()
 	local r = s.restock
@@ -62,7 +33,6 @@ function Restock.Get(kind)
 	return tonumber(amounts()[kind]) or 0
 end
 
--- kind: "drink", "food" or "ammo"; nil or 0 clears it.
 function Restock.Set(kind, n)
 	n = tonumber(n)
 	amounts()[kind] = n and n > 0 and floor(n) or nil
@@ -79,23 +49,20 @@ end
 
 function Restock.Items() return amounts().items end
 
--- The ammunition subclass the worn ranged weapon shoots, or nil.
 local function ammoType()
 	local id = Client.WornID(Client.RANGED_SLOT)
 	if not id then return nil end
 	local classID, subclassID = Client.ItemKind(id)
-	if classID ~= 2 then return nil end -- Enum.ItemClass.Weapon
+	if classID ~= 2 then return nil end
 	return SHOOTS[subclassID]
 end
 
--- Which kind an item is ("drink", "food", "ammo") or nil. ammo: the kind
--- the worn weapon shoots only.
 function Restock.KindOf(id, shoots)
 	local classID, subclassID = Client.ItemKind(id)
 	if classID == Client.CLASS_PROJECTILE then
 		return shoots ~= nil and subclassID == shoots and "ammo" or nil
 	end
-	if classID ~= 0 then return nil end -- Enum.ItemClass.Consumable
+	if classID ~= 0 then return nil end
 	local spell = Client.ItemSpell(id)
 	if not spell then return nil end
 	if spell == Client.SpellName(DRINK_SPELL) then return "drink" end
@@ -103,7 +70,6 @@ function Restock.KindOf(id, shoots)
 	return nil
 end
 
--- kind -> count in the bags.
 local function have(shoots)
 	local out = { drink = 0, food = 0, ammo = 0 }
 	for bag = 0, Client.NumBags() do
@@ -125,9 +91,6 @@ local function usable(i)
 	return true
 end
 
--- What a press buys here: a list of { i, id, name, need, items, cost,
--- price, perStack } in merchant order, then the ones left: { name, need,
--- cost, why = "money" | "cap" }. Empty lists when nothing is short.
 function Restock.Plan()
 	local buy, left = {}, {}
 	if not QoL.On("restock") then return buy, left end
@@ -135,7 +98,7 @@ function Restock.Plan()
 	local targets = {}
 	for _, kind in ipairs(KINDS) do targets[kind] = Restock.Get(kind) end
 	local items = amounts().items
-	local best = {} -- kind -> { i, id, level, price }
+	local best = {}
 	local level = (UnitLevel and UnitLevel("player")) or 1
 	local wantItem = {}
 	for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
@@ -155,7 +118,7 @@ function Restock.Plan()
 			end
 		end
 	end
-	local need = {} -- merchant index -> items needed
+	local need = {}
 	local bags = have(shoots)
 	local Buy = QoL.Buy
 	for _, kind in ipairs(KINDS) do
@@ -167,7 +130,6 @@ function Restock.Plan()
 	end
 	for id, i in pairs(wantItem) do
 		local n = (tonumber(items[id]) or 0) - Client.ItemCount(id) - Buy.OnTheWay(id)
-		-- An item set by hand that is also the best of its kind: the larger need.
 		if n > 0 then need[i] = max(need[i] or 0, n) end
 	end
 	local money, spent = Client.Money(), 0
@@ -199,7 +161,6 @@ local function total(list)
 	return t
 end
 
--- The press: buy the plan, and say what is left.
 function Restock.Run()
 	if not open then return end
 	local buy, left = Restock.Plan()
@@ -234,7 +195,6 @@ local function makeButton()
 	button:Hide()
 end
 
--- Shown while the merchant sells something short of its amount.
 function Restock.Update()
 	if not open then
 		if button then button:Hide() end
@@ -270,10 +230,6 @@ ns.On("RESTOCK_CHANGED", function() if open then updateSoon() end end)
 ns.On("SETTING_CHANGED", function(path)
 	if open and (path == "" or path == "qol" or path == "qol.restock") then updateSoon() end
 end)
-
----------------------------------------------------------------------------
--- /polestar restock [drink|food|ammo|<item>] [amount]
----------------------------------------------------------------------------
 
 local WORDS = { drink = "drink", drinks = "drink", water = "drink", food = "food", ammo = "ammo", ammunition = "ammo", arrows = "ammo", shot = "ammo" }
 local LABEL = { drink = L["Drinks"], food = L["Food"], ammo = L["Ammunition"] }

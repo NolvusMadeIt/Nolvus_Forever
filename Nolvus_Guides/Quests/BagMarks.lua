@@ -1,21 +1,3 @@
--- A quest mark on bag items a quest still needs, so a Murloc Eye is not
--- deleted or sold before the hand-in: a quest in your log (Q.ObjectivesForItem,
--- the index the item tooltip reads) or one the running guide has ahead that you
--- have not accepted (Q.IsItemNeededAhead). It goes once the quest is handed in.
--- Abandoning a quest keeps it, as the quest is ahead in the guide again.
--- So does a guide that has gone past every step for a quest you never accepted:
--- nothing ahead needs the item, and the mark clears.
---
--- Three bag views (qol.questBagMarks, which hides only the marks: the sale,
--- delete and buyback guards ask Q.IsItemNeeded whatever it says), the way
--- Gear/Bags.lua draws its arrows: the client's bags, where each container
--- frame's UpdateItems is
--- post-hooked on the frame itself (ContainerFrameMixin's functions are copied
--- onto each frame as it is made) and the mark is a texture on the item
--- button, top-right, kept here by button, nothing written into the button's
--- table; Baganator, as a corner widget; and EllesmereUI Bags, as an item
--- overlay painter.
-
 local ADDON, ns = ...
 
 local Q = ns.QuestDB
@@ -28,14 +10,11 @@ local function isOn()
 	return Q.IsRunning() and ns.Get("qol.questBagMarks") and true or false
 end
 
--- Whether a quest in the log, or one ahead in the running guide, still asks
--- for item `itemID`. Needs only the quest database: the marks' setting does
--- not turn off the other guards that ask this.
 function Q.IsItemNeeded(itemID)
 	return Q.IsRunning() and (Q.ObjectivesForItem(itemID) ~= nil or Q.IsItemNeededAhead(itemID)) or false
 end
 
-local marks = setmetatable({}, { __mode = "k" }) -- item button -> texture
+local marks = setmetatable({}, { __mode = "k" })
 
 local function markFor(button)
 	local t = marks[button]
@@ -98,16 +77,11 @@ local function hookBags()
 	end
 end
 
----------------------------------------------------------------------------
--- Baganator and EllesmereUI Bags (as Gear/Bags.lua draws its arrows there)
----------------------------------------------------------------------------
-
 local function needed(link)
 	local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
 	return id and Q.IsItemNeeded(id) or false
 end
 
--- Baganator: a corner widget, top-right, which it hides and places itself.
 local WIDGET = "nolvus_quest_needed"
 local baganator = false
 
@@ -142,13 +116,10 @@ end
 
 if not registerBaganator() then ns.RegisterEvent("ADDON_LOADED", onAddonLoaded) end
 
--- EllesmereUI Bags replaces the client's bag frames and runs the painters
--- registered with EUI_Bags.RegisterItemOverlayIcon(name, fn(button, data)) on
--- every slot it paints. The mark sits on the button's _textOverlay, top-right.
 local ELLESMERE = "NolvusQuestItems"
 local ellesmere = false
-local eMarks = setmetatable({}, { __mode = "k" }) -- item button -> texture
-local painted = setmetatable({}, { __mode = "k" }) -- item button -> link it last painted (false: none)
+local eMarks = setmetatable({}, { __mode = "k" })
+local painted = setmetatable({}, { __mode = "k" })
 
 local function ellesmereAPI()
 	local B = _G.EUI_Bags
@@ -173,7 +144,6 @@ local function markEllesmere(button, link)
 	end
 end
 
--- data = { bag, slot, info, itemLink }, valid during the call only.
 local function paintEllesmere(button, data)
 	local link
 	if type(data) == "table" then
@@ -203,7 +173,6 @@ end
 
 if not registerEllesmere() then ns.RegisterEvent("ADDON_LOADED", onEllesmereLoaded) end
 
--- Repaints the shown bags now.
 function Q.RedrawBagMarks()
 	hookBags()
 	for _, f in ipairs(containerFrames()) do

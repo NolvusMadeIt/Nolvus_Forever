@@ -1,16 +1,3 @@
--- Flight timer: while on a taxi, the destination and the time left.
---
--- Picking a destination (TakeTaxiNode, hooked, never replaced) remembers the
--- route; boarding starts the clock. The duration is this character's own
--- recording of that exact from -> to flight when there is one
--- (CharState().flightTimes, learned on every landing at the destination),
--- otherwise an estimate from the travel data: the shortest chain of known
--- flight legs at gryphon speed. Estimates show with a "~".
---
--- Cost: one hidden driver frame, shown only between picking a destination
--- and landing, ticking five times a second; text is formatted only when the
--- shown second changes.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 local Client = Maps.Client
@@ -20,11 +7,11 @@ local L = ns.L
 local type, pairs, ipairs, floor, lower, huge = type, pairs, ipairs, math.floor, string.lower, math.huge
 local sqrt = math.sqrt
 
-local FLIGHT_SPEED = 30   -- yd/s along the path (Classic gryphon/wyvern; Nav's planner uses the same)
-local FLIGHT_STOP = 2     -- seconds per hop: take-off and landing
+local FLIGHT_SPEED = 30
+local FLIGHT_STOP = 2
 local TICK = 0.2
-local BOARD_WINDOW = 10   -- seconds from picking a node to being on the taxi
-local LAND_RADIUS = 300   -- yards: landed at the destination, so the time is learnable
+local BOARD_WINDOW = 10
+local LAND_RADIUS = 300
 local MIN_FLIGHT, MAX_FLIGHT = 5, 3600
 
 ---------------------------------------------------------------------------
@@ -41,8 +28,6 @@ local function knownNodes()
 	return N and N.GetKnownTaxiNodes and N.GetKnownTaxiNodes() or nil
 end
 
--- Node ID for a taxi node name ("Stormwind, Elwynn" or just "Stormwind"),
--- preferring the node this character's faction may use.
 function Maps.TaxiNodeByName(name, faction)
 	local d = travel()
 	if not (d and name) then return nil end
@@ -57,8 +42,6 @@ function Maps.TaxiNodeByName(name, faction)
 	return fallback
 end
 
--- A node's short name to show: in the client's language (the names pack's,
--- else the client's own `fallback`), else the data's English.
 local function nodeName(id, fallback)
 	local d = travel()
 	local node = d and id and d.taxiById[id]
@@ -71,14 +54,10 @@ local function nodeName(id, fallback)
 	return node.short or node.name
 end
 
--- Estimated seconds for one flight leg of `yards`.
 function Maps.LegSeconds(yards)
 	return yards / FLIGHT_SPEED + FLIGHT_STOP
 end
 
--- Seconds by air from node `from` to node `to`, Dijkstra over the flight legs
--- through nodes this faction may use and, when known nodes are recorded, only
--- through known ones (the client routes over discovered nodes). nil: no route.
 function Maps.EstimateFlight(from, to, faction, known)
 	local d = travel()
 	if not (d and from and to) or from == to then return nil end
@@ -116,21 +95,18 @@ function Maps.EstimateFlight(from, to, faction, known)
 	end
 end
 
--- Learned durations are keyed by node IDs when both are known, else by names.
 function Maps.FlightKey(from, to, fromName, toName)
 	if from and to then return from .. ">" .. to end
 	if fromName and toName then return lower(fromName) .. ">" .. lower(toName) end
 	return nil
 end
 
--- This character's recorded duration of that exact flight, or nil.
 function Maps.LearnedFlight(from, to, fromName, toName)
 	local key = Maps.FlightKey(from, to, fromName, toName)
 	local learned = key and Maps.CharTable("flightTimes")[key]
 	return type(learned) == "number" and learned or nil
 end
 
--- seconds, "learned" | "estimate"   (nil when neither is available)
 function Maps.FlightSeconds(from, to, fromName, toName)
 	local learned = Maps.LearnedFlight(from, to, fromName, toName)
 	if learned then return learned, "learned" end
@@ -150,10 +126,10 @@ end
 -- The live flight
 ---------------------------------------------------------------------------
 
-local slots = {}       -- taxi map slot -> { id, name }, while the map is open
-local current          -- { id, name } of the node the taxi map is at
-local pending          -- picked, not yet airborne: { from, to, fromName, toName, at }
-local flight           -- airborne: pending's fields + start, total, source
+local slots = {}
+local current
+local pending
+local flight
 local frame, driver
 local shownSecond, shownState
 
@@ -287,7 +263,6 @@ local function wake()
 	driver:Show()
 end
 
--- Current state for other modules: toName, secondsLeft (nil when unknown), source.
 function Maps.GetFlight()
 	if not flight then return nil end
 	local left = flight.total and flight.total - (GetTime() - flight.start)
@@ -347,7 +322,6 @@ end)
 
 ns.OnLogin(function()
 	buildFrame()
-	-- A /reload mid-flight: pick the flight up again from the saved start.
 	local saved = ns.CharState().flightNow
 	if type(saved) == "table" and onTaxi() and type(saved.started) == "number" then
 		local ago = serverTime() - saved.started

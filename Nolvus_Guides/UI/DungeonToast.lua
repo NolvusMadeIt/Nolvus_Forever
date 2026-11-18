@@ -1,40 +1,3 @@
--- The dungeon heads-up (#836): the class quest heads-up's card (UI/ClassToast.lua)
--- for a dungeon whose quests have opened to this character. "LEVEL 18 ·
--- DUNGEON", "Ragefire Chasm is open to you", how many quests there are to
--- pick up and where, and what they are worth ("+1.4 LEVELS", Dungeons.QuestXP),
--- in its ring the dungeon's own picture (Dungeons/Art.lua: its loading
--- screen), or the dungeon glyph for one without;
--- "Pick up the quests" opens the dungeon's pickup guide in a new tab
--- (Dungeons.PickUp), so the leveling guide keeps its own; "Open in
--- Dungeons" opens the dungeon's page in the hub's Dungeons section
--- (Dungeons.Open); "Later" and the close button dismiss it; "Turn these off"
--- sets dungeons.headsUp off (also under Options > Discovery > Dungeons).
--- The dungeon counts as told once the card is on screen or dismissed: a
--- card waiting for a hidden guide window shows when the window does.
---
--- When it shows (DT.Candidates): a dungeon, not a raid, the character's level
--- in its range, with quests for the character's faction, not told before
--- (CharState().dungeonToastSeen, once per dungeon per character), whose
--- pickup plan (Dungeons.PickupPlan) has a quest to take now and either none
--- left for later levels or at least MIN_OPEN to take. At a level-up, after
--- DELAY seconds so the class quest heads-up goes first; at login, only for a
--- dungeon whose range began within LOGIN_LEVELS levels, after the class
--- quest heads-up and the class guide banner; after a quest of a dungeon's
--- page is handed in (a prerequisite: its follow-ups there may open), only for
--- that dungeon, after DELAY seconds so the completed flag has caught up.
--- Only a level-up loads the Codex (the dungeons' pages and levels): the login
--- check waits until something loads it (CODEX_LOADED), and a hand-in before
--- then is told at the next level-up instead. Never in combat (the Codex may
--- have to load): it waits for combat to end, and while another heads-up is
--- on the card it waits for that one to be dismissed (HEADS_UP_HIDDEN). Of
--- several, the one whose range began last.
---
---   UI.DungeonToast.Candidates(level, mode, questId)
---       mode "levelup" | "login" | "turnin" (questId handed in) | "any"
---   UI.DungeonToast.Check(level, mode, questId)  show the first candidate
---   UI.DungeonToast.Show(candidate), .Model(candidate), .PickUp(key), .SeePage(key)
---   /polestar dungeontoast [dungeon]         show it again
-
 local ADDON, ns = ...
 local UI, Theme = ns.UI, ns.Theme
 local L = ns.L
@@ -43,9 +6,9 @@ local format, ipairs, sort, type = string.format, ipairs, table.sort, type
 local DT = {}
 UI.DungeonToast = DT
 
-local LOGIN_LEVELS = 2 -- on login, dungeons whose range began within this many levels
-local MIN_OPEN = 3 -- with quests still to open at later levels, this many open now
-local DELAY = 1.5 -- after a level-up, so the class quest heads-up has the card first
+local LOGIN_LEVELS = 2
+local MIN_OPEN = 3
+local DELAY = 1.5
 local SIDE = { Alliance = "A", Horde = "H" }
 
 local function D() return ns.Dungeons end
@@ -57,13 +20,11 @@ local function seen()
 	return st.dungeonToastSeen
 end
 
--- The character (Levels.Player: Compat.GetPlayerInfo), or an empty table.
 local function player()
 	local Lv = ns.Levels
 	return Lv and Lv.Player and Lv.Player() or {}
 end
 
--- Whether quest id is one of the dungeon's page quests.
 local function onPage(key, id)
 	for _, q in ipairs(D().Quests(key)) do
 		if q.id == id then return true end
@@ -76,10 +37,6 @@ local function on()
 	return Dg and Dg.IsEnabled and Dg.IsEnabled() and ns.Get("dungeons.headsUp") and true or false
 end
 
--- The dungeons to tell this character about at `level` (the character's when
--- nil), the one whose range began last first ("any": told ones too, for the
--- command; "turnin": only dungeons whose page has questId): { key, name,
--- zoneName, minLevel, maxLevel, take, level }.
 function DT.Candidates(level, mode, questId)
 	local Dg = D()
 	if not (on() and Dg.List and Dg.PickupPlan and Dg.Quests) then return {} end
@@ -107,8 +64,6 @@ function DT.Candidates(level, mode, questId)
 	return out
 end
 
--- What the card says for candidate c. Its ring wears the dungeon's own
--- picture (Dungeons.Art: its loading screen), else the dungeon glyph.
 function DT.Model(c)
 	local Dg = D()
 	local m = { dungeon = c.key, art = Dg.Art and Dg.Art(c.key), icon = Theme.Media("icon-dungeon"), iconColor = "dungeon", titleColor = "text" }
@@ -120,12 +75,8 @@ function DT.Model(c)
 	if range then where[#where + 1] = format(L["Levels %s"], range) end
 	if c.zoneName then where[#where + 1] = c.zoneName end
 	m.giver = table.concat(where, "  \194\183  ")
-	-- A way in through the other faction's land (Dungeons.EnemyEntrance): it
-	-- says so in the warning colour and leads with the dungeon's page, where the
-	-- player decides; the pick-up guide is the second button.
 	local enemy = Dg.EnemyEntrance and Dg.EnemyEntrance(c.key, SIDE[player().faction or ""])
 	if enemy then m.giver = m.giver .. "\n|c" .. Theme.Hex("warning") .. enemy .. "|r" end
-	-- What its quests are worth, as on the dungeon's page (Dungeons.QuestXP).
 	local LT = UI.LevelTip
 	local xs = Dg.QuestXP and Dg.QuestXP(c.key)
 	if xs and not xs.maxed and (xs.levels or 0) > 0 and LT and LT.Text then m.badge = LT.Text(xs.levels):upper() end
@@ -136,9 +87,6 @@ function DT.Model(c)
 	return m
 end
 
--- A card that waits for the hidden guide window (UI.ClassToast keeps it as
--- .current and shows it with the window) counts as told once it is on
--- screen.
 local hooked = false
 local function toldWhenShown()
 	local w = UI.GuideFrame and UI.GuideFrame.frame
@@ -151,7 +99,6 @@ local function toldWhenShown()
 	end)
 end
 
--- Show the card for candidate c. -> true when on screen (the dungeon is told)
 function DT.Show(c)
 	local T = CT()
 	if not (c and T and T.ShowCard) then return false end
@@ -164,14 +111,10 @@ function DT.Show(c)
 	return shown
 end
 
--- A dungeon card dismissed (Later, the close button, one of its buttons)
--- counts as told.
 ns.On("HEADS_UP_HIDDEN", function(m)
 	if type(m) == "table" and m.dungeon then seen()[m.dungeon] = true end
 end)
 
--- "Open in Dungeons": the dungeon's page in the hub, where its quests,
--- bosses and entrance are.
 function DT.SeePage(key)
 	local Dg = D()
 	if not (Dg and Dg.Open and Dg.Open(key)) then return false end
@@ -179,8 +122,6 @@ function DT.SeePage(key)
 	return true
 end
 
--- "Pick up the quests": the dungeon's pickup guide in a new tab, as its page's
--- button does.
 function DT.PickUp(key)
 	local Dg = D()
 	local gid, reason = Dg.PickUp(key)
@@ -204,12 +145,8 @@ function DT.TurnOff()
 	ns.Print(L["Dungeon heads-ups are off. Turn them back on under Options > Discovery > Dungeons."])
 end
 
--- The checks that have to wait (combat, another heads-up on the card), in
--- order, each once: a level-up and a turn-in while a card is shown both stay.
 local pending = {}
 
--- Modes that never load the Codex (DT.Check): its 7 MB load at every login
--- or at the first hand-in would cost every character, whatever its level.
 local NO_LOAD = { login = true, turnin = true }
 
 local function codexLoaded()
@@ -232,8 +169,6 @@ function DT.Check(level, mode, questId)
 	return c ~= nil and DT.Show(c) or false
 end
 
--- Runs the waiting checks until one shows a card (the rest are dropped, as
--- at a level-up only one dungeon is told); one still blocked waits again.
 local function retry()
 	if #pending == 0 then return end
 	local waiting = pending
@@ -250,8 +185,6 @@ end
 -- Events and the command
 ---------------------------------------------------------------------------
 
--- After the class quest heads-up (2 s) and the class guide banner (3 s);
--- without the Codex loaded, once something loads it.
 local loggedIn, loginDue = false, false
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	if loggedIn then return end
@@ -271,7 +204,6 @@ ns.On("CODEX_LOADED", function()
 	ns.After(DELAY, function() DT.Check(nil, "login") end)
 end)
 
--- A level-up's check covers a login check still due.
 ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
 	local n = tonumber(level)
 	if not n then return end
@@ -279,7 +211,6 @@ ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
 	ns.After(DELAY, function() DT.Check(n, "levelup") end)
 end)
 
--- A quest of a dungeon's page handed in may open its follow-ups there.
 ns.RegisterEvent("QUEST_TURNED_IN", function(_, questID)
 	local id = tonumber(questID)
 	if id then ns.After(DELAY, function() DT.Check(nil, "turnin", id) end) end

@@ -1,33 +1,17 @@
--- World map zone info:
---   * on a continent map, every zone's level range drawn at the zone (name
---     and range, coloured by difficulty for the player's level), and the
---     range of the zone under the cursor in the info bar;
---   * on a zone map, that zone's range in the info bar;
---   * player and cursor coordinates (map percent) in the info bar.
--- Level ranges come from ZoneLevels.lua (`forge data maps build`,
--- heuristic in tools/lib/maps/zonelevels.js).
---
--- The world map's view (Core/MapCanvas.lua) tells us about map, size and
--- zoom changes, reading the map and writing nothing into it; labels are
--- Polestar's own frames on the canvas, counter-scaled so they keep their
--- size when zooming. The info bar, Polestar's frame on the map, ticks ten
--- times a second while the map is open and repaints only when a shown
--- number changed.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 local L = ns.L
 
 local type, pairs, floor = type, pairs, math.floor
 
-local CONTINENT, ZONE = 2, 3 -- Enum.UIMapType
+local CONTINENT, ZONE = 2, 3
 local TICK = 0.1
 
 ---------------------------------------------------------------------------
 -- Data
 ---------------------------------------------------------------------------
 
-local levels = {} -- uiMapID -> { min, max, labelX, labelY }
+local levels = {}
 
 function Maps.RegisterZoneLevels(tbl)
 	if type(tbl) ~= "table" then return end
@@ -36,14 +20,12 @@ function Maps.RegisterZoneLevels(tbl)
 	end
 end
 
--- min, max | nil
 function Maps.GetZoneLevels(uiMapID)
 	local v = uiMapID and levels[uiMapID]
 	if not v then return nil end
 	return v[1], v[2]
 end
 
--- Every zone with a level range: for uiMapID, min, max in Maps.EachZoneLevels() do ... end
 function Maps.EachZoneLevels()
 	local id
 	return function()
@@ -53,8 +35,6 @@ function Maps.EachZoneLevels()
 	end
 end
 
--- Palette name for a zone's range seen from `level`: red well under it,
--- amber just under, gold inside, green a little over, muted when trivial.
 function Maps.LevelColor(min, max, level)
 	if not (min and max and level) then return "textDim" end
 	if level < min - 2 then return "danger" end
@@ -64,7 +44,6 @@ function Maps.LevelColor(min, max, level)
 	return "textMuted"
 end
 
--- "1-10" (en dash)
 function Maps.FormatLevels(min, max)
 	if min == max then return tostring(min) end
 	return min .. "–" .. max
@@ -166,7 +145,6 @@ local function tenth(v)
 	return v and floor(v * 10 + 0.5) or nil
 end
 
--- Player position on the viewed map, percent.
 local function playerOn(mapID)
 	local C = ns.Compat
 	if not (C and C.GetPlayerMapPosition) then return nil end
@@ -180,8 +158,6 @@ local function playerOn(mapID)
 	return nil
 end
 
--- Zone whose range the bar shows: the viewed zone, or the zone under the
--- cursor on a continent.
 local function zoneFor(mapID, info, cx, cy)
 	if not info then return nil end
 	if info.mapType == ZONE then return mapID end

@@ -1,39 +1,58 @@
--- Guiding Stars: the people behind Polestar. An options page (Options.lua
--- adds it, key "thanks") with the top supporter and the top contributor on
--- podiums, then both lists in full; and the "Special thanks to: <name>" line
--- in the hub's and the options' headers, a name drawn anew each time the
--- window opens, that leads to the page.
---
--- The names come from Core/Credits.lua (`forge release credits`): supporters in
--- rank order, and GitHub contributors by merged pull requests.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
 local floor, max, ipairs = math.floor, math.max, ipairs
 
 local SH = W.SHELL
-local GAP = 24 -- between the two columns, as the options grid
-local ROW = 22 -- a list row
-local PANEL_HEAD = 44 -- a list panel's heading band
+local GAP = 24
+local ROW = 22
+local PANEL_HEAD = 44
 local PODIUM_H = 132
 local DOT = "  \194\183  "
 
 local T = {}
 UI.Thanks = T
 
--- Only the repository: Blizzard's add-on policy keeps donation links out of the game.
 ns.RepoURL = (ns.Links and ns.Links.repo) or ""
 
 local function credits() return ns.Credits or { supporters = {}, contributors = {} } end
 
--- -> the supporters' names, the contributors' names (both in rank order)
+local function entry(e)
+	if type(e) == "string" then return e, nil end
+	if type(e) == "table" and type(e.name) == "string" then
+		return e.name, tonumber(e.prs)
+	end
+	return nil, nil
+end
+
 function T.Names()
 	local c = credits()
 	local sup, con = {}, {}
-	for i, n in ipairs(c.supporters or {}) do sup[i] = n end
-	for i, e in ipairs(c.contributors or {}) do con[i] = e.name end
+	for _, e in ipairs(c.supporters or {}) do
+		local n = entry(e)
+		if n and n ~= "" then sup[#sup + 1] = n end
+	end
+	for _, e in ipairs(c.contributors or {}) do
+		local n = entry(e)
+		if n and n ~= "" then con[#con + 1] = n end
+	end
 	return sup, con
+end
+
+local function contributorRows()
+	local rows, counted = {}, false
+	for _, e in ipairs(credits().contributors or {}) do
+		local n, prs = entry(e)
+		if n and n ~= "" then
+			local count
+			if prs then
+				counted = true
+				count = prs == 1 and L["1 pull request"] or L["%d pull requests"]:format(prs)
+			end
+			rows[#rows + 1] = { n, count }
+		end
+	end
+	return rows, counted
 end
 
 local function esc(s) return ns.EscapeText and ns.EscapeText(s) or s end
@@ -47,11 +66,9 @@ end
 -- The header line
 ---------------------------------------------------------------------------
 
--- A name from either list, a new one each time it can be.
 local last
 function T.PickName(rand)
 	local sup, con = T.Names()
-	-- Each name once: someone on both lists, or one name alone, never loops.
 	local all, seen = {}, {}
 	for _, list in ipairs({ sup, con }) do
 		for _, n in ipairs(list) do
@@ -67,9 +84,6 @@ function T.PickName(rand)
 	return n
 end
 
--- "Special thanks to: <name>" at the top right of a shell's header, on the
--- close button's line: left of it while it stands in the header, else on the
--- main column's pad. Clicking it opens Guiding Stars.
 function T.HeaderLink(f)
 	local b = CreateFrame("Button", nil, f.Header)
 	b:SetHeight(20)
@@ -86,7 +100,7 @@ function T.HeaderLink(f)
 		t:SetVertexColor(Theme.Accent())
 	end)
 	b.Line:Hide()
-	b.psTip = L["Guiding Stars"]
+	b.psTip = L["Contributors"]
 	b.psTipLines = { L["Everyone who supports Nolvus Guides and helps build it."] }
 	b.psTipAnchor = "ANCHOR_BOTTOMLEFT"
 	b:SetScript("OnEnter", function(self)
@@ -105,8 +119,6 @@ function T.HeaderLink(f)
 		b:SetWidth(b.Lead:GetStringWidth() + 4 + b.Name:GetStringWidth())
 		b:ClearAllPoints()
 		local close, tools = f.Close, rawget(f, "HeaderTools")
-		-- The close button may have moved (the hub's details pane): the
-		-- scale control follows it first.
 		if tools then tools.Place() end
 		if tools and tools:IsShown() then
 			b:SetPoint("RIGHT", tools, "LEFT", -16, 0)
@@ -125,8 +137,6 @@ function T.HeaderLink(f)
 	end
 	f.ThanksLink, f.PlaceThanks = b, place
 	f:HookScript("OnShow", draw)
-	-- A new look or font: the close button may have come or gone, the text
-	-- measures anew.
 	Theme.OnChanged(place)
 	draw()
 	return b
@@ -136,7 +146,6 @@ end
 -- The page
 ---------------------------------------------------------------------------
 
--- A label between two short accent hairlines: ── TOP SUPPORTER ──
 local function flanked(parent, text)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetHeight(16)
@@ -152,7 +161,6 @@ local function flanked(parent, text)
 	return f
 end
 
--- The emblem in its glow, the title, the first name large, then #2 and #3.
 local function podium(parent, title)
 	local p = CreateFrame("Frame", nil, parent)
 	p:SetHeight(PODIUM_H)
@@ -166,7 +174,6 @@ local function podium(parent, title)
 	p.Title = flanked(p, title)
 	p.Title:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -44)
 	p.Title:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -44)
-	-- Both lines span the column, so a long name ends in an ellipsis.
 	p.Name = W.Text(p, "hero", "text")
 	p.Name:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -68)
 	p.Name:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -68)
@@ -197,7 +204,6 @@ local function fillPodium(p, names, empty)
 	p.Rest:SetText(table.concat(rest, DOT))
 end
 
--- A list panel: an accent line on top, its heading, then numbered rows.
 local function panel(parent, title, note)
 	local p = CreateFrame("Frame", nil, parent)
 	Theme.Skin(p, "panel")
@@ -245,7 +251,6 @@ local function panelRow(p, i)
 	return r
 end
 
--- rows: { { name, count text or nil }, ... } -> the panel's height
 local function fillPanel(p, rows, empty)
 	for i, e in ipairs(rows) do
 		local r = panelRow(p, i)
@@ -263,11 +268,6 @@ local function fillPanel(p, rows, empty)
 	return PANEL_HEAD + 4 + #rows * ROW + 14
 end
 
-local function prCount(n)
-	return n == 1 and L["1 pull request"] or L["%d pull requests"]:format(n)
-end
-
--- Options.lua's custom page builder.
 function T.Build(view)
 	local lead = W.Text(view, "title", "text")
 	lead:SetJustifyH("CENTER")
@@ -283,7 +283,7 @@ function T.Build(view)
 	local divider = W.Divider(view, true)
 
 	local supPanel = panel(view, L["Supporters"], "")
-	local conPanel = panel(view, L["Contributors"], L["on GitHub"])
+	local conPanel = panel(view, L["Contributors"], "")
 
 	local closing = W.Text(view, "small", "textMuted")
 	closing:SetJustifyH("CENTER")
@@ -300,10 +300,6 @@ function T.Build(view)
 		lead:SetWidth(width)
 		y = y + lead:GetStringHeight() + 8
 
-		-- "Polestar is open source: contribute on GitHub", centred as one line.
-		-- No call to donate: Blizzard's add-on policy (rule 5) keeps donation
-		-- requests out of the game, so supporters are thanked by name only.
-		-- The link re-measures (W.SetLinkText) in case the font changed.
 		W.SetLinkText(github, L["contribute on GitHub"])
 		local widths = { join:GetStringWidth(), github:GetWidth() }
 		local x = x0 + floor((width - (widths[1] + 5 + widths[2])) / 2)
@@ -327,9 +323,10 @@ function T.Build(view)
 		divider:SetHeight(PODIUM_H - 24)
 		y = y + PODIUM_H + 16
 
-		local supRows, conRows = {}, {}
+		local supRows = {}
 		for i, n in ipairs(sup) do supRows[i] = { n } end
-		for i, e in ipairs(credits().contributors or {}) do conRows[i] = { e.name, prCount(e.prs or 0) } end
+		local conRows, counted = contributorRows()
+		conPanel.Note:SetText(counted and L["on GitHub"] or "")
 		local h = max(fillPanel(supPanel, supRows, L["No names here yet."]),
 			fillPanel(conPanel, conRows, L["No names here yet."]))
 		for i, p in ipairs({ supPanel, conPanel }) do

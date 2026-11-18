@@ -1,25 +1,3 @@
--- Report a problem: the window behind the guide window's bug button (in the
--- navigator, beside Skip and the menu), its menu entry and /polestar report.
--- The player says what went wrong; the report sets that above everything a
--- fix needs, taken when the window opens: the guide and the step on screen
--- with every goal's state, ids and position, the arrow, where the player
--- stands, the versions, other packs and addons and the errors Polestar
--- caught. "Mark the right spot" adds where the step should have sent the
--- player, marked from a bar while the window steps aside. Then the way to
--- send it, the Polestar Discord's #bugs, whose bot files each post as a
--- GitHub issue: "Copy report" shows the report, selected, sized to stay
--- inside one Discord message, and "Get the invite" is for a player not in it
--- yet. Last, for a player with a GitHub account, "Open on GitHub" gives a
--- link that opens a new issue with the report, its title, the version and
--- the addons filled in (R.IssueURL). UI.ShowDiscord: the invite alone
--- (ns.DiscordURL), in the copy window with Discord's mark (that button, the
--- sidebars' Discord mark, /polestar discord).
---
--- The game gives addons no clipboard and opens no links (LaunchURL is
--- Blizzard's alone): everything to take away sits in a read-only copy box,
--- selected for Ctrl+C: the issue link, or the report for Discord.
--- Built on first use; colours are Theme tokens only.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -28,12 +6,7 @@ local floor, max, min, ipairs, pairs, tostring, type, pcall = math.floor, math.m
 local R = {}
 UI.Report = R
 
--- A Discord message holds 2000 characters. The description, the detail
--- lines and the number of goals and errors are capped; when the report is
--- still longer, R.Text shortens its Addons line, which the Discord bot
--- quotes but does not read.
 R.DESC_MAX = 250
--- Fewer letters than this say nothing a fix can go on: the report waits.
 R.DESC_MIN = 5
 R.TEXT_MAX = 2000
 local LINE_MAX = 100
@@ -46,28 +19,22 @@ local UI_SEP = "  \194\183  "
 -- The report
 ---------------------------------------------------------------------------
 
--- Text as it reads: the client's colour and texture codes out, escaped
--- pipes kept.
 local function plain(s)
 	s = tostring(s or ""):gsub("||", "\1")
 	s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
 	return (s:gsub("\1", "||"))
 end
 
--- s cut to n bytes, never inside a character.
 local function cut(s, n)
 	n = n or LINE_MAX
 	if #s <= n then return s end
 	return (s:sub(1, n - 3):gsub("[\192-\255][\128-\191]*$", "")) .. "..."
 end
 
--- s on one line, for a field GitHub shows as one.
 local function oneLine(s)
 	return (s:gsub("%s+", " "))
 end
 
--- A position as a guide writes it: the map, then `@x,y`, marked `live`
--- unless it is in the Era frame (typed coordinates are read in it).
 local function where(map, x, y, f)
 	if not (map and x and y) then return nil end
 	return ("map %d @%.2f,%.2f%s"):format(map, x, y, f == "e" and "" or " live")
@@ -75,8 +42,6 @@ end
 
 local MARK = { done = "[x]", skipped = "[-]", na = "[n/a]" }
 
--- One goal: its state ([>] the arrow's, [x] done, [-] skipped, [n/a] not for
--- this character, [ ] open), its line and count, its ids and position.
 local function goalLine(gv, raw, isCurrent, wp)
 	local text = gv.text
 	if type(text) ~= "string" or text == "" then text = (gv.verb or "") .. " " .. tostring(gv.subject or "") end
@@ -120,9 +85,6 @@ local function character()
 	return cut(table.concat({ tostring(p.race or "?") .. " " .. class, level, tostring(p.faction or "?") }, SEP))
 end
 
--- The guide on screen, its title as it reads, its step count and the step
--- on screen: its index and its view, nil past the last step; `number` and
--- `total` as the player counts them (UI.StepNo, #942).
 local function onScreen()
 	local E = ns.Engine
 	local guide = E and E.GetGuide and E.GetGuide()
@@ -133,7 +95,6 @@ local function onScreen()
 		number = index and UI.StepNo(index), total = UI.StepTotal() }
 end
 
--- "Step 3 of 8 · Kobold Camp · Elwynn Forest": what the report is about.
 local function context(on)
 	if not on.guide then return L["No guide open"] end
 	local parts = {}
@@ -160,7 +121,6 @@ local function guideLines(d, on)
 		out[#out + 1] = L["Step: none, the guide is complete"]
 		return
 	end
-	-- The guide's own step index too, which maintainers find the step by.
 	local step = (L["Step %d of %d (guide step %d): %s"]):format(on.number, on.total, index, plain(view.title or ""))
 	if view.skipped then step = step .. SEP .. L["skipped"] end
 	local live = E.GetLiveStep and E.GetLiveStep()
@@ -188,8 +148,6 @@ local function arrowLine()
 	if not t then return L["Arrow: none"] end
 	local line = (L["Arrow: %s"]):format(plain(t.label or "?"))
 	local d = N.GetDistance and N.GetDistance()
-	-- Always yards, whatever nav.distanceUnit says: the report is read by
-	-- whoever fixes the bug, in the game's own unit.
 	if d then line = line .. SEP .. ("%d yd"):format(floor(d + 0.5)) end
 	if N.IsOverride and N.IsOverride() then
 		line = line .. SEP .. L["your own waypoint"]
@@ -209,12 +167,6 @@ local function playerLine()
 	return cut((L["Where: %s"]):format(place) .. SEP .. (where(map, x, y) or L["no position"]))
 end
 
--- How the arrow is set to route, so a pathing report says which router and
--- style it came from: the route style (nav.routeStyle) as its setting's own
--- word, then only the settings that differ from the defaults (walking maps
--- off, the travel planner off, guiding handed to Shortest Path Forever). The
--- words stay English, like "yd": whoever fixes the bug reads them. After the
--- Where line, so the bug bot still finds Arrow and Where by position.
 local function routesLine()
 	local style = ns.Get("nav.routeStyle")
 	local parts = { (style == "fastest" or style == "roads") and style or "balanced" }
@@ -225,11 +177,6 @@ local function routesLine()
 	return cut((L["Routes: %s"]):format(table.concat(parts, SEP)))
 end
 
--- The "While you're here" line (Engine.WhileHereState): the lines shown
--- (each: what, quest, step, distance; "; " between them) or "none", the
--- radius and how many candidates there are, and without a line the nearest
--- candidate and why it does not show. The words stay English like Routes;
--- after Routes, so Arrow, Where and Routes keep their places for the bug bot.
 local function whileHereLine()
 	local E = ns.Engine
 	local st = E and E.WhileHereState and E.WhileHereState()
@@ -253,11 +200,9 @@ local function whileHereLine()
 		local why = st.why or "?"
 		parts[#parts + 1] = n and ("nearest quest %s, %s, %d yd%s: %s"):format(tostring(n.quest), step(n.step), n.yards, n.seen and ", its mob in sight" or "", why) or why
 	end
-	-- Longer than the other lines (LINE_MAX): what shows and why all count.
 	return cut((L["While here: %s"]):format(table.concat(parts, SEP)), 400)
 end
 
--- Other guide packs that are on, with their versions.
 local function packsLine()
 	local G = ns.Guides
 	if not (G and G.Packs) then return nil end
@@ -269,16 +214,12 @@ local function packsLine()
 	return cut((L["Packs: %s"]):format(table.concat(list, ", ")))
 end
 
--- Polestar folders from different versions (Core/Data.lua): a mixed install
--- explains reports a clean reinstall fixes. Nil when every folder matches.
 local function installLine()
 	local D = ns.Data
 	local line = D and D.InstallLine and D.InstallLine()
 	return line and cut((L["Install: %s"]):format(line)) or nil
 end
 
--- Words in an addon's folder name that mark one whose arrows, quest lines or
--- map pins can look like Polestar's (Questie, TomTom, other guides).
 local SUSPECT = { "quest", "guide", "map", "tomtom", "arrow", "waypoint", "nav", "route" }
 
 local function suspect(name)
@@ -289,9 +230,6 @@ local function suspect(name)
 	return false
 end
 
--- The other addons that are loaded, "name version" each (`withVersions`)
--- or names only: quest, map and guide addons first, then A to Z, so a list
--- cut short keeps the ones most likely to be the cause.
 local function otherAddons(withVersions)
 	local A = C_AddOns or {}
 	local count = A.GetNumAddOns or GetNumAddOns
@@ -316,13 +254,6 @@ local function otherAddons(withVersions)
 	return list
 end
 
--- The errors Polestar caught (ns.Errors), then with !BugGrabber installed the
--- ones it grabbed this session in Polestar's files, and the protected calls
--- the game blocked from Polestar (ns.Blocked; taint is no Lua error): the
--- newest few of them all, each with how often it came, an error by its path
--- from the AddOns folder, a blocked call by the Polestar addon blamed and
--- when it last came. Polestar's own say which came last (seq); !BugGrabber's,
--- whose order against them is unknown, count as the newest.
 local function errorLines(out)
 	local list, seen = {}, {}
 	local function add(msg, count, seq)
@@ -353,7 +284,6 @@ local function errorLines(out)
 		out[#out + 1] = L["Errors: none"]
 		return
 	end
-	-- Sorted by seq; !BugGrabber's (no seq) keep the order they were added in.
 	for i = 1, #list do list[i].i = i end
 	table.sort(list, function(a, b)
 		if a.seq ~= b.seq then return a.seq < b.seq end
@@ -365,9 +295,6 @@ local function errorLines(out)
 	end
 end
 
--- The quest log, compact: "Quest log 12/40: 783 1/3, 7 0/1, ..." (each
--- quest's id, then its objectives done out of all; "done" when ready to hand
--- in), cut to two lines' worth; nil with an empty log.
 local function questLogLine()
 	local C = ns.Compat
 	local ids = C.GetLogQuests and C.GetLogQuests() or {}
@@ -386,8 +313,6 @@ local function questLogLine()
 	return cut(L["Quest log %d/%d: %s"]:format(#ids, cap, table.concat(parts, ", ")), LINE_MAX * 2)
 end
 
--- The settings the player changed from their defaults, path=value, cut to
--- two lines' worth; nil when none is.
 local function settingsLine()
 	local changed = {}
 	local function walk(node, path)
@@ -407,7 +332,6 @@ local function settingsLine()
 	return cut(L["Settings: %s"]:format(table.concat(changed, ", ")), LINE_MAX * 2)
 end
 
--- The rolling debug log's last lines (ns.DebugLog), each cut to a line.
 local LOG_LINES = 5
 local function logTail()
 	local out = {}
@@ -415,18 +339,6 @@ local function logTail()
 	return out
 end
 
--- The report's details, taken once when the window opens: the issue link
--- and the report for Discord are made from them alone, so they say the
--- same whatever the guide does while the window is open.
---   lines     one fact each, in the order the Discord bot reads them
---   key       the guide and the step, to tell a report on another step
---   context   the line under the window's title
---   goals     where the step's goal lines sit in `lines`: first, last, the
---             arrow's (current), and how many more were not listed
---   names     the other addons' names, for the report's Addons line
---   addons    the other addons with their versions, for the issue's field
---   issue     on a step, the facts a "Wrong step" issue names: the guide's
---             title, the step's index and title, the character
 function R.Details()
 	local on = onScreen()
 	local who = character()
@@ -450,9 +362,6 @@ function R.Details()
 	return d
 end
 
--- What the player typed, trimmed, or "(not described)".
--- s without the spaces around it: ASCII ones, and the no-break space and the
--- ideographic space (U+3000) a Chinese, Japanese or Korean input method types.
 local function trimmed(s)
 	local prev
 	s = tostring(s or "")
@@ -474,14 +383,6 @@ local function bold(label, s)
 	return "**" .. label .. "** " .. s
 end
 
--- The report to paste: what went wrong, in the player's words, the right
--- spot when the player marked one and the other addons (`names`, when
--- given) as bold lines a reader sees at once, then the details as a code
--- block (Discord keeps their lines and spacing). The bug bot reads this
--- layout back (tools/discord-bot/lib/report.js): everything above the code
--- block is the description it quotes in the issue; in the block, the first
--- line's shape, the guide line's "(id)", the order of the lines. The
--- rolling log's tail (`tail`) closes the block, under "Log:".
 local function text(description, lines, spot, names, tail)
 	local out = { bold(L["What went wrong:"], described(description)) }
 	if spot then out[#out + 1] = bold(L["Right spot:"], cut(table.concat(spot, SEP))) end
@@ -496,17 +397,12 @@ local function text(description, lines, spot, names, tail)
 	return table.concat(out, "\n")
 end
 
--- Characters as Discord counts them, like JavaScript: one each, two past
--- U+FFFF. Not bytes: a Chinese report of 1200 characters is 2500 bytes.
 local function length(s)
 	local _, chars = s:gsub("[^\128-\191]", "")
 	local _, astral = s:gsub("[\240-\247]", "")
 	return chars + astral
 end
 
--- With no other addons there is no Addons line. The line names every addon
--- while the report fits one Discord message; past it the log's oldest lines
--- go first, then the Addons line is shortened.
 function R.Text(description, details, spot)
 	local names = #details.names > 0 and table.concat(details.names, ", ") or nil
 	local tail = {}
@@ -519,7 +415,6 @@ function R.Text(description, details, spot)
 	local n = names and #names or 0
 	while length(report) > R.TEXT_MAX and n > 0 do
 		n = n - (length(report) - R.TEXT_MAX)
-		-- Shorter than 20 bytes it names hardly an addon: the line goes.
 		if n < 20 then n = 0 end
 		report = text(description, details.lines, spot, n > 0 and cut(names, n) or nil)
 	end
@@ -530,17 +425,12 @@ local function encode(s)
 	return (tostring(s):gsub("[^%w%-%._~]", function(c) return ("%%%02X"):format(c:byte()) end))
 end
 
--- GitHub answers a longer link with an error: measured on 2026-10-16, a
--- link of 6400 characters opened the form (signed out too, through the
--- sign-in page) and one of 6700 did not.
 R.LINK_MAX = 6000
 
 local function addonsHead(n)
 	return ("The player has %d other addons on. The ones that fit in the link, quest, map and guide addons first:"):format(n)
 end
 
--- The addons field: every addon when they fit in `room` characters of the
--- link, else a line that counts them and as many as fit, in their order.
 local function addonsField(list, room)
 	local all = table.concat(list, "\n")
 	if #encode(all) <= room then return all end
@@ -556,8 +446,6 @@ local function addonsField(list, room)
 	return table.concat(lines, "\n")
 end
 
--- The longest start of s whose encoding fits in `room` characters, never
--- cut inside a character.
 local function fitEncoded(s, room)
 	local used, n = 0, 0
 	for i = 1, #s do
@@ -569,8 +457,6 @@ local function fitEncoded(s, room)
 	return (s:sub(1, n):gsub("[\192-\255][\128-\191]*$", ""))
 end
 
--- The details without the last n goals other than the arrow's, and one line
--- that counts every goal not listed.
 local function withoutGoals(details, n)
 	local g, out, gone, left = details.goals, {}, {}, n
 	for i = g.last, g.first, -1 do
@@ -585,11 +471,6 @@ local function withoutGoals(details, n)
 	return out
 end
 
--- The report for the issue's own field, encoded, in `room` characters of
--- the link. A CJK report encodes to three times the characters of an
--- English one, so goals after the arrow's go first, then the report is cut
--- with its code block still closed.
--- The addons have their own field: in the body they would only take room.
 local function bodyField(description, details, spot, room)
 	local report = text(description, details.lines, spot)
 	local g = details.goals
@@ -605,14 +486,6 @@ local function bodyField(description, details, spot, room)
 	return encode(report)
 end
 
--- A link that opens a new issue on Polestar's GitHub with the report in
--- it: GitHub fills the title and the issue form's fields (by their ids in
--- .github/ISSUE_TEMPLATE) from the link's query. A "Wrong step" issue when
--- the player marked the right spot on a step (`spot`, ns.WhereLines, for
--- that form's own field), a "Bug report" otherwise: only the fields the
--- form has are sent.
--- The short fields come first, each bounded; the report gets the room they
--- leave, less the addons field's count line, and the addons what is left.
 function R.IssueURL(description, details, spot)
 	local issue = spot and details.issue
 	local title
@@ -638,7 +511,6 @@ function R.IssueURL(description, details, spot)
 	for _, f in ipairs(fields) do
 		if f[2] and f[2] ~= "" then query[#query + 1] = f[1] .. "=" .. encode(f[2]) end
 	end
-	-- Nolvus Guides: only a GitHub issue page takes the report filled in; other links are shown as they are
 	if not (type(ns.IssueURL) == "string" and ns.IssueURL:find("github%.com/.+/issues")) then return ns.LinkOrNote(ns.IssueURL) end
 	local url = ns.IssueURL .. "?" .. table.concat(query, "&")
 	local list = details.addons
@@ -659,7 +531,7 @@ local HEAD_H = 56
 local BOX_W = WIDTH - PAD * 2
 local DESC_LINES = 3
 local LOGO = 32
-local TEXT_X = PAD + LOGO + 12 -- the Discord block's text column
+local TEXT_X = PAD + LOGO + 12
 
 local F
 
@@ -684,7 +556,6 @@ local function layout()
 	y = y + F.Mark:GetHeight() + 16
 	put(F.Rule, PAD, y)
 	y = y + 1 + 16
-	-- The mark's ink starts 2px into its texture and 5px down.
 	put(F.Logo, PAD - 2, y - 4)
 	put(F.DiscordTitle, TEXT_X, y)
 	y = y + F.DiscordTitle:GetStringHeight() + 4
@@ -702,7 +573,6 @@ local function layout()
 	y = y + 16
 	put(F.GitHubRule, PAD, y)
 	y = y + 1 + 12
-	-- One row: the note beside its button, centred on each other.
 	local bw = F.GitHub:GetWidth()
 	F.GitHubNote:SetWidth(BOX_W - bw - 12)
 	local nh, bh = F.GitHubNote:GetStringHeight(), F.GitHub:GetHeight()
@@ -725,9 +595,6 @@ local function showSpot()
 	end
 end
 
--- Whether the player said what went wrong: Copy report and Open on GitHub
--- wait for it, so no report goes out "(not described)". Characters, one
--- each: not Discord's count, where an emoji is two.
 local function saidEnough()
 	local _, chars = trimmed(F.Desc:GetText()):gsub("[^\128-\191]", "")
 	return chars >= R.DESC_MIN
@@ -745,8 +612,6 @@ local function gate()
 	return ok
 end
 
--- The report box is as tall as its text, so it is read whole and copied
--- whole: measured in its own font at its inner width.
 local function compose()
 	showSpot()
 	gate()
@@ -757,7 +622,6 @@ local function compose()
 	layout()
 end
 
--- The report for Discord, shown under its buttons only when asked for.
 local function copyReport()
 	if not gate() then return end
 	F.Box:Show()
@@ -772,12 +636,6 @@ local function openGitHub()
 		hint = L["The link is selected for you: copy it with Ctrl+C (Cmd+C on a Mac), paste it in your browser's address bar, check the form and press Create."],
 	})
 end
-
----------------------------------------------------------------------------
--- Marking the right spot: the window steps aside for a bar while the player
--- walks there; the report it took when it opened is kept, so walking about
--- changes nothing in it.
----------------------------------------------------------------------------
 
 local MARK_W = 360
 local M
@@ -838,8 +696,6 @@ local function startMark()
 	M:Raise()
 end
 
--- The description: the copy box's well and border, editable, its
--- placeholder in textMuted until the player types.
 local function textArea()
 	local e = CreateFrame("EditBox", nil, F)
 	e:SetAutoFocus(false)
@@ -890,7 +746,6 @@ local function build()
 	F.Band = Theme.Band(head, "BACKGROUND", -5)
 	F.Band:SetAllPoints(head)
 	F.Band:SetTexCoord(Theme.BandCoords(WIDTH - 2, HEAD_H))
-	-- The house window's light: the gold rim over a faint haze in the band.
 	W.Haze(head, { width = WIDTH * 0.9, height = HEAD_H })
 	W.Rim(F, { width = WIDTH * 0.7 })
 	F.Close = W.IconButton(head, "close", 28, L["Close"], function() F:Hide() end, 14)
@@ -926,8 +781,6 @@ local function build()
 	Theme.Font(F.Box, "small")
 	F.Box:SetWidth(BOX_W)
 	F.Box:SetScript("OnTabPressed", function() F.Desc:SetFocus() end)
-	-- The report's text in the box's font at its inner width, never seen:
-	-- what the box's height is measured on.
 	F.Measure = W.Text(F, "small", "text")
 	F.Measure:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, 0)
 	F.Measure:SetWidth(BOX_W - 20)
@@ -948,13 +801,8 @@ local function build()
 	F.DiscordNote:SetWordWrap(true)
 	F.DiscordNote:SetText(L["1. Press Copy report, then Ctrl+C (Cmd+C on a Mac).\n2. In the Nolvus Guides Discord, open #bugs and press New Post. Not in it yet? Get the invite.\n3. Paste the report, give it a short title and post it. A bot files it for the developers and tells you in your thread when it's fixed."])
 	F.Copy = W.Button(F, L["Copy report"], copyReport, { primary = true })
-	-- The game opens no links, so the invite is one more copy: only for a
-	-- player who has not joined yet, in the copy window, never here beside
-	-- the report.
 	F.Invite = W.Button(F, L["Get the invite"], function() UI.ShowDiscord() end)
 
-	-- GitHub, for a player who has an account: the same report in a filled-in
-	-- issue (R.IssueURL).
 	F.GitHubRule = W.Divider(F)
 	F.GitHubRule:SetWidth(BOX_W)
 	F.GitHubNote = W.Text(F, "note", "textDim")
@@ -962,19 +810,15 @@ local function build()
 	F.GitHubNote:SetWordWrap(true)
 	F.GitHubNote:SetText(L["Have a GitHub account? Open the issue there with everything filled in."])
 	F.GitHub = W.Button(F, L["Open on GitHub"], openGitHub)
-	-- Their tooltip says why they wait, so it shows while they are disabled.
 	for _, b in ipairs({ F.Copy, F.GitHub }) do
 		if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
 	end
 
 	F:SetScript("OnShow", function(self) Anim.To(self, "alpha", 0, 1, Anim.FAST, "out") end)
 	ns.CloseOnEscape("NolvusReport")
-	-- A gamepad (UI/Gamepad.lua) starts on "Copy report".
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(F, {
 			initial = function(rows)
-				-- Copy report while it waits is left out of the rows: then Mark,
-				-- never the first row, the ✕.
 				for _, want in ipairs({ F.Copy, F.Mark }) do
 					for i, w in ipairs(rows) do if w == want then return i end end
 				end
@@ -983,12 +827,7 @@ local function build()
 	end
 end
 
--- Opens the window on the step on screen. The details are taken now; what
--- the player typed stays while it is the same step.
 function UI.ShowReport()
-	-- Opened again while the player walks to mark the right spot (the bug
-	-- button, the menu, /polestar report): back to the report they started,
-	-- not a new one about wherever the guide is now.
 	if M and M:IsShown() then
 		backToReport()
 		F.Desc:SetFocus()
@@ -1011,7 +850,6 @@ function UI.ShowReport()
 	F.Desc:SetFocus()
 end
 
--- The Polestar Discord's invite, in the copy window with Discord's mark.
 function UI.ShowDiscord()
 	UI.ShowCopy(L["Nolvus Guides on Discord"], ns.LinkOrNote(ns.DiscordURL), {
 		icon = "discord", iconColor = "discord",
@@ -1019,9 +857,6 @@ function UI.ShowDiscord()
 	})
 end
 
--- The Polestar Discord at the foot of a shell's sidebar (the hub, the
--- options window): Discord's mark in its own colour at the end of the
--- version line, the invite on a click. Built once per shell.
 function R.SidebarLink(f)
 	if rawget(f, "Discord") or not rawget(f, "Sidebar") then return end
 	local b = W.IconButton(f.Sidebar, "discord", 28, nil, function() UI.ShowDiscord() end, 20)
@@ -1030,7 +865,6 @@ function R.SidebarLink(f)
 		W.Tooltip(self, "ANCHOR_RIGHT", L["Nolvus Guides on Discord"], { L["Report problems, ask for help and hear about new guides first."] })
 	end)
 	b:SetScript("OnLeave", function(self) W.HideTooltip(self) end)
-	-- The mark's ink on the sidebar's 24 edge, centred on the version line.
 	b:SetPoint("RIGHT", f.Sidebar, "BOTTOMRIGHT", -(W.SHELL.side - 6), W.SHELL.foot + 7)
 	f.Discord = b
 end

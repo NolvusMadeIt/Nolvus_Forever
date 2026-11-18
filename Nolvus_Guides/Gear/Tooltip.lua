@@ -1,21 +1,3 @@
--- Gear lines on item tooltips (bags, loot, vendors, quest rewards, chat
--- links, dungeon loot: every item tooltip Polestar.Hooks sees):
---   * is it an upgrade for this spec at this level, against what it would
---     replace ("Polestar · Arms   +12.4% upgrade · Head")
---   * on a quest reward choice, whether it is the one to take ("Best pick"),
---     when that pick is an upgrade; with none, the reward panel's own mark
---     (QoL: the choice that sells for most) decides, so nothing is said here
---
---   Gear.TooltipLine(link) -> left, right, r, g, b | nil       (the comparison)
---   Gear.TooltipLines(link) -> { { left, right, lr, lg, lb, rr, rg, rb }, ... }
---
--- Work happens only when a tooltip shows. The comparison is cached per link
--- (Gear.CompareToEquipped) and the reward pick per item (Gear.ChoiceOf);
--- both caches clear on GEAR_UPDATED (spec, level, equipment, item data).
--- Lines are added through Polestar.Hooks (Core/Hooks.lua: GameTooltip and
--- ItemRefTooltip, forbidden tooltips and secret links skipped, lines added
--- once per show).
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear
@@ -24,10 +6,8 @@ local L = ns.L
 local type, ipairs = type, ipairs
 local abs = math.abs
 
-local SAME = 0.05 -- percent: closer than this reads as "same"
+local SAME = 0.05
 
--- Equipment slot -> the client's global naming it (HEADSLOT, ...): the
--- tooltip line names the slot in the game's own word, in every language.
 local SLOT_GLOBAL = {
 	[1] = "HEADSLOT", [2] = "NECKSLOT", [3] = "SHOULDERSLOT", [5] = "CHESTSLOT", [6] = "WAISTSLOT", [7] = "LEGSSLOT",
 	[8] = "FEETSLOT", [9] = "WRISTSLOT", [10] = "HANDSSLOT", [11] = "FINGER0SLOT", [12] = "FINGER0SLOT",
@@ -35,7 +15,6 @@ local SLOT_GLOBAL = {
 	[18] = "RANGEDSLOT",
 }
 
--- -> the slot's name in the client's language, or nil for a slot without one.
 function Gear.SlotName(slot)
 	local tag = SLOT_GLOBAL[slot]
 	local s = tag and _G[tag]

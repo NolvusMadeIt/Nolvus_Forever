@@ -1,40 +1,3 @@
--- Zone art: a zone's world map painting, drawn from the player's own client
--- the way the world map draws it (C_Map.GetMapArtLayers and
--- GetMapArtLayerTextures), with every overlay laid over it so the zone shows
--- whole, without fog of war, framed around a place. Polestar ships none of the
--- art, only file IDs (UI/ZoneArtOverlays.lua). Without it (an unknown map, a
--- client without the API) the night band stands in. Used by the route choice
--- cards and the guide menu's details pane.
---
---   ZoneArt.Create(parent, width, height[, ground]) -> art
---     A width x height band (the caller anchors it). ground: the palette
---     colour the bottom fade runs into (default "panelAlt"). art.Over sits
---     above the painting for text and chips; art.psZoom overrides ZA.ZOOM,
---     art.psDesat ZA.DESAT; art.psTint ({ r, g, b }) is multiplied into
---     every tile (the welcome engraves a painting into its night sky).
---     After a Paint, art.psCanvas = { left, top, width, height }: where the
---     whole layer lies in the band (nil while the band stands in), so a
---     caller can place map percent on the painting.
---   ZoneArt.Paint(art, uiMapID, focusX, focusY, index) -> painted, reveal
---     focusX/Y: the place to show, live-frame percent (default the middle);
---     it lands in the clear stretch between the top shade and the bottom
---     fade, zooming in a little where an edge would push it out of that.
---     index picks the stretch of night sky when the band stands in, so
---     neighbours never look cloned. painted is false when the band stands
---     in; reveal: "full" (every overlay), "explored" (the client's explored
---     overlays only: a map whose art this table was not built for) or nil.
---   ZoneArt.RegisterOverlays(build, arts)
---     arts: { [uiMapArtID] = { tileWidth, tileHeight, { textureWidth,
---     textureHeight, offsetX, offsetY, fileDataID, ... (row-major) }, ... } }
---     from WorldMapOverlay/WorldMapOverlayTile (generated; merges).
---   ZoneArt.FullOverlays(uiMapID, tileWidth, tileHeight) -> art table | nil
---     the table above for the art the client shows, only when it was built
---     for that art and tile size (Maps' world map reveal uses it too).
---   ZoneArt.EachOverlayTile(tileW, tileH, width, height, offX, offY, files,
---       first, place, ctx[, x0, y0, x1, y1])
---     one overlay's tiles as the world map splits them:
---     place(ctx, file, x, y, w, h, right, bottom) in layer pixels.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local floor, max, min, ceil, huge, pcall, type, pairs, ipairs = math.floor, math.max, math.min, math.ceil, math.huge, pcall, type, pairs, ipairs
@@ -42,13 +5,13 @@ local floor, max, min, ceil, huge, pcall, type, pairs, ipairs = math.floor, math
 local ZA = {}
 UI.ZoneArt = ZA
 
-ZA.ZOOM = 2.1 -- how far past "the whole map fits" the painting is zoomed in (art.psZoom overrides)
-ZA.REFRAME = 1.5 -- at most this much further in, so a place near an edge still sits in the clear stretch
-ZA.DESAT = 0.2 -- a little colour out, so every zone sits in the night palette
-local TOP_SHADE = 40 -- the darker top edge, for chips and buttons
-local FADE = 0.62 -- the bottom fade, as a share of the height
+ZA.ZOOM = 2.1
+ZA.REFRAME = 1.5
+ZA.DESAT = 0.2
+local TOP_SHADE = 40
+local FADE = 0.62
 
-local overlays = {} -- [uiMapArtID] = { tileWidth, tileHeight, overlay, ... }
+local overlays = {}
 ZA.overlays = overlays
 
 function ZA.RegisterOverlays(build, arts)
@@ -62,12 +25,10 @@ function ZA.Create(parent, width, height, ground)
 	a:SetSize(width, height)
 	a.psW, a.psH = width, height
 	if a.SetClipsChildren then a:SetClipsChildren(true) end
-	a.Band = Theme.Band(a, "BACKGROUND", -7, true) -- stands in for missing art: kept with the header band off
+	a.Band = Theme.Band(a, "BACKGROUND", -7, true)
 	a.Band:SetAllPoints(a)
 	a.Canvas = CreateFrame("Frame", nil, a)
 	a.Tiles, a.Shapes = {}, {}
-	-- Above the painting: a fade into the ground below (where a name sits),
-	-- a darker top edge for chips and buttons, and the hairline below.
 	a.Over = CreateFrame("Frame", nil, a)
 	a.Over:SetAllPoints(a)
 	a.Over:SetFrameLevel(a.Canvas:GetFrameLevel() + 1)
@@ -82,7 +43,6 @@ function ZA.Create(parent, width, height, ground)
 	a.Top:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
 	a.Top:SetPoint("TOPRIGHT", a, "TOPRIGHT", 0, 0)
 	a.Top:SetHeight(TOP_SHADE)
-	-- Where the place goes: the middle of the stretch neither shades.
 	a.psFocusY = (TOP_SHADE + height - fade) / 2
 	ground = ground or "panelAlt"
 	W.Painter(a, function(self)
@@ -102,7 +62,6 @@ function ZA.Create(parent, width, height, ground)
 	return a
 end
 
--- The client's first art layer for a map and its tile textures, or nil.
 local function artLayer(uiMapID)
 	local M = C_Map
 	if not (type(uiMapID) == "number" and uiMapID > 0 and M and M.GetMapArtLayers and M.GetMapArtLayerTextures) then return nil end
@@ -115,10 +74,6 @@ local function artLayer(uiMapID)
 	return info, list
 end
 
--- The overlay table of the art the client shows for a map, when it was built
--- for that art (same art ID, same tile size): { tileWidth, tileHeight,
--- { textureWidth, textureHeight, offsetX, offsetY, fileDataID, ... }, ... }
--- or nil. Shared with Maps' world map reveal.
 function ZA.FullOverlays(uiMapID, tileWidth, tileHeight)
 	local M = C_Map
 	if not (M and M.GetMapArtID) then return nil end
@@ -128,9 +83,6 @@ function ZA.FullOverlays(uiMapID, tileWidth, tileHeight)
 	return nil
 end
 
--- Every overlay of the map when the table was built for the art the client
--- shows, else the ones this character has explored.
--- -> list, "full" | "explored" | nil
 local function overlaysOf(uiMapID, info)
 	local t = ZA.FullOverlays(uiMapID, info.tileWidth, info.tileHeight)
 	if t then return t, "full" end
@@ -142,7 +94,6 @@ local function overlaysOf(uiMapID, info)
 	return nil
 end
 
--- The next texture of a pool, made on first use.
 local function acquire(a, pool, n, sub)
 	local t = pool[n]
 	if not t then
@@ -152,19 +103,12 @@ local function acquire(a, pool, n, sub)
 	return t
 end
 
--- A tile's desaturation and tint: the art's own, else the house's.
 local function shadeTile(a, t)
 	if t.SetDesaturation then t:SetDesaturation(a.psDesat or ZA.DESAT) end
 	local tint = a.psTint
 	if tint then t:SetVertexColor(tint[1], tint[2], tint[3], 1) else t:SetVertexColor(1, 1, 1, 1) end
 end
 
--- One overlay split the way MapExplorationDataProvider splits it: tileW x
--- tileH textures, the last column and row partial, cropped from a
--- power-of-two file. Calls place(ctx, file, x, y, w, h, right, bottom) (layer
--- pixels; right/bottom: the texcoords of the crop) for each tile meeting the
--- window [x0, x1] x [y0, y1] (layer pixels; nil: every tile). files[first..]
--- are the fileDataIDs, row-major.
 function ZA.EachOverlayTile(tileW, tileH, width, height, offX, offY, files, first, place, ctx, x0, y0, x1, y1)
 	x0, y0 = x0 or -huge, y0 or -huge
 	x1, y1 = x1 or huge, y1 or huge
@@ -197,8 +141,6 @@ function ZA.EachOverlayTile(tileW, tileH, width, height, offX, offY, files, firs
 	end
 end
 
--- A tile of the zone art's overlays; ctx is the art (psN the pool count, psS
--- the scale, psSub the sublevel).
 local function placeTile(a, file, x, y, w, h, right, bottom)
 	local n = a.psN + 1
 	a.psN = n
@@ -214,18 +156,12 @@ local function placeTile(a, file, x, y, w, h, right, bottom)
 	t:Show()
 end
 
--- Lays one overlay over the canvas; only the tiles inside the window get a
--- texture. -> the pool count after it
 local function drawOverlay(a, n, s, x0, y0, x1, y1, tileW, tileH, width, height, offX, offY, files, first, sub)
 	a.psN, a.psS, a.psSub = n, s, sub
 	ZA.EachOverlayTile(tileW, tileH, width, height, offX, offY, files, first, placeTile, a, x0, y0, x1, y1)
 	return a.psN
 end
 
--- The scale and canvas offset that put (fx, fy) (0..1 of the layer) at
--- (w / 2, ay) of the band without showing past the painting's edges: the
--- base scale, raised up to ZA.REFRAME times where an edge would push the
--- place off that point.
 local function frame(w, h, ay, lw, lh, fx, fy, base)
 	local s = base
 	if fx > 0 then s = max(s, (w / 2) / (fx * lw)) end
@@ -260,8 +196,7 @@ function ZA.Paint(a, uiMapID, focusX, focusY, index)
 	a.Canvas:SetSize(lw * s, lh * s)
 	a.Canvas:ClearAllPoints()
 	a.Canvas:SetPoint("TOPLEFT", a, "TOPLEFT", x, -y)
-	a.psCanvas = { x, y, lw * s, lh * s } -- where the layer lies in the band: left, top, width, height
-	-- The window the band shows, in layer pixels: only what meets it is drawn.
+	a.psCanvas = { x, y, lw * s, lh * s }
 	local x0, y0 = -x / s, -y / s
 	local x1, y1 = x0 + w / s, y0 + h / s
 	local cols, rows = ceil(lw / tileW), ceil(lh / tileH)

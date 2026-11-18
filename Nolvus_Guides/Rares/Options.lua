@@ -1,9 +1,3 @@
--- The rares settings on the Discovery options page's Rares tab
--- (docs/ARCHITECTURE.md, "Options registry"): alerts, the detection paths
--- the Forever client offers and the history; the spawn pins sit with every
--- other map icon on the Map page. rares.enabled switches the whole module
--- off: no events, no pins, no alerts.
-
 local ADDON, ns = ...
 local Rares = ns.Rares
 local L = ns.L

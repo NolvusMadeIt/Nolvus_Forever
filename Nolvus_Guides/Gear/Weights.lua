@@ -1,37 +1,8 @@
--- Leveling stat weights per class and talent spec, and what each class can
--- wear. Authored for Polestar from Classic Era's stat formulas; World of
--- Warcraft: Forever may have retuned some of them (verify in game and adjust
--- here, nowhere else).
---
--- How the numbers were set. One point of the spec's main stat is ~1.0 and
--- everything else is "worth this many points of it" while levelling (solo
--- questing first, dungeons second):
---   * Melee attack power: Warrior/Paladin/Shaman/Druid get 2 AP per Strength,
---     Rogues and Hunters 1 AP per Strength and 1 AP per Agility (Hunters also
---     2 ranged AP per Agility). 14 AP = 1 weapon DPS, so 1 weapon DPS is worth
---     ~7 Strength to a Warrior; less for hybrids that also cast.
---   * Agility: crit (about 1% per 20 Agility for Warriors/Paladins/Druids at
---     60, 29 for Rogues, 53 for Hunters, better at low level) plus 2 armor.
---   * Stamina: 10 health. Valued higher for solo survival than raid lists do.
---   * Intellect: 15 mana and a little spell crit. Spirit: out-of-combat
---     regeneration (the 5-second rule), worth a lot to Priests, Mages and
---     Warlocks while levelling, little to melee.
---   * Percent stats (crit, hit, spellCrit, spellHit, dodge, parry, block) are
---     per 1%; mp5/hp5 per point per 5 seconds; weapon DPS per 1 DPS.
---   * dps = the melee weapon's DPS (main hand; the off hand counts half, its
---     damage penalty), rdps = the ranged slot's DPS (bows, guns, crossbows,
---     thrown, wands). Feral has no dps here: Gear.WeightsFor gives it 14x its
---     attack power weight, since Forever's forms hit with the weapon's DPS.
---   * sp = spell damage of every school, spFire etc. = one school only, heal =
---     healing. Classic +spell-power items carry both sp and heal, so damage
---     specs read the sp half and healers the heal half.
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear or {}
 ns.Gear = Gear
 
--- Stat keys a weight table may use (also the canonical item stat keys).
 Gear.STAT_KEYS = {
 	"str", "agi", "sta", "int", "spi", "armor", "health", "mana",
 	"ap", "rap", "sp", "spArcane", "spFire", "spFrost", "spHoly", "spNature", "spShadow", "heal",
@@ -39,9 +10,6 @@ Gear.STAT_KEYS = {
 	"dps", "rdps",
 }
 
--- Specs in talent-tab order (C_SpecializationInfo index). `names` are the
--- enUS tab names, matched first; the index is the fallback. `default` is the
--- usual levelling spec, used before any talent point is spent.
 Gear.CLASSES = {
 	WARRIOR = { bit = 1, default = "arms", specs = {
 		{ key = "arms", label = "Arms", names = { "arms" } },
@@ -165,13 +133,6 @@ Gear.WEIGHTS = {
 	},
 }
 
--- Armor and weapon proficiencies (Classic Era trainers; weapon skills a class
--- can train count as usable). Armor subclasses: 1 cloth, 2 leather, 3 mail,
--- 4 plate; `armorAt40` is the heavier type learned at level 40. Relics:
--- 7 libram, 8 idol, 9 totem. Weapon subclasses: 0/1 axe 1H/2H, 2 bow, 3 gun,
--- 4/5 mace 1H/2H, 6 polearm, 7/8 sword 1H/2H, 10 staff, 13 fist, 15 dagger,
--- 16 thrown, 18 crossbow, 19 wand. `dualWield` = the level Dual Wield is
--- trained (Spell 674 known also counts).
 local function set(...)
 	local t = {}
 	for i = 1, select("#", ...) do t[select(i, ...)] = true end

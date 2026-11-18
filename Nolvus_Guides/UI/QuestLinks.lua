@@ -1,6 +1,3 @@
--- Quest menus open the guide search without changing the active guide.
--- Forever's MENU_QUEST_MAP_LOG_TITLE owns questID; the tracker menu owns
--- a container, so resolve its block before the menu takes the mouse focus.
 local ADDON, ns = ...
 local UI, L = ns.UI, ns.L
 local readable = ns.Compat.Readable

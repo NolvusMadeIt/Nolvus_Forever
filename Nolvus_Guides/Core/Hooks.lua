@@ -1,40 +1,3 @@
--- Polestar.Hooks: the one owner of the client's tooltip and item-click hooks,
--- so modules add lines and handle clicks instead of each hooking the client.
--- Contract: docs/ARCHITECTURE.md, "Core services: Data, Hooks, Search" and
--- "Lookup".
---
---   Hooks.ItemLines(owner, fn(tooltip, link, itemID))   -- item tooltips (GameTooltip, ItemRefTooltip)
---   Hooks.UnitLines(owner, fn(tooltip, unit))           -- unit tooltips (GameTooltip)
---   Hooks.ObjectLines(owner, fn(tooltip, objectID, name)) -- game object tooltips (GameTooltip);
---       objectID and name may each be nil (never both)
---   Hooks.ItemClick(owner, fn(link, itemID))            -- modified clicks on item links, bag and loot items
---   Hooks.AddLine(tooltip, left, right?, r, g, b, rr, rg, rb)
---
--- One entry per owner (registering again replaces it in place, nil removes
--- it); callbacks run in registration order, each in its own pcall so one
--- module's error never costs another its lines. A client hook is installed
--- only when the first callback of its kind registers.
---
--- Client mechanisms (verified against .ref/wow-ui-source-forever):
---   * Tooltips: TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item /
---     .Unit / .Object, fn(tooltip, tooltipData)) (Blizzard_SharedXMLGame/Tooltip/
---     TooltipDataHandler.lua: post-calls run after the lines, then the tooltip
---     is shown, so no Show() here; Object = 4 in TooltipInfoSharedDocumentation.lua).
---     tooltipData.id is the item ID and tooltipData.guid the unit GUID
---     (TooltipUtil.lua GetDisplayedItem / GetDisplayedUnit); an object's ID is
---     tooltipData.id or the id field of its GameObject GUID, its name the
---     first line's leftText. Clients without TooltipDataProcessor fall back to
---     OnTooltipSetItem / OnTooltipSetUnit (objects have no such script).
---   * Item clicks: bag buttons (Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua,
---     ContainerFrameItemButtonMixin:OnModifiedClick), loot buttons (LootFrame.lua)
---     and chat links (ItemRef.lua SetItemRef: the item link handler in
---     Shared/ItemRefHandlersShared.lua only takes Shift-clicks, everything else
---     with a modifier falls through) all call the global HandleModifiedItemClick
---     (Blizzard_ItemButton/Mainline/ItemButtonTemplate.lua). It is post-hooked
---     with hooksecurefunc, which never taints the caller.
---   * Forbidden tooltips (IsForbidden, SimpleFrameScriptObjectAPIDocumentation.lua)
---     and secret values (issecretvalue, FrameScriptDocumentation.lua) are skipped.
-
 local ADDON, ns = ...
 
 local Hooks = {}
@@ -50,7 +13,6 @@ local function report(err)
 	if handler then pcall(handler, err) end
 end
 
--- owner -> fn lists, in registration order: { { owner = ..., fn = ... }, ... }
 local lists = { item = {}, unit = {}, object = {}, click = {} }
 
 local installers = {}
@@ -83,12 +45,10 @@ function Hooks.UnitLines(owner, fn) return register("unit", owner, fn) end
 function Hooks.ObjectLines(owner, fn) return register("object", owner, fn) end
 function Hooks.ItemClick(owner, fn) return register("click", owner, fn) end
 
--- Runs every callback of a kind; returns how many ran without error.
 local function run(kind, ...)
 	local list = lists[kind]
 	local n = #list
 	if n == 0 then return 0 end
-	-- A snapshot, so a callback that registers or removes one cannot skip another.
 	local fns = {}
 	for i = 1, n do fns[i] = list[i].fn end
 	local ok = 0
@@ -126,10 +86,6 @@ local function numLines(tooltip)
 	return nil
 end
 
--- What each tooltip last got lines for: { kind, key, lines }. Until cleared,
--- repeated or appended callbacks for the same subject keep those lines.
--- A rebuild may have more client lines, so its count alone cannot detect a
--- clear. Keep the hook's lifetime separate from the decoration cache.
 local added = setmetatable({}, { __mode = "k" })
 local clearChecked = setmetatable({}, { __mode = "k" })
 
@@ -139,9 +95,6 @@ end
 
 local function decorate(kind, tooltip, key, ...)
 	if not clearChecked[tooltip] then
-		-- Check once, including failures: repeated post-calls must not retry.
-		-- Missing APIs or explicit lack of support keep the line-count fallback.
-		-- A thrown error has an unknown cause; retain it in the session report.
 		clearChecked[tooltip] = true
 		if tooltip.HookScript then
 			local ok, supported = true, true
@@ -220,7 +173,6 @@ local function unitTooltip(tooltip, data)
 end
 Hooks.OnUnitTooltip = unitTooltip
 
--- "GameObject-0-4372-0-17-2843-0000123456" -> 2843
 local function objectIdOfGUID(guid)
 	if type(guid) ~= "string" or secret(guid) then return nil end
 	local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
@@ -253,7 +205,6 @@ local function postCalls()
 	return nil
 end
 
--- The fallback scripts fire before the tooltip is sized; Show() resizes it.
 local function showIfAdded(tooltip, n)
 	if n > 0 and tooltip.Show then tooltip:Show() end
 end

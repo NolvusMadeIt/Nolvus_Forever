@@ -1,16 +1,3 @@
--- A line on the game's delete confirmation when the item on the cursor is one
--- a quest still needs: "Needed for: Stocking Jetsteam". The delete itself is
--- the game's: this only adds text to the dialog it already shows, while the
--- quest database runs and never with the gamepad interface, whose focus owns
--- the game's dialogs.
---
--- StaticPopup_Show is post-hooked with hooksecurefunc, which never taints the
--- caller and cannot block or change the call; it runs after the dialog is up,
--- with the item still on the cursor (the dialog's accept deletes it, the
--- cancel puts it back). Only the four delete dialogs of the client's
--- GameDialogDefs.lua are looked at. The dialog's text is read and set through
--- its text region; nothing else of the dialog is touched.
-
 local ADDON, ns = ...
 
 local Q = ns.QuestDB
@@ -58,8 +45,6 @@ local function warn(which)
 	text:SetText((text:GetText() or "") .. "\n\n|cffffd100" .. L["Needed for:"] .. " " .. table.concat(titles, ", ") .. "|r")
 	if type(dialog.Resize) == "function" then pcall(dialog.Resize, dialog) end
 	if StaticPopup_Resize and dialog:GetHeight() == height then pcall(StaticPopup_Resize, dialog, which) end
-	-- The client's own resize may not run for text set after the dialog was
-	-- laid out: grow it by the lines added, so the buttons stay inside.
 	if dialog:GetHeight() == height then
 		dialog:SetHeight(height + math.max(0, text:GetStringHeight() - textHeight))
 	end

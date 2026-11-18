@@ -1,71 +1,3 @@
--- Polestar.Pins: map and minimap icons for every module (quests, maps, QoL,
--- Nav's own target). Contract: docs/ARCHITECTURE.md, "Pins".
---
---   Pins.SetLayer(layer, pins, opts)   replace a layer; opts = { world = true, minimap = true, edge = false, scale = 1,
---                                      minimapAreas = false, minMapType = nil, worldLayout = nil }
---   minMapType limits world-map pins to that UIMapType or narrower views; the minimap is unaffected.
---   worldLayout(projected, view) -> { { pin, x, y }, ... } lays out this layer on the world map only.
---   Pins.ClearLayer(layer)
---   Pins.SetLayerVisible(layer, visible)
---   pin = { map, x, y, f, icon, size, color = { r, g, b, a }, tooltip = string | function(tooltip),
---           onClick = function(button, owner), priority, text }
---   text: a few characters (a step number) drawn on the pin, outlined, in its colour's alpha.
---   Additive pin fields: c, wx, wy (world position instead of map/x/y), glow (soft halo),
---   area (yards: a soft disc of that radius under the pin, in the pin's colour, on the world
---   map; on the minimap too in a layer with minimapAreas, cut at the minimap's rim),
---   hull ({ wx1, wy1, wx2, wy2, ... }: a convex region in world yards on the pin's continent,
---   filled softly with a rim in the pin's colour, drawn like area), areaOnly (true: only the
---   area or hull draws, no pin), backdrop (true: icon pins sit on a dark
---   Theme "scrim" disc), ring ({ r, g, b, a }: a thin circle around the pin), minimapSize
---   (size on the minimap instead of size).
---   Map marks (icon "map:<name>", Media/Map/icon-<name>, tools/media/map.js): the glyph
---   sits in the skin's medallion (medal = false: bare, for the target's other spots and
---   dots); ring2 ({ r, g, b, a }: a dashed circle further out), badge (a number or text in
---   an accent capsule at the top right: a cluster's count, "?" for an unknown flight
---   master), state ("focus": 1.3 times the size in an accent ring; "dim": at 60%),
---   medalSize (the medallion's own size, a cluster's). A map mark clamped to the minimap's
---   rim keeps medallion and glyph, the edge pointer on its side toward the target.
---   Sizes (size, minimapSize, times the layer's scale) are drawn smaller as the view
---   widens (PIN_ZOOM below), so a medallion matches the game's own marks at the
---   default zoom; a pin's hit area stays at least its medallion and PIN_ZOOM's hit
---   across.
---   Pins.SetTrail(runs, opts)          the travel route's dots; runs = { { live = true, point, ... }, ... },
---                                      point = { c, wx, wy }; opts = { world = true, minimap = true, color }
---   Pins.ClearTrail()
---   Pins.MinimapCursor() -> dNorth, dWest | nil   yards from the player to the cursor on the minimap
---   Pins.MinimapView() -> radius, facing | nil, square   what the minimap shows (facing nil: north-up)
---
--- Positions are converted to world yards once per SetLayer (Era-frame `f = "e"`
--- included), then to map percent of whatever map the world map shows, and
--- projected onto the minimap honouring its zoom, indoor scale, rotation and
--- shape. Frames are pooled on both surfaces.
---
--- Cost model: the minimap is only touched when something it depends on
--- changed (position, facing on a rotating minimap, zoom, size, layers). A
--- 10 Hz watcher compares those scalars; while they keep changing a driver
--- frame repositions pins at most 30 times a second and hides itself after
--- 0.3 s of stillness, so standing still costs no per-frame work at all.
--- Movement events wake the driver at once. Layer changes redraw once on the
--- next frame however many layers changed in this one. Each layer indexes its
--- pins by continent and by CELL-yard grid square, so a redraw visits the
--- pins around the player, not every pin a module published. A hull on the
--- minimap is laid out again only when the zoom, the minimap's size or (when
--- it rotates) the facing changed; walking moves one anchor.
---
--- The trail is dots along the straight lines between a run's points (`live`:
--- the player's position goes first), anchored to the run's end: a dot every
--- spacing yards counted back from the destination, so dots keep their place
--- in the world as the player walks and run on across joints. A continent
--- change breaks a run. Minimap dots sit MM_SPACING apart inside the visible
--- disc (or square); world map dots a WORLD_DIVS-th of the viewed map's width
--- apart (at least WORLD_MIN_SPACING), inside its rectangle, under every pin;
--- on OpenMap's stitched map, inside what the view shows, through OpenMap's
--- placement (see "OpenMap" below).
--- Segment lengths are measured once per SetTrail. The dots crawl toward the
--- destination, one spacing per TRAIL_PERIOD, from a 20 Hz driver that runs
--- only while dots show on a visible minimap or an open world map; with
--- ui.reduceMotion they hold still and move only with the minimap's redraws.
-
 local ADDON, ns = ...
 
 local type, pairs, ipairs, tonumber, pcall = type, pairs, ipairs, tonumber, pcall
@@ -78,77 +10,53 @@ local L = ns.L
 
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Nav\\"
 local MAP_MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Map\\"
--- Map marks (see the header): the medallion is MEDAL_SCALE times the mark (an
--- even size), the glyph texture GLYPH_FRAME times it (its 1.5-unit contour
--- margin on the 24-unit grid), the rings 5 and 11 px wider than the medallion,
--- the glow GLOW_SCALE times it, the edge pointer EDGE_W by EDGE_H of it.
 local MEDAL_SCALE, GLYPH_FRAME, GLOW_SCALE = 1.4, 27 / 24, 2.3
 local RING_PAD, RING2_PAD = 5, 11
 local EDGE_W, EDGE_H = 0.42, 0.3
 local FOCUS_SCALE, DIM_ALPHA = 1.3, 0.6
 local BADGE_H = 14
-local AREA_ALPHA = 0.32 -- area disc opacity, times the pin colour's alpha
--- Hulls: fill and rim opacity (times the pin colour's alpha), the rim's width
--- on screen (UI units), and the solid texture their pieces are cut from.
+local AREA_ALPHA = 0.32
 local HULL_FILL, HULL_RIM, HULL_RIM_WIDTH = 0.2, 0.7, 1.5
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local WORLD_SIZE, MINIMAP_SIZE = 16, 14
--- Zoom (Fitz, 0.3.0: the marks were far larger than the game's): on each
--- surface a pin is drawn at `wide` of its size at the widest zoom (the
--- default) up to `close` at the closest; no medallion grows past `max` (on
--- screen), and a pin takes the mouse over at least its medallion and `hit`
--- across. World map: a 16 px mark's 22 px medallion at 15.4 zoomed out (the
--- game's 16 px POI icons), 19.8 zoomed in (the game's grow 1.2 times).
--- Minimap: a 14 px mark's medallion at 14 at zoom 0 (as the game's blips), 20
--- at zoom 5; nav.minimapIconSize scales both, and the max, on the minimap.
 local PIN_ZOOM = {
 	world = { wide = 0.7, close = 0.9, max = 28, hit = 20 },
 	minimap = { wide = 0.7, close = 1, max = 24, hit = 14 },
 }
--- The game draws the player's arrow as part of the Minimap itself, under
--- every frame parented to it, so no mark can go under the arrow (Fitz, 0.3.2:
--- the marks around the centre hid it). A minimap mark fades instead, the more
--- of the arrow (a disc of ARROW_R px at the centre) its footprint covers: in
--- full while clear of it, ARROW_FADE once one of the two lies inside the other.
 local ARROW_R, ARROW_FADE = 9, 0.3
 local WATCH_INTERVAL = 0.1
 local DRIVE_INTERVAL = 1 / 30
 local IDLE_AFTER = 0.3
-local MINIMAP_REACH = 1.0 -- fraction of the view radius a non-edge pin may sit at
-local CELL = 500 -- yards per grid square of a layer's minimap index
+local MINIMAP_REACH = 1.0
+local CELL = 500
 
--- View diameters in yards per zoom level, for clients without
--- C_Minimap.GetViewRadius (outdoor / indoor scale).
 local OUTDOOR = { [0] = 466 + 2 / 3, 400, 333 + 1 / 3, 266 + 2 / 3, 200, 133 + 1 / 3 }
 local INDOOR = { [0] = 300, 240, 180, 120, 80, 50 }
 
--- Trail dots (see the header).
-local TRAIL_PERIOD = 1.5             -- seconds for the dots to crawl one spacing
-local TRAIL_INTERVAL = 1 / 20        -- animation rate cap
-local TRAIL_STILL = 0.5              -- phase while ui.reduceMotion holds the dots still
+local TRAIL_PERIOD = 1.5
+local TRAIL_INTERVAL = 1 / 20
+local TRAIL_STILL = 0.5
 local TRAIL_ALPHA = 0.85
-local MM_SPACING, MM_DOT, MM_CAP = 40, 5, 40 -- minimap: yards apart, px, most dots
-local WORLD_DIVS, WORLD_MIN_SPACING = 60, 15  -- world map: spacing = map width in yards / 60, at least 15 yd
+local MM_SPACING, MM_DOT, MM_CAP = 40, 5, 40
+local WORLD_DIVS, WORLD_MIN_SPACING = 60, 15
 local WORLD_DOT, WORLD_CAP = 6, 300
 
 ---------------------------------------------------------------------------
 -- Layers
 ---------------------------------------------------------------------------
 
-local layers = {}  -- name -> layer
-local order = {}   -- layer names, in first-SetLayer order
-local hidden = {}  -- name -> true (SetLayerVisible(false) may precede SetLayer)
+local layers = {}
+local order = {}
+local hidden = {}
 
-local refreshWorld, refreshMinimap -- forward
-local drawTrailWorld, updateTrailDriver -- forward (trail)
+local refreshWorld, refreshMinimap
+local drawTrailWorld, updateTrailDriver
 
 local function resolveLayer(layer)
 	local C = ns.Compat
 	local pins = layer.pins
 	local wc, wxs, wys, reach = layer.c, layer.wx, layer.wy, layer.reach
 	local unresolved = 0
-	-- byC[c] = { i, ... } (edge layers draw every pin on the continent);
-	-- grid[c][gx][gy] = { i, ... } for the others.
 	local byC, grid = {}, {}
 	local floor = math.floor
 	for i = 1, #pins do
@@ -159,7 +67,6 @@ local function resolveLayer(layer)
 			if C and C.MapToWorld and p.map and p.x and p.y then c, wx, wy = C.MapToWorld(p.map, p.x, p.y, p.f) end
 		end
 		wc[i], wxs[i], wys[i] = c or false, wx or 0, wy or 0
-		-- How far the pin's area or hull reaches from its position (yards).
 		local r = tonumber(p.area) or 0
 		local hull = p.hull
 		if c and type(hull) == "table" then
@@ -201,8 +108,6 @@ local function resolveLayer(layer)
 	layer.byC, layer.grid = byC, grid
 	layer.resolved = C ~= nil and C.MapToWorld ~= nil
 	layer.unresolved = unresolved
-	-- The widest area or hull decides how far past the minimap's view a pin
-	-- may still reach into it.
 	local maxArea = 0
 	if layer.minimapAreas then
 		for i = 1, #pins do
@@ -289,13 +194,9 @@ local function pinColor(p)
 		local ok, r, g, b = pcall(T.Accent)
 		if ok and type(r) == "number" then return r, g, b, 1 end
 	end
-	return 0.902, 0.729, 0.4, 1 -- Dusk gold, when Theme is absent
+	return 0.902, 0.729, 0.4, 1
 end
 
--- Textures of a pin frame: either the Polestar pin (fill tinted + ring) or
--- one tinted icon, optionally on a dark disc (`backdrop`, Theme scrim) and
--- circled (`ring` colour); an optional glow; an edge pointer for clamped
--- minimap pins.
 local BACKDROP_ALPHA, BACKDROP_SCALE = 0.55, 1.2
 
 local function backdropColor()
@@ -319,8 +220,6 @@ local function badgeSlices(f, sublevel)
 	return slices
 end
 
--- Lays three slices out as a capsule w by h whose top-left corner is (x, y)
--- from the pin's centre.
 local function placeSlices(f, slices, x, y, w, h)
 	local l, m, r = slices[1], slices[2], slices[3]
 	l:ClearAllPoints()
@@ -369,24 +268,16 @@ local function buildLook(f)
 	f.text = f:CreateFontString(nil, "OVERLAY")
 	f.text:SetPoint("CENTER", 0, 0)
 	f.text:Hide()
-	-- Map marks: the skin's medallion under the glyph, a dashed ring, a badge.
 	f.medal = f:CreateTexture(nil, "BORDER")
 	f.medal:SetPoint("CENTER")
 	f.ring2 = f:CreateTexture(nil, "OVERLAY")
 	f.ring2:SetTexture(MAP_MEDIA .. "ring-dashed")
 	f.ring2:SetPoint("CENTER")
-	-- The badge: a capsule in three slices (8 + 16 + 8 px of a 32 by 16
-	-- texture), so its width follows the text, over a black rim 1.5 px wider;
-	-- regions of the pin itself, as a minimap pin may hold no frame of its own.
 	f.badge = { rim = badgeSlices(f, 2), fill = badgeSlices(f, 3), text = f:CreateFontString(nil, "OVERLAY") }
 	if f.badge.text.SetDrawLayer then f.badge.text:SetDrawLayer("OVERLAY", 4) end
 	showBadge(f, false)
 end
 
--- The icon pack (nav.mapIcons): the medallion under every map mark
--- (Media/Map/medallion-<pack>), or "bare" for the glyphs alone. "skin", the
--- default, takes the skin's: Polestar's, Halo's, or Hearth's for Hearth and
--- the game's own looks.
 ns.RegisterDefaults("nav", { mapIcons = "skin", minimapIconSize = 1 })
 local MEDALS = {
 	nolvus = MAP_MEDIA .. "medallion-nolvus", halo = MAP_MEDIA .. "medallion-halo", hearth = MAP_MEDIA .. "medallion-hearth",
@@ -412,9 +303,6 @@ local function rgba(c)
 	return c[1] or c.r or 1, c[2] or c.g or 1, c[3] or c.b or 1, c[4] or c.a or 1
 end
 
--- A map mark's badge: `text` in an accent capsule, 14 px high, its top-right
--- corner over the medallion's (x = 0.22 of the medallion right of centre,
--- 2 px above its top).
 local function applyBadge(f, text, medal, a)
 	local b = f.badge
 	if text == nil then
@@ -444,18 +332,13 @@ local function applyBadge(f, text, medal, a)
 	showBadge(f, true)
 end
 
--- In every skin but the house style each glyph pin sits on a dark disc
--- (DIRECTION_B_HALO.md, "Carte": a dark disc, the glyph in its subject's colour).
 local function skinDisc()
 	local T = ns.Theme
 	return type(T) == "table" and type(T.SkinKey) == "function" and T.SkinKey() ~= "nolvus"
 end
 
--- Shows the parts of a pin's look for its current state (clamped minimap
--- pins show only the edge pointer).
 local function showParts(f, p, clamped)
 	if f.mapMark then
-		-- A map mark keeps medallion and glyph on the minimap's rim, with the pointer.
 		f.fill:Hide()
 		f.ring:Hide()
 		f.back:Hide()
@@ -479,8 +362,6 @@ local function showParts(f, p, clamped)
 	f.text:SetShown(not clamped and p.text ~= nil)
 end
 
--- A map mark (see the header): the glyph, tinted, in the skin's medallion,
--- with its ring, dashed ring, glow, badge and edge pointer.
 local function applyMark(f, p, size, path)
 	if p.state == "focus" then size = size * FOCUS_SCALE end
 	f:SetSize(size, size)
@@ -522,7 +403,6 @@ local function applyMark(f, p, size, path)
 	end
 	applyBadge(f, p.badge, medal, a)
 	f.edge:SetTexture(MAP_MEDIA .. "edge")
-	-- The pointer is 32 by 24 in a 32 px square: EDGE_W wide, about EDGE_H high.
 	f.edge:SetSize(medal * EDGE_W, medal * EDGE_W)
 	f.edge:SetVertexColor(r, g, b, a)
 	f.edgeReach = medal / 2 + medal * EDGE_H / 2 - 0.5
@@ -534,7 +414,6 @@ local function applyLook(f, p, size)
 	local path, mark = iconPath(p.icon)
 	if mark then return applyMark(f, p, size, path) end
 	if f.mapMark then
-		-- Back to the older looks: their textures and placements.
 		f.mapMark, f.ringOn, f.edgeReach = nil, nil, nil
 		f.icon:ClearAllPoints()
 		f.icon:SetAllPoints()
@@ -592,8 +471,6 @@ local function applyLook(f, p, size)
 	showParts(f, p, false)
 end
 
--- The mouse takes f over its medallion (its footprint) and at least `hit`
--- across, in f's own units: SetHitRectInsets past its edges where it is smaller.
 local function setHit(f, hit)
 	local inset = (f.sizePx - max(hit, f.footPx)) / 2
 	if inset > 0 then inset = 0 end
@@ -619,43 +496,24 @@ local function click(p, button, owner)
 	if p and type(p.onClick) == "function" then ns.SafeCall(p.onClick, button, owner) end
 end
 
----------------------------------------------------------------------------
--- Hulls, shared by both surfaces: a convex polygon cut from solid textures
--- whose quads SetVertexOffset bends into place. Pieces that share an edge
--- are rasterised without a seam or an overlap, so the fill is even at any
--- alpha. The polygon inset by the rim's width is filled with quads fanned
--- from its first point; the rim is one quad per edge between the polygon
--- and its inset. Every piece keeps one rectangle (the polygon's box around
--- its centre), so moving that rectangle moves the whole hull.
----------------------------------------------------------------------------
-
-local hx, hy, inX, inY = {}, {}, {}, {} -- a polygon in local units (y up), and its inset
-local HULL_EPSILON = 0.01                -- local units: closer points are one
+local hx, hy, inX, inY = {}, {}, {}, {}
+local HULL_EPSILON = 0.01
 
 local function hullTexture(parent)
 	local t = parent:CreateTexture(nil, "BACKGROUND")
 	t:SetTexture(WHITE)
-	-- Snapping each piece's rectangle to the pixel grid on its own would
-	-- open or overlap the edges they share.
 	if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
 	if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
 	return t
 end
 
--- Bend texture t's quad onto a, b, c, d (clockwise, local units around the
--- centre of its rectangle of half extents hw, hh).
 local function bend(t, hw, hh, ax, ay, bx, by, cx, cy, dx, dy)
-	t:SetVertexOffset(1, ax + hw, ay - hh) -- upper left
-	t:SetVertexOffset(3, bx - hw, by - hh) -- upper right
-	t:SetVertexOffset(4, cx - hw, cy + hh) -- lower right
-	t:SetVertexOffset(2, dx + hw, dy + hh) -- lower left
+	t:SetVertexOffset(1, ax + hw, ay - hh)
+	t:SetVertexOffset(3, bx - hw, by - hh)
+	t:SetVertexOffset(4, cx - hw, cy + hh)
+	t:SetVertexOffset(2, dx + hw, dy + hh)
 end
 
--- Lay out the n points in hx/hy (local units around the rectangle's centre,
--- y up, convex, either winding) on textures get(1), get(2), ...: the rim
--- `rim` units wide (at most 0.4 of the way to the centre), in r, g, b at
--- alpha a. Leaves the polygon clockwise in hx/hy. Returns the textures used,
--- the rectangle's half extents and the point count.
 local function layHull(n, rim, get, r, g, b, a)
 	local m = 0
 	for i = 1, n do
@@ -675,15 +533,13 @@ local function layHull(n, rim, get, r, g, b, a)
 		hw, hh = max(hw, abs(hx[i])), max(hh, abs(hy[i]))
 		mx, my = mx + hx[i] / n, my + hy[i] / n
 	end
-	if area2 > 0 then -- counter-clockwise: the quads' corners run clockwise
+	if area2 > 0 then
 		for i = 1, floor(n / 2) do
 			local j = n + 1 - i
 			hx[i], hx[j] = hx[j], hx[i]
 			hy[i], hy[j] = hy[j], hy[i]
 		end
 	end
-	-- Outward edge normals (inX/inY hold them for now) and how far the
-	-- centre is from the nearest edge.
 	local inner = math.huge
 	for i = 1, n do
 		local j = i % n + 1
@@ -697,8 +553,6 @@ local function layHull(n, rim, get, r, g, b, a)
 	local w = rim
 	if w > inner * 0.4 then w = inner * 0.4 end
 	if w < 0 then w = 0 end
-	-- The inset: each point moved in along the bisector of its two edges'
-	-- normals, w from both edges.
 	local px, py = inX[n], inY[n]
 	for i = 1, n do
 		local nx, ny = inX[i], inY[i]
@@ -724,31 +578,20 @@ local function layHull(n, rim, get, r, g, b, a)
 	return used, hw, hh, n
 end
 
--- Copy the polygon in hx/hy into out (diagnostics and tests).
 local function outline(out, n)
 	for i = 1, n do out[2 * i - 1], out[2 * i] = hx[i], hy[i] end
 	for i = #out, 2 * n + 1, -1 do out[i] = nil end
 	return out
 end
 
----------------------------------------------------------------------------
--- Trail placement, shared by both surfaces and allocation-free: a run's
--- points go into scratch arrays in the surface's units (yards around the
--- player, or map percent), each segment is clipped to what shows, and dots
--- fill the clipped part.
----------------------------------------------------------------------------
-
-local trail -- { runs, world, minimap, r, g, b, version } or nil
+local trail
 local trailVersion = 0
 
--- World -> surface for loadRun: u = ua * wx + ub * wy + uc, v = va * wx + vb * wy + vc.
 local ua, ub, uc, va, vb, vc = 1, 0, 0, 0, 1, 0
--- Clip bounds of the current draw: a rectangle, or a circle around (0, 0) (radius squared).
 local cx0, cy0, cx1, cy1, cr2 = 0, 0, 100, 100, 0
-local tx, ty, tr = {}, {}, {} -- one run in surface units, and yards from each point to its end
-local dotX, dotY = {}, {}     -- placed dots, in surface units
+local tx, ty, tr = {}, {}, {}
+local dotX, dotY = {}, {}
 
--- One Liang-Barsky edge: p * t <= q narrows [t0, t1], or nil when nothing is left.
 local function clipEdge(p, q, t0, t1)
 	if p == 0 then
 		if q < 0 then return nil end
@@ -765,7 +608,6 @@ local function clipEdge(p, q, t0, t1)
 	return t0, t1
 end
 
--- The part of segment a -> b inside the rectangle, as t0 < t1 along it, or nil.
 local function clipRect(ax, ay, bx, by)
 	local dx, dy = bx - ax, by - ay
 	local t0, t1 = clipEdge(-dx, ax - cx0, 0, 1)
@@ -775,7 +617,6 @@ local function clipRect(ax, ay, bx, by)
 	return t0, t1
 end
 
--- The part of segment a -> b inside the circle, as t0 < t1 along it, or nil.
 local function clipCircle(ax, ay, bx, by)
 	local dx, dy = bx - ax, by - ay
 	local a = dx * dx + dy * dy
@@ -791,11 +632,6 @@ local function clipCircle(ax, ay, bx, by)
 	return t0, t1
 end
 
--- Dots along the n points in tx/ty (tr: yards to the end), `spacing` yards
--- apart and anchored to the end: dot k sits (k + frac) * spacing yards
--- before it. clip(ax, ay, bx, by) -> t0, t1 keeps the part of a segment that
--- shows. Appends to dotX/dotY after `count`, from the start, at most `cap`
--- in all; returns the new count. A segment owns its end point, not its start.
 local function runDots(n, spacing, frac, clip, cap, count)
 	for i = 1, n - 1 do
 		if count >= cap then break end
@@ -806,7 +642,7 @@ local function runDots(n, spacing, frac, clip, cap, count)
 			local t0, t1 = 0, 1
 			if clip then t0, t1 = clip(ax, ay, bx, by) end
 			if t0 then
-				local lo, hi = dA - t1 * len, dA - t0 * len -- yards before the end
+				local lo, hi = dA - t1 * len, dA - t0 * len
 				local k = ceil(hi / spacing - frac) - 1
 				local d = (k + frac) * spacing
 				while d >= lo and count < cap do
@@ -822,8 +658,6 @@ local function runDots(n, spacing, frac, clip, cap, count)
 	return count
 end
 
--- A run's points into tx/ty/tr in surface units, the player first when the
--- run is live and the player is on its continent. Returns the point count.
 local function loadRun(run, pc, px, py)
 	local wxs, wys, rem = run.wx, run.wy, run.rem
 	local n = 0
@@ -844,17 +678,11 @@ local function stillTrail()
 	return ns.Get("ui.reduceMotion") and true or false
 end
 
--- The dots' phase: the fraction of a spacing between a run's end and its
--- nearest dot. It falls as time passes, so the dots crawl toward the end.
 local function trailFrac()
 	if stillTrail() then return TRAIL_STILL end
 	return (-GetTime() / TRAIL_PERIOD) % 1
 end
 
--- Placement alone (tests): dots along pts = { { x, y }, ... } (yards),
--- `spacing` apart, dot k at (k + phase) * spacing before the last point,
--- inside rect = { x0, y0, x1, y1 } when given, at most `cap`.
--- Returns the count and { { x, y }, ... } from the line's start.
 function Pins.TrailDots(pts, spacing, phase, rect, cap)
 	local n = #pts
 	if n < 2 then return 0, {} end
@@ -871,10 +699,6 @@ function Pins.TrailDots(pts, spacing, phase, rect, cap)
 	return count, out
 end
 
--- runs = { { live = true?, point, ... }, ... }, point = { c, wx, wy } (world
--- yards). Each run is one line; a live run starts at the player when they
--- are on its continent; a continent change inside a run breaks it there.
--- opts = { world = true, minimap = true, color = { r, g, b } }.
 function Pins.SetTrail(runs, opts)
 	opts = type(opts) == "table" and opts or {}
 	local list = {}
@@ -926,54 +750,24 @@ function Pins.ClearTrail()
 	refreshMinimap(true)
 end
 
--- The trail as drawn from: { runs = { { c, live, n, wx, wy, rem }, ... }, world, minimap, ... } or nil.
 function Pins.GetTrail()
 	return trail
 end
 
----------------------------------------------------------------------------
--- World map: frames of Polestar's own on the map's canvas, driven by the
--- world map's view (Core/MapCanvas.lua). The map is only read: no data
--- provider, no pin pool of the map's, no AcquirePin, so the gamepad
--- interface's secure code never meets a value of Polestar's (see the
--- header of Core/MapCanvas.lua). Each kind sits at the frame level the map
--- gives Blizzard's own pins of that sort:
---   pins        PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST, counter-scaled as a
---               map pin with SetScalingLimits(1, 0.7, 0.9) is (PIN_ZOOM:
---               smaller than its size zoomed out, growing as the map
---               zooms in, a medallion held to its max on screen); tooltip
---               and click over at least its hit size on screen, with the mouse
---               and with the gamepad's map cursor and A (below), the right
---               button passed through to the map (zoom out)
---   areas, hulls, trail dots
---               PIN_FRAME_LEVEL_QUEST_BLOB, under every pin, no mouse; areas
---               and hulls in canvas units (they scale with the terrain),
---               dots counter-scaled with SetScalingLimits(1, 1, 1.25)
--- A kind's frames are used in order, made in that order: the i-th pin of a
--- draw is always the i-th frame, so a redraw hands every frame back the pin
--- it showed, and higher priorities, drawn last, sit on top. Layer changes
--- while the map is open are drawn once, on its next frame.
----------------------------------------------------------------------------
-
--- What the rest of the file reads: the view, the frames drawn (n of each
--- kind), the trail's textures, install, flush and dotsShown.
 local world = { pins = { n = 0 }, areas = { n = 0 }, hulls = { n = 0 } }
 
 do
 	local PIN_LEVEL, BLOB_LEVEL = "PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST", "PIN_FRAME_LEVEL_QUEST_BLOB"
-	local PIN_ZOOMED = 1.25 -- trail dot scale zoomed in (1 zoomed out)
+	local PIN_ZOOMED = 1.25
 
-	local wView              -- the world map's view, once Blizzard_WorldMap is loaded
-	local wDirty = false     -- something to draw on the map's next frame
+	local wView
+	local wDirty = false
 	local wPins, wAreas, wHulls = world.pins, world.areas, world.hulls
-	local wTrail             -- { host, dots = { texture, ... }, n, size, version }
-	local passPending = false -- pin frames made in combat wait for its end to pass the right button through
-	-- The viewed map (viewMap): its continent, world yards -> percent, and the
-	-- trail's dot spacing (nil continent: no trail or hull can show there).
+	local wTrail
+	local passPending = false
 	local wC, wLeft, wTop, wKx, wKy, wSpacing
-	local viewMap -- forward
+	local viewMap
 
-	-- Centre frame f on (x, y), percent of the viewed map, at scale s.
 	local function placeAt(f, x, y, s)
 		local v = wView
 		f:SetScale(s)
@@ -981,9 +775,6 @@ do
 		f:SetPoint("CENTER", v.canvas, "TOPLEFT", v.width * x / 100 / s, -v.height * y / 100 / s)
 	end
 
-	-- Place pin frame f for view v at its scale on screen (PIN_ZOOM.world:
-	-- from the zoom, its medallion held to the max), the mouse taking it over
-	-- the hit size at least.
 	local function placePin(f, v)
 		local z = PIN_ZOOM.world
 		local k = z.wide + (z.close - z.wide) * (v.zoom or 0)
@@ -993,9 +784,6 @@ do
 		placeAt(f, d.x, d.y, v:PinScale(k, k))
 	end
 
-	-- SetPassThroughButtons is restricted in combat on Forever
-	-- (SimpleScriptRegionAPI: IsProtectedFunction + HasRestrictions): set once
-	-- per frame, and for frames made in combat once it ends (PLAYER_REGEN_ENABLED).
 	local function passRightButton(f)
 		if InCombatLockdown and InCombatLockdown() then
 			passPending = true
@@ -1012,20 +800,6 @@ do
 		end
 	end)
 
-	-- A pin takes clicks without a click script. As the gamepad interface
-	-- focuses the map, Blizzard_GamepadSmartNavigation scans every frame
-	-- under it for buttons (Utility.lua, SmartNavigation_CanFocusFrame) and
-	-- takes a frame with an OnMouseDown or OnMouseUp script for one, reading
-	-- that script back with GetScript: Polestar's function in its secure
-	-- code. Seen in game: the map's FocusGamepad then registered its
-	-- SmartNavigation callbacks tainted, and the next close blocked the
-	-- interface's actions. So a pin only takes the mouse (a left click stays
-	-- off the map under it; the right button passes through), its OnEnter
-	-- and OnLeave say which pin the pointer is on, and a click is a
-	-- GLOBAL_MOUSE_DOWN and a GLOBAL_MOUSE_UP of one button on that pin.
-	-- Pins.OnWorldClick(fn): fn(pin, layer, button) -> true takes a click
-	-- on a world map pin before the pin's onClick (Nav/Journey.lua: Shift
-	-- lets the target go).
 	local mousePin, pressedPin, pressedButton
 	local clickFilters = {}
 	function Pins.OnWorldClick(fn) clickFilters[#clickFilters + 1] = fn end
@@ -1064,8 +838,6 @@ do
 		return f
 	end
 
-	-- Areas: a pin's `area` (yards) as a disc, its diameter dx / 50 of the
-	-- canvas's width (dx: the radius in percent of the map's width).
 	local function worldArea(i)
 		local f = wAreas[i]
 		if f then return f end
@@ -1085,8 +857,6 @@ do
 		placeAt(f, d.x, d.y, 1)
 	end
 
-	-- Hulls: a pin's `hull` as a region in canvas units; the rim stays
-	-- HULL_RIM_WIDTH wide on screen at any zoom.
 	local function worldHull(i)
 		local f = wHulls[i]
 		if f then return f end
@@ -1126,7 +896,6 @@ do
 		placeAt(f, x, y, 1)
 	end
 
-	-- Hide a kind's frames from index `from` on; they keep no pin.
 	local function hideFrom(list, from)
 		for i = from, list.n do
 			local f = list[i]
@@ -1135,8 +904,6 @@ do
 		end
 	end
 
-	-- Radius of a pin's area in percent of the viewed map's width, or nil.
-	-- World y runs along the map's x axis (Compat.MapToWorld).
 	local function areaRadius(p, layer, i, x, mapID, C)
 		local r = tonumber(p.area)
 		local c = layer.c[i]
@@ -1148,8 +915,6 @@ do
 		return dx > 0 and dx or nil
 	end
 
-	-- A pin's hull in percent of the viewed map (same continent), drawn as the
-	-- count + 1st hull when any of it lies on that map. Returns the new count.
 	local sx, sy = {}, {}
 	local function hullOn(p, layer, i, count, level)
 		local hull, c = p.hull, layer.c[i]
@@ -1178,16 +943,12 @@ do
 		return count + 1
 	end
 
-	-- Higher priority draws last, so it lands on top.
 	local queue, qPin, qLayer, qX, qY, qPri = {}, {}, {}, {}, {}, {}
 	local function byPriority(a, b)
 		if qPri[a] ~= qPri[b] then return qPri[a] < qPri[b] end
 		return a < b
 	end
 
-	-- Compact service groups: up to three glyphs in one medallion, 0.4 of
-	-- it each, in a triangle (one above, two below; two side by side). These
-	-- extra regions stay pooled.
 	local STACK_AT = {
 		[1] = { { 0, 0 } },
 		[2] = { { -0.21, 0 }, { 0.21, 0 } },
@@ -1218,7 +979,6 @@ do
 		end
 	end
 
-	-- Every layer's pins, areas and hulls, and the trail, for the viewed map.
 	local function drawWorld()
 		wDirty = false
 		local v = wView
@@ -1306,9 +1066,6 @@ do
 		updateTrailDriver()
 	end
 
-	-- Zooming: pins grow with the zoom (PIN_ZOOM), dots keep their size on
-	-- screen, hull rims their width (within a quarter); areas and hulls scale
-	-- with the terrain.
 	local function rescaleWorld()
 		for i = 1, wPins.n do placePin(wPins[i], wView) end
 		local scale = wView:PinScale(1, PIN_ZOOMED)
@@ -1331,16 +1088,7 @@ do
 		return wTrail ~= nil and wTrail.n > 0 and wView ~= nil and wView.shown
 	end
 
-	-- The gamepad interface's map cursor (Blizzard_GamepadSoftCursor's
-	-- SoftCursor, moved by the stick while the map has the gamepad's focus)
-	-- is no mouse: the map hovers its own pins near it
-	-- (MapCanvasMixin:UpdateGamepadCursor, within 12 units) and clicks them
-	-- on A (WorldMapMixin:GamepadMapClick). Polestar's pins do the same on
-	-- the view's frames, reading the cursor: the nearest pin with a tooltip
-	-- or a click within CURSOR_REACH shows its tooltip, and a press of A
-	-- clicks it. A is polled with IsKeyDown, as Blizzard_GamepadActionBars'
-	-- ClassActionFlyout polls its buttons, so the press still reaches the map.
-	local CURSOR_REACH, CURSOR_INTERVAL = 12, 0.05 -- UI units; seconds between searches
+	local CURSOR_REACH, CURSOR_INTERVAL = 12, 0.05
 	local hovered, hoveredPin, cursorAcc, padDown = nil, nil, 0, false
 
 	local function unhover()
@@ -1348,9 +1096,6 @@ do
 		hovered, hoveredPin = nil, nil
 	end
 
-	-- The pin frame nearest screen point (cx, cy) that shows a tooltip or
-	-- takes a click, within reach; its place from its map percent and the
-	-- canvas's (no layout read per pin).
 	local function pinAt(cx, cy)
 		local v = wView
 		local canvas = v.canvas
@@ -1375,7 +1120,6 @@ do
 	local function followGamepadCursor(elapsed)
 		if ns.Widgets and ns.Widgets.MenuShown() then
 			if hovered then unhover() end
-			-- The popup owns A until it closes and the button is released.
 			padDown = true
 			return
 		end
@@ -1425,41 +1169,25 @@ do
 		local M = ns.MapCanvas
 		wView = WorldMapFrame and M and M.Watch(WorldMapFrame, onWorldView) or nil
 		world.view = wView
-		world.openMap() -- OpenMap's menu switch, when it is loaded (an optional dependency: before Polestar)
+		world.openMap()
 		return wView ~= nil
 	end
 
-	-- Layers and the trail changed: drawn on the open map's next frame (a
-	-- closed map draws everything as it opens).
 	function refreshWorld()
 		if wView and wView.shown then wDirty = true end
 	end
 
-	-- A draw still due this frame runs now (diagnostics and tests).
 	function world.flush()
 		if wDirty and wView and wView.shown then drawWorld() end
 	end
 
-	---------------------------------------------------------------------------
-	-- OpenMap (an optional world map addon, its OpenMapAPI: docs/api.md in
-	-- its repository). While its stitched map shows, the world map frame's
-	-- map is only the zone or continent under the view's centre (or the
-	-- whole world, 947), and the art around it is OpenMap's: the trail is
-	-- drawn wherever it shows on screen, through OpenMap's own placement of
-	-- every map on the stitched world, so the dots carry on into the
-	-- neighbouring zones and across the world view. Only OpenMap's table is
-	-- called (read-only, plus a switch of Polestar's in its menu); the map
-	-- frame is read as everywhere else.
-	--   nav.openmapDots   the trail on OpenMap's stitched map (on; its menu's switch)
-	---------------------------------------------------------------------------
-	local OM_MARGIN = 0.04   -- of the view's size: dots placed just past its edges
+	local OM_MARGIN = 0.04
 	local omHooked = false
-	local omOn = false       -- the last trail draw went through OpenMap
-	local omX0, omY0, omX1, omY1 = 0, 0, 0, 0 -- the view it was drawn for (map percent)
-	local omRefs = {}        -- host map -> { [continent] = { map, left, top, kx, ky } }, measured once
-	local omFit = {}         -- host map -> { [continent] = { ub, uc, va, vc } }: world yards -> host percent
+	local omOn = false
+	local omX0, omY0, omX1, omY1 = 0, 0, 0, 0
+	local omRefs = {}
+	local omFit = {}
 
-	-- A map's continent and world yards -> percent (viewMap's measure), or nil.
 	local function frameOf(C, mapID)
 		local c1, top, left = C.MapToWorld(mapID, 0, 0)
 		local c2, bottom, right = C.MapToWorld(mapID, 100, 100)
@@ -1467,8 +1195,6 @@ do
 		return { map = mapID, c = c1, left = left, top = top, kx = 100 / (right - left), ky = 100 / (bottom - top) }
 	end
 
-	-- The maps that tell each continent's world yards on the host map: the
-	-- host itself on one continent, else (the world map) its children.
 	local function refsFor(C, host)
 		local refs = omRefs[host]
 		if refs then return refs end
@@ -1489,8 +1215,6 @@ do
 		return refs
 	end
 
-	-- World yards on continent c -> percent of the host map, as OpenMap
-	-- places the reference map on its stitched world; nil when it can't.
 	local function fitFor(OM, C, host, c)
 		local byC = omFit[host]
 		if not byC then
@@ -1506,21 +1230,16 @@ do
 		end
 		local ok, u0, v0 = pcall(OM.WorldFromMap, ref.map, 0, 0)
 		local ok1, u1, v1 = pcall(OM.WorldFromMap, ref.map, 1, 1)
-		if not (ok and ok1 and u0 and u1) then return nil end -- (not built yet: asked again next draw)
+		if not (ok and ok1 and u0 and u1) then return nil end
 		local okA, hx0, hy0 = pcall(OM.MapFromWorld, host, u0, v0)
 		local okB, hx1, hy1 = pcall(OM.MapFromWorld, host, u1, v1)
 		if not (okA and okB and hx0 and hx1) or hx0 == hx1 or hy0 == hy1 then return nil end
-		-- reference percent: x = (wy - left) * kx, y = (wx - top) * ky; host percent = 100 * h0 + ref * (h1 - h0)
 		local ub, va = ref.kx * (hx1 - hx0), ref.ky * (hy1 - hy0)
 		fit = { ub = ub, uc = 100 * hx0 - ref.left * ub, va = va, vc = 100 * hy0 - ref.top * va }
 		byC[c] = fit
 		return fit
 	end
 
-	-- Dot spacing for a view `pct` percent of the host wide, at `perYard`
-	-- percent a yard: a WORLD_DIVS-th of the view, at least
-	-- WORLD_MIN_SPACING, in steps of twice the last, so the dots keep their
-	-- places while a zoom stays within a step.
 	local LOG2 = math.log(2)
 	local function stitchedSpacing(pct, perYard)
 		local raw = pct / abs(perYard) / WORLD_DIVS
@@ -1528,8 +1247,6 @@ do
 		return WORLD_MIN_SPACING * 2 ^ ceil(math.log(raw / WORLD_MIN_SPACING) / LOG2 - 1e-9)
 	end
 
-	-- What the map's scroll frame shows of the canvas, in percent of the
-	-- viewed map: x0, y0, x1, y1 (reads only: the canvas and its parent's place).
 	local function viewRect()
 		local v = wView
 		local canvas = v.canvas
@@ -1543,7 +1260,6 @@ do
 		return (fl * fs - cl * cs) * kx, (ct * cs - ft * fs) * ky, (fr * fs - cl * cs) * kx, (ct * cs - fb * fs) * ky
 	end
 
-	-- OpenMap's switch: the trail on its map.
 	local function hookOpenMap(OM)
 		if omHooked then return end
 		omHooked = true
@@ -1565,7 +1281,6 @@ do
 		if path == "nav.openmapDots" or path == "" or path == "nav" then refreshWorld() end
 	end)
 
-	-- OpenMapAPI while its stitched map shows, else nil.
 	local function openMap()
 		local OM = OpenMapAPI
 		if type(OM) ~= "table" or OM.major ~= 1 or type(OM.IsStitched) ~= "function"
@@ -1578,8 +1293,6 @@ do
 	end
 	world.openMap = openMap
 
-	-- The trail on OpenMap's stitched map: every run whose continent the
-	-- host map can place, clipped to the view (and a margin). Returns the count.
 	local function stitchedTrail(OM, frac, pc, px, py)
 		if not ns.Get("nav.openmapDots") then return 0 end
 		local C = ns.Compat
@@ -1601,8 +1314,6 @@ do
 		return count
 	end
 
-	-- Every frame of the open map: on OpenMap's map a pan or zoom moves the
-	-- view without changing the map, so the trail follows it here.
 	function world.followView()
 		if not (omOn and trail and trail.world) then return end
 		local x0, y0, x1, y1 = viewRect()
@@ -1625,8 +1336,6 @@ do
 		wSpacing = max(WORLD_MIN_SPACING, abs(right - left) / WORLD_DIVS)
 	end
 
-	-- The trail's dots: textures on one frame at the canvas's top left, laid out
-	-- in canvas units; WORLD_DOT on screen like a pin.
 	local function trailHost()
 		if wTrail then return wTrail end
 		local host = ns.CreateFrameUnder("Frame", nil, wView.canvas)
@@ -1637,8 +1346,6 @@ do
 		return wTrail
 	end
 
-	-- Place the world map's trail dots, reusing the textures already made and
-	-- hiding the rest (on the map viewMap last measured).
 	function drawTrailWorld(frac)
 		local count = 0
 		local v = wView
@@ -1685,7 +1392,6 @@ do
 				dot:ClearAllPoints()
 				dot:SetPoint("CENTER", t.host, "TOPLEFT", dotX[i] / 100 * w, -dotY[i] / 100 * h)
 			end
-			-- Dots past the count wait unstyled: the size may change before they show again.
 			for i = count + 1, #dots do dots[i].styled = nil end
 		end
 		if t then
@@ -1699,12 +1405,12 @@ end
 -- Minimap
 ---------------------------------------------------------------------------
 
-local mmActive = {}   -- frames in use
-local mmFree = {}     -- released frames
-local assigned = {}   -- pin table -> frame
+local mmActive = {}
+local mmFree = {}
+local assigned = {}
 local gen = 0
 local driver, watcher
-local sPc, sPx, sPy, sFacing, sRadius, sRotate, sHalf, sSquare, sZoomK, sSizeK -- last drawn state
+local sPc, sPx, sPy, sFacing, sRadius, sRotate, sHalf, sSquare, sZoomK, sSizeK
 local dirty = true
 
 local function viewRadius()
@@ -1737,11 +1443,9 @@ local function hasMinimapPins()
 	return false
 end
 
--- Pixel offset from the minimap centre for a world delta (north, west), and
--- whether it was clamped to the rim. limit = nil: no clamping.
 function Pins.Project(dNorth, dWest, facing, radius, half, rotate, square, limit)
 	local scale = half / radius
-	local x, y = -dWest * scale, dNorth * scale -- east, north
+	local x, y = -dWest * scale, dNorth * scale
 	if rotate and facing then
 		local c, s = cos(facing), sin(facing)
 		x, y = x * c + y * s, -x * s + y * c
@@ -1757,23 +1461,19 @@ function Pins.Project(dNorth, dWest, facing, radius, half, rotate, square, limit
 	return x, y, false
 end
 
--- What the minimap shows: radius (yards from its centre to its rim), facing
--- (radians when it rotates with the player, else nil), square (bool).
 function Pins.MinimapView()
 	local C = ns.Compat
 	local facing = isRotating() and C and C.GetPlayerFacing and C.GetPlayerFacing() or nil
 	return viewRadius(), facing, isSquare()
 end
 
--- The world delta (dNorth, dWest yards) from the player to the cursor on the
--- minimap: Pins.Project undone. nil when the cursor is off the minimap's face.
 function Pins.MinimapCursor()
 	if not (Minimap and GetCursorPosition and Minimap.GetCenter) then return nil end
 	local cx, cy = Minimap:GetCenter()
 	if not cx then return nil end
 	local scale = Minimap:GetEffectiveScale()
 	local mx, my = GetCursorPosition()
-	local x, y = mx / scale - cx, my / scale - cy -- east, north, in pixels
+	local x, y = mx / scale - cx, my / scale - cy
 	local half = Minimap:GetWidth() / 2
 	if half <= 0 then return nil end
 	if isSquare() then
@@ -1803,8 +1503,6 @@ local function acquireMinimap()
 	return f
 end
 
--- A pin's ping (Pins.StartPing): ends with the frame's pin. (Fields on Pins:
--- the main chunk is at Lua's 200 locals.)
 function Pins.StopPing(f)
 	if not f.pinging then return end
 	local A = ns.Anim
@@ -1831,19 +1529,7 @@ local function releaseAllMinimap()
 	for i = #mmActive, 1, -1 do releaseAt(i) end
 end
 
----------------------------------------------------------------------------
--- Ping: a pin with `ping` (a number, new for each event it announces: the
--- While you're here line passes when it appeared) plays once, on the minimap
--- frame that shows it: Pins.PING.rings rings in the pin's colour expand from it
--- `stagger` s apart, each over `ring` s (strong ease-out, fading as it
--- grows), Pins.PING_SECONDS in all; clamped to the rim, they ring the edge
--- pointer there. Under ui.reduceMotion one ring flashes in place and fades
--- (no movement). One ns.Anim tween drives them; nothing runs once it ends,
--- and a ping already played never plays again (Pins.PING.played: several
--- pinging pins at once each play theirs once).
----------------------------------------------------------------------------
-
-Pins.PING = { rings = 3, stagger = 0.22, ring = 0.7, grow = 2.4, alpha = 0.9, played = {} } -- played: ping -> true
+Pins.PING = { rings = 3, stagger = 0.22, ring = 0.7, grow = 2.4, alpha = 0.9, played = {} }
 Pins.PING_SECONDS = (Pins.PING.rings - 1) * Pins.PING.stagger + Pins.PING.ring
 
 function Pins.PING.step(f, v)
@@ -1871,7 +1557,6 @@ end
 
 function Pins.PING.flashDone(t) Pins.PING.done(t.psFrame) end
 
--- Start pin p's ping on minimap frame f (its mark `size` px across).
 function Pins.StartPing(f, p, size)
 	local P = Pins.PING
 	P.played[p.ping] = true
@@ -1902,9 +1587,6 @@ function Pins.StartPing(f, p, size)
 	end
 end
 
--- Pin indexes of `layer` that may be in reach, in pin order (scratch list):
--- every pin on the player's continent for an edge layer, else the pins in
--- the grid squares the reach circle touches.
 local near = {}
 local function nearPins(layer, reach)
 	local n = 0
@@ -1939,11 +1621,9 @@ local function nearPins(layer, reach)
 	return near, n
 end
 
--- Minimap redraws and pins they examined (diagnostics and tests).
 local stats = { draws = 0, visited = 0 }
 Pins.stats = stats
 
--- Trail dots on the minimap: textures on one frame just under the pins.
 local mmTrail
 local mmDots, mmDotCount, mmTrailAt = {}, 0, -1
 
@@ -1960,15 +1640,13 @@ local function minimapDot(i)
 	return t
 end
 
--- Place the trail's dots for the current state (sPc, sPx, ...) and phase;
--- with no trail (or none on the minimap) this hides them.
 local function drawTrailMinimap(frac)
 	local shown = 0
 	if trail and trail.minimap and sPc then
 		local half, radius, square = sHalf, sRadius, sSquare
 		local lim = half - MM_DOT / 2
 		ua, ub, uc, va, vb, vc = 1, 0, -sPx, 0, 1, -sPy
-		cr2 = radius * radius * (square and 2 or 1) -- a square's corners reach radius * sqrt(2)
+		cr2 = radius * radius * (square and 2 or 1)
 		local count = 0
 		local runs = trail.runs
 		for k = 1, #runs do
@@ -1998,18 +1676,11 @@ local function drawTrailMinimap(frac)
 	mmTrailAt = GetTime()
 end
 
--- Areas on the minimap (layers with minimapAreas): textures on one frame
--- just under the trail, masked to the minimap's shape so a disc or hull
--- reaching past the rim is cut there (a round minimap: pin-fill's disc, which
--- covers 42 of its 64 pixels; a square one: a plain square). A client
--- without mask textures shows only the ones that fit inside.
 local SQUARE_MASK = "Interface\\Buttons\\WHITE8X8"
 local mmArea, mmMask, mmMaskSquare, mmMaskHalf
 local mmAreas, mmAreaCount = {}, 0
--- Hulls: one record per hull drawn, { pin, texs, used, outline, ... }.
 local mmHulls, mmHullCount = {}, 0
 
--- The mask follows the minimap's shape and size.
 local function shapeMask(square, half)
 	if not mmMask or (square == mmMaskSquare and half == mmMaskHalf) then return end
 	mmMaskSquare, mmMaskHalf = square, half
@@ -2023,9 +1694,6 @@ local function areaFrame()
 	mmArea = ns.CreateFrameUnder("Frame", nil, Minimap)
 	mmArea:SetAllPoints(Minimap)
 	mmArea:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 3)
-	-- SetClipsChildren clips all child textures to the frame boundary, so hulls
-	-- that extend past the minimap edge are cut there. On a square minimap this
-	-- gives exact clipping; on a round one the mask (below) does the round clip.
 	if mmArea.SetClipsChildren then mmArea:SetClipsChildren(true) end
 	if mmArea.CreateMaskTexture then
 		mmMask = mmArea:CreateMaskTexture()
@@ -2042,8 +1710,6 @@ local function minimapArea(i)
 	return t
 end
 
--- Place pin p's area (yards) at the world offset (dn, dw) from the player as
--- the count-th disc; returns the new count.
 local function placeArea(count, p, layer, dn, dw, area)
 	local half, radius = sHalf, sRadius
 	areaFrame()
@@ -2075,7 +1741,6 @@ end
 
 local function hullRecord(i)
 	local rec = { texs = {}, used = 0, outline = {} }
-	-- Piece k shares piece 1's rectangle, so placing piece 1 places the hull.
 	rec.get = function(k)
 		local t = rec.texs[k]
 		if not t then
@@ -2091,16 +1756,8 @@ local function hullRecord(i)
 	return rec
 end
 
--- Place layer pin i's hull, its centre at the world offset (dn, dw) from the
--- player, as the count-th hull; returns the new count. Its shape is laid out
--- again only when the pin, the zoom, the minimap's size or (rotating) the
--- facing changed; walking only moves it.
 local function placeHull(count, p, layer, i, dn, dw)
 	areaFrame()
-	-- Without a round mask, the hull may slightly overflow the circular rim;
-	-- that is preferable to the area not showing at all (regression from d8e93587
-	-- replacing per-spot discs with convex hulls whose reach typically exceeds the
-	-- minimap radius).
 	count = count + 1
 	local rec = mmHulls[count] or hullRecord(count)
 	local facing = sRotate and sFacing or false
@@ -2139,8 +1796,6 @@ local function hideHullsFrom(count)
 	mmHullCount = count
 end
 
--- A minimap mark's opacity for its place (x, y px from the centre) and its
--- footprint (px across): see ARROW_R.
 local function arrowFade(x, y, foot)
 	local r = (foot or 0) / 2
 	local depth = ARROW_R + r - sqrt(x * x + y * y)
@@ -2150,7 +1805,6 @@ local function arrowFade(x, y, foot)
 	return 1 - (1 - ARROW_FADE) * covered
 end
 
--- Place every visible pin for the current state (sPc, sPx, ...).
 local function drawMinimap()
 	gen = gen + 1
 	stats.draws = stats.draws + 1
@@ -2160,8 +1814,6 @@ local function drawMinimap()
 	if sPc then
 		local reach = sRadius * MINIMAP_REACH
 		local reach2 = reach * reach
-		-- How far from the player the view reaches: a square's corners reach
-		-- radius * sqrt(2).
 		local view = sSquare and sRadius * 1.415 or sRadius
 		shapeMask(sSquare, half)
 		for _, name in ipairs(order) do
@@ -2170,7 +1822,6 @@ local function drawMinimap()
 				if not layer.resolved then resolveLayer(layer) end
 				local pins, lx, ly = layer.pins, layer.wx, layer.wy
 				local edge = layer.edge
-				-- A pin's size at this zoom and the player's size, its medallion held to the max.
 				local scale, most = layer.scale * sZoomK * sSizeK, PIN_ZOOM.minimap.max / MEDAL_SCALE * sSizeK
 				local maxArea = layer.maxArea or 0
 				local list, n = nearPins(layer, maxArea > 0 and max(reach, view + maxArea) or reach)
@@ -2208,7 +1859,6 @@ local function drawMinimap()
 							f:Show()
 						end
 						f.gen = gen
-						-- A map mark stops its medallion at the rim, the pointer over it.
 						local inset = size * (f.mapMark and MEDAL_SCALE * 0.5 or 0.35)
 						local x, y, clamped = Pins.Project(dn, dw, sFacing, sRadius, half, sRotate, sSquare,
 							edge and (half - inset) or nil)
@@ -2243,13 +1893,10 @@ local function drawMinimap()
 	hideAreasFrom(areas)
 	hideHullsFrom(hulls)
 	drawTrailMinimap(trailFrac())
-	-- Held still, the world map's dots follow the player with these redraws.
 	if world.dotsShown() and stillTrail() then drawTrailWorld(TRAIL_STILL) end
 	updateTrailDriver()
 end
 
--- Compare the state the minimap pins depend on; redraw when it changed.
--- Returns true when something changed.
 local function sample(force)
 	if not Minimap then return false end
 	local C = ns.Compat
@@ -2258,7 +1905,6 @@ local function sample(force)
 	local rotate = isRotating()
 	local facing = rotate and C and C.GetPlayerFacing and C.GetPlayerFacing() or nil
 	local radius, half, square = viewRadius(), Minimap:GetWidth() / 2, isSquare()
-	-- The zoom's factor on pin sizes: `wide` at the widest zoom (0) to `close` at the closest.
 	local zoom, levels = Minimap.GetZoom and Minimap:GetZoom() or 0, Minimap.GetZoomLevels and Minimap:GetZoomLevels() or 6
 	local t = levels > 1 and zoom / (levels - 1) or 0
 	if t > 1 then t = 1 elseif t < 0 then t = 0 end
@@ -2311,7 +1957,7 @@ local function updateWatcher()
 			if sample(false) then
 				wake()
 			elseif mmDotCount > 0 then
-				updateTrailDriver() -- the minimap may have been shown again
+				updateTrailDriver()
 			end
 		end)
 	elseif not want and watcher then
@@ -2326,15 +1972,13 @@ local function redraw(force)
 		releaseAllMinimap()
 		hideAreasFrom(0)
 		hideHullsFrom(0)
-		drawTrailMinimap(0) -- no trail: hides its dots
+		drawTrailMinimap(0)
 		dirty = true
 		return
 	end
 	sample(force)
 end
 
--- Layer changes in one frame share one redraw on the next (unless the
--- watcher drew them first).
 local queued = false
 local function flushQueued()
 	if not queued then return end
@@ -2342,7 +1986,6 @@ local function flushQueued()
 	redraw(dirty)
 end
 
--- layersChanged: pins or visibility changed, redraw on the next frame.
 function refreshMinimap(layersChanged)
 	if not Minimap then return end
 	ensureMinimap()
@@ -2359,9 +2002,6 @@ function refreshMinimap(layersChanged)
 	redraw(layersChanged)
 end
 
--- The pin a world map frame of Pins shows: { pin, layer, x, y } (x, y in
--- percent of the viewed map), or nil for any other frame (Nav/Journey.lua
--- tells Polestar's pins under the mouse by it).
 function Pins.WorldPinOf(frame)
 	local list = world.pins
 	for i = 1, list.n do
@@ -2370,12 +2010,6 @@ function Pins.WorldPinOf(frame)
 	return nil
 end
 
--- Frames drawn on the open world map, in draw order (diagnostics and tests;
--- a draw still due this frame runs first): kind "pins" (a frame's `data`:
--- { pin, layer, x, y }, x and y in percent of the viewed map), "areas" (the
--- same and dx, the radius in percent of the map's width) or "hulls" (the
--- same and xs, ys, n, the corners; the frame's `used` pieces of `texs`, its
--- `outline`).
 function Pins.GetWorldFrames(kind)
 	world.flush()
 	local list = kind == "areas" and world.areas or kind == "hulls" and world.hulls or world.pins
@@ -2386,8 +2020,6 @@ function Pins.GetWorldFrames(kind)
 	return out
 end
 
--- Frames currently drawn on the minimap for a layer (diagnostics and tests;
--- a redraw still queued for this frame runs first).
 function Pins.GetMinimapFrames(name)
 	flushQueued()
 	local out = {}
@@ -2397,8 +2029,6 @@ function Pins.GetMinimapFrames(name)
 	return out
 end
 
--- Area discs currently drawn on the minimap for a layer (diagnostics and
--- tests; a redraw still queued for this frame runs first).
 function Pins.GetMinimapAreas(name)
 	flushQueued()
 	local out = {}
@@ -2409,10 +2039,6 @@ function Pins.GetMinimapAreas(name)
 	return out
 end
 
--- Hulls currently drawn on the minimap for a layer (diagnostics and tests; a
--- redraw still queued for this frame runs first): { pin, texs, used,
--- outline = { x1, y1, ... } (pixels around x, y, its centre's place on the
--- minimap, y up), x, y }.
 function Pins.GetMinimapHulls(name)
 	flushQueued()
 	local out = {}
@@ -2423,8 +2049,6 @@ function Pins.GetMinimapHulls(name)
 	return out
 end
 
--- What the areas draw now, per surface: hulls and the textures they are cut
--- from, and discs (in game: /dump Polestar.Pins.AreaStats()).
 function Pins.AreaStats()
 	flushQueued()
 	local out = { world = { hulls = 0, pieces = 0, discs = 0 }, minimap = { hulls = 0, pieces = 0, discs = mmAreaCount } }
@@ -2447,12 +2071,6 @@ function Pins.AreaStats()
 	return out
 end
 
----------------------------------------------------------------------------
--- Trail animation: one driver for both surfaces, at most every
--- TRAIL_INTERVAL, awake only while dots show on a visible minimap or an
--- open world map and motion is not reduced.
----------------------------------------------------------------------------
-
 local trailDriver
 local trailAccum = 0
 
@@ -2460,13 +2078,11 @@ local function minimapTrailShown()
 	return mmDotCount > 0 and Minimap ~= nil and Minimap:IsVisible() and true or false
 end
 
-
 local function trailTick(self, elapsed)
 	trailAccum = trailAccum + elapsed
 	if trailAccum < TRAIL_INTERVAL then return end
 	trailAccum = 0
 	local frac = trailFrac()
-	-- The pins' own redraw may have drawn the minimap's dots this frame.
 	if minimapTrailShown() and GetTime() - mmTrailAt >= TRAIL_INTERVAL / 2 then drawTrailMinimap(frac) end
 	if world.dotsShown() then drawTrailWorld(frac) end
 	updateTrailDriver()
@@ -2489,8 +2105,6 @@ function updateTrailDriver()
 	end
 end
 
--- Trail dots drawn on a surface (textures: "minimap" or "world"), from the
--- line's start (diagnostics and tests; a queued redraw runs first).
 function Pins.GetTrailFrames(surface)
 	local out = {}
 	if surface == "world" then
@@ -2504,12 +2118,10 @@ function Pins.GetTrailFrames(surface)
 	return out
 end
 
--- nav.minimapIconSize redraws the minimap's marks.
 ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "nav" or path == "nav.minimapIconSize" then refreshMinimap(true) end
 end)
 
--- ui.reduceMotion stops or restarts the crawl at once.
 ns.On("SETTING_CHANGED", function(path)
 	if path ~= "" and path ~= "ui" and path ~= "ui.reduceMotion" then return end
 	if not trail then return end
@@ -2529,7 +2141,6 @@ for _, event in ipairs({
 	ns.RegisterEvent(event, moved)
 end
 
--- A late Compat (or a map frame registered after SetLayer) resolves pins again.
 local function reresolve()
 	for _, name in ipairs(order) do
 		local layer = layers[name]

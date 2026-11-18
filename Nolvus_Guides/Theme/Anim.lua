@@ -1,13 +1,3 @@
--- Polestar.Anim: short property tweens for the UI (fade, slide, pop, fill).
---
--- One hidden driver frame owns the only OnUpdate, and it is attached only
--- while something is moving. A tween record lives on its object per property
--- and is reused, so starting an animation allocates nothing after the first
--- time and a running one allocates nothing per frame.
---
--- Setting ui.reduceMotion: movement (offset, size, scale, width) snaps to its
--- end; opacity still fades, shorter, because a fade aids comprehension.
-
 local ADDON, ns = ...
 local Anim = {}
 ns.Anim = Anim
@@ -18,29 +8,23 @@ Anim.FAST = 0.12
 Anim.BASE = 0.18
 Anim.SLOW = 0.20
 
--- Easing. Strong ease-out for anything entering or responding to the user;
--- back-out for the small "pop" of a check; in-out for things moving on screen;
--- in for a run that gathers speed.
 local EASE = {
 	out = function(t) local u = 1 - t; return 1 - u * u * u * u end,
 	back = function(t) local u = t - 1; return 1 + 2.4 * u * u * u + 1.4 * u * u end,
 	inout = function(t) if t < 0.5 then return 4 * t * t * t end local u = -2 * t + 2; return 1 - u * u * u / 2 end,
 	linear = function(t) return t end,
-	-- Slow, then faster: a list going by (the guide window's catch-up).
 	["in"] = function(t) return t * t end,
 }
 Anim.EASE = EASE
 
 local MOTION = { offset = true, offsetX = true, size = true, scale = true, width = true, height = true, value = true }
 
--- How a value lands on an object, per property.
 local APPLY = {
 	alpha = function(o, v) o:SetAlpha(v) end,
 	width = function(o, v) o:SetWidth(v) end,
 	height = function(o, v) o:SetHeight(v) end,
 	scale = function(o, v) o:SetScale(v) end,
 	size = function(o, v) o:SetSize(v, v) end,
-	-- Vertical offset from the anchor recorded by Anim.Anchor.
 	offset = function(o, v)
 		local p = o.psAnchor
 		o:ClearAllPoints()
@@ -51,7 +35,6 @@ local APPLY = {
 		o:ClearAllPoints()
 		o:SetPoint(p[1], p[2], p[3], p[4] + v, p[5])
 	end,
-	-- Any number the object shows itself: o.psOnValue(o, v) (a count rolling up).
 	value = function(o, v) o.psOnValue(o, v) end,
 }
 
@@ -92,7 +75,6 @@ function Anim.Reduced()
 	return ns.Get and ns.Get("ui.reduceMotion") and true or false
 end
 
--- Remember where an object belongs, for "offset" tweens.
 function Anim.Anchor(obj, point, rel, relPoint, x, y)
 	local p = obj.psAnchor
 	if not p then
@@ -104,9 +86,6 @@ function Anim.Anchor(obj, point, rel, relPoint, x, y)
 	obj:SetPoint(point, rel, relPoint, x or 0, y or 0)
 end
 
--- Tween obj's property `kind` from -> to over dur seconds. A running tween of
--- the same property is retargeted, not stacked. done(obj) runs at the end
--- (also when snapped).
 function Anim.To(obj, kind, from, to, dur, ease, done)
 	local recs = obj.psTweens
 	if not recs then
@@ -148,7 +127,6 @@ function Anim.To(obj, kind, from, to, dur, ease, done)
 	end
 end
 
--- Jump a running tween to its end.
 function Anim.Stop(obj, kind)
 	local rec = obj.psTweens and obj.psTweens[kind]
 	if rec and rec.running then
@@ -163,7 +141,6 @@ function Anim.IsRunning(obj, kind)
 	return rec and rec.running or false
 end
 
--- Number of tweens in flight (the driver's OnUpdate exists only while > 0).
 function Anim.Active()
 	return count
 end

@@ -1,62 +1,3 @@
--- How far a route takes this character: the XP of its quests and, for a
--- guide, of the kills it asks for, in route order, with the client's
--- reduction for quests far below and nothing for grey mobs, and the level
--- that leaves them at. The dungeon page (Dungeons.QuestXP: quests only) and
--- the guide menu (Levels.ForGuide) read it; UI/LevelTip.lua draws it.
---
---   Levels.Run(entries[, p[, start]]) -> summary
---     entries, in route order:
---       { kind = "quest" (or nil), id, level, xp (full reward | nil: not known), classes = { CLASS } | nil }
---       { kind = "kill", n (kills), mob (level), elite }
---       { kind = "kill" } with no n: a kill or loot goal that could not be estimated
---     p: { level, xp, xpMax, class, faction } (default: this character)
---     start: the level the route starts at; below it the sums run from there,
---       at none of that level's XP (summary.below = start)
---     summary = { quests (counted, with XP known), unknown (no XP known),
---       done (left out: done), other (left out: another class), reduced (quests
---       giving less than full XP), questXP, kills (estimated kills), killXP,
---       killsUnknown (goals not estimated), xp (questXP + killXP), maxed
---       (level 60: none counts), below (the start level | nil), now = { level,
---       xp, need } (the character), from (where the sums start: now, or the
---       start level), to = { level, xp, need }, levels (the gain, fractional) }
---   Levels.ForGuide(id[, p[, from[, to]]]) -> summary | nil   -- a guide for this character
---       (its race, class and faction: the steps' and goals' `only`), from its
---       minLevel when below it: each turn-in once, its XP from the Codex; each
---       kill goal's kills, and each loot goal's from its drop chance
---       (count / chance, the goal's own mob else the item's likeliest), at the
---       mob's level; an objective split over steps once, nothing for quests
---       done. from/to: only steps from..to-1, from where the character is
---       (no minLevel start). nil: no guide, or no Codex to read (the Codex is
---       loaded for it only while lookup.enabled, as Lookup owns it)
---   Levels.Pace([p]) -> pace | nil  -- where the character stands against the
---       active guide, from the live step: its next level target
---       (Engine.LevelTarget, kind "goal": the guide holds you at that step
---       until you have it) or, with none ahead, a leveling guide's own end
---       level (its `levels` top, kind "end", at its last step) against what
---       the steps up to there give. pace = { target, step, reach (the level
---       they leave you at, fractional), bars (the XP bar's 20 per level
---       short; 0: on pace), short (levels short, 0 on pace), xp (XP short),
---       kind, live, hard }. hard: the first open quest before the target that
---       is 3 or more levels above where the route has you when you get there,
---       { quest, title, level, step, reach, need (its level - 2: no longer
---       hard), xp (XP from reach to need) } | nil. nil at 60, without a live
---       step or the Codex, and with no target (no `level` goal ahead in a
---       guide that is not a leveling one)
---   Levels.StepHint(i[, p]) -> { quest, title, level, you } | nil  -- step i
---       of the active guide holds an open quest 3 or more levels above the
---       character (you: their level and share of it, 19.75)
---   Levels.QuestLevel(qid[, g]) -> level | nil  -- guide g's own (an accept's
---       qlvl), else the Codex's while loaded, else the client's
---   Levels.Player() -> p ; Levels.LEVEL_XP[L] -> XP from L to L + 1 ; Levels.MAX_LEVEL
---   Levels.Share(playerLevel, questLevel) -> 1, 0.8, 0.6, 0.4, 0.2 or 0.1
---   Levels.MobXP(playerLevel, mobLevel, elite) -> XP for one kill
---
--- The rules are the tools' (tools/lib/game/xp.js; tests/levels.test.js keeps
--- them the same): the 1.12 level table, where the client's own XP to level
--- (UnitXPMax) is taken for the level the character is at; a quest's full
--- reward reduced by how far the player is above it; 45 + 5 x level for an
--- equal-level mob, more above, less below, none when grey, elites x2.
-
 local ADDON, ns = ...
 
 local Levels = {}
@@ -64,7 +5,6 @@ ns.Levels = Levels
 
 local type, ipairs, pairs, floor, ceil, max, min = type, ipairs, pairs, math.floor, math.ceil, math.max, math.min
 
--- XP to go from level L to L + 1 (index L).
 local LEVEL_XP = {
 	400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
 	8800, 10100, 11400, 12900, 14400, 16000, 17700, 19400, 21300, 23200,
@@ -76,8 +16,6 @@ local LEVEL_XP = {
 local MAX_LEVEL = 60
 Levels.LEVEL_XP, Levels.MAX_LEVEL = LEVEL_XP, MAX_LEVEL
 
--- Share of a quest's reward by player level - quest level: full up to 5
--- levels above it, then 80/60/40/20%, and 10% from 10 above.
 local SHARE = { 0.8, 0.6, 0.4, 0.2 }
 local function share(plevel, qlevel)
 	local d = plevel - (qlevel or plevel)
@@ -87,8 +25,6 @@ local function share(plevel, qlevel)
 end
 Levels.Share = share
 
--- Kill XP: the level gap that brings a lower mob's XP to nothing, the
--- highest grey mob level, and one kill.
 local function zeroDiff(l)
 	if l <= 7 then return 5 elseif l <= 9 then return 6 elseif l <= 11 then return 7
 	elseif l <= 15 then return 8 elseif l <= 19 then return 9 elseif l <= 29 then return 11
@@ -104,7 +40,6 @@ local function greyLevel(l)
 	return l - 9
 end
 
--- Rounded as the tools round (half up; no value here is negative).
 local function mobXP(plevel, mob, elite)
 	local base = plevel * 5 + 45
 	local v
@@ -138,7 +73,6 @@ function Levels.Run(entries, p, start)
 	local C = ns.Compat
 	local below = start and (p.level or 1) < start and start or nil
 	local level = below or p.level or 1
-	-- The client's XP to level for the level the character is at; the table past it.
 	local function need(l)
 		if l == p.level and (p.xpMax or 0) > 0 then return p.xpMax end
 		return LEVEL_XP[l] or 0
@@ -165,7 +99,6 @@ function Levels.Run(entries, p, start)
 			if not e.n then
 				s.killsUnknown = s.killsUnknown + 1
 			elseif level < MAX_LEVEL then
-				-- One kill at a time: a level gained on the way lowers the rest.
 				for _ = 1, e.n do
 					local one = mobXP(level, e.mob or level, e.elite)
 					s.kills, s.killXP = s.kills + 1, s.killXP + one
@@ -195,23 +128,18 @@ function Levels.Run(entries, p, start)
 	return s
 end
 
--- A mob's level for the sums: the middle of its range.
 local function mobOf(Cx, npc)
 	local rec = npc and Cx.Npc and Cx.Npc(npc)
 	if not (rec and rec.level) then return nil end
 	return floor((rec.level + (rec.levelMax or rec.level)) / 2), rec.elite
 end
 
--- The kills a loot goal takes: count over its drop chance from the goal's own
--- mob, else the item's likeliest dropper. -> n, mob level, elite | nil (no
--- drop to estimate from: an object, a vendor, a chance not known)
 local function lootKills(Cx, goal)
 	local item = goal.item and Cx.Item and Cx.Item(goal.item)
 	if not (item and type(item.sources) == "table") then return nil end
 	local own = goal.fromKind == "npc" and goal.fromId or nil
 	local best
 	for _, src in pairs(item.sources) do
-		-- Also picked up from an object, and no mob named: gathered, no kills.
 		if src.type == "object" and not own then return nil end
 	end
 	for _, src in pairs(item.sources) do
@@ -233,7 +161,6 @@ function Levels.ForGuide(id, p, from, to)
 	local G, Cx = ns.Guides, ns.Codex
 	local g = G and G.Get and G.Get(id)
 	if not (g and type(g.steps) == "table" and Cx and Cx.Quest) then return nil end
-	-- The Codex is Lookup's: loaded here only while Lookup is on.
 	if not (Cx.IsLoaded and Cx.IsLoaded()) then
 		if not (ns.Get("lookup.enabled") and Cx.Load and Cx.Load()) then return nil end
 	end
@@ -257,7 +184,6 @@ function Levels.ForGuide(id, p, from, to)
 						local rec = Cx.Quest(qid)
 						entries[#entries + 1] = { id = qid, level = rec and rec.level, xp = rec and rec.xp }
 					elseif (t == "kill" or (t == "collect" and goal.fromKind ~= "object")) and not done(qid) then
-						-- An objective split over steps is counted once.
 						local key = qid and (qid .. ":" .. (goal.oi or 0)) or nil
 						if not (key and counted[key]) then
 							if key then counted[key] = true end
@@ -266,7 +192,6 @@ function Levels.ForGuide(id, p, from, to)
 								entries[#entries + 1] = { kind = "kill", n = mob and (goal.count or 1) or nil, mob = mob, elite = elite }
 							else
 								local n, mob, elite = lootKills(Cx, goal)
-								-- Loot with no drop behind it (gathered, bought) needs no kills.
 								if n or goal.fromKind == "npc" then
 									entries[#entries + 1] = { kind = "kill", n = n, mob = mob, elite = elite }
 								end
@@ -280,14 +205,10 @@ function Levels.ForGuide(id, p, from, to)
 	return Levels.Run(entries, p, not from and g.minLevel or nil)
 end
 
--- A quest 3 or more levels above the character: the quest log's orange and
--- red, hard to do alone.
 local HARD = 3
 
 local function at(t) return t.level + (t.need > 0 and t.xp / t.need or 0) end
 
--- XP from where t stands ({ level, xp, need }, as Levels.Run's `to`) to
--- level `target` (12.4: 40% into level 12); 0 when there already.
 local function xpTo(t, target)
 	local n = floor(target)
 	local f = target - n
@@ -322,13 +243,6 @@ function Levels.QuestLevel(qid, g)
 	return C and C.GetQuestLevel and C.GetQuestLevel(qid) or nil
 end
 
--- The highest open quest on step s of guide g for this character: a goal of
--- a quest neither done nor ready to hand in, other than its turn-in or a
--- talk (never hard); with `work`, not its accept either (taking a quest is
--- not doing it: the pace line points at the step that does). The active
--- guide asks the Engine what applies (`when`, quests the route leaves out);
--- another, the steps' and goals' `only`. -> quest, level, title (the
--- client's, Polestar.Names, else the guide's) | nil
 local function stepQuest(g, s, p, work)
 	local step = g.steps[s]
 	if not (step and type(step.goals) == "table") then return nil end
@@ -367,10 +281,6 @@ function Levels.StepHint(i, p)
 	return { quest = q, title = title, level = l, you = lvl + ((p.xpMax or 0) > 0 and (p.xp or 0) / p.xpMax or 0) }
 end
 
--- The first open quest on steps from..to that is HARD levels above where the
--- route has the character when they get there (Levels.ForGuide up to its
--- step). Only quests HARD above the character now can be; at most four are
--- looked into.
 local function hardQuest(g, p, from, to)
 	local lvl, tries, seen = p.level or 1, 0, {}
 	for s = from, min(to, #g.steps) do
@@ -395,8 +305,6 @@ local function hardQuest(g, p, from, to)
 	return nil
 end
 
--- The last step of the active guide g at or after `live` the player gets to
--- see (applies, not hidden).
 local function lastStep(E, g, live)
 	for s = #g.steps, live, -1 do
 		local hidden = E.StepNumber and select(2, E.StepNumber(s))
@@ -416,14 +324,11 @@ function Levels.Pace(p)
 	local kind, n, step, frac = "goal", nil, nil, nil
 	if E.LevelTarget then n, step, frac = E.LevelTarget(p.level) end
 	if not (n and step and step >= live) then
-		-- No `level` goal ahead: a leveling guide's end, where the next one
-		-- starts (its `levels` top).
 		if (g.category or "Leveling") ~= "Leveling" or type(g.maxLevel) ~= "number" then return nil end
 		kind, n, frac, step = "end", g.maxLevel, nil, lastStep(E, g, live)
 		if not step then return nil end
 	end
 	local target = n + (frac or 0)
-	-- Up to a level goal's step (it holds you there); to the end, every step.
 	local s = Levels.ForGuide(g.id, p, live, kind == "goal" and step or nil)
 	if not s then return nil end
 	local reach = at(s.to)

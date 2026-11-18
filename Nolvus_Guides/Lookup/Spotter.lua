@@ -1,39 +1,3 @@
--- Polestar.Lookup spotter and tooltip lines: what mount another player
--- rides and where it comes from, and where an item comes from.
---
---   Lookup.UnitMount(unit) -> { spell, item|nil, name, icon|nil, class|nil } | nil
---   /polestar mount            -- the target's mount (else the mouseover's) in Lookup
---   /polestar lookup [text]    -- open Lookup, searching text
---   MOUNT_SPOTTED(unit, info)  -- on target change and mouseover of a mounted player
---
--- Reading another player's auras on Forever (Blizzard_APIDocumentationGenerated):
---   * C_UnitAuras.GetAuraDataByIndex(unit, index, filter) -> AuraData
---     (UnitAuraDocumentation.lua) is flagged RequiresUnitAuraAccess, whose
---     FailureMode is "Error" (SecretPredicatesDocumentation.lua: "callers have
---     access to unit aura data"), so the call runs in pcall; and
---     SecretWhenUnitAuraRestricted: "secret values when combat, encounter,
---     challenge mode, or PvP match addon restrictions are in effect.
---     Individual spells may be flagged as never or always secret". Outside
---     those restrictions a player's buffs, mounts included, read normally.
---     Any secret spellId/name/aura means "unknown": the scan stops, nothing
---     is shown, nothing is compared.
---   * AuraData fields used: spellId, name, icon (AuraUtil.UnpackAuraData).
---   * UnitAura / UnitBuff only exist as Blizzard_Deprecated fallbacks
---     (Classic/Deprecated_1_15_8.lua, behind the loadDeprecationFallbacks
---     CVar); they are used only when C_UnitAuras is missing.
---   * A mount aura is matched by spell ID against the Codex (spells.json:
---     the client's mount/pet aura spells with their item and class), else
---     C_MountJournal.GetMountFromSpell + GetMountInfoByID
---     (MountJournalDocumentation.lua; guarded, may be absent or return nil).
---   * UnitIsPlayer / UnitExists (UnitDocumentation.lua), events
---     PLAYER_TARGET_CHANGED and UPDATE_MOUSEOVER_UNIT (UnitDocumentation.lua).
---
--- Item tooltips (Hooks.ItemLines) get the best one or two ranked sources and
--- "Alt-click: guide me" when lookup.tooltip is on and Alt-click would guide
--- (a mount: only with a curated guide). The Codex pack is loaded
--- on the first tooltip that needs it out of combat (Data.Pack never loads in
--- combat). Everything here is off with lookup.enabled.
-
 local ADDON, ns = ...
 
 local Lookup = ns.Lookup
@@ -62,7 +26,6 @@ end
 -- Auras
 ---------------------------------------------------------------------------
 
--- -> spellId, name, icon | false (no aura at i) | nil (unreadable: stop)
 local function auraAt(unit, i)
 	local A = C_UnitAuras
 	if A and A.GetAuraDataByIndex then
@@ -104,7 +67,6 @@ function Lookup.UnitMount(unit)
 	local C = codex()
 	for i = 1, MAX_AURAS do
 		local id, name, icon = auraAt(unit, i)
-		-- false: no more auras; nil: unreadable (secret or no access), stop.
 		if not id then return nil end
 		if type(id) == "number" then
 			local spell = C and C.Spell(id)
@@ -120,7 +82,6 @@ function Lookup.UnitMount(unit)
 	return nil
 end
 
--- The item kind Lookup lists the mount's item under ("mount" normally).
 local function itemKind(C, item)
 	local rec = C and item and C.Item(item)
 	return rec and rec.kind or "mount"
@@ -144,7 +105,6 @@ local function sourceText(row)
 	return row.detail
 end
 
--- Best ranked sources of an item, at most `n`, one per source type.
 local function bestRows(list, n)
 	local out, seen = {}, {}
 	for _, r in ipairs(list) do
@@ -184,8 +144,6 @@ function Lookup.ItemTooltip(tooltip, link, itemID)
 		local right = sourceText(row)
 		H.AddLine(tooltip, L["From"] .. " " .. (row.label or ""), right, lr, lg, lb, rr, rg, rb)
 	end
-	-- A mount is guided to only by a curated guide (Lookup.Guide); Alt-click
-	-- opens its Lookup page otherwise, so the line promises nothing.
 	if ns.Get("lookup.altClick") and ((guideable(list) and not Lookup.IsMount(item)) or Lookup.CuratedGuide(kind, itemID)) then
 		H.AddLine(tooltip, L["Alt-click: guide me"], nil, rr, rg, rb)
 	end
@@ -247,7 +205,6 @@ function Lookup.ShowMount(unit)
 	if info.item then
 		Lookup.Show(nil, itemKind(ns.Codex, info.item), info.item)
 	else
-		-- A class mount is a spell: its guide is found by name.
 		Lookup.Show(info.name)
 	end
 	return true

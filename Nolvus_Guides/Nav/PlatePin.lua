@@ -1,0 +1,291 @@
+local ADDON, ns = ...
+local Nav = ns.Nav
+if not Nav then return end
+
+local PlatePin = {}
+Nav.platePin = PlatePin
+
+ns.RegisterDefaults("nav", { platePinMobs = true, platePinNpc = true })
+
+local LOOK = 0.2
+local NEAR = 150
+local LIFT = 6
+
+local pin, onUnit, onPlate, mode
+local plates, order = {}, {}
+local pending = false
+local cache = {}
+local stamp = 0
+
+local function call(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a = pcall(fn, ...)
+	if ok then return a end
+	return nil
+end
+local function secret(v)
+	return v ~= nil and issecretvalue ~= nil and issecretvalue(v) and true or false
+end
+local function lower(s)
+	if type(s) ~= "string" or secret(s) then return nil end
+	s = s:gsub("^%s+", ""):gsub("%s+$", "")
+	return s ~= "" and s:lower() or nil
+end
+
+local function hidden(unit)
+	local S = C_Secrets
+	if S and S.ShouldUnitIdentityBeSecret then
+		local v = call(S.ShouldUnitIdentityBeSecret, unit)
+		if v == nil or secret(v) or v == true then return true end
+	end
+	return false
+end
+
+local function plateOf(unit)
+	local NP = C_NamePlate
+	if not (NP and NP.GetNamePlateForUnit) then return nil end
+	local plate = call(NP.GetNamePlateForUnit, unit)
+	if not plate or secret(plate) then return nil end
+	if plate.IsForbidden and call(plate.IsForbidden, plate) then return nil end
+	if plate.IsShown and not call(plate.IsShown, plate) then return nil end
+	return plate
+end
+
+local function stepWants()
+	local E = ns.Engine
+	if not (E and E.GetGuide and E.GetStepIndex) then return nil, nil end
+	local guide, i = E.GetGuide(), E.GetStepIndex()
+	local step = guide and i and guide.steps and guide.steps[i]
+	if not (step and type(step.goals) == "table") then return nil, nil end
+	local talk, work
+	local QL = C_QuestLog
+	for g, goal in ipairs(step.goals) do
+		if not (E.GoalDone and E.GoalDone(i, g)) then
+			if (goal.t == "accept" or goal.t == "turnin" or goal.t == "talk") then
+				local n = lower(goal.npcName)
+				if n then talk = talk or {}; talk[n] = true end
+			elseif goal.t == "complete" and type(goal.quest) == "number" and QL then
+				local q = goal.quest
+				local inLog = QL.GetLogIndexForQuestID and call(QL.GetLogIndexForQuestID, q)
+				local done = QL.IsComplete and call(QL.IsComplete, q)
+				if inLog and not secret(inLog) and done ~= true then
+					local title = QL.GetTitleForQuestID and call(QL.GetTitleForQuestID, q)
+					work = work or {}
+					work[q] = lower(title) or lower(goal.title) or true
+				end
+			end
+		end
+	end
+	return talk, work
+end
+
+local function inArea(work)
+	local M = C_Minimap
+	if not (M and M.IsInsideQuestBlob) then return true end
+	for q in pairs(work) do
+		local v = call(M.IsInsideQuestBlob, q)
+		if v == true then return true end
+	end
+	local N = C_Navigation
+	if N and N.GetFrame and call(N.GetFrame) then
+		local d = N.GetDistance and call(N.GetDistance)
+		if type(d) == "number" and not secret(d) and d > 0 and d <= NEAR then return true end
+	end
+	return false
+end
+
+local TITLE, OBJECTIVE = 17, 8
+local function needed(unit, work)
+	if cache[unit] ~= nil then return cache[unit] end
+	local verdict = false
+	repeat
+		if call(UnitIsPlayer, unit) == true or call(UnitIsDead, unit) == true then break end
+		if hidden(unit) then break end
+		local QL = C_QuestLog
+		local related = QL and QL.UnitIsRelatedToActiveQuest and call(QL.UnitIsRelatedToActiveQuest, unit)
+		if related ~= true then break end
+		local TI = C_TooltipInfo
+		local data = TI and TI.GetUnit and call(TI.GetUnit, unit)
+		local lines = type(data) == "table" and not secret(data) and data.lines
+		if type(lines) ~= "table" then
+			verdict = true
+			break
+		end
+		local E = Enum and Enum.TooltipDataLineType
+		local tTitle = E and E.QuestTitle or TITLE
+		local tObj = E and E.QuestObjective or OBJECTIVE
+		local titles = {}
+		for _, t in pairs(work) do if type(t) == "string" then titles[t] = true end end
+		local inOurs, sawTitle, unreadable = false, false, false
+		for _, line in ipairs(lines) do
+			local kind = type(line) == "table" and line.type
+			if secret(kind) then unreadable = true break end
+			if kind == tTitle then
+				local t = lower(line.leftText)
+				if line.leftText ~= nil and not t then unreadable = true break end
+				sawTitle = true
+				inOurs = t ~= nil and titles[t] == true
+			elseif kind == tObj and inOurs then
+				local c = line.completed
+				if secret(c) then unreadable = true break end
+				if not c then verdict = true break end
+			end
+		end
+		if unreadable or (not sawTitle and not verdict) then verdict = true end
+	until true
+	cache[unit] = verdict
+	return verdict
+end
+
+local function isTalkTarget(unit, talk)
+	if call(UnitIsPlayer, unit) == true then return false end
+	if hidden(unit) then return false end
+	local name = call(UnitName, unit)
+	local n = lower(name)
+	return n ~= nil and talk[n] == true
+end
+
+local function setBounce(on)
+	if not pin then return end
+	if on then
+		if not pin.hopAnim:IsPlaying() then pin.hopAnim:Play() end
+		if not pin.shadowAnim:IsPlaying() then pin.shadowAnim:Play() end
+	else
+		pin.hopAnim:Stop()
+		pin.shadowAnim:Stop()
+	end
+end
+
+local function wakeWorld()
+	local W = Nav.worldMarker
+	if W and W.Wake then pcall(W.Wake) end
+	if W and W.Update then pcall(W.Update) end
+end
+
+local function hide()
+	local was = pin and pin:IsShown()
+	if pin then setBounce(false) pin:Hide() end
+	onUnit, onPlate, mode = nil, nil, nil
+	if was then wakeWorld() end
+end
+
+local function show(unit, plate, kind)
+	if not pin then
+		local W = Nav.worldMarker
+		if not (W and W.MakePin) then return end
+		pin = W.MakePin()
+		pin.dist:SetText("")
+	end
+	if onPlate ~= plate then
+		pin:ClearAllPoints()
+		pin:SetPoint("BOTTOM", plate, "TOP", 0, LIFT - 30)
+		onPlate = plate
+	end
+	onUnit, mode = unit, kind
+	local scale = tonumber(ns.Get("nav.goalPinScale")) or 1
+	if pin.scale ~= scale then pin:SetScale(scale) pin.scale = scale end
+	pin:SetAlpha(1)
+	local was = pin:IsShown()
+	if not was then pin:Show() end
+	setBounce(ns.Get("nav.goalPinBounce") ~= false)
+	if not was then wakeWorld() end
+end
+
+local function look()
+	pending = false
+	cache = {}
+	stamp = stamp + 1
+	local wantNpc = ns.Get("nav.platePinNpc") ~= false
+	local wantMobs = ns.Get("nav.platePinMobs") ~= false
+	if not (wantNpc or wantMobs) or not ns.Get("nav.goalPin") then return hide() end
+	local talk, work = stepWants()
+	if not wantNpc then talk = nil end
+	if not wantMobs or (work and not inArea(work)) then work = nil end
+	if not talk and not work then return hide() end
+	local function fits(unit)
+		if talk and isTalkTarget(unit, talk) then return "npc" end
+		if work and needed(unit, work) then return "mob" end
+		return nil
+	end
+	if onUnit and plates[onUnit] then
+		local plate = plateOf(onUnit)
+		local kind = plate and fits(onUnit)
+		if kind == "npc" or (kind == "mob" and not talk) then return show(onUnit, plate, kind) end
+	end
+	local best, bestPlate, bestKind
+	for _, unit in ipairs(order) do
+		if plates[unit] then
+			local plate = plateOf(unit)
+			if plate then
+				local kind = fits(unit)
+				if kind == "npc" then best, bestPlate, bestKind = unit, plate, kind break end
+				if kind == "mob" and not best then best, bestPlate, bestKind = unit, plate, kind end
+			end
+		end
+	end
+	if best then return show(best, bestPlate, bestKind) end
+	hide()
+end
+
+function PlatePin.Look()
+	if pending then return end
+	pending = true
+	if C_Timer and C_Timer.After and ns.After then ns.After(LOOK, look) else look() end
+end
+PlatePin.IsShown = function() return pin ~= nil and pin:IsShown() end
+PlatePin.Current = function() return onUnit, mode end
+
+local function compact()
+	local n = {}
+	for _, u in ipairs(order) do if plates[u] then n[#n + 1] = u end end
+	order = n
+end
+
+local function added(_, unit)
+	if type(unit) ~= "string" or secret(unit) then return end
+	if not plates[unit] then
+		plates[unit] = true
+		order[#order + 1] = unit
+	end
+	PlatePin.Look()
+end
+local function removed(_, unit)
+	if type(unit) ~= "string" or secret(unit) then return end
+	plates[unit] = nil
+	compact()
+	if unit == onUnit then
+		hide()
+	end
+	PlatePin.Look()
+end
+local function rebuild()
+	plates, order = {}, {}
+	local NP = C_NamePlate
+	for _, plate in ipairs((NP and NP.GetNamePlates and call(NP.GetNamePlates)) or {}) do
+		local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+		if type(unit) == "string" and not secret(unit) and not plates[unit] then
+			plates[unit] = true
+			order[#order + 1] = unit
+		end
+	end
+	PlatePin.Look()
+end
+PlatePin.Rebuild = rebuild
+
+ns.RegisterEvent("NAME_PLATE_UNIT_ADDED", added)
+ns.RegisterEvent("NAME_PLATE_UNIT_REMOVED", removed)
+ns.RegisterEvent("PLAYER_ENTERING_WORLD", rebuild)
+for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN",
+	"ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "QUEST_POI_UPDATE", "SUPER_TRACKING_CHANGED" }) do
+	ns.RegisterEvent(e, PlatePin.Look)
+end
+if ns.On then
+	ns.On("STEP_CHANGED", PlatePin.Look)
+	ns.On("STEP_UPDATED", PlatePin.Look)
+	ns.On("GUIDE_CHANGED", PlatePin.Look)
+	ns.On("SETTING_CHANGED", function(path)
+		if type(path) == "string" and (path == "" or path == "nav" or path:find("^nav%.platePin") or path:find("^nav%.goalPin")) then
+			PlatePin.Look()
+		end
+	end)
+end

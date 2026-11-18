@@ -1,10 +1,3 @@
--- The steps after the live one on the map (nav.upcomingPins, off by
--- default): one small numbered pin per step, at its first open goal that has
--- a place, fading with how far ahead the step is. As many steps as the guide
--- window's Up next shows (ui.upcoming), else UPCOMING_DEFAULT. Steps whose
--- places lie together share one pin, its number the first, its tooltip all
--- of them. Through Polestar.Pins, layer "nav.upcoming".
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 local L = ns.L
@@ -15,8 +8,8 @@ Nav.upcoming = Upcoming
 local LAYER = "nav.upcoming"
 local UPCOMING_DEFAULT = 5
 local SIZE = 15
-local NEAR = 0.6         -- map percent: places this close share a pin
-local FADE_TO = 0.35     -- the last step's alpha
+local NEAR = 0.6
+local FADE_TO = 0.35
 
 ns.RegisterDefaults("nav", { upcomingPins = false })
 
@@ -26,8 +19,6 @@ local function accent()
 	return 0.31, 0.82, 0.77
 end
 
--- The pins for the steps after the live one (pure on the Engine's views):
--- { { map, x, y, f, text, tooltip, color, size, priority, steps = { i, ... } }, ... }.
 function Upcoming.Build()
 	local E = ns.Engine
 	local live = E and E.GetLiveStep and E.GetLiveStep()
@@ -39,7 +30,6 @@ function Upcoming.Build()
 	for s = live + 1, count do
 		if n >= want then break end
 		local v = E.GetStepView(s)
-		-- Numbered as the player counts the steps; one not theirs never shows (#942).
 		local no, hidden = s, false
 		if E.StepNumber then no, hidden = E.StepNumber(s) end
 		if v and not hidden and v.status ~= "na" and v.status ~= "done" and v.status ~= "skipped" then

@@ -1,8 +1,3 @@
--- The Characters setting on the Discovery options page's Characters tab
--- (docs/ARCHITECTURE.md, "Options registry"). alts.enabled switches the
--- module off: nothing is saved about the characters you play, and the
--- Characters page says so. Characters saved earlier are still listed until you forget them.
-
 local ADDON, ns = ...
 local L = ns.L
 

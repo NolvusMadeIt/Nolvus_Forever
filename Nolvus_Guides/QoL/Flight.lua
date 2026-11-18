@@ -1,27 +1,3 @@
--- Flight masters: open the flight map straight from the gossip (Shift
--- suppresses; never when the NPC offers quests to pick up or hand in), and
--- on the open map mark the node the travel route flies to next (else the
--- current step's `fly` location) and, on TaxiFrame, draw the route's hops
--- to it in the accent. The flight is only ever taken by the player's own
--- press: their click on the map, or the step key while the map is open and
--- the window shows the live step (Flight.Take); nothing else calls
--- TakeTaxiNode.
---
--- Recognising the taxi option without its localized text: the taxi gossip
--- icon (fileID 132057, Interface\GossipFrame\TaxiGossipIcon), or a flight
--- master's NPC ID (Data.lua) with a single option. Taxi maps: TaxiFrame's
--- TaxiButton<i> (Enum.UIMapSystem.Taxi) or FlightMapFrame's flight point
--- pins (Shared TaxiFrame.lua, Blizzard_FlightMap).
---
--- The route's flight and its node by ID, and the hop lines laid between the
--- displayed buttons' anchors, are adapted from Shortest Path Forever by
--- Cillian Berragan (GPL-3.0-or-later, used with permission),
--- Transport/Taxi.lua: the flight that belongs on this map is the current
--- leg, or the one right after its approach walk; its node is found by
--- nodeID through the flight master's own slot (C_TaxiMap), names only when
--- the client gives no IDs.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -38,7 +14,6 @@ Flight.TAXI_ICON = TAXI_ICON
 -- Gossip
 ---------------------------------------------------------------------------
 
--- The taxi option of the open gossip, or nil.
 function Flight.TaxiOption(options)
 	for i = 1, #options do
 		local o = options[i]
@@ -49,7 +24,6 @@ function Flight.TaxiOption(options)
 	return nil
 end
 
--- Returns true when it opened the flight map (the gossip is then gone).
 function Flight.OnGossip()
 	if not QoL.On("flightAutoOpen") or QoL.Shift() then return false end
 	local G = C_GossipInfo
@@ -67,8 +41,6 @@ local function short(name)
 	return lower(name:match("^([^,]+),") or name)
 end
 
--- The route's flight for this map: the current leg, or the one right after
--- its approach walk; else the route's next flight further on.
 function Flight.RouteFlight()
 	local Nav = ns.Nav
 	if not (Nav and Nav.GetRoute) then return nil end
@@ -85,8 +57,6 @@ function Flight.RouteFlight()
 	return nil
 end
 
--- Where the guide wants to fly: the route's flight, else the step's fly goal.
--- Returns the name and, for a route flight, its destination's nodeID.
 function Flight.Destination()
 	local leg = Flight.RouteFlight()
 	if leg and (leg.to.name or leg.to.id) then return leg.to.name, tonumber(leg.to.id) end
@@ -105,9 +75,6 @@ function Flight.Destination()
 	return nil
 end
 
--- The open flight master's slot for a nodeID it can fly to (C_TaxiMap), or
--- nil: unknown there, unreachable, or the node you stand at. The second
--- value says the client listed this map's nodes (no name fallback then).
 function Flight.SlotOf(nodeID)
 	if not (nodeID and GetTaxiMapID and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes) then return nil, false end
 	local map = GetTaxiMapID()
@@ -126,7 +93,6 @@ function Flight.SlotOf(nodeID)
 	return nil, true
 end
 
--- Taxi node index whose name matches `dest` (full name, or the part before the comma).
 function Flight.FindNode(dest)
 	if not (dest and NumTaxiNodes and TaxiNodeName) then return nil end
 	local want, wantShort = lower(dest), short(dest)
@@ -141,17 +107,9 @@ function Flight.FindNode(dest)
 	return fallback
 end
 
----------------------------------------------------------------------------
--- The mark on the flight map: the node's name over an arrow that bobs above
--- it, pointing down, and a ring on the node that sends out a slow ripple.
--- All in the accent, the name outlined to read on the parchment. Both loops
--- are the client's own animation groups (no OnUpdate of ours); with
--- ui.reduceMotion they do not play and the mark stands still.
----------------------------------------------------------------------------
-
-local BOB = 5              -- the arrow's travel, pixels
-local BOB_TIME = 0.55      -- one way
-local RIPPLE_TIME = 1.6    -- one ripple, from the ring outwards
+local BOB = 5
+local BOB_TIME = 0.55
+local RIPPLE_TIME = 1.6
 local RIPPLE_SCALE = 2.4
 
 local mark
@@ -167,7 +125,6 @@ local function markFrame()
 	mark = CreateFrame("Frame", nil, UIParent)
 	mark:SetSize(40, 40)
 	mark:Hide()
-	-- A soft dark halo, not a glow: the taxi map is light parchment.
 	local halo = mark:CreateTexture(nil, "BACKGROUND")
 	halo:SetAllPoints(mark)
 	halo:SetTexture(media("glow"))
@@ -229,7 +186,6 @@ local function markFrame()
 	return mark
 end
 
--- Plays the mark's loops, or holds it still under ui.reduceMotion.
 local function animate(m)
 	if reduceMotion() then
 		m.Bob:Stop()
@@ -242,7 +198,6 @@ local function animate(m)
 	end
 end
 
--- The node's name as the map shows it, without its zone ("Thelsamar").
 local function nodeLabel(index, dest)
 	local name = (TaxiNodeName and TaxiNodeName(index)) or dest or ""
 	return name:match("^([^,]+),") or name
@@ -262,15 +217,6 @@ local function nodeFrame(index)
 	return nil
 end
 
----------------------------------------------------------------------------
--- The route's hops on TaxiFrame: the game's own line art, tinted in the
--- accent, in our own texture pool laid between the displayed buttons'
--- anchors (TaxiFrame_OnShow moves overlapping nodes, then anchors their
--- centres to TaxiRouteMap's BOTTOMLEFT). The stock route lines and click
--- handler stay untouched; hovering another node hides ours while the game
--- draws that one.
----------------------------------------------------------------------------
-
 local lines = {}
 local hooked = {}
 local drawnSlot
@@ -287,11 +233,6 @@ local function anchorOf(slot)
 	return nil
 end
 
--- Draws the hops to slot; returns how many (0: none drawn).
--- Not with the gamepad interface (ns.GamepadUI): the route needs the
--- hooks below on the game's node buttons, whose OnEnter the gamepad's
--- navigation runs from its own code as it moves over them. The node keeps
--- its mark.
 function Flight.DrawRoute(slot)
 	hideLines()
 	drawnSlot = nil
@@ -330,7 +271,6 @@ function Flight.DrawRoute(slot)
 	return hops
 end
 
--- Hovering another node: the game draws its route; ours comes back after.
 local function hookButtons()
 	if ns.GamepadUI() then return end
 	for i = 1, NumTaxiNodes and NumTaxiNodes() or 0 do
@@ -348,8 +288,6 @@ local function hookButtons()
 end
 
 Flight.destination, Flight.node = nil, nil
--- The chat fallback (no button to mark) is said once per flight map open,
--- not again on every replan while it stays open.
 local told = false
 
 local function markNode()
@@ -381,15 +319,11 @@ local function markNode()
 	end
 end
 
--- Mark the node; FLIGHT_MARK_CHANGED(slot or nil) tells the step key.
 function Flight.Highlight()
 	markNode()
 	ns.Fire("FLIGHT_MARK_CHANGED", Flight.node)
 end
 
--- The marked node the step key flies to: the map is open, the window shows
--- the live step and the node is reachable from here. -> slot, cost (copper,
--- 0 when the client does not say), or nil.
 function Flight.TakeSlot()
 	local slot = Flight.node
 	if not (slot and Flight.open) then return nil end
@@ -400,8 +334,6 @@ function Flight.TakeSlot()
 	return slot, TaxiNodeCost and tonumber(TaxiNodeCost(slot)) or 0
 end
 
--- The step key's press on the open flight map: take the marked flight when
--- the player can pay for it, else say what it costs. True if taken.
 function Flight.Take()
 	local slot, cost = Flight.TakeSlot()
 	if not slot then return false end
@@ -420,7 +352,6 @@ function Flight.Drawn() return drawnSlot end
 ns.RegisterEvent("TAXIMAP_OPENED", function()
 	told = false
 	Flight.open = true
-	-- The map lays out its nodes in the same event; mark them after it.
 	if C_Timer and C_Timer.After then ns.After(0, Flight.Highlight) else Flight.Highlight() end
 end)
 ns.RegisterEvent("TAXIMAP_CLOSED", function()
@@ -431,11 +362,9 @@ ns.RegisterEvent("TAXIMAP_CLOSED", function()
 	told = false
 	ns.Fire("FLIGHT_MARK_CHANGED", nil)
 end)
--- A route planned while the map is open (a flight path just learned).
 ns.On("ROUTE_CHANGED", function()
 	if TaxiFrame and TaxiFrame:IsShown() then Flight.Highlight() end
 end)
--- ui.reduceMotion stops or restarts the mark's loops at once.
 ns.On("SETTING_CHANGED", function(path)
 	if path ~= "" and path ~= "ui" and path ~= "ui.reduceMotion" then return end
 	if mark and mark:IsShown() then animate(mark) end

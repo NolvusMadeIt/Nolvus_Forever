@@ -1,68 +1,3 @@
--- Polestar.Dungeons: a journal page per dungeon and raid:
--- every quest with where it starts and ends,
--- its objective, chain and rewards, the bosses in kill order with the quests
--- tied to them, and the entrance. No loot tables. Scope: docs/SUITE.md,
--- "Modules"; data and runtime: docs/ARCHITECTURE.md, "Reference data"
--- (`dungeons.json` and the journal pages).
---
--- The data rides in the load-on-demand Codex pack (Dungeons1.lua, written by
--- `codex build` through tools/lib/codex/journal.js): per dungeon a summary
--- table and its page as Lua source, compiled only when that page is asked
--- for. One page is kept decoded at a time.
---
---   Dungeons.Load() -> ok, reason   -- "off" (dungeons.enabled false), Data.Pack's reasons
---                                     ("missing", "disabled", "combat", ...), "nodata" (pack built without Dungeons)
---   Dungeons.IsEnabled() ; Dungeons.Meta()
---   Dungeons.List() -> { { key, name, kind, forever, minLevel, maxLevel, players, map, zone, zoneName,
---       entrance = { map, x, y, f } | nil, quests = { A = n, H = n }, bosses = n,
---       attune = { A = n, H = n } } }   -- level order, no page decoded
---       (name and zoneName in the client's language when it has them; map: the instance's Map id)
---   Dungeons.Get(key) -> { key, name, kind, forever, minLevel, maxLevel, players, map, zone, zoneName, entrance } | nil
---   Dungeons.Entrance(key) -> map, x, y, f | nil
---   Dungeons.EnemyEntrance(key[, side]) -> text | nil   -- side "A" | "H" (nil: this character's): the
---       way in lies in the other faction's land (Ruins of Lordaeron outside the Undercity, The Hall of
---       Thanes in Ironforge, Ragefire Chasm, the Stockade): "Entrance in Horde territory (...)"
---   Dungeons.Quests(key, faction) -> { quest, ... }   -- faction "A" | "H" | nil (all); level order
---   Dungeons.Quest(key, id) -> quest | nil           -- page and chain quests
---       quest = { id, title, level, minLevel, faction, classes, inside, shareable,
---         objectives = { { k = "kill"|"item"|"object"|"event", id, n (count over one), name (English) } },
---         start, finish (= { kind, id, name, map, x, y, f, inside }), startItem = { id, name },
---         chain = { ids }, closedBy = { ids } | nil (taken or done, these close it for good:
---         the quest a breadcrumb leads to, its exclusive group),
---         rewards = { items = { { id, name, quality, choice } }, xp, money, rep = { { faction, name, value } } },
---         bosses = { names } }
---   Dungeons.ObjectiveText(quest) -> text | nil   -- its objectives in the client's language, one a line
---   Dungeons.Bosses(key) -> { { order, name, npc, level, object, role, encounter, quests = { { id, how, item, itemName } } } }
---       object: a chest boss's object id (npc nil); role: "rare" | "event" | "optional" for the
---       bosses after the encounters, nil for an encounter (and on pages built before roles);
---       encounter: its DungeonEncounter id (its name in every language: Names.Encounter)
---       how: "kill" (an objective), "item" (drops an objective item), "starts" (drops the item
---       that starts it), "involved" (DungeonJournal names it for the quest)
---   Dungeons.Open(key|nil)   -- fires SHOW_DUNGEON(key); the hub section listens
---   Dungeons.GuideTo(key) -> ok ; Dungeons.GuideToPoint(point, label[, stop]) -> ok   (Nav)
---   Dungeons.ShowOnMap(key) -> ok   -- the world map on the entrance's zone
---   Dungeons.Find(text) -> key | nil   -- by name (the client's language or English) or key
---   Dungeons.Register(group, a, b)  -- pack files only
---   Dungeons.Attunements(key, faction) -> { attunement, ... }   -- faction "A" | "H" | nil (all)
---       attunement = { id, name, kind = "attunement"|"key"|"item", need = "each"|"one", faction,
---         item = { id, name, quality }, note, level, any, goal = { questIds }, steps = { step, ... },
---         inside = { { kind = "npc"|"object", id, instance }, ... } | nil }   -- spawnless NPCs and objects it meets, placed
---       step: { kind = "quest", id, title, level, minLevel, faction, classes, start, finish,
---         startItem, after = { ids }, afterAny = { ids }, goal, rep = { faction, name, standing } }
---         | { kind = "drop", item, npc = point, chance, instance } | { kind = "object", item, object = point, chance }
---         | { kind = "rep", faction, name, standing } | { kind = "gift", item, npc = point }
---       (tools/lib/codex/attunements.js; their state and guide: Dungeons/Attune.lua)
---   Picking up a page's quests (PickupPlan, PickupGuide, PickUp, GiverTarget,
---   PlanStops, OrderStops): Dungeons/Pickup.lua. Handing them in after the
---   run (HandinPlan, HandinFollowUps, HandinGuide, HandIn, HandinText):
---   Dungeons/Handin.lua. Attunements and keys (AttunementState, AttuneGuide,
---   Attune): Dungeons/Attune.lua. What the quests are worth in levels
---   (QuestXP): Dungeons/XP.lua. The dungeon's own picture (Art, its loading
---   screen cropped square): Dungeons/Art.lua.
--- Settings: dungeons.enabled, dungeons.headsUp (the heads-up when a
--- dungeon opens up, UI/DungeonToast.lua); per character, the dungeons run in leveling
--- guides (Dungeons.ROUTE, Engine.ChooseDungeon). Command: /polestar dungeons [name].
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -73,15 +8,15 @@ local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostrin
 local find, lower, format, gsub = string.find, string.lower, string.format, string.gsub
 local sort = table.sort
 
-ns.RegisterDefaults("dungeons", { enabled = true, headsUp = true }) -- headsUp: UI/DungeonToast.lua
+ns.RegisterDefaults("dungeons", { enabled = true, headsUp = true })
 
 local function enabled() return ns.Get("dungeons.enabled") and true or false end
 Dungeons.IsEnabled = enabled
 
 local meta
-local summaries = {} -- key -> summary table
-local sources = {} -- key -> page source (string)
-local openKey, openPage -- the one decoded page
+local summaries = {}
+local sources = {}
+local openKey, openPage
 
 ---------------------------------------------------------------------------
 -- Registration and loading
@@ -115,10 +50,6 @@ local function ready()
 	return (Dungeons.Load())
 end
 
--- A page's quest, NPC, object and item names in the client's language
--- (Polestar.Names), in place: quest titles, start and finish points, items
--- (rewards, starting items, keys), boss names and the quests' boss lists.
--- English stays where the language has no name.
 local ITEM_KEYS = { item = true, startItem = true, items = true }
 local NAMED = { npc = true, object = true, item = true }
 
@@ -136,7 +67,7 @@ local function localise(N, t, key)
 			if kind then t.name = N.Get(kind, id) or t.name end
 		end
 	elseif itemWas and t.name == itemWas then
-		t.name = t.item.name -- a key named after its item
+		t.name = t.item.name
 	end
 	if type(t.item) == "number" and t.itemName then t.itemName = N.Item(t.item) or t.itemName end
 end
@@ -153,9 +84,6 @@ local function localisePage(p)
 			if type(q.item) == "number" and q.itemName then q.itemName = N.Item(q.item) or q.itemName end
 		end
 	end
-	-- An attunement named after its goal quest takes that quest's title; one
-	-- named otherwise (The Dread Citadel, its quests "The Dread Citadel -
-	-- Naxxramas") takes its first goal quest's name in the client's language.
 	local goalStep = {}
 	for _, a in ipairs(p.attunement) do
 		local g = type(a.goal) == "table" and a.goal[1]
@@ -178,7 +106,6 @@ local function localisePage(p)
 	end
 end
 
--- key -> page | nil, compiled from its source in an empty environment.
 local function page(key)
 	if key == nil or not ready() then return nil end
 	if key == openKey then return openPage end
@@ -198,8 +125,6 @@ local function page(key)
 	return p
 end
 
--- The open page holds translated names: decode it again after the names
--- pack arrives late, or when a name it carries is learned anew.
 ns.On("NAMES_LOADED", function() openKey, openPage = nil, nil end)
 ns.On("NAME_LEARNED", function(_, id)
 	local src = openKey and sources[openKey]
@@ -216,19 +141,12 @@ end)
 -- Reading
 ---------------------------------------------------------------------------
 
--- The instance's name and its zone's in the client's language (Names: the
--- names pack's Map.csv name, the client's map name), else the data's English.
--- The entrance for this character: the Alliance's own way in (`A`, the
--- City of Dalaran) for an Alliance character, else the one way in.
 local function entranceOf(s)
 	local e = s.entrance
 	if e and e.A and ns.Compat.GetPlayerFaction() == "Alliance" then return e.A end
 	return e
 end
 
--- Instances whose way in lies in one faction's land (Fitz, 2026-11-07): the
--- other faction can do them, but has to get through that land. side: whose
--- land it is; text: what the other faction is told.
 local TERRITORY = {
 	["ruins-of-lordaeron"] = { side = "H", text = L["Entrance in Horde territory (outside the Undercity)"] },
 	["the-hall-of-thanes"] = { side = "A", text = L["Entrance in Alliance territory (in Ironforge)"] },
@@ -236,8 +154,6 @@ local TERRITORY = {
 	["stormwind-stockade"] = { side = "A", text = L["Entrance in Alliance territory (in Stormwind)"] },
 }
 
--- The warning for side `side` ("A" | "H"; nil: this character's) when the
--- instance's way in lies in the other faction's land, else nil.
 function Dungeons.EnemyEntrance(key, side)
 	local t = key and TERRITORY[key]
 	if not t then return nil end
@@ -311,22 +227,12 @@ function Dungeons.Bosses(key)
 	return p and p.bosses or {}
 end
 
--- A quest's objective line in the client's language, one objective a line,
--- composed from the page's objective facts (quest.objectives = { { k, id, n,
--- name } }): "Kill 15 <npc>", "Collect 8 <item>", "Use <object>" with the
--- names from Polestar.Names, else the data's English. Objectives without an
--- id (escorts, events) read the quest's objective summary from the names
--- pack ("objective") once, else each its English text. A page built before
--- the objective facts (an older Codex pack) keeps its English line
--- (quest.objective). nil: none.
 local OBJECTIVE = {
 	kill = { L["Kill %s"], L["Kill %d %s"], "npc" },
 	item = { L["Collect %s"], L["Collect %d %s"], "item" },
 	object = { L["Use %s"], nil, "object" },
 }
 
--- The quest text tokens a summary keeps: $B a line break (a space here),
--- $N name, $C class, $R race, $G male:female;
 local function fill(s)
 	local name = UnitName and UnitName("player") or ""
 	local class = UnitClass and UnitClass("player") or ""
@@ -377,7 +283,6 @@ function Dungeons.Attunements(key, faction)
 	return out
 end
 
--- By name in the client's language or in English, or by key.
 function Dungeons.Find(text)
 	if type(text) ~= "string" or text == "" then return nil end
 	local want, hit = lower(text), nil
@@ -402,8 +307,6 @@ function Dungeons.Open(key)
 	return true
 end
 
--- `stop`: Nav.SetTarget's stop kind ("dungeon" for an entrance); `warning`:
--- the line the arrow shows under the label (Dungeons.EnemyEntrance).
 function Dungeons.GuideToPoint(point, label, stop, warning)
 	local Nav = ns.Nav
 	if not (type(point) == "table" and point.map and point.x and point.y and Nav and Nav.SetTarget) then return false end
@@ -416,8 +319,6 @@ function Dungeons.GuideTo(key)
 	return Dungeons.GuideToPoint(d.entrance, d.name, "dungeon", Dungeons.EnemyEntrance(key))
 end
 
--- Through Compat.OpenWorldMap: the client's C_Map opener, never in combat
--- (the global OpenWorldMap taints the map: NAV_QA C3).
 function Dungeons.ShowOnMap(key)
 	local map = Dungeons.Entrance(key)
 	if not map then return false end
@@ -440,12 +341,6 @@ if ns.RegisterOptions then
 	})
 	if not ok and geterrorhandler then geterrorhandler()(err) end
 
-	-- The dungeons a leveling guide's `when dungeon` steps can be for, one
-	-- toggle each, all off: the solo route is the default. The Classic
-	-- dungeons of the Codex's instances (data/codex/entrances.json), by
-	-- level, as Map id and English name; the name shows in the client's
-	-- language when it has one (Names.Instance). The choice is per character
-	-- (Engine.ChooseDungeon).
 	local ROUTE = {
 		{ 389, "Ragefire Chasm" }, { 43, "Wailing Caverns" }, { 36, "The Deadmines" }, { 33, "Shadowfang Keep" },
 		{ 48, "Blackfathom Deeps" }, { 34, "The Stockade" }, { 90, "Gnomeregan" }, { 47, "Razorfen Kraul" },
@@ -466,10 +361,6 @@ if ns.RegisterOptions then
 	ok, err = ns.RegisterOptions({ page = L["Discovery"], tab = L["Dungeons"], section = L["Dungeons in leveling guides"], controls = controls })
 	if not ok and geterrorhandler then geterrorhandler()(err) end
 
-	-- The group quests of this character's guides (`when group`), one toggle
-	-- each: on, do it with a group; off, skip it (or not answered yet: the
-	-- guide asks when it gets there). Per character (Engine.AnswerGroup). Read
-	-- at login, once the guides are registered; none: no tab.
 	ns.OnLogin(function()
 		local E = ns.Engine
 		local list = E and E.GroupQuests and E.GroupQuests() or {}

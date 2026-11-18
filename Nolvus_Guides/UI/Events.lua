@@ -1,16 +1,3 @@
--- Events: the game's holidays and world events (Darkmoon Faire, Lunar
--- Festival, Hallow's End, Winter Veil...), a section of the hub on the rail
--- under Professions. Each event lists its quests from the quest database
--- (Nolvus_QuestDB, a quest's `holiday`): done, open to you, or for a higher
--- level; the ones the game's calendar has on today come first, marked.
---
--- "Open the guide" builds the event's guide (Lookup planner kind "event"):
--- one step per quest that is open to you, after the quests it needs
--- (Lookup.QuestChain), nearest first from where you stand; its giver, its
--- objectives and its turn-in placed from the Codex (Lookup.QuestStep), as
--- Lookup's own guides are, so the arrow and the map pins lead to each. A
--- tab of it comes back after /reload (Lookup rebuilds planner guides).
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -24,7 +11,6 @@ local KEY = "Events"
 local KIND = "event"
 local ROW_H = 28
 
--- The quest database's holiday numbers, by the event their quests belong to.
 local EVENTS = {
 	{ key = "darkmoon", name = L["Darkmoon Faire"], holidays = { 4, 5 }, match = "darkmoon" },
 	{ key = "lunar", name = L["Lunar Festival"], holidays = { 7 }, match = "lunar festival" },
@@ -46,8 +32,6 @@ for _, ev in ipairs(EVENTS) do
 	for _, h in ipairs(ev.holidays) do EVENT_OF[h] = ev end
 end
 
--- Where the Darkmoon Faire's tents stand, for the calendar's "(Elwynn
--- Forest)" or "(Mulgore)": its quest givers stand in both places.
 local FAIRE = { elwynn = { map = 1429, x = 41, y = 69 }, mulgore = { map = 1412, x = 37, y = 38 } }
 
 ---------------------------------------------------------------------------
@@ -73,7 +57,7 @@ local function codex()
 	return ok and loaded and C or nil
 end
 
-local byEvent -- event key -> { quest id, ... }, read once
+local byEvent
 local function scan()
 	if byEvent then return byEvent end
 	local Q = questDB()
@@ -97,7 +81,6 @@ local function scan()
 	return out
 end
 
--- The events on today, from the game's calendar: { [event key] = its title }.
 local calendarAsked = false
 local function onToday()
 	local out = {}
@@ -122,9 +105,6 @@ local function onToday()
 	return out
 end
 
--- An event's quests for this character: { { id, title, level, rec, state } }
--- (state "open" | "done" | "level" | "log"), the ones not for them left out,
--- and the counts { open, done, level }.
 local function questsOf(key, p)
 	local lists = scan()
 	local C, Lk, Q = codex(), ns.Lookup, ns.QuestDB
@@ -165,7 +145,6 @@ local function world(pt)
 	return nil
 end
 
--- Yards between two points; far apart when on two continents, unknown last.
 local function distance(a, b)
 	local ca, ax, ay = world(a)
 	local cb, bx, by = world(b)
@@ -194,13 +173,11 @@ function EV.BuildGuide(key)
 		if q.rec and (q.state == "open" or q.state == "log") then open[#open + 1] = q.rec end
 	end
 	if #open == 0 then return nil, "none" end
-	-- Start where you stand, or where the calendar puts the faire.
 	local from = ns.PlayerPoint()
 	if key == "darkmoon" then
 		local title = (onToday().darkmoon or ""):lower()
 		from = (title:find("elwynn", 1, true) and FAIRE.elwynn) or (title:find("mulgore", 1, true) and FAIRE.mulgore) or from
 	end
-	-- Nearest first: each next quest the one whose giver is closest to the last.
 	local giver, left = {}, {}
 	for i, rec in ipairs(open) do
 		local e = Lk.QuestEnd(rec.start, from)
@@ -218,7 +195,6 @@ function EV.BuildGuide(key)
 		ordered[#ordered + 1] = rec
 		here = giver[rec] or here
 	end
-	-- Each quest after the ones it needs, once.
 	local seen, steps, at = {}, {}, from
 	for _, rec in ipairs(ordered) do
 		for _, q in ipairs(Lk.QuestChain(rec.id, p) or { rec }) do
@@ -268,7 +244,6 @@ local function rerender()
 	if P and P.Render then P.Render() end
 end
 
--- The events in the order shown: on today first, then the calendar's year.
 local function ordered()
 	local out = {}
 	for _, ev in ipairs(EVENTS) do if today[ev.key] then out[#out + 1] = ev end end
@@ -419,7 +394,6 @@ function EV.Render()
 	W.SetScrollContent(scroll, y + 24)
 end
 
--- The sidebar: the events, on today first, each with what is open to you.
 function EV.Nav()
 	if not scan() then return {}, nil end
 	today = onToday()
@@ -458,7 +432,7 @@ ns.RegisterCommand("events", function() ns.Fire("SHOW_EVENTS") end, L["Open Even
 
 if UI.RegisterSection then
 	UI.RegisterSection({
-		key = KEY, label = L["Events"], icon = "flag", order = 60,
+		key = KEY, label = L["Events"], icon = "flag", order = 62,
 		build = EV.Build, render = EV.Render, nav = EV.Nav, onNav = EV.OnNav,
 	})
 end

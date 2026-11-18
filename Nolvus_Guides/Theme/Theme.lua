@@ -1,23 +1,3 @@
--- Polestar.Theme: colours, fonts, media and frame skins for the UI and Nav.
--- Contract: docs/ARCHITECTURE.md, "Theme". Direction:
--- docs/DESIGN.md ("The Guiding-Star Instrument").
---
--- One world, always Polestar's own: night grounds under a starlit band, 1px
--- hairlines, a white text ladder, the game's own font for the UI by default
--- (Inter or EllesmereUI's on request) and the engraved wordmark for the
--- identity. The user picks how deep the night runs (a colour
--- scheme: Dusk, Night, Graphite, or EllesmereUI's own panel colour when it
--- is installed) and may set their own accent, ground colour, ground opacity
--- and brightness on top. Every colour resolves in this order:
---   the user's own value > "Match EllesmereUI" (installed and on) > scheme.
--- Whatever they pick, the text ladder stays legible: a ground that would
--- drop text below 7:1 (primary) or 4.5:1 (the rest) is darkened until it
--- reads (tests/theme.test.js holds every scheme to it).
--- EllesmereUI is read only through its documented skinning API (accent,
--- panel colour, font; repainted on S.OnLooksChanged); its frame primitives
--- are deliberately not applied: its shell art would replace Polestar's
--- composition.
-
 local ADDON, ns = ...
 local Theme = {}
 ns.Theme = Theme
@@ -31,11 +11,8 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 -- Palette data
 ---------------------------------------------------------------------------
 
--- Polestar gold: the accent of every scheme.
 local DEFAULT_ACCENT = { 0.9, 0.73, 0.4 }
 
--- Status and subject colours: one set for every scheme (all schemes are
--- night grounds), so a quest is the same gold everywhere.
 local SHARED = {
 	success = { 0.42, 0.85, 0.6, 1 },
 	warning = { 0.98, 0.75, 0.3, 1 },
@@ -51,35 +28,20 @@ local SHARED = {
 	faction = { 0.97, 0.6, 0.79, 1 },
 	area = { 0.93, 0.75, 0.6, 1 },
 	achievement = { 1, 0.64, 0.32, 1 },
-	dungeon = { 0.64, 0.52, 1, 1 }, -- dungeon and raid entrances (portal violet)
-	rare = { 1, 0.5, 0.32, 1 }, -- rare NPCs (ember; treasures keep object)
+	dungeon = { 0.64, 0.52, 1, 1 },
+	rare = { 1, 0.5, 0.32, 1 },
 }
 
--- Tints laid on the game's own art (the world map), and light laid over
--- a Polestar ground (the night header's haze), never under text: the same
--- in every scheme and outside the legibility guard.
 local ART = {
-	mapUnexplored = { 0.6, 0.66, 0.9, 1 }, -- multiplied onto unexplored map overlays
-	haze = { 0.29, 0.376, 0.667, 0.25 }, -- the faint blue haze in a night header (Media glow)
+	mapUnexplored = { 0.6, 0.66, 0.9, 1 },
+	haze = { 0.29, 0.376, 0.667, 0.25 },
 }
 
--- Another brand's colour, for its mark only: Discord's Blurple, as its
--- brand guidelines give it, on the Discord logo wherever Polestar links its
--- Discord (UI/Report.lua: the report window, the invite's copy window, the
--- sidebars' link). A logo, never text, so it sits outside the legibility
--- guard, the same in every scheme.
 local BRAND = {
 	discord = { 0.345, 0.396, 0.949, 1 },
 }
 
--- A scheme: the grounds (bg window, panel raised panels and popups, panelAlt
--- controls, sidebar, footer, sky the top of the header band), the text
--- ladder (100/70/50, tinted toward the ground so secondary text stays in the
--- world), ink (the colour of hairlines and washes), shade (wells, text
--- shadows, art fades), scrim (dark grounds for text on zone art), onAccent
--- (text and glyphs on an accent fill) and shadow (window drop shadow).
 local SCHEMES = {
-	-- The default: Night lifted to dusk, still navy, clearly lighter.
 	dusk = {
 		bg = { 0.095, 0.115, 0.178, 0.97 },
 		panel = { 0.11, 0.133, 0.203, 0.98 },
@@ -97,7 +59,6 @@ local SCHEMES = {
 		onAccent = { 0.04, 0.05, 0.08, 1 },
 		shadow = { 0, 0, 0.02, 0.6 },
 	},
-	-- The original deep night navy-black, unchanged.
 	night = {
 		bg = { 0.039, 0.051, 0.086, 0.97 },
 		panel = { 0.051, 0.066, 0.11, 0.98 },
@@ -115,7 +76,6 @@ local SCHEMES = {
 		onAccent = { 0.04, 0.05, 0.08, 1 },
 		shadow = { 0, 0, 0.02, 0.6 },
 	},
-	-- Neutral and lighter: slate grey, the faintest cool cast.
 	graphite = {
 		bg = { 0.131, 0.137, 0.146, 0.97 },
 		panel = { 0.15, 0.156, 0.165, 0.98 },
@@ -137,30 +97,12 @@ local SCHEMES = {
 Theme.SCHEMES = SCHEMES
 Theme.SCHEME_ORDER = { "dusk", "night", "graphite" }
 
--- "#rrggbb" and an alpha -> { r, g, b, a }.
 local function hex(s, a)
 	local r, g, b = s:match("#?(%x%x)(%x%x)(%x%x)")
 	return { tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255, a or 1 }
 end
 Theme.HexColor = hex
 
--- Skins (ui.skin): "polestar", the house style above (the default), the
--- two directions of the design handoff, and the game's own looks
--- (docs/ARCHITECTURE.md, "Skins"):
---   "halo"      Forever · Halo: no frame, a dark veil with soft edges under
---               the text, an off-white ladder, the game's gold, Fira Sans
---   "hearth"    Forever · Hearth: Polestar in warm game colours, a brown
---               gradient window, the client's red buttons, font and text
---               colours
---   "forever", "blizzard", "classic"   the client's own art: WoW Forever's,
---               the retail art (Blizzard Style) and the vanilla files
---               (Theme/GameSkins.lua draws them)
--- A skin brings its whole palette, its fonts, its frame paints and its sizes.
--- The colour scheme, ground colour and brightness belong to the house style;
--- the player's own accent, window border and arrow colours win in every skin.
--- The palettes are the handoff's tokens as given (DIRECTION_B_HALO.md §1,
--- DIRECTION_A_BLIZZARD.md §1); the washes of a skin are its own colours, not
--- the house ink at the house alphas.
 local SKIN_PALETTES = {
 	halo = {
 		bg = hex("080604", 0.84), panel = hex("120E0A", 0.97), panelAlt = hex("FFFFFF", 0.06),
@@ -208,9 +150,6 @@ local SKIN_PALETTES = {
 	},
 }
 
--- The game's looks start from Hearth's game colours (white text, gold
--- titles, the client's quality greens and oranges) with their own grounds,
--- glyph tints and rules.
 local function gamePalette(over)
 	local p = {}
 	for k, v in pairs(SKIN_PALETTES.hearth) do p[k] = v end
@@ -220,7 +159,6 @@ end
 SKIN_PALETTES.forever = gamePalette({
 	bg = hex("000000", 0.96), bgBottom = hex("000000", 0.96), sidebar = hex("000000", 0.25),
 	textDim = hex("AE9D81"), tabRest = hex("FFD100"), icon = hex("CEB282"), iconHover = hex("F2D199"),
-	-- The Settings panel's labels and its list's rows: GameFontNormal, gold.
 	rowLabel = hex("FFD100"), navRest = hex("FFD100"),
 	separator = hex("AE9D81", 0.35), divider = hex("AE9D81", 0.35), accentLine = hex("AE9D81", 0.5),
 	border = hex("5C4A30"), windowEdge = hex("5C4A30"), hover = hex("FFD100", 0.1), selected = hex("FFD100", 0.14),
@@ -239,35 +177,22 @@ SKIN_PALETTES.classic = gamePalette({
 })
 Theme.SKIN_PALETTES = SKIN_PALETTES
 Theme.SKIN_ORDER = { "nolvus", "halo", "hearth", "forever", "blizzard", "classic" }
--- Skins hidden from the picker while their issues are fixed. A saved value
--- naming a hidden skin resolves to the house style at load; the raw saved
--- value is left alone so the player's choice restores when the skin returns.
--- See issue #306.
--- Each entry holds the skin's label so its translations survive in every locale
--- until the skin returns (the i18n scanner would otherwise flag it as stale).
 local HIDDEN_SKINS = {}
--- Tests may set Theme._testShowHidden = true to render hidden skins directly.
 Theme._testShowHidden = false
--- The skins drawn in game colours and controls (the client's check boxes,
--- sliders, red buttons, the game font with its hard shadow).
 local GAME_SKINS = { hearth = true, forever = true, blizzard = true, classic = true }
 Theme.GROUNDS = { "bg", "panel", "panelAlt", "sidebar", "footer", "sky" }
 
--- Alphas of the ink washes, by role.
 local WASH = {
 	border = 0.08, divider = 0.08, hover = 0.06, selected = 0.09, progress = 0.08, track = 0.12,
 	toggle = 0.14, box = 0.22, thumb = 0.22, swatch = 0.25, chip = 0.07, watermark = 0.028, mover = 0.06,
 }
 Theme.WASH = WASH
--- On the lighter schemes white hairlines and selections read weaker, so they
--- carry a little more ink.
 local SCHEME_WASH = {
 	dusk = { border = 0.1, divider = 0.1, selected = 0.12, hover = 0.07 },
 	graphite = { border = 0.1, divider = 0.1, selected = 0.12, hover = 0.07 },
 	ellesmere = { border = 0.1, divider = 0.1, selected = 0.12, hover = 0.07 },
 }
 
--- Text roles held to the legibility floor, and their minimum contrast.
 Theme.LEGIBLE = { text = 7, textDim = 4.5, textMuted = 4.5 }
 
 ---------------------------------------------------------------------------
@@ -309,7 +234,6 @@ local function fromLab(L, a, b)
 		toGamma(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)
 end
 
--- WCAG relative luminance and contrast ratio.
 function Theme.Luminance(r, g, b)
 	return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
 end
@@ -320,7 +244,6 @@ function Theme.Contrast(c1, c2)
 	return (a + 0.05) / (b + 0.05)
 end
 
--- c with its OKLab lightness moved by dL (chroma scaled by k), alpha kept.
 local function shifted(c, dL, k)
 	local L, a, b = toLab(c[1], c[2], c[3])
 	k = k or 1
@@ -330,8 +253,6 @@ local function shifted(c, dL, k)
 	return { r, g, bb, c[4] or 1 }
 end
 
--- Grounds around one colour (a custom ground, EllesmereUI's panel colour):
--- the same lightness steps Dusk takes around its window ground.
 local DERIVE = { sidebar = -0.03, footer = -0.02, bg = 0, panel = 0.02, panelAlt = 0.055, sky = 0.09 }
 
 local function deriveGrounds(P, c)
@@ -342,9 +263,6 @@ local function deriveGrounds(P, c)
 	end
 end
 
--- The lowest contrast any held role reaches, as a ratio of its floor (>= 1
--- is legible): the text ladder on every ground, the subject and status
--- colours on every ground but the sky (only titles sit on the band).
 local function legibility(P)
 	local worst = math.huge
 	for _, gname in ipairs(Theme.GROUNDS) do
@@ -363,13 +281,11 @@ local function legibility(P)
 end
 Theme.Legibility = legibility
 
--- Darken every ground together, by the least lightness that makes all text
--- legible again.
 local function keepLegible(P)
 	if legibility(P) >= 1 then return P end
 	local base = {}
 	for _, gname in ipairs(Theme.GROUNDS) do base[gname] = P[gname] end
-	local lo, hi = -1, 0 -- lightness shift: lo is legible, hi is not
+	local lo, hi = -1, 0
 	for _ = 1, 14 do
 		local mid = (lo + hi) / 2
 		for _, gname in ipairs(Theme.GROUNDS) do P[gname] = shifted(base[gname], mid) end
@@ -379,11 +295,7 @@ local function keepLegible(P)
 	return P
 end
 
----------------------------------------------------------------------------
--- Resolution: the user's own value > Match EllesmereUI > scheme
----------------------------------------------------------------------------
-
-local S -- EllesmereUI's primitive table, once its callback ran
+local S
 
 function Theme.IsEllesmere()
 	return S ~= nil
@@ -411,15 +323,12 @@ local function euiPanel()
 	end
 end
 
--- The scheme in use: "ellesmere" only while EllesmereUI is there, and an
--- unknown value (an older or newer build) falls back to Dusk.
 function Theme.SchemeKey()
 	local k = get("ui.scheme")
 	if k == "ellesmere" then return S and "ellesmere" or "dusk" end
 	return SCHEMES[k] and k or "dusk"
 end
 
--- The scheme choices for the options dropdown.
 function Theme.SchemeChoices()
 	local out = {
 		{ value = "dusk", text = ns.L["Dusk"] },
@@ -430,15 +339,12 @@ function Theme.SchemeChoices()
 	return out
 end
 
--- The game's class colours, for a client that has no table of them.
 local CLASS_COLORS = {
 	WARRIOR = { 0.78, 0.61, 0.43 }, PALADIN = { 0.96, 0.55, 0.73 }, HUNTER = { 0.67, 0.83, 0.45 },
 	ROGUE = { 1, 0.96, 0.41 }, PRIEST = { 1, 1, 1 }, SHAMAN = { 0, 0.44, 0.87 },
 	MAGE = { 0.25, 0.78, 0.92 }, WARLOCK = { 0.53, 0.53, 0.93 }, DRUID = { 1, 0.49, 0.04 },
 }
 
--- A class's colour (the player's when `file` is nil), from the client (class
--- colour addons may change it). -> r, g, b | nil
 local function classColor(file)
 	if not file then
 		if not UnitClass then return nil end
@@ -452,9 +358,6 @@ local function classColor(file)
 	return nil
 end
 
--- The colour of class `file` (a client class file such as "DRUID"; the
--- player's when nil), raw for fills and rules: the client's, else the
--- game's own. -> r, g, b | nil
 function Theme.ClassColor(file)
 	local r, g, b = classColor(file)
 	if r then return r, g, b end
@@ -463,14 +366,11 @@ function Theme.ClassColor(file)
 	return nil
 end
 
--- One accent source at a time: your own colour, your class's (ui.classAccent)
--- or EllesmereUI's. Whether the accent currently comes from the class:
 function Theme.FollowsClassAccent()
 	if isColor(get("ui.accent")) or not get("ui.classAccent") then return false end
 	return classColor() ~= nil
 end
 
--- Whether the accent / font currently come from EllesmereUI.
 function Theme.FollowsEllesmereAccent()
 	if not S or isColor(get("ui.accent")) or Theme.FollowsClassAccent() then return false end
 	return get("ui.matchAccent") and true or Theme.SchemeKey() == "ellesmere"
@@ -482,8 +382,6 @@ end
 
 local function copy(c) return { c[1], c[2], c[3], c[4] or 1 } end
 
--- c moved toward the text colour t until it reads at 4.5:1 on ground (the
--- subject colours' floor). -> r, g, b
 local function liftTo(ground, t, c)
 	local r, g, b = c[1], c[2], c[3]
 	for _ = 1, 24 do
@@ -493,32 +391,23 @@ local function liftTo(ground, t, c)
 	return r, g, b
 end
 
--- A class colour carries text like any accent: lifted until it reads on
--- the panel ground of the palette being built. -> r, g, b
 local function legibleOn(out, r, g, b)
 	return liftTo(out.panel, out.text, { r, g, b })
 end
 
--- The lightest place a name sits in a palette: the panel ground under the
--- selected wash (a selected row). -> { r, g, b }
 local function lightestOf(pal)
 	local p, w = pal.panel, pal.selected
 	local a = w[4] or 0
 	return { p[1] + (w[1] - p[1]) * a, p[2] + (w[2] - p[2]) * a, p[3] + (w[3] - p[3]) * a }
 end
 
-local P -- the resolved palette; rebuilt on the next read after a change
+local P
 
--- The skin in use (ui.skin); an unknown value (an older or newer build) or
--- a hidden skin is the house style (the raw saved value is kept so the
--- player's choice restores when a hidden skin returns).
 function Theme.SkinKey()
 	local k = get("ui.skin")
 	return (SKIN_PALETTES[k] and (Theme._testShowHidden or not HIDDEN_SKINS[k])) and k or "nolvus"
 end
 
--- Whether the skin in use (or `key`) is drawn in the game's colours and
--- controls: Hearth and the game's own looks.
 function Theme.GameSkin(key)
 	return GAME_SKINS[key or Theme.SkinKey()] or false
 end
@@ -534,8 +423,6 @@ function Theme.SkinChoices()
 	}
 end
 
--- The tokens the skins added, in the house style: what each one stands for
--- there, so a module may read them in any skin.
 local HOUSE_EXTRA = {
 	textOff = "textMuted", title = "text", link = "npc", todo = "accent", later = "warning", arrive = "success",
 	manual = "item", skipped = "spell", separator = "divider", rowLine = "divider", veil = "bg", veilWindow = "bg",
@@ -543,8 +430,6 @@ local HOUSE_EXTRA = {
 	personName = "npc", tabRest = "textDim", rowLabel = "text", navRest = "textDim",
 }
 
--- A skin's palette, with the player's own accent, window border and arrow
--- colours over it.
 local function resolveSkin(skin)
 	local out = {}
 	for name, c in pairs(SHARED) do out[name] = copy(c) end
@@ -614,17 +499,12 @@ local function resolve()
 	end
 	if not r then r, g, b = DEFAULT_ACCENT[1], DEFAULT_ACCENT[2], DEFAULT_ACCENT[3] end
 	out.accent = { r, g, b, 1 }
-	-- Text on an accent fill: the scheme's dark ink, or the light text when
-	-- the accent is too dark to carry dark text.
 	if Theme.Contrast(out.text, out.accent) > Theme.Contrast(out.onAccent, out.accent) then out.onAccent = copy(out.text) end
 	out.scheme = key
-	-- The washes as colours too (Theme.Color("border") for 1px borders).
 	local own = SCHEME_WASH[key]
 	for name, a in pairs(WASH) do
 		if not out[name] then out[name] = { out.ink[1], out.ink[2], out.ink[3], (own and own[name]) or a } end
 	end
-	-- The window border: the player's own colour > the accent
-	-- (ui.borderAccent, at the focus ring's 80%) > the scheme's hairline.
 	local edge = get("ui.borderColor")
 	if isColor(edge) then
 		out.windowBorder = { edge[1], edge[2], edge[3], 1 }
@@ -633,11 +513,6 @@ local function resolve()
 	else
 		out.windowBorder = copy(out.border)
 	end
-	-- The waypoint arrow, its route stops and the map's target pin: the
-	-- player's own colour > the accent while far; the player's own > success
-	-- as it closes in and on arrival. Their *Text forms carry the arrow's
-	-- distance line, held to the subject colours' floor (Theme.Legible's
-	-- rule, on this palette): a dark pick is lifted toward the text colour.
 	local far, near = get("nav.arrowColor"), get("nav.arrowNearColor")
 	out.arrow = isColor(far) and { far[1], far[2], far[3], 1 } or copy(out.accent)
 	out.arrowNear = isColor(near) and { near[1], near[2], near[3], 1 } or copy(out.success)
@@ -656,7 +531,6 @@ local function resolve()
 	return out
 end
 
--- The whole resolved palette (read-only), e.g. for tests and the options.
 function Theme.Palette()
 	if not P then P = resolve() end
 	return P
@@ -673,37 +547,26 @@ function Theme.Color(name)
 	return c[1], c[2], c[3], c[4]
 end
 
--- "ffrrggbb" for |c escapes.
 function Theme.Hex(name)
 	local r, g, b = Theme.Color(name)
 	return format("ff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
 end
 
--- An ink wash at one of the house alphas (Theme.WASH), as a colour.
 function Theme.Wash(name)
 	local pal = Theme.Palette()
 	local c = pal[WASH[name] and name or "border"]
 	return c[1], c[2], c[3], c[4]
 end
 
--- The lightest place a list or detail name sits: the panel ground under the
--- selected wash (a selected row). -> { r, g, b }
 function Theme.LightestGround()
 	return lightestOf(Theme.Palette())
 end
 
--- A colour from outside the palette (an item quality, a quest difficulty)
--- moved toward the text colour until it reads at 4.5:1 on the lightest
--- ground (the subject colours' floor). -> r, g, b
 function Theme.Legible(r, g, b)
 	local pal = Theme.Palette()
 	return liftTo(lightestOf(pal), pal.text, { r, g, b })
 end
 
--- A ground tinted by the accent: `share` of the accent mixed into the
--- palette's window ground (bg), less where the text would no longer read at
--- 7:1 on it (a bright accent on a light skin). Follows the accent: call it
--- from a painter. -> r, g, b, a (the ground's alpha)
 function Theme.AccentGround(share)
 	local pal = Theme.Palette()
 	local g, a, t = pal.bg, pal.accent, pal.text
@@ -715,9 +578,6 @@ function Theme.AccentGround(share)
 	end
 end
 
--- The window border: shown (ui.border), and its thickness in physical
--- pixels (ui.borderSize, 1-4). Its colour is the "windowBorder" token.
--- -> shown, size
 function Theme.WindowBorder()
 	if get("ui.border") == false then return false, 0 end
 	local n = get("ui.borderSize")
@@ -725,12 +585,10 @@ function Theme.WindowBorder()
 	return true, math.max(1, math.min(4, floor(n + 0.5)))
 end
 
--- Whether the starlit header band is drawn (ui.band).
 function Theme.ShowsBand()
 	return get("ui.band") ~= false
 end
 
--- The window ground's opacity (ui.bgOpacity, every Polestar window).
 function Theme.GroundAlpha()
 	local a = get("ui.bgOpacity")
 	if type(a) ~= "number" then a = 0.94 end
@@ -746,19 +604,14 @@ function Theme.Media(name)
 	return MEDIA .. "UI\\" .. name
 end
 
--- Glyphs a skin draws its own way (DIRECTION_B_HALO.md §7: the report flag
--- and the Nearby services house).
 local GAME_ICON = { bug = "flag", ["icon-goto"] = "house" }
 local SKIN_ICON = { halo = GAME_ICON, hearth = GAME_ICON, forever = GAME_ICON, blizzard = GAME_ICON, classic = GAME_ICON }
 
--- A glyph's name in the skin in use.
 function Theme.Icon(name)
 	local own = SKIN_ICON[Theme.SkinKey()]
 	return own and own[name] or name
 end
 
--- The night-sky band is drawn 1024x128 at 1:1. A header shows the top-left
--- w x h of it (texcoords), so stars never stretch.
 Theme.BAND_W, Theme.BAND_H = 1024, 128
 function Theme.BandCoords(w, h, yOffset)
 	local x1 = w / Theme.BAND_W
@@ -769,13 +622,7 @@ function Theme.BandCoords(w, h, yOffset)
 	return 0, x1, y0, y1
 end
 
--- The band itself: the sky (a mask tinted with the scheme's sky colour,
--- fading into whatever ground is under it) with the stars over it. Returns
--- the sky texture; position, size, texcoords and visibility set on it carry
--- to the stars. A header band goes when the player turns the band off
--- (ui.band; painted clear, so its callers keep their own show/hide); `art`
--- marks a band standing in for missing zone art, which always stays.
-local bands = setmetatable({}, { __mode = "k" }) -- sky texture -> true
+local bands = setmetatable({}, { __mode = "k" })
 
 local function paintBand(sky)
 	local on = sky.psArt or Theme.ShowsBand()
@@ -806,9 +653,6 @@ function Theme.Band(parent, layer, sub, art)
 	return sky
 end
 
--- Glyph for a goal verb. Every verb in the guide format has one; anything
--- else (a verb newer than this build) gets the note glyph, never a missing
--- texture.
 local VERB_ICON = {}
 for _, v in ipairs({ "accept", "turnin", "complete", "kill", "collect", "goto", "talk", "interact", "use", "sethome",
 	"hearth", "getfp", "fly", "train", "buy", "vendor", "level", "note", "skill", "learn", "craft", "rep", "explore", "achieve" }) do
@@ -832,24 +676,22 @@ local FACES = {
 	semibold = MEDIA .. "Fonts\\Inter-SemiBold.ttf",
 }
 
--- The size ladder, read at arm's length over a busy game world.
 local ROLES = {
-	hero = { "semibold", 26 },     -- shell page titles
-	display = { "semibold", 18 },  -- the guide's step title, empty-state titles
-	title = { "semibold", 15 },    -- window and guide titles
-	heading = { "semibold", 13 },  -- section headers
-	body = { "medium", 13 },       -- goal lines, row labels
-	label = { "medium", 12 },      -- controls
-	note = { "regular", 12 },      -- tips and descriptions
-	small = { "medium", 11 },      -- secondary lines
-	number = { "semibold", 12 },   -- counters
-	caption = { "semibold", 11 },  -- pills and chips
-	goal = { "medium", 14 },        -- the guide window's goal lines
-	name = { "semibold", 15 },     -- the person to talk to now
+	hero = { "semibold", 26 },
+	display = { "semibold", 18 },
+	title = { "semibold", 15 },
+	heading = { "semibold", 13 },
+	body = { "medium", 13 },
+	label = { "medium", 12 },
+	note = { "regular", 12 },
+	small = { "medium", 11 },
+	number = { "semibold", 12 },
+	caption = { "semibold", 11 },
+	goal = { "medium", 14 },
+	name = { "semibold", 15 },
 	mono = { "medium", 12 },
 }
 
--- Fira Sans (SIL OFL 1.1), the Halo skin's face: Latin, Greek and Cyrillic.
 local FIRA = {
 	regular = MEDIA .. "Fonts\\FiraSans-Regular.ttf",
 	medium = MEDIA .. "Fonts\\FiraSans-Medium.ttf",
@@ -863,23 +705,12 @@ local OPEN_SANS = {
 }
 local FAMILIES = { opensans = OPEN_SANS, inter = FACES, fira = FIRA }
 
--- The font a skin starts with (ui.font "skin", the default): the house
--- style and the others use the game's, Halo uses Fira Sans.
 local SKIN_FONT = { nolvus = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game" }
 
--- A skin's own sizes, where they differ from the ladder above (the handoff's
--- typography: DIRECTION_B_HALO.md §2, the same in DIRECTION_A_BLIZZARD.md §2).
 local SKIN_ROLES = {
 	halo = { hero = { "semibold", 24 } },
 	hearth = { hero = { "semibold", 24 } },
 }
-
----------------------------------------------------------------------------
--- Sizes (units) that change with the skin. Each module keeps the house
--- style's value as its own constant and asks Theme.Metric(key, house): a
--- skin's value when it has one (DIRECTION_B_HALO.md §3; Blizzard takes
--- Halo's layout, DIRECTION_A_BLIZZARD.md §4, and its own controls, §3).
----------------------------------------------------------------------------
 
 local METRICS = {
 	halo = {
@@ -898,13 +729,11 @@ local METRICS = {
 		sliderW = 120, valueW = 56, checkbox = 18,
 		shellW = 1000, shellH = 690, shellSidebar = 230, shellTabs = 32, shellPad = 28, shellFooter = 56,
 		pickerW = 1170, pickerH = 760, pickerDetail = 380, pickerSidebar = 230,
-		guidePad = 12, guideIconGap = 9, guideTabs = 28, guideNav = 32, guideNavBtn = 20, guideNavIcon = 12,
+		guidePad = 12, guideIconGap = 9, guideTabs = 30, guideNav = 36, guideNavBtn = 20, guideNavIcon = 12,
 		guideIconBtnW = 20, guideIconBtnH = 20, guideIcon = 11, guideRow = 22, guideCheck = 15,
-		guideProgress = 14, guideGrip = 8, guideFoot = 28, guideUpRow = 20, guideUpToggle = 26, guideNavGap = 4,
+		guideProgress = 14, guideGrip = 8, guideFoot = 28, guideUpRow = 20, guideUpToggle = 26, guideNavGap = 8,
 	},
 }
--- The game's looks take Hearth's sizes and type; WoW Forever's guide window
--- keeps its rows and the lit goal clear of its bronze border (#306).
 for _, k in ipairs({ "forever", "blizzard", "classic" }) do
 	METRICS[k] = METRICS.hearth
 	SKIN_ROLES[k] = SKIN_ROLES.hearth
@@ -919,15 +748,12 @@ function Theme.Metric(key, house)
 	return v
 end
 
--- The bundled fonts cover Latin, Greek and Cyrillic; these locales need
--- the client font.
 local CJK = { zhCN = true, zhTW = true, koKR = true }
 
 local function gameFont()
 	return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 end
 
--- The face in use (ui.font; "skin" follows the skin).
 function Theme.FontKey()
 	local f = get("ui.font")
 	local skin = Theme.SkinKey()
@@ -935,8 +761,6 @@ function Theme.FontKey()
 	return f
 end
 
--- The text size against every role's own (ui.textSize, 0.8 to 1.4): the
--- window scale leaves the text as it is, this only the text.
 function Theme.TextScale()
 	local v = tonumber(get("ui.textSize")) or 1
 	return math.max(0.8, math.min(1.4, v))
@@ -952,10 +776,6 @@ function Theme.FontSpec(role)
 	end
 	local locale = GetLocale and GetLocale()
 	local face = Theme.FontKey()
-	-- The ruRU client font (FRIZQT___CYR) has no middle dot, which the UI and
-	-- guide text use as a separator, and Open Sans has no arrow (U+2192), which
-	-- the Russian guide texts use; Fira Sans has both and covers Cyrillic.
-	-- Only when the skin picks the face: a font the player chose stays.
 	local f = get("ui.font")
 	if (face == "game" or face == "opensans") and locale == "ruRU" and (f == nil or f == "skin") then face = "fira" end
 	if face == "game" or CJK[locale] then
@@ -964,14 +784,6 @@ function Theme.FontSpec(role)
 	return FAMILIES[face][spec[1]], size, ""
 end
 
--- Polestar's faces, and a Latin or Cyrillic client's own font, have no
--- Hangul, kana or Chinese characters, and a font set by its file keeps none
--- of the game's per-script fallback, so a Chinese name came out as boxes
--- (#353). Text with them takes the client's font for that script, as the
--- game's own font families name it (Blizzard_Fonts_Shared/Shared/Fonts.xml),
--- unless the client's own locale already draws that script. -> path | nil
--- UTF-8 lead bytes E3-E9: U+3000-U+9FFF (CJK punctuation, kana, Chinese);
--- EA-ED: U+A000-U+DFFF (Hangul syllables).
 local SCRIPT_FONTS = {
 	hangul = { path = "Fonts\\2002.TTF", locales = { koKR = true } },
 	han = { path = "Fonts\\ARKai_T.ttf", locales = { zhCN = true, zhTW = true } },
@@ -987,8 +799,6 @@ function Theme.ScriptFont(text)
 	return script.path
 end
 
--- Keep a widget's typography when the face already matches (e.g. a colour
--- refresh or a reused map pin). A missing font may return false or raise.
 function Theme.SetFace(fs, path, size, flags)
 	local current, height, outline = fs:GetFont()
 	if current == path and height == size and (outline or "") == flags then return end
@@ -1000,13 +810,11 @@ function Theme.SetFace(fs, path, size, flags)
 	fs:SetFont(fallback, size, flags)
 end
 
-local fonted = setmetatable({}, { __mode = "k" }) -- fontString -> role
-local outlined = setmetatable({}, { __mode = "k" }) -- fontString -> true
-local flat = setmetatable({}, { __mode = "k" }) -- fontString -> true: no drop shadow
-local scripted = setmetatable({}, { __mode = "k" }) -- fontString -> its text's script font, or false
+local fonted = setmetatable({}, { __mode = "k" })
+local outlined = setmetatable({}, { __mode = "k" })
+local flat = setmetatable({}, { __mode = "k" })
+local scripted = setmetatable({}, { __mode = "k" })
 
--- Text shadows: the house style's soft 1, -1; Halo's 1 down at 90 % black
--- (DIRECTION_B_HALO.md §2); Blizzard's hard 1, -1 black, as the game's.
 local HARD = { 1, -1, 1 }
 local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, hearth = HARD, forever = HARD, blizzard = HARD, classic = HARD }
 
@@ -1023,8 +831,6 @@ local function paintShadow(fs)
 	fs:SetShadowColor(r, g, b, flat[fs] and 0 or (outlined[fs] and 1 or 0.6))
 end
 
--- Forever leaves a string blank after a new font until its text changes
--- (the options' values and tiles after a skin change): set it again.
 local function textAgain(fs)
 	local text = fs.GetText and fs:GetText()
 	if text and text ~= "" then
@@ -1042,17 +848,12 @@ local function paintFont(fs, role)
 	scripted[fs] = script or false
 	if script then path = script end
 	if outlined[fs] then flags = "OUTLINE" end
-	-- Dark ink on an accent fill takes no outline either: a font that follows
-	-- EllesmereUI's brings its OUTLINE, and black round dark glyphs on a
-	-- bright accent smears them (#521). MONOCHROME and the like stay.
 	if flat[fs] and flags then flags = flags:gsub("THICKOUTLINE", ""):gsub("OUTLINE", ""):gsub("^,+", ""):gsub(",+$", ""):gsub(",,+", ",") end
 	Theme.SetFace(fs, path, size, flags)
 	paintShadow(fs)
 	textAgain(fs)
 end
 
--- New text in another script than the font drawn (a name in Chinese, #353):
--- the string is painted again for it.
 local function retext(fs)
 	local role = fonted[fs]
 	if role and (Theme.ScriptFont(fs:GetText()) or false) ~= scripted[fs] then paintFont(fs, role) end
@@ -1070,16 +871,11 @@ function Theme.Font(fs, role)
 	return fs
 end
 
--- Outlined text with a hard shadow, legible over any terrain (the guide
--- window's transparent mode). Survives theme changes.
 function Theme.SetOutline(fs, on)
 	outlined[fs] = on and true or nil
 	if fonted[fs] then paintFont(fs, fonted[fs]) end
 end
 
--- Dark ink on an accent fill (a primary button's label) takes no drop
--- shadow and no outline: under dark glyphs on a light ground they read as a
--- smear.
 function Theme.SetShadow(fs, on)
 	local was = flat[fs]
 	flat[fs] = (not on) or nil
@@ -1090,7 +886,6 @@ end
 -- Pixel-exact lines
 ---------------------------------------------------------------------------
 
--- One physical pixel in a region's coordinate space.
 function Theme.Pixel(region)
 	local scale = region and region.GetEffectiveScale and region:GetEffectiveScale() or 1
 	if PixelUtil and PixelUtil.GetNearestPixelSize then
@@ -1100,9 +895,6 @@ function Theme.Pixel(region)
 	return 1
 end
 
--- A border as four edge textures, kept on frame.psBorder: one physical
--- pixel by default; `size` pixels grow outward from that pixel (a window's
--- chosen thickness), so the frame's own children never cover it.
 function Theme.Border(frame, r, g, b, a, layer, size)
 	local e = frame.psBorder
 	if not e then
@@ -1135,8 +927,6 @@ local function hideBorder(frame)
 	if e then for i = 1, 4 do e[i]:Hide() end end
 end
 
--- A soft drop shadow around a window: nine slices of Media/UI/shadow, offset
--- down a little so it reads as depth, not a halo.
 local SHADOW_OUT = 16
 local SHADOW_DROP = 4
 local SLICE = 20 / 64
@@ -1185,7 +975,7 @@ end
 -- Skins (always the house style; see the header comment)
 ---------------------------------------------------------------------------
 
-local skinned = setmetatable({}, { __mode = "k" }) -- frame -> kind
+local skinned = setmetatable({}, { __mode = "k" })
 
 local function fill(frame, layer, sub)
 	local d = frame.psSkin
@@ -1221,8 +1011,6 @@ local function glyph(frame, name, size, layer)
 	return d.glyph
 end
 
--- A skin can be turned off on a frame (the transparent guide window):
--- frame.psBare = true hides every fill, border and shadow it painted.
 local function bare(f)
 	local d = f.psSkin
 	if d.bg then d.bg:Hide() end
@@ -1233,9 +1021,6 @@ local function bare(f)
 end
 
 local HOUSE_PAINT = {
-	-- Every window: the ground at the player's opacity, the window border
-	-- (Theme.WindowBorder: on or off, its colour and thickness) and the
-	-- drop shadow unless the player turned it off.
 	window = function(f)
 		if f.psBare then return bare(f) end
 		local r, g, b = Theme.Color("bg")
@@ -1280,7 +1065,6 @@ local HOUSE_PAINT = {
 		Theme.Border(f, Theme.Color("border"))
 		hoverWash(f)
 	end,
-	-- An action tile (W.ActionTile): a button's ground in the house style.
 	tile = function(f)
 		fill(f):SetVertexColor(Theme.Color("panelAlt"))
 		Theme.Border(f, Theme.Color("border"))
@@ -1331,7 +1115,6 @@ local HOUSE_PAINT = {
 		d.bar:SetVertexColor(Theme.Accent())
 		d.bar:SetShown(f.psSelected and true or false)
 		hoverWash(f)
-		-- Back from a game look's tab, whose label sat on its art.
 		local label = rawget(f, "Label")
 		if f.psKitLabel and label then
 			label:ClearAllPoints()
@@ -1344,8 +1127,6 @@ local HOUSE_PAINT = {
 		hoverWash(f):SetVertexColor(Theme.Wash("hover"))
 	end,
 	scrollbar = function(f)
-		-- Back from a game look's scroll bar (Theme/GameSkins.lua): the slim
-		-- white thumb over the whole bar.
 		local thumb = f.thumb or f.psThumb
 		if f.psInset then
 			f.psInset = nil
@@ -1360,15 +1141,6 @@ local HOUSE_PAINT = {
 	end,
 }
 
----------------------------------------------------------------------------
--- Halo and Blizzard paints (DIRECTION_B_HALO.md §4 and §7,
--- DIRECTION_A_BLIZZARD.md §3 and §6). A kind a skin does not paint falls
--- back to the house paint.
----------------------------------------------------------------------------
-
--- The soft veil: Media/UI/veil-soft (64 px, its 24 px edge fading to clear)
--- in nine slices, laid 24 units out from the frame so the frame itself sits
--- on the solid middle. Tinted with `token` at `alpha`.
 local VEIL_OUT = 24
 local VEIL_SLICE = 24 / 64
 local function veilFor(frame)
@@ -1379,7 +1151,6 @@ local function veilFor(frame)
 	v:SetPoint("TOPLEFT", frame, "TOPLEFT", -VEIL_OUT, VEIL_OUT)
 	v:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", VEIL_OUT, -VEIL_OUT)
 	local tex, a, b = Theme.Media("veil-soft"), VEIL_SLICE, 1 - VEIL_SLICE
-	-- { point, relative point x/y in slices, texcoords }
 	local cells = {
 		{ 0, a, 0, a }, { a, b, 0, a }, { b, 1, 0, a },
 		{ 0, a, a, b }, { a, b, a, b }, { b, 1, a, b },
@@ -1415,8 +1186,6 @@ local function showVeil(frame, token, alpha)
 	return v
 end
 
--- A vertical two-colour fill (top, bottom), the gradients of Blizzard's
--- frames and buttons where the client has no texture of the exact tint.
 local function gradientFill(frame, top, bottom, layer, sub)
 	local t = fill(frame, layer, sub)
 	t:SetVertexColor(1, 1, 1, 1)
@@ -1428,8 +1197,6 @@ local function gradientFill(frame, top, bottom, layer, sub)
 	return t
 end
 
--- The game's red panel button (Interface\Buttons\UI-Panel-Button-*, as
--- UIPanelButtonNoTooltipTemplate lays it: left 12, middle, right 12).
 local PANEL_BUTTON = { "Interface\\Buttons\\UI-Panel-Button-Up", "Interface\\Buttons\\UI-Panel-Button-Down",
 	"Interface\\Buttons\\UI-Panel-Button-Disabled", "Interface\\Buttons\\UI-Panel-Button-Highlight" }
 local function redButton(f)
@@ -1463,7 +1230,6 @@ local function redButton(f)
 	return d.red
 end
 
--- Hide whatever another skin painted on a frame before this one paints it.
 local function hideAll(v)
 	if type(v) ~= "table" then return end
 	if v.Hide then v:Hide() return end
@@ -1474,8 +1240,6 @@ local function clearSkin(f)
 	local d = f.psSkin
 	if d.bg then d.bg:Hide() end
 	if d.bg and d.kitFill then
-		-- A game look drew its own art in the fill: back to the house fill,
-		-- white over the whole frame, untiled.
 		d.bg:SetTexture(Theme.Media("white"))
 		d.bg:SetTexCoord(0, 1, 0, 1)
 		if d.bg.SetHorizTile then d.bg:SetHorizTile(false); d.bg:SetVertTile(false) end
@@ -1490,11 +1254,9 @@ local function clearSkin(f)
 	if d.red then for i = 1, 3 do d.red[i]:Hide() end; d.red.hl:Hide() end
 	if d.line then d.line:Hide() end
 	if d.hover then d.hover:SetVertexColor(1, 1, 1, 0) end
-	-- The game's looks (Theme/GameSkins.lua) keep their pieces here.
 	if d.kit then hideAll(d.kit) end
 end
 
--- One 1-unit line along a frame's bottom edge (the dropdowns' accentLine).
 local function bottomLine(f, token)
 	local d = f.psSkin
 	if not d.line then
@@ -1508,8 +1270,6 @@ local function bottomLine(f, token)
 	d.line:Show()
 end
 
--- A window's veil opacity: the skin's (84 %, the guide window's 60 %) scaled
--- by the player's window opacity against its default (ui.bgOpacity, 94 %).
 local function veilAlpha(f, token)
 	local _, _, _, a = Theme.Color(token)
 	local scale = (f.psBgAlpha or Theme.GroundAlpha()) / 0.94
@@ -1570,9 +1330,6 @@ local SKIN_PAINT = {
 		end,
 	},
 	hearth = {
-		-- Flat windows (Yendi, after playing it): the handoff's brown gradient
-		-- without the game's metal frame, edged by the window border setting
-		-- in a brown hairline (#5C4518) unless the player picked their own.
 		window = function(f)
 			if f.psBare then return bare(f) end
 			local a = veilAlpha(f, "bg")
@@ -1605,9 +1362,6 @@ local SKIN_PAINT = {
 		inset = function(f)
 			fill(f):SetVertexColor(0, 0, 0, 0.45)
 		end,
-		-- The game's red button for text buttons (W.Button) alone; anything
-		-- else painted as a button (cards, rows, tiles) is a dark well edged
-		-- in brown.
 		button = function(f)
 			if f.psTextButton then return redButton(f) end
 			fill(f):SetVertexColor(0, 0, 0, 0.4)
@@ -1638,7 +1392,6 @@ local SKIN_PAINT = {
 	},
 }
 Theme.SKIN_PAINT = SKIN_PAINT
--- The paint helpers Theme/GameSkins.lua builds the game's looks from.
 Theme.Paint = { fill = fill, hoverWash = hoverWash, bare = bare, hideBorder = hideBorder, redButton = redButton, house = HOUSE_PAINT }
 
 local function paint(frame, kind)
@@ -1661,19 +1414,16 @@ function Theme.Skin(frame, kind)
 	return frame
 end
 
--- Repaint one skinned frame (after changing psBare / psBgAlpha).
 function Theme.Repaint(frame)
 	local kind = skinned[frame]
 	if kind then paint(frame, kind) end
 end
 
--- Tabs we switch ourselves.
 function Theme.SetTabSelected(tab, selected)
 	tab.psSelected = selected and true or false
 	if skinned[tab] then paint(tab, "tab") end
 end
 
--- Edit boxes light their border in the accent while focused.
 function Theme.SetFocused(box, focused)
 	box.psFocused = focused and true or false
 	if skinned[box] == "editbox" then paint(box, "editbox") end
@@ -1689,15 +1439,11 @@ function Theme.OnChanged(fn)
 	if type(fn) == "function" then handlers[#handlers + 1] = fn end
 end
 
--- Repaint everything we skinned or fonted, then tell the listeners.
 function Theme.Refresh()
 	P = nil
 	for sky in pairs(bands) do paintBand(sky) end
 	for frame, kind in pairs(skinned) do paint(frame, kind) end
 	for fs, role in pairs(fonted) do paintFont(fs, role) end
-	-- EllesmereUI's font is handed over at login, in the frame the window is
-	-- first drawn: a string set again in that frame can stay blank, so once more
-	-- a frame later.
 	if Theme.FollowsEllesmereFont() and C_Timer and C_Timer.After and not retextQueued then
 		retextQueued = true
 		ns.After(0, function()
@@ -1711,12 +1457,6 @@ function Theme.Refresh()
 	end
 end
 
--- A window's strings, set again a frame after it shows or changes scale. On a
--- fresh client start (never after /reload) Forever drew some of a window's
--- first strings blank, in a font another addon handed over too (the hub's
--- rail labels and a guide's faction chip in EllesmereUI's font), and kept
--- them blank: setting the same text again changes nothing, so only new text
--- brought them back. The set in a later frame does (as the hand-over's above).
 local retextFrames = {}
 local function within(region, frame)
 	local p = region:GetParent()
@@ -1734,7 +1474,6 @@ function Theme.RetextLater(frame)
 		retextFrames[frame] = nil
 		if not frame:IsVisible() then return end
 		for fs in pairs(fonted) do
-			-- Font strings only: an edit box's text set again would run its search.
 			if fs:GetObjectType() == "FontString" and fs:IsVisible() and within(fs, frame) then textAgain(fs) end
 		end
 	end)
@@ -1748,10 +1487,8 @@ local LOOKS = {
 	["ui"] = true, ["nav"] = true, [""] = true,
 }
 
--- Settings that hold a colour ({ r, g, b }, or false for none of your own).
 local COLOURS = { ["ui.accent"] = true, ["ui.borderColor"] = true }
 
--- Turn a colour source off; true when it was on.
 local function sourceOff(path)
 	if COLOURS[path] then
 		if not isColor(get(path)) then return false end
@@ -1763,8 +1500,6 @@ local function sourceOff(path)
 	return true
 end
 
--- Choosing one colour source (your own colour, your class's, EllesmereUI's;
--- for the window border your own or the accent) turns the others off.
 local RIVALS = {
 	["ui.accent"] = { "ui.matchAccent", "ui.classAccent" },
 	["ui.matchAccent"] = { "ui.accent", "ui.classAccent" },
@@ -1779,16 +1514,12 @@ if ns.On then
 		if rivals and (COLOURS[path] and isColor(value) or not COLOURS[path] and value) then
 			local changed = false
 			for _, rival in ipairs(rivals) do changed = sourceOff(rival) or changed end
-			-- Each change above already repainted through its own event.
 			if changed then return end
 		end
 		if LOOKS[path] then Theme.Refresh() end
 	end)
 end
 
--- Settings from before colour schemes: a stored accent equal to Polestar
--- gold was the old default written back, not a choice; any other stored
--- accent is the user's own and stays.
 local function migrate()
 	local db = ns.DB and ns.DB()
 	local ui = db and db.settings and db.settings.ui
@@ -1806,14 +1537,7 @@ local function migrate()
 	P = nil
 end
 if ns.OnInit then ns.OnInit(migrate) end
--- The class is certain once logged in; a palette read earlier is redone.
 if ns.OnLogin then ns.OnLogin(function() if get("ui.classAccent") then Theme.Refresh() end end) end
-
----------------------------------------------------------------------------
--- EllesmereUI. Registering is free: when the user turned third-party
--- skinning off for us, the callback never runs and Polestar's own accent
--- and font stay.
----------------------------------------------------------------------------
 
 local function onSkin(primitives)
 	S = primitives
@@ -1827,7 +1551,6 @@ if EllesmereUI and EllesmereUI.RegisterSkin then
 	pcall(EllesmereUI.RegisterSkin, ADDON, onSkin)
 end
 
--- Keep the shadow and border crisp when the pixel grid moves.
 if ns.RegisterEvent then
 	ns.RegisterEvent("UI_SCALE_CHANGED", function() Theme.Refresh() end)
 	ns.RegisterEvent("DISPLAY_SIZE_CHANGED", function() Theme.Refresh() end)

@@ -1,45 +1,3 @@
--- Guide texts in the client's language. Contract: docs/ARCHITECTURE.md,
--- "Guide texts".
---
--- A compiled guide's prose (its title, why, pitch, pros, cons and reward
--- words; each step's title and tip; each goal's note and text, and a kill of no
--- NPC's target in words) holds the
--- game's names as tokens, {kind:id} (tools/lib/dsl/tokens.js), and the
--- guide's `names` give each token's English. RegisterGuide hands every guide
--- here before escaping it, and each text is then shown as:
---   1. the guide pack's translation into the client's language, when its
---      texts addon (<pack addon>_<locale>, load on demand, compiled from the
---      pack's locales/<locale>/ files; for our own pack, Polestar_Guides, the
---      language folder Polestar_<locale> it shares with Polestar.Names) has
---      one; else the English;
---   2. with every token filled by the game's name in that language
---      (Polestar.Names for quests, NPCs, objects, items, spells, factions
---      and areas; the client's map name for a zone; L for a profession),
---      else by its English.
--- An English client reads a text the guide's `written` holds (one that
--- spells a name otherwise than its token's English: "Dalinda") as the
--- author's words there.
--- A guide's `folder` and the pack's title and notes are the pack's own
--- texts, translated once for every guide; a folder named after a class reads
--- as the client's name of that class.
---
---   GuideTexts.Prepare(def, live)   -- RegisterGuide, before escaping. live:
---     ask Names now (false while the pack's files load: the guide shows its
---     English names until Refresh)
---   GuideTexts.Refresh(def) -> bool  -- rewrites a prepared guide's texts
---     (escaped) after its pack's texts or the names came in; true if any changed
---   GuideTexts.Load(addon) -> "loaded" | "combat" | nil   -- loads the texts
---     addon of the pack addon `addon` (Data.Pack), once; "combat": refused
---     in combat, GuideTexts.Pending() lists it until it is tried again;
---     nil: none (not installed, or an English client)
---   GuideTexts.TextsAddon(addon) -> "<addon>_<locale>" (our pack's:
---     "Polestar_<locale>") | nil (English)
---   GuideTexts.PackText(packId, text) -> translation or text
---   GuideTexts.GUIDE_FIELDS   -- the guide-level fields it rewrites
---   Polestar.RegisterGuideTexts(locale, packId, { pack = {...}, guides = {
---     [guideId] = {...} } })   -- a texts addon's one call; each table maps
---     the English (with its tokens) to the translation
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -59,9 +17,9 @@ local GUIDE_LISTS = { "pros", "cons" }
 local STEP_FIELDS = { "title", "note" }
 local GOAL_FIELDS = { "note", "text" }
 
-local texts = {} -- pack id -> { pack = { english = translation }, guides = { [guide id] = { english = translation } } }
-local prepared = setmetatable({}, { __mode = "k" }) -- def -> { names, fields = { holder, key, english, ... } }
-local tried = {} -- pack addon -> its texts addon's "loaded" | "combat" | "missing"
+local texts = {}
+local prepared = setmetatable({}, { __mode = "k" })
+local tried = {}
 
 local function valid(s) return type(s) == "string" and s ~= "" end
 
@@ -84,7 +42,6 @@ function ns.RegisterGuideTexts(loc, packId, t)
 	return true
 end
 
--- A token's name in the client's language, or nil.
 local function localName(kind, id, en)
 	if kind == "zone" then return ns.Names.Localised() and ns.Compat.GetMapName(id) or nil end
 	if kind == "skill" then return L[en] end
@@ -92,8 +49,6 @@ local function localName(kind, id, en)
 	return ns.Names.Cached(kind, id)
 end
 
--- Stop filling once output passes this many bytes; prevents token-fill blow-up
--- from adversarial import strings (2× the per-text cap in Import.LIMITS.text).
 local FILL_CAP = 8192
 
 local function fill(s, names, live)
@@ -119,8 +74,6 @@ local function fill(s, names, live)
 end
 
 local function render(def, entry, en, live)
-	-- A text that spells a name otherwise than its token's English: an
-	-- English client reads the author's words.
 	if english and entry.written[en] then return entry.written[en] end
 	local t = texts[def.pack]
 	local g = t and t.guides[def.id]
@@ -132,7 +85,6 @@ function GuideTexts.PackText(packId, s)
 	return t and valid(s) and t.pack[s] or s
 end
 
--- Every prose text of def as holder, key, English triples, in `fields`.
 local function collect(def, fields)
 	local function add(holder, key)
 		local v = holder[key]
@@ -150,20 +102,17 @@ local function collect(def, fields)
 	if type(def.reward) == "table" then
 		for _, r in ipairs(def.reward) do if type(r) == "table" then add(r, "text") end end
 	end
-	-- Deferred steps not read in yet are left for PrepareSteps.
 	for _, step in ipairs(rawget(def, "steps") or {}) do
 		for _, f in ipairs(STEP_FIELDS) do add(step, f) end
 		for _, goal in ipairs(step.goals) do
 			if type(goal) == "table" then
 				for _, f in ipairs(GOAL_FIELDS) do add(goal, f) end
-				-- A kill of no NPC names its target in words.
 				if goal.t == "kill" and goal.npc == nil then add(goal, "target") end
 			end
 		end
 	end
 end
 
--- Writes def's texts; escaped through `escape` (nil: left for RegisterGuide).
 local function apply(def, entry, live, escape, from)
 	local changed = false
 	local f = entry.fields
@@ -177,7 +126,6 @@ local function apply(def, entry, live, escape, from)
 	end
 	if valid(entry.folder) then
 		local v = GuideTexts.PackText(def.pack, entry.folder)
-		-- A folder named after a class: the client's name of it.
 		local class = v == entry.folder and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[upper(v)]
 		if valid(class) then v = class end
 		if escape then v = escape(v) end
@@ -199,17 +147,13 @@ function GuideTexts.Prepare(def, live)
 	end
 	local entry = { names = names, written = written, fields = {}, folder = def.folder }
 	collect(def, entry.fields)
-	-- An English client fills the tokens once: nothing ever changes them.
 	if not english then prepared[def] = entry end
 	apply(def, entry, live, nil)
 end
 
--- A deferred guide's steps, read in (Guides.Steps): their texts join def's,
--- written in the client's language now.
 function GuideTexts.PrepareSteps(def)
 	local entry = prepared[def]
 	if not entry then
-		-- An English client keeps no entry: one for these steps alone.
 		local names, written = {}, {}
 		for k, v in pairs(type(def.names) == "table" and def.names or {}) do if valid(k) and valid(v) then names[k] = v end end
 		for k, v in pairs(type(def.written) == "table" and def.written or {}) do if valid(k) and valid(v) then written[k] = v end end
@@ -238,7 +182,6 @@ function GuideTexts.PrepareSteps(def)
 	apply(def, entry, true, nil, from)
 end
 
--- A deferred guide's steps dropped (Guides.Release): their texts leave def's.
 function GuideTexts.DropSteps(def)
 	local entry = prepared[def]
 	if not (entry and entry.header) then return end
@@ -251,7 +194,6 @@ function GuideTexts.Refresh(def)
 	return apply(def, entry, true, ns.EscapeText)
 end
 
--- Our pack's texts are in the language folder, beside the game's names.
 local OWN = "Nolvus_Pack"
 
 function GuideTexts.TextsAddon(addon)
@@ -270,7 +212,6 @@ function GuideTexts.Load(addon)
 	return tried[addon] ~= "missing" and tried[addon] or nil
 end
 
--- Texts addons refused in combat, by pack addon: Guides.lua tries them again.
 function GuideTexts.Pending()
 	local out = {}
 	for addon, state in pairs(tried) do

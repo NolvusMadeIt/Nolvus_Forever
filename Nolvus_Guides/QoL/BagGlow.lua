@@ -1,24 +1,3 @@
--- The step's item in the bags: a glow on the bag slot holding the item the
--- current step uses (the quest item button's item, every open `use` goal's
--- item) or a quest item it collects (an open `collect` goal with a quest), so
--- the player finds it at a glance (qol.bagGlow, on by default). A slot
--- holding an item a later step keeps (QoL.Kept, QoL/Keep.lua) that a
--- merchant would buy gets a small lock in its top-left corner instead.
---
---   BagGlow.Items(view, raw) -> { [itemID] = true }   -- what glows for a step
---   BagGlow.Redraw()                                  -- repaint the shown bags now
---
--- Two bag views, as Gear/Bags.lua's upgrade arrows:
---   * The client's bags: each container frame's UpdateItems is post-hooked on
---     the frame itself; the glow is the action button border texture on the
---     item button (OVERLAY sublevel 2, under the upgrade arrow and the search
---     overlay), in the theme's accent colour, pulsing. Glows and locks are
---     kept here by button; nothing is written into the button's table.
---   * Baganator: corner widgets, the glow bottom-right and the lock top-left.
---
--- The step (STEP_CHANGED and friends), the bags (BAG_UPDATE_DELAYED) and the
--- quest log repaint the shown bags on the next frame.
-
 local ADDON, ns = ...
 
 local QoL = ns.QoL
@@ -31,12 +10,12 @@ local BagGlow = {}
 QoL.BagGlow = BagGlow
 
 local TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
-local SCALE = 1.9 -- the border texture's size against the item button's
-local LAYER = 2 -- OVERLAY sublevel: under the upgrade arrow (3) and the search overlay (4)
-local WIDGET = "nolvus_step_item" -- Baganator corner widget id
+local SCALE = 1.9
+local LAYER = 2
+local WIDGET = "nolvus_step_item"
 local LOCK = "Interface\\PetBattles\\PetBattle-LockIcon"
 local LOCK_SIZE = 14
-local KEEP_WIDGET = "nolvus_kept_item" -- Baganator corner widget id of the lock
+local KEEP_WIDGET = "nolvus_kept_item"
 
 local function paint(t)
 	local T = ns.Theme
@@ -45,8 +24,6 @@ local function paint(t)
 	t:SetVertexColor(r, g, b, 1)
 end
 
--- The items the current step wants found in the bags, and those later
--- steps keep (itemID -> step).
 local items, kept = {}, {}
 
 function BagGlow.Items(view, raw)
@@ -70,7 +47,6 @@ local function wanted(itemID)
 	return itemID ~= nil and items[itemID] == true
 end
 
--- A kept item a merchant would buy: the glowing step item needs no lock.
 local function locked(itemID)
 	return itemID ~= nil and kept[itemID] ~= nil and not wanted(itemID) and (Client.SellPrice(itemID) or 0) > 0
 end
@@ -79,9 +55,9 @@ end
 -- The client's bags
 ---------------------------------------------------------------------------
 
-local glows = setmetatable({}, { __mode = "k" }) -- item button -> glow texture
-local widgets = setmetatable({}, { __mode = "k" }) -- glow textures made for Baganator
-local locks = setmetatable({}, { __mode = "k" }) -- item button -> lock texture
+local glows = setmetatable({}, { __mode = "k" })
+local widgets = setmetatable({}, { __mode = "k" })
+local locks = setmetatable({}, { __mode = "k" })
 
 local function lockFor(button)
 	local t = locks[button]
@@ -186,10 +162,6 @@ end
 hookBags()
 ns.OnLogin(hookBags)
 
----------------------------------------------------------------------------
--- Baganator
----------------------------------------------------------------------------
-
 local baganator = false
 
 local function baganatorAPI()
@@ -251,14 +223,12 @@ function BagGlow.Redraw()
 	end
 end
 
--- Two item sets the same?
 local function same(a, b)
 	for k, v in pairs(a) do if b[k] ~= v then return false end end
 	for k in pairs(b) do if a[k] == nil then return false end end
 	return true
 end
 
--- The step's items and the kept ones again; a repaint only when they changed.
 local function refresh()
 	local view, raw = QoL.CurrentStep()
 	local on = QoL.On("bagGlow")

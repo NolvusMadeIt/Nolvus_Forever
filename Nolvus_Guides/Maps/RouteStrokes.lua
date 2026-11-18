@@ -1,27 +1,3 @@
--- Route lines as geometry: paths and a view in, strokes out (docs/ARCHITECTURE.md,
--- "Maps"). Nothing here touches a frame or the client, so the painters
--- (Maps/RouteLines.lua: the world map's pin and the minimap's frame) only copy
--- strokes onto pooled lines, and tests run it as plain Lua.
---
--- Ported from Shortest Path Forever (UI/Strokes.lua and UI/FlightLines.lua,
--- v1.15.0) by Cillian Berragan, GPL-3.0-or-later, used with his permission
--- (2026-10-15): the stroke buffer, segment clipping, breadcrumbs spaced evenly
--- across a walk's bends, the gap they leave at each stop's mark, later legs
--- receding, the corner cutting that rounds a flight's track and the bound on
--- every painter's pool. Adapted to Polestar's route legs ({ c, wx, wy } world
--- points), its map projection and its pins.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
---
--- A stroke is a solid line with a slim dark outline, so it reads on parchment
--- and minimap alike. Walks are round breadcrumbs: each a dot-textured line one
--- diameter long over a slightly larger dark dot, spaced evenly along the walk.
---
---   Strokes.New(limit)                     a buffer of at most `limit` strokes
---   Strokes.Path(kind, pts, later, tracks) a leg as a draw path (once per route change)
---   Strokes.Map(buffer, paths, view)       the paths on the world map at this view
---   Strokes.Minimap(buffer, paths, view)   the paths on the minimap -> goal mark x, y or nil
---   Strokes.Project(...)                   a world point on the minimap's face
-
 local ADDON, ns = ...
 
 local sqrt, ceil, min, max, abs, cos, sin = math.sqrt, math.ceil, math.min, math.max, math.abs, math.cos, math.sin
@@ -29,21 +5,13 @@ local sqrt, ceil, min, max, abs, cos, sin = math.sqrt, math.ceil, math.min, math
 local Strokes = {}
 ns.RouteStrokes = Strokes
 
--- Sizes in screen pixels.
 local THICKNESS, DOT, RIM, SPACING = 2, 4, 1, 9
--- Continent maps show a whole route at a fraction of a zone's scale, so their dots are smaller.
 local SMALL_DOT, SMALL_SPACING = 3, 7
 local UNDER_THICKNESS = THICKNESS + 2
--- Every leg past the current one recedes, so the way ahead reads first.
 local LATER_ALPHA = 0.4
--- Breadcrumbs stop short of each stop's mark: a dot is left out when its rim
--- would come within STOP_GAP pixels of the mark.
 local STOP_GAP = 2
--- Media/Nav/pin-fill's disc covers 42 of its 64 pixels: a dot's quad is this much wider than the dot.
 local DOT_ART = 64 / 42
--- Client regions cannot be destroyed: every buffer, and so every painter's pool, is bounded.
 local LIMIT = 4096
--- A sea crossing with only its two docks bows this share of its length out of the straight line.
 local BOW = 0.2
 local CURVE_STEPS = 12
 
@@ -51,15 +19,6 @@ Strokes.THICKNESS, Strokes.DOT, Strokes.RIM, Strokes.SPACING = THICKNESS, DOT, R
 Strokes.SMALL_DOT, Strokes.SMALL_SPACING, Strokes.STOP_GAP = SMALL_DOT, SMALL_SPACING, STOP_GAP
 Strokes.LATER_ALPHA, Strokes.DOT_ART, Strokes.LIMIT = LATER_ALPHA, DOT_ART, LIMIT
 
--- Strokes in drawing order, as parallel arrays 1..n, in the view's own units
--- with x right and y up from its top left (TOPLEFT offsets). A redraw
--- overwrites the arrays in place: the minimap redraws ten times a second and
--- must not allocate.
---   x1, y1, x2, y2   the stroke (a dot's: its texture quad)
---   ux, uy           how far the outline reaches past each end
---   width, under     the core's and the outline's thickness
---   alpha, color     color = the view's colour table for the leg's kind
---   dot              a breadcrumb, drawn with the dot texture
 function Strokes.New(limit)
 	return {
 		n = 0, limit = min(limit or LIMIT, LIMIT),
@@ -68,19 +27,11 @@ function Strokes.New(limit)
 	}
 end
 
----------------------------------------------------------------------------
--- Draw paths: a route leg's points as parallel arrays, built once per route
--- change. A flight follows its tracks (FlightPaths.lua: what each hop flies),
--- its corners cut three times as SPF's FlightLines does: render-only, the
--- ends stay where they are.
----------------------------------------------------------------------------
-
 local function push(path, c, wx, wy)
 	local n = path.n + 1
 	path.n, path.c[n], path.x[n], path.y[n] = n, c, wx, wy
 end
 
--- The track flown from node a to node b, or nil: a flat { wx, wy, ... }.
 local function trackOf(tracks, a, b)
 	local from = tracks and a and b and tracks[a]
 	return from and from[b]
@@ -107,16 +58,12 @@ local function cutCorners(path)
 	end
 end
 
--- kind: the leg's kind; pts = { { c, wx, wy }, ... }; later: a leg after the
--- current one. tracks: ns.FlightTracks; nodes: { [i] = taxi node id } for a
--- flight's points, when known. -> { kind, n, c = {}, x = {} (wx), y = {} (wy), later }
 function Strokes.Path(kind, pts, later, tracks, nodes)
 	local path = { kind = kind, n = 0, c = {}, x = {}, y = {}, later = later and true or false }
 	for i = 1, #pts do
 		local p = pts[i]
 		local track = kind == "flight" and i > 1 and nodes and trackOf(tracks, nodes[i - 1], nodes[i])
 		if track and p[1] == pts[i - 1][1] then
-			-- The track's own ends sit beside the flight masters: the leg's points stay the ends.
 			for k = 3, #track - 3, 2 do push(path, p[1], track[k], track[k + 1]) end
 		end
 		push(path, p[1], p[2], p[3])
@@ -132,7 +79,6 @@ end
 local out, limit
 local scale, width, height, dot, spacing, walked
 local fade
--- Stop marks as x, y and reach, flat; near holds those the segment in hand passes.
 local circles, circleCount, near = {}, 0, {}
 
 local function Begin(buffer, viewScale, small)
@@ -149,7 +95,6 @@ local function Stroke(x1, y1, x2, y2, color, isDot)
 	out.n = n
 	local ux, uy = 0, 0
 	if isDot then
-		-- A dot's rim reaches RIM past it on every side, so its outline is longer as well as thicker.
 		local length = sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
 		ux, uy = (x2 - x1) / length * RIM * DOT_ART / scale, (y2 - y1) / length * RIM * DOT_ART / scale
 	end
@@ -159,7 +104,6 @@ local function Stroke(x1, y1, x2, y2, color, isDot)
 	out.alpha[n], out.color[n], out.dot[n] = fade, color, isDot or false
 end
 
--- Clip segments, not vertices: a line can cross a zone with both ends outside it.
 local function ClipAxis(start, delta, low, high, minimum, maximum)
 	if delta == 0 then
 		if start < minimum or start > maximum then return nil end
@@ -170,7 +114,6 @@ local function ClipAxis(start, delta, low, high, minimum, maximum)
 	if low < high then return low, high end
 end
 
--- The stop marks this segment passes near, copied from circles into near; returns the length copied.
 local function Near(x1, y1, x2, y2)
 	local count = 0
 	local dx, dy = x2 - x1, y2 - y1
@@ -195,17 +138,12 @@ local function Clear(count, x, y)
 	return true
 end
 
--- A stop mark the dots leave a gap around: its radius (view units) plus what
--- leaves STOP_GAP on screen past a dot's rim.
 local function Circle(x, y, radius)
 	circles[circleCount + 1], circles[circleCount + 2] = x, y
 	circles[circleCount + 3] = radius + (STOP_GAP + dot / 2 + RIM) / scale
 	circleCount = circleCount + 3
 end
 
--- Clip before subdividing: even continent-sized walks need only the visible
--- breadcrumbs. Dots sit every `spacing` pixels along the whole walk, walked
--- carrying the distance across segment joins so bends never bunch them.
 local function Segment(x1, y1, x2, y2, low, high, color, dashed)
 	local dx, dy = x2 - x1, y2 - y1
 	local length = sqrt(dx * dx + dy * dy) * scale
@@ -218,9 +156,6 @@ local function Segment(x1, y1, x2, y2, low, high, color, dashed)
 	local start = walked
 	walked = start + length
 	if not low then return end
-	-- The caller clipped a walk a dot's reach inside its frame, so every rim
-	-- fits. A dot on a joint belongs to the later segment: both ends share a
-	-- tolerance, so rounding in the running total cannot push it out of both.
 	local half = dot * DOT_ART / 2 / length
 	local first = ceil((start + low * length - 0.001) / spacing) * spacing - start
 	local count = Near(x1, y1, x2, y2)
@@ -232,7 +167,6 @@ local function Segment(x1, y1, x2, y2, low, high, color, dashed)
 	end
 end
 
--- A line between two map fractions, clipped to the map.
 local function Line(x1, y1, x2, y2, color, dashed)
 	local reach = dot / 2 + RIM
 	local mx = dashed and reach / scale / width or 0
@@ -242,8 +176,6 @@ local function Line(x1, y1, x2, y2, color, dashed)
 	Segment(x1 * width, -y1 * height, x2 * width, -y2 * height, low, high, color, dashed)
 end
 
--- A sea crossing between two docks: a gentle bow, always to the same side
--- of the way it goes, so out and back read as one crossing.
 local function Crossing(ax, ay, bx, by, color, line)
 	local dx, dy = bx - ax, by - ay
 	local side = dx < 0 and -1 or 1
@@ -261,17 +193,6 @@ end
 local function bows(path)
 	return path.n == 2 and (path.kind == "boat" or path.kind == "zeppelin")
 end
-
----------------------------------------------------------------------------
--- The world map
---   view = { c, left, top, kx, ky   world yards -> map fraction: fx = (wy - left) * kx, fy = (wx - top) * ky
---            width, height          the painter's size, in its own units
---            scale                  screen pixels per unit
---            small                  a continent map: smaller dots
---            marks, markCount       stop marks, flat { fx, fy, radius (units), ... }
---            colors = { [kind] = { r, g, b } },
---            from, fromIndex        the live start (see Strokes.Live): nil = from the first point }
----------------------------------------------------------------------------
 
 local vc, vLeft, vTop, vKx, vKy
 
@@ -315,8 +236,6 @@ function Strokes.Map(buffer, paths, view)
 				for i = first, n do
 					local c = cs[i]
 					local x, y = position(c, xs[i], ys[i])
-					-- Rounded flight points can be under a pixel apart on a zoomed-out map:
-					-- keep longer strokes, but always the last point.
 					local short = kind == "flight" and px and x and i < n and c == pc
 						and ((x - px) * width) ^ 2 + ((y - py) * height) ^ 2 < (3 / scale) ^ 2
 					if not short then
@@ -329,15 +248,6 @@ function Strokes.Map(buffer, paths, view)
 	end
 	fade = 1
 end
-
----------------------------------------------------------------------------
--- The minimap
---   view = { c, x, y          the player: continent, wx, wy
---            radius, facing   view radius in yards, turned by facing (radians; 0 north-up)
---            width, height, scale, square,
---            goalC, goalX, goalY, goalRadius   the guide pin (radius in units), or goalC nil
---            colors, from, fromIndex           as the world map's }
----------------------------------------------------------------------------
 
 local function ClipMinimap(x, y, dx, dy, inset, square)
 	if square then
@@ -353,11 +263,7 @@ local function ClipMinimap(x, y, dx, dy, inset, square)
 	if low < high then return low, high end
 end
 
--- A world point on a minimap centred on x, y (wx, wy) and turned by the
--- facing whose cosine and sine these are: -1 to 1 across its face, x right
--- and y up (as Pins.Project).
 function Strokes.Project(wx, wy, x, y, radius, cosine, sine)
-	-- wx runs north, wy west; the minimap's x runs east, y north.
 	local east, north = y - wy, wx - x
 	return (east * cosine + north * sine) / radius, (north * cosine - east * sine) / radius
 end
@@ -427,7 +333,6 @@ function Strokes.Minimap(buffer, paths, view)
 		end
 	end
 	fade = 1
-	-- Keep the last few yards in sight when the guide pin covers every breadcrumb.
 	if markX and out.n == 0 then
 		local distance = markX * markX + markY * markY
 		if distance > 0 and distance < 0.25 and colors.walk then
@@ -436,14 +341,6 @@ function Strokes.Minimap(buffer, paths, view)
 	end
 	return markX, markY
 end
-
----------------------------------------------------------------------------
--- The live start: the walk being walked starts where the player is, not where
--- it was planned from. The nearest point on the path to the player, searched
--- from `from` on (progress never runs back), within `reach` yards; returns the
--- index of the first point still ahead and the nearest point, or nil when the
--- player is off the path.
----------------------------------------------------------------------------
 
 function Strokes.Live(path, c, wx, wy, from, reach)
 	if not (path and c and path.n >= 2) then return nil end

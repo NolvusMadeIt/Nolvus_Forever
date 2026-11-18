@@ -1,36 +1,3 @@
--- The end of a leveling guide (PolestarGuideEnd): with behavior.guideEnd
--- "ask" (the default) the Engine does not load the next guide by itself; it
--- fires GUIDE_END once per guide per character when the guide's last step is
--- done (Core/Engine.lua, Own.noteEnd) and this window, centred on the screen,
--- says so and offers what comes next.
---
--- It wears the route choice window's chrome (UI/RouteChoice.lua): the gold
--- rim on top (W.Rim), a night header (the band, and in the house style a
--- gradient and the haze) with the Polestar emblem centred in its soft accent
--- glow and the star's bright centre (emblem-hot, as on the hub), then the
--- heading in the hero font, the guide's name and levels in the accent:
--- "You've completed Durotar (1–12)", or "You've reached the end of Durotar
--- (1–12)" over "3 steps were left undone." when the route still has open
--- steps. The body shows the next guide's zone painting (UI.ZoneArt, framed on
--- where it starts, as the guide menu's details) with "Next: The Barrens
--- (12–16)" on it. The footer holds the buttons, the primary on the right:
---   next guide     Start The Barrens (Engine.StartNext: in the same tab)
---                  Not now, or Back to step 13 (the guide stays; the guide
---                  window then offers the next guide: GuideFrame's banner)
---   route choice   Choose where to go next (the route choice window), with
---                  the same second button
---   none           Pick a guide (the guide menu), Close
--- The header ✕ and Esc close it like the second button. It fades in with a
--- small rise (Theme/Anim.lua; only the fade under ui.reduceMotion), plays
--- the quest-complete chime when the game's sound is on, can be dragged by
--- its header and waits for a fight to end before it opens.
---
--- Colours are Theme tokens only (the name's shadow in shade), repainted on a
--- scheme change. Built on first use; nothing runs while it is hidden.
---
---   UI.GuideEnd.Show(info) -> shown        info: GUIDE_END's (Engine)
---   UI.GuideEnd.Hide(), .Start(), .Later(), .IsShown(), .frame
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -43,15 +10,15 @@ UI.GuideEnd = GE
 local WIDTH = 460
 local PAD = 24
 local EMBLEM = 44
-local EMBLEM_Y = 26 -- the emblem's top below the header's
-local HEAD_BOTTOM = 24 -- under the heading's last line
+local EMBLEM_Y = 26
+local HEAD_BOTTOM = 24
 local ART_H = 132
 local FOOT_H = 60
-local RISE = 12 -- the entrance's rise, in pixels
+local RISE = 12
 
-local F -- the window
-local shown -- the model on screen
-local waiting -- an end to show once combat ends or the player is logged in
+local F
+local shown
+local waiting
 
 local function Engine() return ns.Engine end
 
@@ -59,14 +26,12 @@ local function inCombat()
 	return InCombatLockdown and InCombatLockdown() or false
 end
 
--- "Durotar (1–12)"
 local function label(g)
 	local lv = UI.LevelRange(g.minLevel, g.maxLevel)
 	local title = g.title or g.id
 	return lv and (title .. " (" .. lv .. ")") or title
 end
 
--- What the window says for GUIDE_END's info, or nil (no such guide).
 function GE.Model(info)
 	local G, E = ns.Guides, Engine()
 	local g = info and info.guideId and G and G.Get(info.guideId)
@@ -90,9 +55,6 @@ end
 -- Window
 ---------------------------------------------------------------------------
 
--- The heading, the guide in the accent (rebuilt on a theme change). When it
--- wraps and the sentence ends with the guide, the break goes before the
--- guide so its name stays on one line ("…the end of" / "Dun Morogh (1–12)").
 local function paintTitle(fs)
 	local m = shown
 	if not m then return end
@@ -116,7 +78,6 @@ local function build()
 	F:Hide()
 	Theme.Skin(F, "window")
 
-	-- Header: the night sky, the emblem in its glow, the heading.
 	local head = CreateFrame("Frame", nil, F)
 	head:SetPoint("TOPLEFT", F, "TOPLEFT", 1, -1)
 	head:SetPoint("TOPRIGHT", F, "TOPRIGHT", -1, -1)
@@ -125,7 +86,6 @@ local function build()
 	head:SetScript("OnDragStart", function() F:StartMoving() end)
 	head:SetScript("OnDragStop", function()
 		F:StopMovingOrSizing()
-		-- Where the player put it is where it opens (and rises to) next time.
 		local point, _, relPoint, x, y = F:GetPoint(1)
 		if point then Anim.Anchor(F, point, UIParent, relPoint, x, y) end
 	end)
@@ -178,8 +138,6 @@ local function build()
 	F.Close = W.IconButton(head, "close", 28, L["Close"], function() GE.Later() end, 14)
 	F.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
 
-	-- Body: the next guide's zone painting (a dark hairline round it) with
-	-- its name and levels over the fade, or a line saying what to do.
 	F.Art = ZoneArt.Create(F, WIDTH - PAD * 2, ART_H, "panel")
 	F.Art.psZoom = 1.5
 	F.Art.Rule:Hide()
@@ -217,7 +175,6 @@ local function build()
 	F.Text:SetJustifyH("CENTER")
 	F.Text:SetWordWrap(true)
 
-	-- Footer: the second button, then the primary on the right.
 	local foot = CreateFrame("Frame", nil, F)
 	foot:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 1, 1)
 	foot:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -1, 1)
@@ -237,8 +194,6 @@ local function build()
 		Anim.To(self, "offset", -RISE, 0, Anim.SLOW, "out")
 	end)
 	ns.CloseOnEscape("NolvusGuideEnd")
-	-- A gamepad (UI/Gamepad.lua) starts on the primary button; the window
-	-- shows by itself, so it waits for the player before it takes the pad.
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(F, {
 			initial = function(rows)
@@ -299,7 +254,6 @@ local function layout(m)
 	elseif m.complete then
 		W.SetButtonText(F.Later, L["Not now"])
 	else
-		-- As the player counts that guide's steps (#942).
 		local E, g = ns.Engine, ns.Guides.Get(m.id)
 		local no = E and E.StepNumberOf and g and (E.StepNumberOf(g, m.live)) or m.live
 		W.SetButtonText(F.Later, format(L["Back to step %d"], no))
@@ -308,8 +262,6 @@ local function layout(m)
 	if W.LayoutRim then W.LayoutRim(F) end
 end
 
--- Show the end of a guide (GUIDE_END's info). -> true when the window
--- opened (or will, after combat).
 function GE.Show(info)
 	local m = GE.Model(info)
 	if not m then return false end
@@ -342,8 +294,6 @@ function GE.IsShown()
 	return F ~= nil and F:IsShown()
 end
 
--- The primary button: start the next guide in the guide's tab, open the
--- route choice, or the guide menu.
 function GE.Start()
 	local m, E = shown, Engine()
 	if not m then return end
@@ -358,8 +308,6 @@ function GE.Start()
 	ns.Set("ui.shown", true)
 end
 
--- The second button (and ✕, Esc): the guide stays; with steps left open the
--- guide window goes back to the live step.
 function GE.Later()
 	local m, E = shown, Engine()
 	GE.Hide()
@@ -370,7 +318,6 @@ end
 
 ns.On("GUIDE_END", function(_, info) GE.Show(info) end)
 
--- The next guide was loaded some other way: nothing left to ask.
 ns.On("GUIDE_CHANGED", function()
 	local E = Engine()
 	if shown and F and F:IsShown() and E and E.GetTabs then

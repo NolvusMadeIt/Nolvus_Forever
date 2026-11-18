@@ -1,0 +1,299 @@
+// Nolvus Launcher: Discord sign-in, daily license, signed addon installs and updates, news. Lives in the tray.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod api;
+mod auth;
+mod config;
+mod install;
+mod license;
+mod paths;
+mod secure_store;
+mod selftest;
+mod settings;
+mod updates;
+mod worker;
+mod wow;
+
+use serde_json::{json, Value};
+use tauri::{AppHandle, Manager};
+
+fn check_game(g: &str) -> Result<(), String> { if worker::GAMES.contains(&g) { Ok(()) } else { Err("Unknown game".into()) } }
+
+#[tauri::command]
+async fn session() -> Result<Value, String> {
+    if secure_store::load_token().is_none() { return Ok(json!({ "signedIn": false })); }
+    match api::get("/api/me").await {
+        Ok(me) => Ok(json!({ "signedIn": true, "me": me })),
+        Err(e) if e == "NOT_SIGNED_IN" => Ok(json!({ "signedIn": false })),
+        Err(e) => Ok(json!({ "signedIn": true, "offline": true, "error": e })),
+    }
+}
+
+#[tauri::command]
+async fn login(app: AppHandle) -> Result<Value, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let app2 = app.clone();
+    auth::login(move |url| app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())).await?;
+    if let Some(w) = app2.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        if w.set_focus().is_err() || !w.is_focused().unwrap_or(false) {
+            let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        }
+    }
+    worker::check_now();
+    session().await
+}
+
+#[tauri::command]
+async fn logout() -> Result<(), String> {
+    if let Some(t) = secure_store::load_token() {
+        let _ = api::client().post(format!("{}/api/auth/logout", config::API_BASE)).bearer_auth(t).send().await;
+    }
+    secure_store::clear_token();
+    license::clear_cache();
+    Ok(())
+}
+
+#[tauri::command]
+fn games() -> Value {
+    let s = settings::load();
+    let list: Vec<Value> = worker::GAMES.iter().map(|g| {
+        json!({
+            "game": g,
+            "detected": wow::detect(g),
+            "dir": wow::game_dir(g).map(|p| p.to_string_lossy().to_string()),
+            "installed": wow::installed_version(g),
+            "playExe": s.play_exe.get(*g),
+            "hasBackup": install::Target::for_game(g).ok().and_then(|t| install::latest_backup(&t.backups)).is_some(),
+            "license": license::summary(g),
+        })
+    }).collect();
+    json!({ "games": list, "wowRunning": wow::is_running(), "pending": worker::pending_games(), "version": env!("CARGO_PKG_VERSION") })
+}
+
+#[tauri::command]
+async fn releases() -> Result<Value, String> { worker::check_releases().await }
+
+#[tauri::command]
+fn last_status() -> Value { worker::last_status() }
+
+#[tauri::command]
+async fn update(game: String) -> Result<install::InstallResult, String> {
+    check_game(&game)?;
+    if wow::is_running() { return Err("Close World of Warcraft first. The launcher installs the update as soon as the game is closed.".into()); }
+    let r = worker::update_game(&game).await?;
+    if license::due(&game) || !r.license { let _ = license::refresh(&game).await; }
+    Ok(r)
+}
+
+#[tauri::command]
+fn rollback(game: String) -> Result<String, String> {
+    check_game(&game)?;
+    let t = install::Target::for_game(&game)?;
+    let r = install::rollback(&t)?;
+    let _ = license::write_cached(&game, &t.addons);
+    Ok(r)
+}
+
+#[tauri::command]
+async fn renew_license(game: String) -> Result<Value, String> { check_game(&game)?; license::refresh(&game).await }
+
+#[tauri::command]
+async fn modules(game: String) -> Result<Value, String> { check_game(&game)?; api::get(&format!("/api/modules?game={game}")).await }
+
+#[tauri::command]
+async fn feed() -> Result<Value, String> { worker::feed().await }
+
+#[tauri::command]
+fn set_game_dir(game: String, dir: String) -> Result<Value, String> {
+    check_game(&game)?;
+    let p = std::path::PathBuf::from(&dir);
+    if !(p.join("Interface").is_dir() || p.join("Wow.exe").is_file() || p.join("WTF").is_dir()) {
+        return Err(format!("That doesn't look like a WoW game folder. Pick the {} folder.", wow::folder_for(&game)));
+    }
+    let mut s = settings::load();
+    s.game_dirs.insert(game, dir);
+    settings::save(&s)?;
+    Ok(games())
+}
+
+#[tauri::command]
+fn set_play_exe(game: String, exe: String) -> Result<Value, String> {
+    check_game(&game)?;
+    let p = std::path::PathBuf::from(&exe);
+    if !p.is_file() || !p.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false) { return Err("Pick an .exe file".into()); }
+    let mut s = settings::load();
+    s.play_exe.insert(game, exe);
+    settings::save(&s)?;
+    Ok(games())
+}
+
+#[tauri::command]
+fn get_settings() -> Value {
+    let s = settings::load();
+    json!({ "closeToTray": s.close_to_tray, "startWithWindows": s.start_with_windows, "autoUpdate": s.auto_update, "seenNews": s.seen_news,
+            "updateToasts": s.update_toasts, "toastMinutes": s.toast_minutes, "toastChoices": settings::TOAST_MINUTES })
+}
+
+#[tauri::command]
+fn set_setting(key: String, value: Value) -> Result<Value, String> {
+    let mut s = settings::load();
+    match key.as_str() {
+        "closeToTray" => s.close_to_tray = value.as_bool().ok_or("Bad value")?,
+        "autoUpdate" => s.auto_update = value.as_bool().ok_or("Bad value")?,
+        "startWithWindows" => { let on = value.as_bool().ok_or("Bad value")?; settings::apply_start_with_windows(on)?; s.start_with_windows = on; }
+        "seenNews" => s.seen_news = value.as_str().unwrap_or("").chars().take(100).collect(),
+        "updateToasts" => s.update_toasts = value.as_bool().ok_or("Bad value")?,
+        "toastMinutes" => {
+            let m = value.as_u64().or_else(|| value.as_str().and_then(|v| v.parse().ok())).ok_or("Bad value")? as u32;
+            if !settings::TOAST_MINUTES.contains(&m) { return Err("Bad value".into()); }
+            s.toast_minutes = m;
+        }
+        _ => return Err("Unknown setting".into()),
+    }
+    settings::save(&s)?;
+    updates::settings_changed();
+    Ok(get_settings())
+}
+
+/// What is waiting to be updated (the same list the Forever addon gets).
+#[tauri::command]
+fn pending_updates() -> Vec<updates::Item> { updates::current() }
+
+/// Settings > Notifications > Test: shows one notification now.
+#[tauri::command]
+fn test_toast(app: AppHandle) {
+    updates::show_toast(&app, "Nolvus Launcher", "Notifications are on. You'll see one like this while updates are waiting.");
+}
+
+/// Starts the exe the user picked for this game (e.g. Battle.net). Only when the user presses Play.
+#[tauri::command]
+fn play(game: String) -> Result<(), String> {
+    check_game(&game)?;
+    let exe = settings::load().play_exe.get(&game).cloned().ok_or("Pick what Play should start in Settings first.")?;
+    let p = std::path::PathBuf::from(&exe);
+    std::process::Command::new(&p).current_dir(p.parent().unwrap_or(std::path::Path::new("."))).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn add_character(name: String, realm: String, game: String) -> Result<Value, String> {
+    check_game(&game)?;
+    let r = api::post("/api/codes", json!({ "name": name, "realm": realm, "game": game })).await?;
+    let _ = license::refresh(&game).await;
+    Ok(r)
+}
+
+#[tauri::command]
+fn open_link(url: String, app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let ok = url.starts_with("https://discord.gg/") || url.starts_with("https://discord.com/invite/") || url.starts_with(&format!("{}/", config::API_BASE));
+    if !ok { return Err("That link can't be opened from the launcher".into()); }
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Launcher self-update (Tauri updater: Ed25519-signed installer, checked before it runs).
+#[tauri::command]
+async fn check_self_update(app: AppHandle, install_now: bool) -> Result<Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let token = secure_store::load_token().ok_or("NOT_SIGNED_IN")?;
+    let updater = app.updater_builder()
+        .header("Authorization", format!("Bearer {token}")).map_err(|e| e.to_string())?
+        .build().map_err(|e| e.to_string())?;
+    match updater.check().await.map_err(|e| e.to_string())? {
+        None => { updates::set_launcher_update(None); Ok(json!({ "available": false })) }
+        Some(u) => {
+            updates::set_launcher_update(Some(u.version.clone()));
+            if install_now {
+                u.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+                app.restart();
+            }
+            Ok(json!({ "available": true, "version": u.version, "notes": u.body }))
+        }
+    }
+}
+
+#[tauri::command]
+fn wow_running() -> bool { wow::is_running() }
+
+#[tauri::command]
+fn check_now() { worker::check_now(); }
+
+#[tauri::command]
+fn quit(app: AppHandle) { app.exit(0); }
+
+/// Opens the window (it is closed, not just hidden, while in the tray, so it uses no memory there).
+pub(crate) fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    if let Some(cfg) = app.config().app.windows.first().cloned() {
+        if let Ok(b) = tauri::WebviewWindowBuilder::from_config(app, &cfg) { let _ = b.build(); }
+    }
+}
+
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
+    let check = MenuItem::with_id(app, "check", "Check for updates", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &check, &sep, &quit])?;
+    let mut b = TrayIconBuilder::with_id("nolvus").tooltip("Nolvus Launcher").menu(&menu).show_menu_on_left_click(false)
+        .on_menu_event(|app, e| match e.id.as_ref() {
+            "open" => show_main(app),
+            "check" => worker::check_now(),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|t, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { show_main(t.app_handle()); }
+        });
+    if let Some(icon) = app.default_window_icon() { b = b.icon(icon.clone()); }
+    b.build(app)?;
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(|a| a == "--toast-test").unwrap_or(false) {
+        std::process::exit(selftest::toast(args.get(2).map(std::path::PathBuf::from)));
+    }
+    if args.get(1).map(|a| a == "--selftest").unwrap_or(false) {
+        let code = selftest::run(args.get(2).map(std::path::PathBuf::from));
+        std::process::exit(code);
+    }
+    let start_hidden = args.iter().any(|a| a == "--tray");
+
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            session, login, logout, games, releases, last_status, update, rollback, renew_license, modules, feed,
+            set_game_dir, set_play_exe, get_settings, set_setting, play, add_character, open_link,
+            check_self_update, wow_running, check_now, quit, pending_updates, test_toast
+        ])
+        .setup(move |app| {
+            tray(app)?;
+            if !start_hidden { show_main(app.handle()); }
+            worker::start(app.handle().clone());
+            updates::start(app.handle().clone());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while starting Nolvus Launcher");
+
+    app.run(|_app, event| {
+        // Closing the window keeps the launcher in the tray unless "Close completely" is picked.
+        if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+            if code.is_none() && settings::load().close_to_tray { api.prevent_exit(); }
+        }
+    });
+}

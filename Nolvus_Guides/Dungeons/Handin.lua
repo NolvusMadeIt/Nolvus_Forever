@@ -1,39 +1,3 @@
--- Polestar.Dungeons, handing in a dungeon's quests after the run: the page's
--- quests in the log, each routed to where it is turned in once its
--- objectives are done, and the follow-ups those turn-ins open, taken from the
--- same NPC or one close by. The guide is a Lookup planner kind ("handin",
--- Lookup/Guide.lua): registered as "lookup/handin/<key>", opened in a new tab
--- (in the place of the dungeon's pick-up guide once that one is finished or
--- at its last step), rebuilt after /reload.
---
---   Dungeons.HandinPlan(key) -> plan | nil, reason
---       plan = { dungeon, hand = { { quest, rec, ender } }, unfinished = { quest, ... },
---         inside = { quest, ... }, unplaced = { quest, ... } }
---       the page's quests in the log: hand (objectives done, turned in
---       outside at `ender`, a point { kind, id, name, map, x, y, f }: the
---       page's own place first, else the Codex's ender nearest the player),
---       unfinished (objectives still open), inside (done, turned in inside
---       the dungeon), unplaced (done, nowhere known). No follow-up search:
---       the Dungeons page asks for the plan on every render.
---   Dungeons.HandinFollowUps(plan) -> { { rec, giver, after = { questId, ... } } }
---       the quests the `hand` quests open (Codex.FollowUps: every `pre`
---       done or handed in here, and one of `preAny` when it has any) that
---       this character can take (Lookup.QuestBlock: faction, race, class,
---       level), not done or in the log, from a giver (NPC or object) that is
---       the one a quest of `after` is turned in to or within NEAR seconds of
---       it (ns.TravelCost)
---   Dungeons.HandinGuide(key) -> def | nil, reason   -- "nothing" when no quest can be handed in
---   Dungeons.HandIn(key) -> guideId | nil, reason    -- builds, registers and opens it
---   Dungeons.HandinText(plan) -> text                -- why nothing can be handed in, one line
---
--- Route: one stop per place a quest is turned in (every quest turned in
--- there, then the follow-ups that place gives once what they wait on is
--- turned in there) and one per other giver of follow-ups (after the turn-ins
--- they wait on), in the order of Dungeons.OrderStops from where the player
--- stands, with no fixed end (kept per character as
--- CharState().dungeonHandin[key]). Stops at the same NPC in a row are one
--- step. The last step lists the quests not handed in as notes.
-
 local ADDON, ns = ...
 local L = ns.L
 local Dungeons = ns.Dungeons
@@ -41,7 +5,7 @@ local Dungeons = ns.Dungeons
 local type, ipairs, format, concat, sort = type, ipairs, string.format, table.concat, table.sort
 
 local KIND = "handin"
-local NEAR = 60 -- seconds of travel from a turn-in to a follow-up's giver
+local NEAR = 60
 
 local function LK() return ns.Lookup end
 
@@ -52,7 +16,6 @@ local function located(p)
 	return type(p) == "table" and p.map ~= nil and p.x ~= nil and p.y ~= nil
 end
 
--- Lookup.QuestEnd's { npc|object, name, spawn } -> a point.
 local function endPoint(e)
 	if not (e and e.spawn) then return nil end
 	local s = e.spawn
@@ -61,16 +24,12 @@ end
 
 local function pointKey(p) return p.kind .. p.id end
 
--- Its objectives done: the client says so, or the quest has none (a
--- delivery), which some clients never flag complete.
 local function finished(id, rec)
 	local C = ns.Compat
 	if C.IsQuestReadyForTurnIn(id) then return true end
 	return rec ~= nil and #(rec.objectives or {}) == 0 and C.GetQuestObjectives(id) == nil
 end
 
--- A page quest's turn-in outside the dungeon -> point | nil. The page's own
--- place first (DungeonJournal), else the Codex ender nearest `from`.
 local function enderOf(pq, rec, from)
 	local f = pq.finish
 	if f and (f.kind == "npc" or f.kind == "object") and f.id and located(f) then
@@ -152,8 +111,6 @@ function Dungeons.HandinFollowUps(plan)
 	return out
 end
 
--- A turn-in or accept goal at point `at`, with the height of its NPC's or
--- object's spawn there (Lookup.SpawnZ: the arrow walks to its floor, #1024).
 local function questGoal(t, id, title, at)
 	local goal = { t = t, quest = id, title = title, map = at.map, x = at.x, y = at.y, f = at.f == "e" and "e" or nil }
 	if at.kind == "object" then
@@ -165,9 +122,6 @@ local function questGoal(t, id, title, at)
 	return goal
 end
 
--- plan, follow-ups -> stops: one per place a quest is turned in, the
--- follow-ups its NPC gives once what they wait on is turned in there; one
--- per other giver and set of turn-ins its follow-ups wait on.
 local function stopsOf(plan, follow)
 	local stops, byKey = {}, {}
 	local function add(s)
@@ -220,7 +174,6 @@ function Dungeons.HandinGuide(key)
 	local steps, lastKey = {}, nil
 	for _, i in ipairs(order) do
 		local s = stops[i]
-		-- Stops at the same NPC in a row are one step.
 		local step = lastKey == s.npcKey and steps[#steps] or nil
 		if not step then
 			step = { title = s.at.name or L["Quest giver"], goals = {} }
@@ -249,7 +202,6 @@ function Dungeons.HandinGuide(key)
 	return { title = format(L["%s: hand in the quests"], d.name), steps = steps, dungeon = key }
 end
 
--- Why a plan has nothing to hand in, in one line.
 function Dungeons.HandinText(plan)
 	if not plan then return L["None of this dungeon's quests is in your log."] end
 	local function titles(list)
@@ -265,8 +217,6 @@ function Dungeons.HandinText(plan)
 	return concat(parts, " ")
 end
 
--- The dungeon's pick-up guide in a tab: its index once it is finished or at
--- its last step (its job ends at the entrance), else nil.
 local function pickupDone(key)
 	local E, Lk = ns.Engine, LK()
 	if not (E and E.GetTabs and Lk.GuideId) then return nil end
@@ -284,7 +234,6 @@ function Dungeons.HandIn(key)
 	local _, pickupId = pickupDone(key)
 	local gid, reason = Lk.Guide(KIND, key)
 	if not (gid and pickupId) then return gid, reason end
-	-- The hand-in takes the finished pick-up guide's place.
 	local E = ns.Engine
 	local at, from
 	for i, t in ipairs(E.GetTabs()) do
@@ -299,7 +248,6 @@ function Dungeons.HandIn(key)
 	return gid
 end
 
--- The handin kind builds only while Dungeons is on.
 if ns.Lookup and ns.Lookup.RegisterPlanner then
 	ns.Lookup.RegisterPlanner(KIND, function(key)
 		if not Dungeons.IsEnabled() then return nil, "off" end

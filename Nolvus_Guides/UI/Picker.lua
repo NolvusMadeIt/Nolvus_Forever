@@ -1,48 +1,3 @@
--- The guide menu, in the Polestar shell, read in three panes on the shell's
--- grid: the zone art and the tab row end on the one 152 line; text in the
--- middle pane starts at x=32 (a finished guide's check sits in the gutter
--- left of it); the sidebar and the details keep the shell's 24 inset.
---
--- Left: the hub rail (sections, Options at its foot; below), then the
--- sidebar: the search under the wordmark, then the categories with their
--- icons and counts (All, Leveling, Professions, Reputation, Exploration,
--- Legacy, Collectibles, Miscellaneous, Favorites). A category with no guide for any faction
--- is left out; one empty only for this faction fades and says how to reach
--- its guides. Dungeons have their own hub section, not a category.
--- Middle: tabs (Home: Continue cards for the open tabs, one row of them,
--- the active tab first, then the most recently used, with "Show all (N)"
--- for the rest, and the suggested guides; Browse: the last category or the
--- search; Current: the open tabs; Recent: the last guides loaded), one
--- always active, over one line per
--- guide, "Title (min-max)", a "Group" chip on a guide with group content
--- (elites, dungeons, raids: the compiled `group`; on the Continue cards
--- too), a check on finished guides and a muted "Tab N"
--- on open ones, under small folder headers (leveling by faction and band:
--- "Horde 30-40"; the rest by category). The faction filter sits at the
--- right of the tab row. The header says what the list holds ("Horde · 65
--- guides · 1 open", or the search's result count). The list runs to the
--- window's bottom.
--- Right: the selected guide's details: its zone's art from the client (the
--- night band without it) with the title on it, chips (levels, on a leveling
--- guide what its turn-ins are worth in levels with a panel on hover
--- (UI/LevelTip.lua), group, faction, races, classes), progress, the facts (what the guide's goal gives
--- and why: a Class guide's `reward`, item and spell icons with the game's
--- tooltip on hover, and its `why`; steps, the quests this character takes,
--- the zones in route order, what comes next), pitch, pros and cons,
--- the favourite star, "Load guide" (into the current tab) and "Open in new
--- tab"; on an open guide Load reads "Continue" and the new-tab button goes.
--- A Continue card closes its tab: the close button in its corner (under the
--- pointer), its right-click menu (Close tab, Move left, Move right) or Y on a
--- gamepad.
---
--- Selecting shows details; loading is explicit: the buttons, a double-click,
--- or Enter in the search box (a row's tooltip says so). Opened from the guide
--- window's + (UI.ShowPicker({ newTab = true })), loading opens a new tab.
---
--- Per character, in CharState().ui: recentGuides (the last 10 guides loaded,
--- newest first, kept on GUIDE_CHANGED), favoriteGuides ({ [id] = true }) and
--- pickerSelected (the last selection).
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -51,73 +6,71 @@ local ZoneArt = UI.ZoneArt
 local readable = ns.Compat.Readable
 
 local SH = W.SHELL
-local WIN_W = 1120 + SH.rail -- the section rail, then the three panes
-local DETAIL_W = 372 -- the details pane, right
-local MID_W = WIN_W - SH.rail - SH.sidebar - 2 - DETAIL_W -- the list pane, middle
+local WIN_W = 1120 + SH.rail
+local DETAIL_W = 372
+local MID_W = WIN_W - SH.rail - SH.sidebar - 2 - DETAIL_W
 
-local SIDE_W = SH.sidebar -- the sidebar, left of the list
+local SIDE_W = SH.sidebar
 
--- The skin's sizes (Theme.Metric; DIRECTION_B_HALO.md §3: 1100 x 640 beside the rail,
--- a 230 sidebar, a 380 details pane), read as the window is built.
+local SIDE_MIN = 264
 local function readSizes()
-	WIN_W = Theme.Metric("pickerW", 1120) + SH.rail
+	local side = Theme.Metric("pickerSidebar", SH.sidebar)
+	local extra = max(0, SIDE_MIN - side)
+	WIN_W = Theme.Metric("pickerW", 1120) + SH.rail + extra
 	DETAIL_W = Theme.Metric("pickerDetail", 372)
-	SIDE_W = Theme.Metric("pickerSidebar", SH.sidebar)
+	SIDE_W = side + extra
 	MID_W = WIN_W - SH.rail - SIDE_W - 2 - DETAIL_W
 end
-local ROW_X = 12 -- where list rows' grounds start in the middle pane
-local TEXT_X = SH.pad - ROW_X -- text inside a row, on the column's x=32 edge
+
+local ROW_X = 12
+local TEXT_X = SH.pad - ROW_X
 local ROW_H, FOLDER_H, CARD_H, CARD_GAP = 28, 32, 78, 10
-local CARD_MIN_W = 220 -- the narrowest a Continue card reads well: two to a row at the default width
-local ART_H = SH.top -- the art ends on the tab row's hairline
-local DPAD = SH.side -- details pane inset, the sidebar's
-local FACT_W, FACT_GAP = 84, 10 -- the facts' label column and row gap
+local CARD_MIN_W = 220
+local LIST_H, LIST_GAP = 52, 8
+local ART_H = SH.top
+local DPAD = SH.side
+local FACT_W, FACT_GAP = 84, 10
 local RECENT_MAX = 10
 local SUGGEST_MAX = 5
 local DOT = "  \194\183  "
--- "›", not "→": many fonts the window may follow (EllesmereUI's Expressway
--- included) have no arrow glyph and draw a box.
 local ARROW, ELLIPSIS = " \226\128\186 ", "\226\128\166"
 
 local P = {}
 UI.Picker = P
+P.SIDE_MIN = SIDE_MIN
+P.ReadSizes = function() readSizes(); return SIDE_W, WIN_W, MID_W end
 P.RECENT_MAX = RECENT_MAX
 
 local win, details
-local factCache = {} -- guide id -> { quests, zones } (guideFacts)
+local factCache = {}
 local folderPool, rowPool, cardPool, segButtons = {}, {}, {}, {}
 local query = ""
-local questContext -- { id, query, steps = { [guideId] = matching steps } }
+local questContext
 local category = "All"
-local view = "home" -- "home" | "current" | "recent" | "browse"
+local view = "home"
 local newTabMode = false
-local visibleIds = {} -- guide ids in the middle pane, top to bottom (arrow keys)
-local allCards = false -- "Show all (N)": every open tab's card, not one row; this session
+local visibleIds = {}
+local allCards = false
 
 local FACTIONS = { "Alliance", "Horde", "All" }
 local VIEWS = { "home", "browse", "current", "recent" }
 local VIEW_LABEL = { home = L["Home"], browse = L["Browse"], current = L["Current"], recent = L["Recent"] }
 
--- The guide format's categories, in the order players look for them.
-local CATEGORIES = { "Leveling", "Class", "Professions", "Reputation", "Exploration", "Legacy", "Collectibles", "Miscellaneous" }
+local CATEGORIES = { "Leveling", "Class", "Professions", "Reputation", "Dungeons", "Events", "Gold", "Exploration", "Legacy", "Collectibles", "Miscellaneous" }
 P.CATEGORIES = CATEGORIES
 local CATEGORY_RANK = {}
 for i, c in ipairs(CATEGORIES) do CATEGORY_RANK[c] = i end
 local CATEGORY_ICON = {
 	Leveling = "icon-level", Class = "icon-train", Professions = "icon-craft", Reputation = "icon-rep", Exploration = "icon-explore",
 	Legacy = "icon-achieve", Collectibles = "icon-collect", Miscellaneous = "icon-treasure", Favorites = "star",
+	Dungeons = "icon-dungeon", Events = "flag", Gold = "qol-coin",
 }
 P.CATEGORY_ICON = CATEGORY_ICON
 
 local categoryOf = UI.Category
 
--- Community guide packs: their guides are not in our categories but under
--- the "Community guides" heading, one entry per pack (key "pack:<id>"); All,
--- Favorites and search cover every shown guide.
 local PACK = "pack:"
 
--- The community pack a guide (header) comes from; nil for ours (`guides`)
--- and Polestar's internal packs.
 local function packOf(g)
 	local id = g and g.pack
 	if id == nil or id == "guides" then return nil end
@@ -128,23 +81,50 @@ local function packOf(g)
 end
 P.PackOf = packOf
 
--- Where a guide is listed: its pack's entry, else its category.
-local function bucketOf(g)
-	local r = packOf(g)
-	return r and (PACK .. r.id) or categoryOf(g)
-end
+local COMM = "c:"
+local COMM_ALL = COMM .. "All"
+local PLUGINS = "plugins:"
+P.COMM, P.COMM_ALL, P.PLUGINS = COMM, COMM_ALL, PLUGINS
+local NOLVUS_CATS = { "Leveling", "Class", "Reputation", "Dungeons", "Events", "Gold", "Exploration", "Legacy", "Collectibles", "Miscellaneous", "Professions" }
+local COMMUNITY_CATS = { "Leveling", "Class", "Reputation", "Exploration", "Legacy", "Collectibles", "Miscellaneous" }
+P.NOLVUS_CATS, P.COMMUNITY_CATS = NOLVUS_CATS, COMMUNITY_CATS
+local COMMUNITY_CAT = {}
+for _, c in ipairs(COMMUNITY_CATS) do COMMUNITY_CAT[c] = true end
 
--- The pack record behind a "pack:<id>" key, or nil.
+local function isCommunity(g)
+	if not packOf(g) then return false end
+	local S = ns.Studio
+	if S and S.IsMine and S.IsMine(g.id) then return false end
+	return true
+end
+P.IsCommunity = isCommunity
+
+local function bucketOf(g)
+	local c = categoryOf(g)
+	if isCommunity(g) then return COMM .. (COMMUNITY_CAT[c] and c or "Miscellaneous") end
+	return c
+end
+P.BucketOf = bucketOf
+
 local function packOfKey(key)
 	if type(key) ~= "string" or key:sub(1, #PACK) ~= PACK then return nil end
 	local G = ns.Guides
 	return G and G.Pack and G.Pack(key:sub(#PACK + 1)) or nil
 end
 
--- A category's or a pack entry's name. The "Favorites" key is shown as
--- "Favourites".
+local function us(oldKey, en)
+	local t = rawget(L, oldKey)
+	if type(t) == "string" and t ~= oldKey then return t end
+	return L[en]
+end
+local FAVORITES = us("Favourites", "Favorites")
+P.FAVORITES = FAVORITES
+
 local function bucketLabel(key)
-	if key == "Favorites" then return L["Favourites"] end
+	if key == "Favorites" then return FAVORITES end
+	if key == "All" then return L["Nolvus Guides"] end
+	if key == COMM_ALL then return L["Community Guides"] end
+	if type(key) == "string" and key:sub(1, #COMM) == COMM then return L[key:sub(#COMM + 1)] end
 	local r = packOfKey(key)
 	return r and (r.title or r.id) or L[key]
 end
@@ -217,7 +197,6 @@ local function haystack(g)
 	return table.concat(parts, " "):lower()
 end
 
--- Match IDs, not translated titles: two quests can share a name.
 local function questSteps(g)
 	local cached = questContext.steps[g.id]
 	if cached then return cached end
@@ -251,8 +230,6 @@ local function matches(g, q)
 	return true
 end
 
--- A leveling guide's band: the id's band folder ("forever/horde/30-40/..."),
--- else from its first level (1-30, then by tens). -> low, high
 local function band(g)
 	for lo, hi in (g.id or ""):gmatch("/(%d+)%-(%d+)/") do return tonumber(lo), tonumber(hi) end
 	local lv = g.minLevel or 1
@@ -264,8 +241,6 @@ P.Band = band
 
 local FACTION_ORDER = { Alliance = 1, Horde = 2 }
 
--- The folder a guide is listed under -> label, sort key. A guide's own
--- `folder` wins; guides sharing it still sort by faction, then level.
 local function folderOf(g, mine)
 	local c = categoryOf(g)
 	if type(g.folder) == "string" and g.folder ~= "" then
@@ -287,15 +262,6 @@ local function rankOfFaction(f, mine)
 	return FACTION_ORDER[f] or 4
 end
 
--- filter: faction ("Alliance" | "Horde" | "All"); q: search text; cat: a
--- category, "Favorites" or "All". On the player's own faction only the
--- guides this character can follow are listed (none for other classes, nor
--- other races' but their starting zones: those, Guides.OtherStart, go in an
--- "Other starting zones" folder after the player's own levels 1-30); the
--- other faction and "All" list every guide.
--- -> entries { kind = "folder"|"guide", text, count, guide },
---    number of guides listed, { [category] = matching guides, Favorites = n }
---    (before the category filter)
 function P.Entries(filter, q, cat)
 	local G, C = ns.Guides, ns.Compat
 	local list = G and G.List and G.List() or {}
@@ -322,7 +288,8 @@ function P.Entries(filter, q, cat)
 		if okFaction and hit then
 			local c = bucketOf(g)
 			counts[c] = (counts[c] or 0) + 1
-			if (cat == "All" and (c ~= "Professions" or q ~= "")) or c == cat then picked[#picked + 1] = g end
+			local comm = c:sub(1, #COMM) == COMM
+			if (cat == "All" and (not comm or q ~= "")) or (cat == COMM_ALL and comm) or c == cat then picked[#picked + 1] = g end
 		end
 	end
 	local key, label = {}, {}
@@ -339,8 +306,6 @@ function P.Entries(filter, q, cat)
 		if fa ~= fb then return fa < fb end
 		local la, lb = a.minLevel or 0, b.minLevel or 0
 		if la ~= lb then return la < lb end
-		-- Same first level: a guide that hands over to the other comes first,
-		-- as it is played (a race's lead-in "(12)" before the shared "(12-16)").
 		if a.next == b.id then return true end
 		if b.next == a.id then return false end
 		if categoryOf(a) == "Leveling" then return (a.id or "") < (b.id or "") end
@@ -383,7 +348,6 @@ local function headersById()
 	return byId
 end
 
--- How to load from the list: a row's tooltip and the empty states.
 local function loadHint()
 	return newTabMode and L["Double-click a guide or press Enter to open it in a new tab."]
 		or L["Double-click a guide or press Enter to load it."]
@@ -391,10 +355,6 @@ end
 
 local mapName = ns.Compat.MapName
 
--- What a guide's steps hold for this character: the quests it accepts
--- (steps and goals filtered by `only`, as the route choice counts them) and
--- the zones its goals visit, in step order (its own zone without any).
--- Cached per guide until guides register again.
 local function guideFacts(g)
 	local f = factCache[g.id]
 	if f then return f end
@@ -431,8 +391,6 @@ local function guideFacts(g)
 	return f
 end
 
--- What a guide's turn-ins are worth to this character (Levels.ForGuide),
--- kept while their level and XP stay the same: a turn-in moves the XP.
 local xpCache = {}
 local function guideXP(id)
 	local Lv = ns.Levels
@@ -442,20 +400,15 @@ local function guideXP(id)
 	local hit = xpCache[id]
 	if hit and hit.key == key then return hit.s end
 	local s = Lv.ForGuide(id, p)
-	-- Nothing yet (no Codex) is asked again: the Codex may load later.
 	if s then xpCache[id] = { key = key, s = s } end
 	return s
 end
 
--- Whether guide `fromId`'s `next` offers `id` now (an option with `when`
--- only while it holds: Engine.RouteOffered).
 local function offered(fromId, id)
 	local E = ns.Engine
 	return not (E and E.RouteOffered) or E.RouteOffered(fromId, id)
 end
 
--- Where a guide leads: "Title (lo-hi)", or "Your choice: A or B" for a
--- route choice; nil at the end of a line. Only the options offered now.
 local function nextFact(g, byId)
 	local function named(id)
 		local h = byId[id]
@@ -482,9 +435,9 @@ end
 local function load(id, inNewTab)
 	local E = ns.Engine
 	if not (E and id) then return end
-	if inNewTab and E.OpenTab then
+	if E.OpenTab then
 		if not E.OpenTab(id) then
-			ns.Print(L["Six tabs is the limit. Close one to open another."])
+			if ns.IsLoggedIn and ns.IsLoggedIn() then ns.Print(L["Six tabs is the limit. Close one to open another."]) end
 			return
 		end
 	elseif E.SetGuide then
@@ -502,8 +455,6 @@ function P.Select(id)
 	P.Render()
 end
 
--- The primary action on the selection: continue it where it is open, else
--- load it (into a new tab when the menu came from the guide window's +).
 function P.LoadSelected()
 	local id = P.Selected()
 	if not id then return end
@@ -513,13 +464,7 @@ function P.LoadSelected()
 	load(id, newTabMode and not open)
 end
 
--- "Suggested for you": every leveling guide for the player's level, best
--- first (Guides.Suggestions), open ones included (their row says "Tab N"),
--- so the list always answers "what fits me now"; then where the open tabs
--- lead (`next` and route choices) once the player is within two levels of
--- them (a level 2 player in a 1-12 guide is not sent on to a 12-19 one).
--- Finished guides are left out.
-local FOLLOW_REACH = 2 -- levels below a follow-up's minimum at which it shows
+local FOLLOW_REACH = 2
 
 local function suggestions(byId, tabs, openIndex)
 	local G, C = ns.Guides, ns.Compat
@@ -569,8 +514,9 @@ local function folderRow(i)
 	return f
 end
 
-local function rowClick(self)
+local function rowClick(self, button)
 	if self.psGuide then P.Select(self.psGuide.id) end
+	if button == "RightButton" and self.psGuide and not self.psIndex then P.RowMenu(self, self.psGuide) end
 end
 
 local function rowDoubleClick(self)
@@ -583,34 +529,29 @@ local function guideRow(i)
 	local r = rowPool[i]
 	if r then return r end
 	r = CreateFrame("Button", nil, win.Body)
-	r:SetHeight(ROW_H)
-	W.Hover(r)
-	r.Selected = r:CreateTexture(nil, "BACKGROUND")
-	r.Selected:SetTexture(Theme.Media("white"))
-	r.Selected:SetAllPoints(r)
-	W.Painter(r.Selected, function(t) t:SetVertexColor(Theme.Wash("selected")) end)
-	r.Bar = r:CreateTexture(nil, "ARTWORK")
-	r.Bar:SetTexture(Theme.Media("white"))
-	r.Bar:SetWidth(2)
-	r.Bar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
-	r.Bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
-	W.Color(r.Bar, "accent")
-	-- A finished guide's check, in the gutter left of the text edge.
+	r:SetHeight(LIST_H)
+	Theme.Skin(r, "button")
+	r.Ring = W.Tex(r, "OVERLAY", "white", "accent")
+	r.Ring:SetHeight(1)
+	r.Ring:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+	r.Ring:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+	r.Icon = r:CreateTexture(nil, "ARTWORK")
+	r.Icon:SetSize(14, 14)
+	r.Icon:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -10)
 	r.Check = W.Tex(r, "ARTWORK", "check", "success")
 	r.Check:SetSize(12, 12)
-	r.Check:SetPoint("CENTER", r, "LEFT", TEXT_X / 2, 0)
+	r.Check:SetPoint("CENTER", r.Icon, "CENTER", 0, 0)
 	r.Title = W.Text(r, "body", "text")
-	r.Title:SetPoint("LEFT", r, "LEFT", TEXT_X, 0)
-	r.Range = W.Text(r, "body", "textMuted")
-	r.Range:SetPoint("LEFT", r.Title, "RIGHT", 5, 0)
-	-- A guide with group content (compiled `group`): "Group" after the range.
-	r.Group = W.Chip(r)
-	r.Group:SetPoint("LEFT", r.Range, "RIGHT", 6, 0)
-	r.Group:Hide()
-	-- An open guide's tab ("Tab 2", "Tab 2 · 25%").
+	r.Title:SetPoint("LEFT", r.Icon, "RIGHT", 8, 0)
 	r.Note = W.Text(r, "small", "textMuted")
 	r.Note:SetJustifyH("RIGHT")
-	r.Note:SetPoint("RIGHT", r, "RIGHT", -TEXT_X, 0)
+	r.Note:SetPoint("RIGHT", r, "TOPRIGHT", -TEXT_X, -17)
+	r.Group = W.Chip(r)
+	r.Group:SetPoint("RIGHT", r.Note, "LEFT", -8, 0)
+	r.Group:Hide()
+	r.Step = W.Text(r, "small", "textDim")
+	r.Step:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -31)
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	r:SetScript("OnClick", rowClick)
 	r:SetScript("OnDoubleClick", rowDoubleClick)
 	r:SetScript("OnEnter", W.SimpleTip)
@@ -619,54 +560,51 @@ local function guideRow(i)
 	return r
 end
 
--- note: the right-hand text ("Tab 2", "Tab 2 · 25%"), or nil.
 local function paintRow(r, g, note, width)
 	r.psGuide = g
 	r.psTip = loadHint()
 	local sel = P.Selected() == g.id
-	r.Selected:SetShown(sel)
-	r.Bar:SetShown(sel)
+	r.Ring:SetShown(sel)
 	local done = guideState(g.id) == "done"
 	r.Check:SetShown(done)
-	-- A Class guide this character cannot start yet recedes and says when.
+	r.Icon:SetShown(not done)
+	r.Icon:SetTexture(Theme.Media(CATEGORY_ICON[g.category or categoryOf(g)] or "icon-level"))
+	W.Color(r.Icon, sel and "accent" or "textDim")
 	local E = ns.Engine
 	local gate = not done and E and E.StartGate and E.StartGate(g.id)
-	if gate then
-		local when = gate.level and string.format(L["From level %d"], gate.level) or L["Not available yet"]
-		note = note and (note .. DOT .. when) or when
-	end
-	r.Title:SetWidth(0) -- measured below from scratch, as the note
+	r.Title:SetWidth(0)
 	r.Title:SetText(g.title or g.id)
 	W.Color(r.Title, sel and "text" or ((done or gate) and "textDim" or "text"))
-	local lv = UI.LevelRange(g.minLevel, g.maxLevel)
-	r.Range:SetText(lv and ("(" .. lv .. ")") or "")
-	local groupW = g.group == true and (W.SetChip(r.Group, L["Group"], "dungeon") + 6) or 0
+	local groupW = g.group == true and (W.SetChip(r.Group, L["Group"], "dungeon") + 8) or 0
 	r.Group:SetShown(groupW > 0)
-	-- A pack's guide carries its pack's title, except in that pack's own list.
 	local pack = packOf(g)
 	if pack and not (view == "browse" and category == PACK .. pack.id) then
 		note = note and (note .. DOT .. (pack.title or pack.id)) or (pack.title or pack.id)
 	end
-	-- A pooled row keeps its last note's width, and GetStringWidth includes
-	-- truncation: measure from an unbounded width.
 	r.Note:SetWidth(0)
 	r.Note:SetText(note or "")
-	-- The note never takes more than 45% of the row: a long pack title is cut.
 	local noteW = note and min(floor(r.Note:GetStringWidth() + 1), floor(width * 0.45)) or 0
 	r.Note:SetWidth(noteW)
-	local room = width - TEXT_X * 2 - (note and (noteW + 12) or 0) - (lv and (r.Range:GetStringWidth() + 5) or 0) - groupW
+	local room = width - TEXT_X * 2 - 14 - 8 - (note and (noteW + 8) or 0) - groupW
 	r.Title:SetWidth(max(40, min(room, floor(r.Title:GetStringWidth() + 1))))
+	local parts = {}
+	local lv = UI.LevelRange(g.minLevel, g.maxLevel)
+	if lv then parts[#parts + 1] = lv end
+	if gate then
+		parts[#parts + 1] = gate.level and string.format(L["From level %d"], gate.level) or L["Not available yet"]
+	elseif type(g.stepCount) == "number" and g.stepCount > 0 then
+		parts[#parts + 1] = g.stepCount == 1 and L["1 Step"] or string.format(L["%d Steps"], g.stepCount)
+	end
+	r.Step:SetText(table.concat(parts, DOT))
+	r.Step:SetWidth(width - TEXT_X * 2)
 	r:SetWidth(width)
 end
 
--- A Continue card's tab, closed (Engine.CloseTab hands an active tab over to
--- its neighbour); TABS_CHANGED draws the list again.
 local function closeCard(c)
 	local E = ns.Engine
 	if E and E.CloseTab and c.psIndex then E.CloseTab(c.psIndex) end
 end
 
--- A card's right-click: its tab's options, as on the guide window's strip.
 local function cardMenu(c)
 	local E = ns.Engine
 	local i = c.psIndex
@@ -688,7 +626,6 @@ local function cardDoubleClick(self, button)
 	if button == nil or button == "LeftButton" then rowDoubleClick(self) end
 end
 
--- The close button shows under the pointer, on the card or on itself.
 local function cardEnter(self)
 	self.Close:SetAlpha(1)
 	W.SimpleTip(self)
@@ -715,11 +652,9 @@ local function card(i)
 	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -13)
 	c.Title = W.Text(c, "body", "text")
 	c.Title:SetPoint("LEFT", c.Icon, "RIGHT", 8, 0)
-	-- The tab it is open in, level with the title.
 	c.Note = W.Text(c, "small", "textMuted")
 	c.Note:SetJustifyH("RIGHT")
 	c.Note:SetPoint("RIGHT", c, "TOPRIGHT", -TEXT_X, -20)
-	-- A guide with group content: "Group" left of the tab.
 	c.Group = W.Chip(c)
 	c.Group:SetPoint("RIGHT", c.Note, "LEFT", -8, 0)
 	c.Group:Hide()
@@ -731,7 +666,6 @@ local function card(i)
 	c.Line = W.ProgressLine(c, 2)
 	c.Line:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", TEXT_X, 14)
 	c.Line:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -TEXT_X, 14)
-	-- Closes its tab; in the corner, clear of the tab note under it.
 	c.Close = W.IconButton(c, "close", 16, L["Close tab"], function(self) closeCard(self:GetParent()) end, 9)
 	c.Close:SetPoint("TOPRIGHT", c, "TOPRIGHT", -2, -2)
 	c.Close:SetAlpha(0)
@@ -746,8 +680,6 @@ local function card(i)
 	return c
 end
 
--- The open tabs in the order their cards show: the active one, then the most
--- recently used (P.Recent, kept on GUIDE_CHANGED), then the rest as the tabs run.
 local function cardOrder(tabs, active)
 	local order, taken, at = {}, {}, {}
 	local function take(i)
@@ -763,9 +695,6 @@ local function cardOrder(tabs, active)
 	return order
 end
 
--- One row of cards, as many as fit at CARD_MIN_W (two at the default width),
--- then "Show all (N)" while more tabs are open; every card once shown all.
--- -> the y under them, the number of cards shown
 local function layoutCards(tabs, active, byId, y)
 	local x0 = ROW_X
 	local per = max(2, floor((MID_W - x0 * 2 + CARD_GAP) / (CARD_MIN_W + CARD_GAP)))
@@ -813,7 +742,6 @@ local function layoutCards(tabs, active, byId, y)
 	if #order > per then
 		W.SetButtonText(more, allCards and L["Show fewer"] or string.format(L["Show all (%d)"], #order))
 		more:ClearAllPoints()
-		-- Its label on the text column.
 		more:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0 + TEXT_X - 8, -(y - 4))
 		more:Show()
 		y = y + more:GetHeight()
@@ -822,10 +750,6 @@ local function layoutCards(tabs, active, byId, y)
 	end
 	return y, shown
 end
-
----------------------------------------------------------------------------
--- Right pane: details
----------------------------------------------------------------------------
 
 local function detailChip(i)
 	local c = details.Chips[i]
@@ -850,13 +774,12 @@ local function bullet(list, i, glyph, color, textColor, size)
 	return b
 end
 
--- One fact: a muted label in a fixed column, the value beside it.
 local function factRow(i)
 	local f = details.Facts[i]
 	if f then return f end
 	f = {}
 	f.Label = W.Text(details, "small", "textMuted")
-	f.Label:SetWidth(FACT_W - 8) -- 8px clear of the value; a long label wraps
+	f.Label:SetWidth(FACT_W - 8)
 	f.Label:SetWordWrap(true)
 	f.Label:SetJustifyH("LEFT")
 	f.Label:SetJustifyV("TOP")
@@ -869,12 +792,6 @@ local function factRow(i)
 	return f
 end
 
--- The guide's reward: one tile per entry in the facts' value column, an
--- item or spell icon (a glyph for words) and its name; items in their
--- quality's colour and border. Hovering shows the game's item or spell
--- tooltip, a modified click acts as on any item or spell button
--- (W.ItemClick, W.SpellClick); the pane asks for the items and spells as it
--- paints them, so the first hover usually finds them cached.
 local REWARD_H, REWARD_GAP = 22, 4
 
 local function rewardEnter(self)
@@ -920,14 +837,12 @@ local function rewardTile(i)
 	return t
 end
 
--- "ffrrggbb" -> r, g, b (0-1).
 local function hexRGB(hex)
 	local r, g, b = hex:match("^%x%x(%x%x)(%x%x)(%x%x)$")
 	if not r then return nil end
 	return tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
 end
 
--- Paints tile t for reward entry e -> the name shown.
 local function paintReward(t, e)
 	local C = ns.Compat
 	t.psReward = e
@@ -969,7 +884,6 @@ local function paintReward(t, e)
 	return name
 end
 
--- The zones in route order, as many as fit on two lines ("A › B › …").
 local function fitZones(fs, zones)
 	for k = #zones, 1, -1 do
 		local text = table.concat(zones, ARROW, 1, k)
@@ -979,6 +893,7 @@ local function fitZones(fs, zones)
 	end
 end
 
+local COPY_H = 26
 local function buildDetails()
 	local d = CreateFrame("Frame", nil, win.Main)
 	details = d
@@ -995,23 +910,19 @@ local function buildDetails()
 	local inner = DETAIL_W - DPAD * 2
 
 	d.Art = ZoneArt.Create(d, DETAIL_W, ART_H, "panel")
-	d.Art.psZoom = 1.5 -- the wider band shows more of the zone
+	d.Art.psZoom = 1.5
 	d.Art:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
 	d.Art:EnableMouse(true)
 	d.Art:RegisterForDrag("LeftButton")
 	d.Art:SetScript("OnDragStart", function() win:StartMoving() end)
 	d.Art:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
-	-- The window's close button moves to the art's corner, where the shell
-	-- keeps it; the star beside it.
 	win.Close:SetParent(d.Art.Over)
 	win.Close:ClearAllPoints()
 	win.Close:SetPoint("TOPRIGHT", d.Art, "TOPRIGHT", -12, -12)
-	d.Star = W.IconButton(d.Art.Over, "star", 28, L["Add to favourites"], function()
+	d.Star = W.IconButton(d.Art.Over, "star", 28, us("Add to favourites", "Add to favorites"), function()
 		P.ToggleFavorite(P.Selected())
 	end, 14)
 	d.Star:SetPoint("RIGHT", win.Close, "LEFT", -4, 0)
-	-- On a bright painting the two glyphs need a dark ground of their own:
-	-- 4 past the pair at either end, 2 above and below.
 	d.Scrim = W.Pill(d.Art.Over, 68, 32)
 	d.Scrim:SetPoint("TOPRIGHT", win.Close, "TOPRIGHT", 4, 2)
 	W.Painter(d.Scrim, function(p)
@@ -1031,20 +942,15 @@ local function buildDetails()
 	end)
 
 	d.Chips = {}
-	-- What a leveling guide is worth in levels; hovering opens its panel
-	-- (UI/LevelTip.lua) on the window.
 	d.XP = UI.LevelTip.Chip(d, win)
 	d.ProgLabel = W.Text(d, "small", "textDim")
 	d.ProgPct = W.Text(d, "number", "textDim")
 	d.ProgPct:SetJustifyH("RIGHT")
 	d.Prog = W.ProgressLine(d, 2)
 	d.Prog:SetWidth(inner)
-	-- The facts, under a hairline (factRow).
 	d.FactRule = W.Divider(d)
 	d.Facts = {}
 	d.Rewards = {}
-	-- Credits under the facts: who wrote it and, for a pack's guide, the
-	-- pack; the pack's source on its own line.
 	d.Credits = W.Text(d, "small", "textMuted")
 	d.Credits:SetWordWrap(true)
 	d.Credits:SetJustifyH("LEFT")
@@ -1054,7 +960,6 @@ local function buildDetails()
 	d.Source:SetJustifyH("LEFT")
 	d.Source:SetWidth(inner)
 
-	-- Pitch, pros and cons scroll between the facts and the buttons.
 	d.Scroll = W.Scroll(d)
 	d.Pitch = W.Text(d.Scroll.Child, "note", "textDim")
 	d.Pitch:SetWordWrap(true)
@@ -1062,13 +967,13 @@ local function buildDetails()
 	d.Pitch:SetWidth(inner)
 	d.Pros, d.Cons = {}, {}
 
-	-- Load: into the current tab; Continue on a guide already open.
 	d.Load = W.Button(d, L["Load guide"], function() load(P.Selected(), false) end, { primary = true, height = 32 })
 	d.NewTab = W.Button(d, L["Open in new tab"], function() load(P.Selected(), true) end, { height = 32, icon = "plus" })
 	d.NewTab:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
 	d.Load:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
+	d.Copy = W.Button(d, L["Copy to Studio"], function() P.CopyOrEdit(P.Selected()) end, { height = COPY_H })
+	d.Copy:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD + 32 + 8)
 
-	-- Nothing selected yet.
 	d.EmptyTitle = W.Text(d, "display", "text")
 	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 24))
 	d.EmptyTitle:SetText(L["Choose a guide"])
@@ -1080,11 +985,73 @@ local function buildDetails()
 	d.EmptyNote:SetText(L["Select a guide to see where it goes, then load it."])
 end
 
--- A stable stretch of night sky per guide, so neighbours never look cloned.
 local function skyIndex(id)
 	local n = 0
 	for i = 1, #id do n = (n * 31 + id:byte(i)) % 997 end
 	return n + 1
+end
+
+function P.IsBuiltIn(id)
+	local S = ns.Studio
+	return S and S.IsBuiltIn and S.IsBuiltIn(id) or false
+end
+function P.CanCopy(id)
+	local S = ns.Studio
+	if S and S.CanCopy then return S.CanCopy(id) and true or false end
+	return P.IsBuiltIn(id)
+end
+function P.CopyOf(id)
+	local S = ns.Studio
+	return S and S.CopyOf and S.CopyOf(id) or nil
+end
+local function draftOf(id)
+	local S = ns.Studio
+	if not (S and S.Drafts and S.DraftInfo) then return nil end
+	for _, d in ipairs(S.Drafts()) do
+		local info = S.DraftInfo(d.key)
+		if info and info.published == id then return d.key end
+	end
+	return nil
+end
+P.DraftOf = draftOf
+local function studioUI() return ns.UI and ns.UI.Studio end
+function P.CopyOrEdit(id)
+	if not id then return end
+	local SV = studioUI()
+	if not SV then return end
+	if P.CanCopy(id) then
+		if SV.CopyGuide then SV.CopyGuide(id) end
+		return
+	end
+	local key = draftOf(id)
+	if key and SV.OpenDraft then SV.OpenDraft(key) end
+end
+function P.DeleteCopy(id)
+	if P.IsBuiltIn(id) or P.CanCopy(id) then return false end
+	local key = draftOf(id)
+	local S = ns.Studio
+	if not (key and S and S.DeleteDraft) then return false end
+	S.DeleteDraft(key)
+	return true
+end
+local BUILTIN_WHY = L["Built-in guide: copy it to edit."]
+local COMMUNITY_WHY = L["Community guide: copy it to edit."]
+function P.RowMenu(r, g)
+	if not g then return end
+	local builtin = P.IsBuiltIn(g.id)
+	local copyable = P.CanCopy(g.id)
+	local key = not copyable and draftOf(g.id) or nil
+	local why = builtin and BUILTIN_WHY or copyable and COMMUNITY_WHY or nil
+	W.ShowMenu(r, {
+		{ text = L["Open in new tab"], icon = "plus", onClick = function() load(g.id, true) end },
+		{ separator = true },
+		{ text = L["Copy to Studio"], disabled = not copyable, tip = copyable and L["Makes a copy of your own to edit; the original stays as it is."] or L["Your own guide: edit it in the Studio."],
+			onClick = function() P.CopyOrEdit(g.id) end },
+		{ text = L["Edit in Studio"], disabled = copyable or not key, tip = why, onClick = function() P.CopyOrEdit(g.id) end },
+		{ text = L["Delete copy..."], disabled = copyable or not key, tip = why, confirm = true, onClick = function()
+			if P.DeleteCopy(g.id) and P.Render then P.Render() end
+		end },
+	}, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = 0, y = -2 })
 end
 
 local function setButtonWidth(b, w)
@@ -1098,10 +1065,6 @@ local function setPrimary(b, on)
 	W.RepaintButton(b)
 end
 
--- A guide's credits: "By <author>" for ours; for a pack's guide "By
--- <author> · <pack title> <version> · <licence>" (an imported guide: "By
--- <author> · Imported · <its own licence>"). The author is the guide's
--- own, else its pack's. -> text or nil, the pack's source or nil
 function P.Credits(g)
 	if not g then return nil end
 	local G = ns.Guides
@@ -1109,7 +1072,7 @@ function P.Credits(g)
 	local author = type(g.author) == "string" and g.author ~= "" and g.author or (own and own.author)
 	local pack = packOf(g)
 	local parts = {}
-	if author then parts[1] = string.format(L["By %s"], author) end
+
 	if pack then
 		parts[#parts + 1] = (pack.title or pack.id) .. (pack.version and (" " .. pack.version) or "")
 		local license = pack.license or (pack.imported and type(g.license) == "string" and g.license or nil)
@@ -1125,7 +1088,7 @@ local function renderDetails(byId, tabs, active)
 	local id = P.Selected()
 	local g = id and byId[id]
 	local E = ns.Engine
-	local parts = { d.Star, d.Title, d.ProgLabel, d.ProgPct, d.Prog, d.FactRule, d.Scroll, d.Load, d.NewTab, d.Credits, d.Source }
+	local parts = { d.Star, d.Title, d.ProgLabel, d.ProgPct, d.Prog, d.FactRule, d.Scroll, d.Load, d.NewTab, d.Credits, d.Source, d.Copy }
 	if not g then
 		d.psArt = ZoneArt.Paint(d.Art, nil, nil, nil, 1)
 		for _, p in ipairs(parts) do p:Hide() end
@@ -1150,11 +1113,9 @@ local function renderDetails(byId, tabs, active)
 	d.psArt = ZoneArt.Paint(d.Art, g.zone, fx, fy, skyIndex(g.id))
 	local fav = P.IsFavorite(g.id)
 	W.SetIconState(d.Star, fav)
-	d.Star.psTip = fav and L["Remove from favourites"] or L["Add to favourites"]
+	d.Star.psTip = fav and us("Remove from favourites", "Remove from favorites") or us("Add to favourites", "Add to favorites")
 	d.Title:SetText(g.title or g.id)
 
-	-- Chips: levels, what a leveling guide is worth in levels, group content,
-	-- faction, races, classes; on two lines at most.
 	local y = ART_H + 16
 	local n, x, line, full = 0, DPAD, 0, false
 	local function place(c, w)
@@ -1185,8 +1146,6 @@ local function renderDetails(byId, tabs, active)
 	local xw = UI.LevelTip.Set(d.XP, g.category == "Leveling" and guideXP(g.id) or nil,
 		{ head = L["If you finish this guide"], need = L["You are level %d. Level %d is recommended for this guide; from there:"] })
 	if xw and place(d.XP, xw) then
-		-- Its panel starts on the details' text edge, not the chip's: the
-		-- pane ends at the window's right edge.
 		local _, _, _, cx = d.XP:GetPoint(1)
 		d.XP.psTipX = DPAD - (cx or DPAD)
 	end
@@ -1197,7 +1156,6 @@ local function renderDetails(byId, tabs, active)
 	for i = n + 1, #d.Chips do d.Chips[i]:Hide() end
 	y = y + (line + 1) * W.CHIP_H + line * 6 + 16
 
-	-- Progress: GetGuideState, plus the tab's step when it is open.
 	local state, done, total = guideState(g.id)
 	local tabIndex, tab
 	for i, t in ipairs(tabs or {}) do if t.guideId == g.id then tabIndex, tab = i, t end end
@@ -1217,8 +1175,6 @@ local function renderDetails(byId, tabs, active)
 	d.ProgLabel:SetText(label)
 	d.ProgLabel:ClearAllPoints()
 	d.ProgLabel:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -y)
-	-- Nothing done yet: the label alone; an empty track would only double the
-	-- facts rule under it.
 	local started = frac and frac > 0
 	d.ProgPct:SetText(started and (floor(frac * 100 + 0.5) .. "%") or "")
 	d.ProgPct:ClearAllPoints()
@@ -1229,10 +1185,6 @@ local function renderDetails(byId, tabs, active)
 	d.Prog:SetShown(started and true or false)
 	y = y + (started and (20 + 2) or 14) + 16
 
-	-- Facts: what the guide's goal gives and why (a Class guide's `reward`
-	-- and `why`), then steps, the quests this character takes, the zones in
-	-- route order, where the guide leads. Reward entries are tiles: those
-	-- given outright under "Reward", a choice under "Choose one".
 	local facts, info = {}, guideFacts(g)
 	if type(g.reward) == "table" then
 		local get, choose = {}, {}
@@ -1257,8 +1209,6 @@ local function renderDetails(byId, tabs, active)
 	d.FactRule:SetShown(#facts > 0)
 	local shownFacts, shownRewards, nTiles = {}, {}, 0
 	if #facts > 0 then y = y + 1 + 16 end
-	-- The label column: FACT_W, or wider by what a label's longest word
-	-- needs ("Choisissez-en"), so a label wraps between words only.
 	local factW = FACT_W
 	for i, f in ipairs(facts) do
 		for word in f[1]:gmatch("%S+") do factW = max(factW, math.ceil(W.TextWidth(factRow(i).Label, word)) + 8) end
@@ -1272,7 +1222,6 @@ local function renderDetails(byId, tabs, active)
 		row.Label:Show()
 		row.Value:SetWidth(valueW)
 		if f.rewards then
-			-- The label sits on the first tile's text line.
 			row.Label:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(y + (REWARD_H - row.Label:GetStringHeight()) / 2))
 			row.Value:Hide()
 			local names = {}
@@ -1308,8 +1257,9 @@ local function renderDetails(byId, tabs, active)
 	for i = nTiles + 1, #d.Rewards do d.Rewards[i]:Hide() end
 	if #facts > 0 then y = y - FACT_GAP + 20 end
 
-	-- Credits, and the pack's source.
 	local credits, source = P.Credits(g)
+	local copyOf = P.CopyOf(g.id)
+	if copyOf then credits = (credits and (credits .. DOT) or "") .. string.format(L["Copy of %s"], tostring(copyOf.title or copyOf.from)) end
 	d.Credits:SetShown(credits ~= nil)
 	d.Source:SetShown(source ~= nil)
 	if credits then
@@ -1326,22 +1276,32 @@ local function renderDetails(byId, tabs, active)
 	end
 	if credits or source then y = y + 10 end
 
-	-- Pitch, pros, cons.
-	local bottom = DPAD + 32 + 16
+	local builtin = P.IsBuiltIn(g.id)
+	local copyable = P.CanCopy(g.id)
+	local copyKey = not copyable and draftOf(g.id) or nil
+	local studio = studioUI() ~= nil
+	d.Copy:SetShown(studio and (copyable or copyKey ~= nil))
+	if d.Copy:IsShown() then
+		W.SetButtonText(d.Copy, copyable and L["Copy to Studio"] or L["Edit in Studio"])
+		setButtonWidth(d.Copy, inner)
+		d.Copy.psTip = builtin and L["Built-in guide: copy it to edit. The copy is yours; the original stays as it is."]
+			or copyable and L["Community guide: copy it to make a version of your own; the original stays as it is."]
+			or L["Opens your copy in the Studio Writer."]
+	end
+
+	local bottom = DPAD + 32 + 16 + (d.Copy:IsShown() and (COPY_H + 8) or 0)
 	d.Scroll:ClearAllPoints()
 	d.Scroll:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -y)
 	d.Scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD + 10, bottom)
 	local child = d.Scroll.Child
 	child:SetWidth(inner)
 	local cy = 0
-	-- Put the quest's matching steps first; the guide's pitch follows them.
 	local pitch = g.pitch
 	if questContext then
 		local text = {}
 		local E, full = ns.Engine, ns.Guides.Get(g.id)
 		local numbered = E and E.StepNumberOf and full
 		for _, hit in ipairs(questSteps(g)) do
-			-- As the player counts the steps (#942).
 			local no = numbered and (E.StepNumberOf(full, hit.index)) or hit.index
 			local total = numbered and E.StepTotalOf(full) or g.stepCount or 0
 			text[#text + 1] = string.format(L["Step %d of %d: %s"], no, total, hit.step.title or questContext.query)
@@ -1386,27 +1346,17 @@ local function renderDetails(byId, tabs, active)
 	if pros > 0 and type(g.cons) == "table" and #g.cons > 0 then cy = cy + 4 end
 	lines(d.Cons, g.cons, "cross", "textMuted", "textDim", 9)
 	W.SetScrollContent(d.Scroll, cy + 8, win:GetHeight() - y - bottom)
-	-- Another guide (or another quest's search) reads from the top; the same
-	-- one drawn again (a tab's progress, a guide registering) keeps the
-	-- place the player scrolled to.
 	local readFor = g.id .. "\0" .. (questContext and questContext.query or "")
 	if d.psReadFor ~= readFor then
 		d.psReadFor = readFor
 		W.ScrollTo(d.Scroll, 0)
 	end
 
-	-- Buttons: Load and Open in new tab; on a guide already open, Continue
-	-- alone at full width.
 	local hasTabs = E and E.OpenTab and true or false
-	W.SetButtonText(d.Load, tab and L["Continue"] or L["Load guide"])
-	d.Load.psTip = tab and string.format(L["Switch to tab %d."], tabIndex) or L["Load into the current tab."]
-	if hasTabs and not tab then
-		d.NewTab:Show()
-		setButtonWidth(d.NewTab, nil)
-		setButtonWidth(d.Load, inner - d.NewTab:GetWidth() - 8)
-		setPrimary(d.Load, not newTabMode)
-		setPrimary(d.NewTab, newTabMode)
-	else
+	W.SetButtonText(d.Load, tab and L["Continue"] or (hasTabs and L["Open in new tab"] or L["Load guide"]))
+	d.Load.psTip = tab and string.format(L["Switch to tab %d."], tabIndex)
+		or (hasTabs and L["Opens in a tab of its own; the guide you are on keeps its tab and step."] or L["Load into the current tab."])
+	do
 		d.NewTab:Hide()
 		setButtonWidth(d.Load, inner)
 		setPrimary(d.Load, true)
@@ -1419,46 +1369,138 @@ end
 -- Render
 ---------------------------------------------------------------------------
 
--- The categories: one with no guide for any faction is left out (one empty
--- only for this faction stays, faded by ShellNav).
-local function navItems(counts, total)
-	local exists, packs, seen = {}, {}, {}
+local NAV_OPEN_DEFAULT = { nolvus = true, community = true }
+local function navOpen()
+	local u = uiState()
+	if type(u.navOpen) ~= "table" then u.navOpen = {} end
+	return u.navOpen
+end
+function P.IsNavOpen(which)
+	local v = navOpen()[which]
+	if v == nil then return NAV_OPEN_DEFAULT[which] or false end
+	return v and true or false
+end
+function P.SetNavOpen(which, on)
+	navOpen()[which] = on and true or false
+	if win and win:IsShown() then P.Render() end
+end
+function P.ToggleNav(which) P.SetNavOpen(which, not P.IsNavOpen(which)) end
+local HEADER_OF = { All = "nolvus", [COMM_ALL] = "community" }
+P.HEADER_OF = HEADER_OF
+
+P.plugins = P.plugins or {}
+
+local function navItems(counts, total, commTotal)
+	local exists = {}
 	for _, g in ipairs(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) do
-		local r = packOf(g)
-		if not r then
-			exists[categoryOf(g)] = true
-		elseif not seen[r.id] then
-			seen[r.id] = true
-			packs[#packs + 1] = r
+		if not isCommunity(g) then exists[categoryOf(g)] = true end
+	end
+	local items = {}
+	local openN, openC = P.IsNavOpen("nolvus"), P.IsNavOpen("community")
+	items[#items + 1] = { key = "All", label = L["Nolvus Guides"], icon = "compact", count = total, header = "nolvus", open = openN }
+	if openN then
+		for _, c in ipairs(NOLVUS_CATS) do
+			if exists[c] then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], count = counts[c] or 0, indent = true } end
 		end
 	end
-	local items = { { key = "All", label = L["All guides"], icon = "compact", count = total } }
-	for _, c in ipairs(CATEGORIES) do
-		if exists[c] and c ~= "Professions" then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], count = counts[c] or 0 } end
-	end
-	items[#items + 1] = { key = "Favorites", label = L["Favourites"], icon = CATEGORY_ICON.Favorites, count = counts.Favorites or 0 }
-	-- Community guides: one entry per shown pack with guides, "<title> · <author>".
-	if #packs > 0 then
-		table.sort(packs, function(a, b) return (a.title or a.id):lower() < (b.title or b.id):lower() end)
-		items[#items + 1] = { key = "", heading = true, label = L["Community guides"] }
-		for _, r in ipairs(packs) do
-			local label = r.title or r.id
-			if r.author then label = label .. DOT .. r.author end
-			items[#items + 1] = { key = PACK .. r.id, label = label, icon = "layers", count = counts[PACK .. r.id] or 0 }
+	items[#items + 1] = { key = COMM_ALL, label = L["Community Guides"], icon = "layers", count = commTotal, header = "community", open = openC, zero = true }
+	if openC then
+		for _, c in ipairs(COMMUNITY_CATS) do
+			items[#items + 1] = { key = COMM .. c, label = L[c], icon = CATEGORY_ICON[c], count = counts[COMM .. c] or 0, indent = true, zero = true }
 		end
 	end
+	items[#items + 1] = { key = "Favorites", label = FAVORITES, icon = CATEGORY_ICON.Favorites, count = counts.Favorites or 0 }
 	P.categories = {}
 	for _, it in ipairs(items) do
-		if not it.heading then P.categories[#P.categories + 1] = it.key end
+		if not it.heading and not it.separator then P.categories[#P.categories + 1] = it.key end
 	end
+	P.navShown = items
 	return items
 end
+P.NavItems = navItems
 
--- A category empty only under this faction says how to reach its guides.
+local INDENT = 18
+local TOGGLE = 20
+local function decorateNav(items)
+	local i = 0
+	for _, item in ipairs(items) do
+		if not item.separator then
+			i = i + 1
+			local b = win.navButtons[i]
+			if not b then break end
+			b.psNavItem = item
+			b.Label:SetWordWrap(false)
+			b.Label:SetMaxLines(1)
+			b.Icon:ClearAllPoints()
+			b.Icon:SetPoint("LEFT", b, "LEFT", SH.side + (item.indent and INDENT or 0), 0)
+			if item.zero and item.count == 0 then
+				b.Count:SetText("0")
+				b.Count:Show()
+			end
+			local t = b.psToggle
+			if item.header then
+				if not t then
+					t = CreateFrame("Button", nil, b)
+					t:SetSize(TOGGLE, TOGGLE)
+					t.Glyph = t:CreateTexture(nil, "OVERLAY")
+					t.Glyph:SetPoint("CENTER", t, "CENTER", 0, 0)
+					t.Glyph:SetTexture(Theme.Media("plus"))
+					t:SetScript("OnClick", function(self) if self.psWhich then P.ToggleNav(self.psWhich) end end)
+					t:SetScript("OnEnter", function(self)
+						W.Color(self.Glyph, "text")
+						if W.SimpleTip then self.psTip = self.psOpen and L["Collapse"] or L["Expand"]; W.SimpleTip(self) end
+					end)
+					t:SetScript("OnLeave", function(self)
+						W.Color(self.Glyph, "textDim")
+						if W.HideTip then W.HideTip(self) end
+					end)
+					b.psToggle = t
+				end
+				t.psWhich, t.psOpen = item.header, item.open
+				t:ClearAllPoints()
+				t:SetPoint("RIGHT", b, "RIGHT", -(SH.side - 6), 0)
+				if item.open then
+					t.Glyph:SetTexCoord(5 / 32, 27 / 32, 14 / 32, 18 / 32)
+					t.Glyph:SetSize(11, 2)
+				else
+					t.Glyph:SetTexCoord(0, 1, 0, 1)
+					t.Glyph:SetSize(16, 16)
+				end
+				W.Color(t.Glyph, "textDim")
+				t:Show()
+				b:SetAlpha(1)
+			elseif t then
+				t:Hide()
+			end
+			b.Count:ClearAllPoints()
+			b.Count:SetPoint("RIGHT", b, "RIGHT", -(SH.side + (item.header and (TOGGLE + 4) or 0)), 0)
+			local reserve = (b.Count:IsShown() and math.ceil(b.Count:GetStringWidth() or 0) + 8 or 0) + (item.header and (TOGGLE + 4) or 0)
+			b.Label:ClearAllPoints()
+			b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 12, 0)
+			b.Label:SetPoint("RIGHT", b, "RIGHT", -(SH.side + reserve), 0)
+		end
+	end
+	for j = i + 1, #win.navButtons do
+		local b = win.navButtons[j]
+		if b.psToggle then b.psToggle:Hide() end
+		b.psNavItem = nil
+	end
+end
+P.DecorateNav = decorateNav
+
+local function onNavKey(key)
+	local which = HEADER_OF[key]
+	if which and not P.IsNavOpen(which) then navOpen()[which] = true end
+	P.SetCategory(key)
+end
+P.OnNavKey = onNavKey
+
 local function navTips(filter)
 	for _, b in ipairs(win.navButtons) do
 		local tip
-		if b:IsShown() and b.psEmpty and query == "" and filter ~= "All" and b.psKey ~= "Favorites" then
+		local k = b.psKey
+		if b:IsShown() and b.psEmpty and query == "" and filter ~= "All" and k ~= "Favorites" and type(k) == "string"
+			and k:sub(1, #COMM) ~= COMM then
 			tip = string.format(L["None for %s; switch the filter to All."], ns.FactionName(filter))
 		end
 		b.psTip = tip
@@ -1478,34 +1520,33 @@ local function paintSegments(filter)
 	end
 end
 
----------------------------------------------------------------------------
--- The hub (docs/SUITE.md "UI"): sections on a rail at the window's left
--- (icon over label, from the 152 line down; Options at the rail's foot).
--- Guides is the built-in section. The sidebar holds the hub search and the
--- active section's index: the guide categories under Guides, a section's
--- own `nav` under it. A section other than Guides gets one frame spanning
--- the list and details panes under the header band (and its tab row when it
--- sets tabs: W.ShellTabs on the hub is for views inside it).
---
---   UI.RegisterSection({
---     key, label, icon, order,
---     build = fn(parent, hub), render = fn(),
---     nav = fn() -> items, activeKey,  -- optional: its index ({ key, label, icon, count })
---     onNav = fn(key),                 -- with nav: set the state, then UI.Picker.Render()
---     search = fn(text), enter = fn(), step = fn(delta), -- optional: the hub search drives it
---     searchPlaceholder = "...",       -- optional; or a list of wordings, longest first (the first that fits shows)
---   })
----------------------------------------------------------------------------
-
 local GUIDES = { key = "Guides", label = L["Guides"], icon = "guides", order = 10, builtin = true }
--- Nolvus Guides: Professions on the rail, under Rares: the guide list held to
--- that category (P.Render); Guides leaves the profession guides out.
-local PROFS = { key = "Professions", label = L["Professions"], icon = "icon-craft", order = 55, builtin = true }
-local sections, section = { GUIDES, PROFS }, nil
+local PLUGIN_SECTION
+local pluginRoot, pluginHub
+PLUGIN_SECTION = { key = "Plugins", label = L["Plugins"], icon = "plug", order = 63,
+	build = function(parent, hub)
+		pluginHub = hub
+		pluginRoot = CreateFrame("Frame", nil, parent)
+		pluginRoot:SetAllPoints(parent)
+		pluginRoot.Note = W.Text(pluginRoot, "note", "textMuted")
+		pluginRoot.Note:SetWordWrap(true)
+		pluginRoot.Note:SetJustifyH("LEFT")
+		pluginRoot.Note:SetPoint("TOPLEFT", pluginRoot, "TOPLEFT", SH.pad, -16)
+		pluginRoot.Note:SetPoint("RIGHT", pluginRoot, "RIGHT", -SH.pad, 0)
+	end,
+	render = function()
+		if pluginHub then W.ShellTitle(pluginHub, L["Plugins"], L["Add-ons that plug into Nolvus Guides."]) end
+		if pluginRoot then pluginRoot.Note:SetText(#P.plugins == 0 and L["No plugins installed yet."] or "") end
+	end,
+}
+P.PLUGIN_SECTION = PLUGIN_SECTION
+local sections, section = { GUIDES, PLUGIN_SECTION }, nil
 P.GUIDES = GUIDES.key
 
 function UI.RegisterSection(spec)
-	if type(spec) ~= "table" or type(spec.key) ~= "string" or type(spec.build) ~= "function" or type(spec.render) ~= "function" then return false end
+	if type(spec) ~= "table" or type(spec.key) ~= "string" then return false end
+	local opens = type(spec.open) == "function"
+	if not opens and (type(spec.build) ~= "function" or type(spec.render) ~= "function") then return false end
 	if spec.key == GUIDES.key then return false end
 	for i = #sections, 1, -1 do if sections[i].key == spec.key then table.remove(sections, i) end end
 	sections[#sections + 1] = spec
@@ -1524,12 +1565,156 @@ local function activeSection()
 end
 P.ActiveSection = activeSection
 
+do
+local HISTORY_MAX = 20
+local backStack, fwdStack = {}, {}
+local live, liveKey
+local restoring = false
+
+local function sectionSpec(key)
+	for _, s in ipairs(sections) do if s.key == key and not s.builtin then return s end end
+	return nil
+end
+
+local function pageKey()
+	local s = activeSection()
+	if s then
+		local h = s.history
+		local k = h and h.key and select(2, pcall(h.key))
+		return "s:" .. s.key .. ":" .. tostring(k or "")
+	end
+	return "g:" .. tostring(view) .. ":" .. (view == "browse" and tostring(category) or "")
+end
+
+local function snapshot()
+	local s = activeSection()
+	local page = {
+		key = pageKey(), section = s and s.key or nil, view = view, category = category, query = query,
+		sel = P.Selected(), title = win and win.Title and win.Title:GetText() or nil,
+	}
+	if s then
+		local h = s.history
+		if h and h.save then
+			local ok, st = pcall(h.save)
+			if ok then page.state = st end
+		end
+	elseif win and win.Scroll then
+		page.scroll = win.Scroll:GetVerticalScroll() or 0
+	end
+	return page
+end
+
+local function touch()
+	if restoring or not (win and win:IsShown()) then return end
+	if live and liveKey == pageKey() then live = snapshot() end
+end
+P._HistoryTouch = touch
+
+local function push(list, page)
+	list[#list + 1] = page
+	while #list > HISTORY_MAX do table.remove(list, 1) end
+end
+
+local function paintHistory()
+	if not (win and win.Back) then return end
+	local b, f = backStack[#backStack], fwdStack[#fwdStack]
+	for _, x in ipairs({ { win.Back, b, L["Back"] }, { win.Forward, f, L["Forward"] } }) do
+		local btn, page, word = x[1], x[2], x[3]
+		btn:SetEnabled(page ~= nil)
+		W.Color(btn.Icon, "icon", page and 1 or 0.35)
+		btn.psTip = page and page.title and page.title ~= "" and string.format("%s: %s", word, page.title) or word
+	end
+	local t = b and b.title or ""
+	win.BackLabel:SetText(t)
+	win.BackLabel:SetShown(t ~= "")
+	win.BackHit:SetShown(t ~= "")
+	if t ~= "" then win.BackHit:SetWidth(win.BackLabel:GetStringWidth() + 4) end
+end
+
+local function noteDrawn()
+	local key = pageKey()
+	if live and liveKey and key ~= liveKey and not restoring then
+		push(backStack, live)
+		for i = #fwdStack, 1, -1 do fwdStack[i] = nil end
+	end
+	live, liveKey = snapshot(), key
+	paintHistory()
+end
+
+local function restore(page)
+	restoring = true
+	local s = page.section and sectionSpec(page.section) or nil
+	if page.section and not s then page.section = nil end
+	section = s and page.section or nil
+	view = page.view or "home"
+	category = page.category or "All"
+	query = page.query or ""
+	if win and win.Search then win.Search:SetText(query) end
+	uiState().pickerSelected = page.sel
+	local h = s and s.history
+	if h and h.restore and page.state ~= nil then pcall(h.restore, page.state) end
+	P.Render()
+	if s then
+		if h and h.scroll and page.state ~= nil then pcall(h.scroll, page.state) end
+	elseif win and win.Scroll and page.scroll then
+		W.ScrollTo(win.Scroll, page.scroll)
+	end
+	restoring = false
+	live, liveKey = snapshot(), pageKey()
+	paintHistory()
+end
+
+function P.Back()
+	local page = table.remove(backStack)
+	if not page then return false end
+	touch()
+	if live then push(fwdStack, live) end
+	restore(page)
+	return true
+end
+
+function P.Forward()
+	local page = table.remove(fwdStack)
+	if not page then return false end
+	touch()
+	if live then push(backStack, live) end
+	restore(page)
+	return true
+end
+
+function P.History() return backStack, fwdStack end
+P._NoteDrawn = noteDrawn
+
+local function buildHistory()
+	local head = win.Header
+	win.Back = W.IconButton(head, "chevron-left", 22, L["Back"], function() P.Back() end)
+	win.Back:SetPoint("TOPLEFT", head, "TOPLEFT", SH.pad - 6, -6)
+	win.Forward = W.IconButton(head, "chevron-right", 22, L["Forward"], function() P.Forward() end)
+	win.Forward:SetPoint("LEFT", win.Back, "RIGHT", 2, 0)
+	win.BackHit = CreateFrame("Button", nil, head)
+	win.BackHit:SetHeight(20)
+	win.BackHit:SetPoint("LEFT", win.Forward, "RIGHT", 6, 0)
+	win.BackLabel = W.Text(win.BackHit, "small", "textMuted")
+	win.BackLabel:SetPoint("LEFT", win.BackHit, "LEFT", 0, 0)
+	win.BackHit:SetScript("OnClick", function() P.Back() end)
+	win.BackHit:SetScript("OnEnter", function() W.Color(win.BackLabel, "text") end)
+	win.BackHit:SetScript("OnLeave", function() W.Color(win.BackLabel, "textMuted") end)
+	paintHistory()
+end
+P._BuildHistory = buildHistory
+end
+
 function P.Query() return query end
 
--- Show a section ("Guides" or nil: the guide list). The hub search starts
--- empty in every section.
 function P.ShowSection(key)
 	if key == GUIDES.key then key = nil end
+	P._HistoryTouch()
+	for _, s in ipairs(sections) do
+		if s.key == key and type(s.open) == "function" then
+			s.open()
+			return
+		end
+	end
 	if key ~= section and win then
 		query = ""
 		win.Search:SetText("")
@@ -1538,19 +1723,19 @@ function P.ShowSection(key)
 	if win and win:IsShown() then P.Render() end
 end
 
--- The section `delta` away on the rail (LB / RB on a gamepad).
 function P.StepSection(delta)
 	local cur = P.Section()
 	for i, s in ipairs(sections) do
 		if s.key == cur then
-			local to = sections[i + delta]
+			local j = i + delta
+			while sections[j] and sections[j].open do j = j + delta end
+			local to = sections[j]
 			if to then P.ShowSection(to.key) end
 			return
 		end
 	end
 end
 
--- The hub's search wordings, longest first: the box shows the first that fits.
 local HUB_SEARCH = { L["Search guides, items, NPCs"], L["Search guides, items"], L["Search"] }
 
 local function sectionLayout(s)
@@ -1580,39 +1765,30 @@ local function renderSection(s)
 	for _, o in ipairs(sections) do
 		if o.psFrame then o.psFrame:SetShown(o == s) end
 	end
-	-- No tabs until the section sets its own (its render may).
 	W.ShellTabs(win, nil)
 	s.render()
-	-- Under the tab row when the section set one, else under the header.
 	local f = s.psFrame
 	f:ClearAllPoints()
 	f:SetPoint("TOPLEFT", win.TabRow:IsShown() and win.TabRow or win.Header, "BOTTOMLEFT", 0, 0)
 	f:SetPoint("BOTTOMRIGHT", win.Main, "BOTTOMRIGHT", 0, 0)
 end
 
--- The hub's sections as rail items (the settings window shows the same rail);
--- a section with `foot = true` sits at the rail's foot instead, above
--- Options (P.FootItems).
 function P.RailItems()
 	local items = {}
 	for _, s in ipairs(sections) do
-		if not s.foot then items[#items + 1] = { key = s.key, label = s.label or s.key, icon = s.icon } end
+		if not s.foot then items[#items + 1] = { key = s.key, label = s.label or s.key, icon = s.icon, onClick = s.open and function() s.open() end } end
 	end
 	return items
 end
 
--- The rail's foot from the bottom up: Options (onOptions opens the settings;
--- nil: the shell's own onSelect), then every `foot` section above it.
 function P.FootItems(onOptions)
 	local items = { { key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"], onClick = onOptions } }
 	for _, s in ipairs(sections) do
-		if s.foot then items[#items + 1] = { key = s.key, label = s.label or s.key, icon = s.icon } end
+		if s.foot then items[#items + 1] = { key = s.key, label = s.label or s.key, icon = s.icon, onClick = s.open and function() s.open() end } end
 	end
 	return items
 end
 
--- Open `to` where `from` stands when switching between the hub and the
--- settings: their top-left corners meet, so the rail stays put.
 function P.TakePlace(to, from)
 	local left, top = from:GetLeft(), from:GetTop()
 	if not (left and top) then return end
@@ -1621,29 +1797,39 @@ function P.TakePlace(to, from)
 	to:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * k, top * k)
 end
 
--- The rail: every section, Options at its foot with the foot sections above it.
 local function renderRail()
 	P.railShown = W.ShellRail(win, P.RailItems(), P.FootItems(function() if UI.ShowOptions then UI.ShowOptions() end end),
 		section or GUIDES.key, function(key) P.ShowSection(key) end)
 end
 
--- The sidebar index of a section: its own nav, or for a one-view section
--- the section itself, marked (the sidebar never stands empty).
 local function sectionNav(s)
+	for _, b in ipairs(win.navButtons or {}) do
+		b.Label:SetWordWrap(true)
+		b.Label:SetMaxLines(2)
+		if b.psToggle then b.psToggle:Hide() end
+	end
 	if not s.nav then
 		W.ShellNav(win, { { key = s.key, label = s.label or s.key, icon = s.icon } }, s.key, nil)
 		return
 	end
 	local ok, items, activeKey = pcall(s.nav)
 	if not ok or type(items) ~= "table" then items, activeKey = {}, nil end
-	-- onNav changes the section's state and re-renders the hub (P.Render).
-	W.ShellNav(win, items, activeKey, function(key) if s.onNav then s.onNav(key) end end)
+	W.ShellNav(win, items, activeKey, function(key)
+		if P._HistoryTouch then P._HistoryTouch() end
+		if s.onNav then s.onNav(key) end
+	end)
 end
 
+local renderHub
 function P.Render()
 	if not (win and win:IsShown()) then return end
+	renderHub()
+	if P._NoteDrawn then P._NoteDrawn() end
+end
+
+renderHub = function()
 	local active = activeSection()
-	if not active and section ~= PROFS.key then section = nil end
+	if not active then section = nil end
 	renderRail()
 	sectionLayout(active)
 	if active then
@@ -1654,53 +1840,35 @@ function P.Render()
 	end
 	for _, s in ipairs(sections) do if s.psFrame then s.psFrame:Hide() end end
 	local filter = factionFilter()
-	-- The other faction's guides come in when the filter asks for them
-	-- (Guides.LoadFaction): their load fires GUIDES_REGISTERED, which renders.
 	if filter ~= UI.PlayerFaction() and ns.Guides and ns.Guides.LoadFaction and ns.Guides.LoadFaction(filter) then return end
-	-- A pack entry whose pack was hidden or holds no guides, or a category no
-	-- shown guide is in (its pack was switched off): back to All.
 	if category:sub(1, #PACK) == PACK then
 		local r = packOfKey(category)
 		if not (r and r.status == "on" and (r.guideCount or 0) > 0) then category = "All" end
+	elseif category:sub(1, #COMM) == COMM then
+		if category ~= COMM_ALL and not COMMUNITY_CAT[category:sub(#COMM + 1)] then category = COMM_ALL end
 	elseif category ~= "All" and category ~= "Favorites" then
 		local shown = false
 		for _, g in ipairs(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) do
-			if not packOf(g) and categoryOf(g) == category then
+			if not isCommunity(g) and categoryOf(g) == category then
 				shown = true
 				break
 			end
 		end
 		if not shown then category = "All" end
 	end
-	-- Nolvus Guides: the Professions section is this list held to that
-	-- category, its sidebar the profession guides; Guides has no Professions.
-	if category == PROFS.key then category = "All" end
-	local profs = section == PROFS.key
-	local view, category = profs and "browse" or view, profs and PROFS.key or category
 	local entries, n, counts = P.Entries(filter, query, view == "browse" and category or "All")
-	local total = 0
-	for c, k in pairs(counts) do if c ~= "Favorites" and c ~= PROFS.key then total = total + k end end
-	if profs then
-		local items = {}
-		for _, e in ipairs(entries) do
-			if e.kind == "guide" then items[#items + 1] = { key = e.guide.id, label = e.guide.title or e.guide.id, icon = "icon-craft" } end
-		end
-		W.ShellNav(win, items, P.Selected(), function(key) P.Select(key) end)
-	else
-		W.ShellNav(win, navItems(counts, total), view == "browse" and category or nil, function(key) P.SetCategory(key) end)
+	local total, commTotal = 0, 0
+	for c, k in pairs(counts) do
+		if c:sub(1, #COMM) == COMM then commTotal = commTotal + k elseif c ~= "Favorites" then total = total + k end
 	end
+	P.navTotals = { nolvus = total, community = commTotal }
+	local navList = navItems(counts, total, commTotal)
+	W.ShellNav(win, navList, view == "browse" and category or nil, onNavKey)
+	decorateNav(navList)
 	navTips(filter)
-	if profs then
-		-- No view tabs; the row stays for the faction filter.
-		local keep = win.psKeepTabRow
-		win.psKeepTabRow = true
-		W.ShellTabs(win, nil)
-		win.psKeepTabRow = keep
-	else
-		local tabsList = {}
-		for i, v in ipairs(VIEWS) do tabsList[i] = { key = v, label = VIEW_LABEL[v] } end
-		W.ShellTabs(win, tabsList, view, function(key) P.SetView(key) end)
-	end
+	local tabsList = {}
+	for i, v in ipairs(VIEWS) do tabsList[i] = { key = v, label = VIEW_LABEL[v] } end
+	W.ShellTabs(win, tabsList, view, function(key) P.SetView(key) end)
 	paintSegments(filter)
 
 	local byId = headersById()
@@ -1708,10 +1876,9 @@ function P.Render()
 	local openIndex = {}
 	for i, t in ipairs(tabs or {}) do openIndex[t.guideId] = i end
 
-	-- The header: where you are, and what the list holds.
 	local title, subtitle
 	if view == "browse" then
-		title = query ~= "" and L["Search"] or (category == "All" and L["All guides"] or bucketLabel(category))
+		title = query ~= "" and L["Search"] or bucketLabel(category)
 		if query ~= "" then
 			subtitle = n == 1 and string.format(L["1 result for \226\128\156%s\226\128\157"], query)
 				or string.format(L["%d results for \226\128\156%s\226\128\157"], n, query)
@@ -1748,7 +1915,6 @@ function P.Render()
 		f:Show()
 		y = y + FOLDER_H + 4
 	end
-	-- note: the tab an open guide sits in, with its progress where asked.
 	local function tabNote(id, withPct)
 		local i = openIndex[id]
 		if not i then return nil end
@@ -1758,24 +1924,33 @@ function P.Render()
 		local pct = tot > 0 and floor((t.done or 0) / tot * 100 + 0.5) or 0
 		return string.format(L["Tab %d  \194\183  %d%%"], i, pct)
 	end
+	local per = max(1, floor((width + LIST_GAP) / (CARD_MIN_W + LIST_GAP)))
+	local cw = floor((width - LIST_GAP * (per - 1)) / per)
+	local col = 0
+	local function endRow()
+		if col > 0 then
+			col = 0
+			y = y + LIST_H + LIST_GAP
+		end
+	end
 	local function row(g, note)
 		ng = ng + 1
 		local r = guideRow(ng)
-		paintRow(r, g, note, width)
+		paintRow(r, g, note, cw)
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X, -y)
+		r:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X + col * (cw + LIST_GAP), -y)
 		r:Show()
-		y = y + ROW_H
+		col = col + 1
+		if col >= per then endRow() end
 		visibleIds[#visibleIds + 1] = g.id
 	end
 	local empty
-	-- The last search's Codex matches go away first; a browse with a query
-	-- draws them again below.
 	if UI.HideLookupRows then UI.HideLookupRows(win.Body) end
 	if view == "browse" then
 		local lastFolder = false
 		for _, e in ipairs(entries) do
 			if e.kind == "folder" then
+				endRow()
 				if lastFolder then y = y + 10 end
 				folder(e.text, e.count)
 				lastFolder = true
@@ -1783,10 +1958,9 @@ function P.Render()
 				row(e.guide, tabNote(e.guide.id))
 			end
 		end
-		-- Items, NPCs and quests that match, under the guides (UI/Lookup.lua).
+		endRow()
 		if query ~= "" and UI.LookupRows then
 			y = UI.LookupRows(win.Body, y, query, width, ROW_X)
-			-- The header counts both: "1 guide · 8 in the Codex for “west”".
 			local codex = UI.LookupTotal and UI.LookupTotal() or 0
 			if codex > 0 and not newTabMode then
 				W.ShellTitle(win, title, string.format(L["%s  \194\183  %d in the Codex for \226\128\156%s\226\128\157"],
@@ -1806,7 +1980,9 @@ function P.Render()
 			elseif query ~= "" then
 				empty = string.format(L["No guides match \226\128\156%s\226\128\157."], query)
 			elseif category == "Favorites" then
-				empty = L["No favourites yet. Select a guide and click its star."]
+				empty = us("No favourites yet. Select a guide and click its star.", "No favorites yet. Select a guide and click its star.")
+			elseif category:sub(1, #COMM) == COMM then
+				empty = L["No community guides here yet. Guides other players share, imported on the Import page, are listed here by category."]
 			elseif category ~= "All" then
 				empty = string.format(L["No %s guides for this faction."], bucketLabel(category))
 			else
@@ -1846,6 +2022,7 @@ function P.Render()
 			empty = L["Guides you load show up here."]
 		end
 	end
+	endRow()
 	if view ~= "home" or nc == 0 then
 		for _, c in ipairs(cardPool) do c:Hide() end
 		win.CardsMore:Hide()
@@ -1853,7 +2030,6 @@ function P.Render()
 	for i = ng + 1, #rowPool do rowPool[i]:Hide() end
 	for i = nf + 1, #folderPool do folderPool[i]:Hide() end
 	if empty then
-		-- Where guides can show up, say how to load one once they do.
 		if #(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) > 0 then empty = empty .. "\n\n" .. loadHint() end
 		win.Empty:SetText(empty)
 		win.Empty:ClearAllPoints()
@@ -1869,8 +2045,6 @@ function P.Render()
 	P.shown = { view = view, guides = ng, folders = nf, cards = nc }
 end
 
--- Searching: keep the selection among the results, so Enter loads what
--- the list shows.
 local function selectFirstResult()
 	local sel = P.Selected()
 	for _, id in ipairs(visibleIds) do if id == sel then return end end
@@ -1878,6 +2052,7 @@ local function selectFirstResult()
 end
 
 function P.SetView(v)
+	P._HistoryTouch()
 	view = v or "home"
 	section = nil
 	if view ~= "browse" and query ~= "" then
@@ -1893,6 +2068,7 @@ end
 function P.View() return view end
 
 function P.SetCategory(c)
+	P._HistoryTouch()
 	category = c or "All"
 	P.SetView("browse")
 end
@@ -1900,7 +2076,6 @@ end
 function P.Category() return category end
 function P.IsNewTabMode() return newTabMode end
 
--- Arrow keys in the search box walk the visible guides.
 local function step(delta)
 	if #visibleIds == 0 then return end
 	local sel, at = P.Selected(), nil
@@ -1918,8 +2093,7 @@ local function onSearch(text)
 	text = text or ""
 	if questContext and text ~= questContext.query then questContext = nil end
 	if text == query then return end
-	-- A section with its own search takes the box while it is shown; in any
-	-- other section typing goes back to the guides.
+	P._HistoryTouch()
 	local s = activeSection()
 	if s and s.search then
 		query = text
@@ -1927,8 +2101,6 @@ local function onSearch(text)
 		return
 	end
 	if s and text ~= "" then section = nil end
-	-- A new search looks through every guide; a category picked while
-	-- searching narrows it.
 	if query == "" and text ~= "" then category = "All" end
 	query = text
 	if not (win and win:IsShown()) then return end
@@ -1948,12 +2120,11 @@ local function build()
 	P.frame = win
 	UI.Report.SidebarLink(win)
 	UI.Thanks.HeaderLink(win)
+	P._BuildHistory()
 	P.search = win.Search
 	P.scroll = win.Scroll
 	local main = win.Main
 
-	-- Left: the rail (sections, Options at its foot), then the sidebar with
-	-- the search in the tab band and the section's index from the 152 line.
 	win.Search:SetScript("OnEnterPressed", function(self)
 		self:ClearFocus()
 		local s = activeSection()
@@ -1966,8 +2137,6 @@ local function build()
 		if s and s.step then s.step(d) elseif not s then step(d) end
 	end)
 
-	-- Middle: the header, tab row and list end where the details begin; no
-	-- footer, the list runs to the window's bottom.
 	win.Header:ClearAllPoints()
 	win.Header:SetPoint("TOPLEFT", main, "TOPLEFT", 0, 0)
 	win.Header:SetPoint("TOPRIGHT", main, "TOPRIGHT", -DETAIL_W, 0)
@@ -1978,21 +2147,15 @@ local function build()
 	win.Empty:SetJustifyV("TOP")
 	win.Empty:SetWidth(win.BodyWidth)
 	win.Empty:Hide()
-	-- Home's "Show all (N)" / "Show fewer" under the Continue cards.
 	win.CardsMore = W.Button(win.Body, "", function()
 		allCards = not allCards
 		P.Render()
 	end, { ghost = true, height = 24 })
 	win.CardsMore.psTight = true
 	win.CardsMore:Hide()
-	-- The list's column ends where the details begin: the hidden footer
-	-- marks the body's width (W.ShellFooter), so the list's scroll area and
-	-- its bar stop at the details' edge rather than run on under them.
 	win.Footer:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -DETAIL_W, 0)
 	W.ShellFooter(win, nil, nil)
 
-	-- The faction filter, at the right of the tab row, centred in it; its
-	-- right edge mirrors the first tab's left (SH.pad - 12).
 	local x = -(SH.pad - 12)
 	for i = #FACTIONS, 1, -1 do
 		local f = FACTIONS[i]
@@ -2015,9 +2178,6 @@ local function build()
 
 	buildDetails()
 	win:HookScript("OnShow", function() P.Render() end)
-	-- A gamepad moves through the hub (UI/Gamepad.lua): LB / RB step the
-	-- rail's sections, X loads the guide on a focused row, Y closes a
-	-- Continue card's tab.
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(win, {
 			initial = function(rows)
@@ -2033,7 +2193,6 @@ local function build()
 			prevTab = function() P.StepSection(-1) end,
 			nextTab = function() P.StepSection(1) end,
 			tabsLabel = L["Sections"],
-			-- The close sits among the details' own buttons: B goes in the hint bar.
 			close = false,
 			x = function(w)
 				if w and w.psGuide and w.psGuide.id then
@@ -2041,7 +2200,7 @@ local function build()
 					P.LoadSelected()
 				end
 			end,
-			xLabel = function(w) return w.psGuide and L["Load guide"] or nil end,
+			xLabel = function(w) return w.psGuide and L["Open in new tab"] or nil end,
 			reset = function(w)
 				if not (w and w.psCard) then return false end
 				closeCard(w)
@@ -2052,12 +2211,9 @@ local function build()
 	end
 end
 
--- opts: { newTab = true } when loading should open a new tab.
 function UI.ShowPicker(opts)
 	if not win then build() end
 	newTabMode = type(opts) == "table" and opts.newTab and true or false
-	-- Remember the last selection; without one, start on the open guide or
-	-- the suggestion.
 	local byId = headersById()
 	local sel = P.Selected()
 	if not (sel and byId[sel]) then
@@ -2078,8 +2234,6 @@ function UI.ShowPicker(opts)
 	if settings then settings:Hide() end
 end
 
--- A new font measures the rail, the sidebar and the details' label column
--- anew: the hub on screen renders again.
 W.OnFontChanged(function()
 	if win and win:IsShown() then P.Render() end
 end)
@@ -2090,16 +2244,12 @@ function P.SetQuery(text)
 	onSearch(text or "")
 end
 
--- A quest menu searches installed guides, including those without a Codex.
 function P.ShowQuest(id)
 	id = readable(id)
 	if type(id) ~= "number" or id <= 0 or id >= math.huge or id % 1 ~= 0 then return false end
 	UI.ShowPicker()
 	P.ShowSection("Guides")
 	P.SetCategory("All")
-	-- The filter is account-wide: only lift one that hides this character's
-	-- faction, and back to "auto" so an alt of the other faction is not left
-	-- filtered to this one.
 	local filter = factionFilter()
 	if filter ~= "All" and filter ~= UI.PlayerFaction() then ns.Set("ui.pickerFaction", "auto") end
 	local name = UI.QuestTitle(id) or (ns.Names and ns.Names.Quest(id))
@@ -2118,9 +2268,6 @@ end)
 ns.On("SETTING_CHANGED", function(path)
 	if path == "ui.pickerFaction" or path == "" or path == "ui" then P.Render() end
 end)
--- The filter is account-wide: a character of the other faction logging in
--- after "Horde" or "Alliance" was picked would open on the wrong side's
--- guides. Back to "auto" (this character's faction) at login; "All" stays.
 ns.OnLogin(function()
 	local f = ns.Get("ui.pickerFaction")
 	local mine = UI.PlayerFaction()

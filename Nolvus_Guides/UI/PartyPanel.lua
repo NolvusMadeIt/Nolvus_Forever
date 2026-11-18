@@ -1,16 +1,3 @@
--- The party panel: a small movable panel with one row per party member who
--- runs Polestar (Quests/Party.lua, Party.Roster: those who have spoken it):
--- the name in its class colour, level and XP, the step they are on (or
--- "Other guide"), what they still need of your live step, and whether they
--- are dead, far away or offline. Nothing shows without such a member. A
--- click on a row points the arrow at the member where the client gives
--- their place on the map (Party.PointAt). Opens by itself once a member's
--- Polestar is heard while party sync listens in a party, unless the player
--- closed it (party.panel false); hidden with the guide, and in combat when
--- the guide hides there. Toggled from the guide window's party line and
--- /polestar party (which says why when nothing can show yet; "/polestar
--- party debug" prints Party.Debug); its place is kept in party.panelPos.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -22,7 +9,7 @@ local WIDTH = 260
 local PAD = 10
 local HEAD_H = 26
 local DOT = "  \194\183  "
-local REFRESH = 2 -- seconds between repaints while shown (dead, far, offline)
+local REFRESH = 2
 
 local F, ticker
 local inCombat = false
@@ -97,8 +84,6 @@ local function build()
 	end)
 end
 
--- The row texts of a Party.Roster entry: name (class colour), level line,
--- step line, needs line or nil.
 function PP.RowText(e)
 	local name = e.name
 	local r, g, b
@@ -120,7 +105,6 @@ function PP.RowText(e)
 	return name, level, table.concat(parts, DOT), #needs > 0 and L["Still needs: %s"]:format(table.concat(needs, DOT)) or nil
 end
 
--- Repaint the rows from Party.Roster; without a row, the panel hides.
 function PP.Refresh()
 	if not (F and F:IsShown()) then return end
 	local list = ns.Party.Roster()
@@ -152,7 +136,6 @@ function PP.Refresh()
 	F:SetHeight(math.floor(y + PAD - 2 + 0.5))
 end
 
--- Show or hide as the settings, the group and the guide say.
 function PP.Sync()
 	if not wanted() then
 		if F then F:Hide() end
@@ -164,7 +147,6 @@ function PP.Sync()
 	if not ticker and C_Timer and C_Timer.NewTicker then ticker = ns.NewTicker(REFRESH, PP.Refresh) end
 end
 
--- Why the panel cannot show now, or nil when it can.
 local function whyNot()
 	local P = ns.Party
 	if not (ns.Get("party.share") or ns.Get("party.show")) then
@@ -179,9 +161,6 @@ local function whyNot()
 	return nil
 end
 
--- The guide window's party line and /polestar party: an open panel closes
--- (and stays closed: party.panel false), a closed one opens, or it says why
--- it cannot yet. "/polestar party debug": Party.Debug's lines.
 function PP.Toggle(arg)
 	if type(arg) == "string" and arg:lower() == "debug" then
 		for _, line in ipairs(ns.Party.Debug()) do ns.Print(line) end
@@ -206,7 +185,6 @@ local function onPeace()
 	if ns.Get("party.panel") then PP.Sync() end
 end
 
--- Party sync listening (a party) or not: the combat events only then.
 local function onLive(on)
 	if on then
 		inCombat = ns.Compat.InCombat and ns.Compat.InCombat() or false
@@ -220,7 +198,6 @@ local function onLive(on)
 end
 
 ns.On("PARTY_LIVE", onLive)
--- A member who speaks Polestar (or leaves) shows or hides the panel.
 ns.On("PARTY_PROGRESS", PP.Sync)
 ns.On("STEP_CHANGED", PP.Refresh)
 ns.On("SETTING_CHANGED", function(path)
@@ -230,7 +207,7 @@ ns.On("SETTING_CHANGED", function(path)
 		PP.Sync()
 	end
 end)
-ns.On("GUIDE_SHOWN", PP.Sync) -- an instance hide (ns.GuideShown)
+ns.On("GUIDE_SHOWN", PP.Sync)
 ns.OnLogin(PP.Sync)
 
 ns.RegisterCommand("party", PP.Toggle, L["Show or hide the party panel"])

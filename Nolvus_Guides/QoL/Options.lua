@@ -1,8 +1,3 @@
--- The Quality of Life settings (docs/ARCHITECTURE.md, "Options registry"):
--- the questing helpers on the Questing page, the rest on Quality of Life, and
--- the conveniences among the questing helpers on both (C below). Both pages
--- and their tabs and sections are declared in UI/Options.lua.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -16,7 +11,6 @@ local function register(page, tab, section, controls)
 	if not ok and geterrorhandler then geterrorhandler()(err) end
 end
 
--- Help for a toggle EllesmereUI may cover: says why it starts off.
 local function help(key, text)
 	local by = QoL.CoveredBy(key)
 	if not by then return text end
@@ -26,7 +20,6 @@ end
 local function repairOff() return not QoL.On("autoRepair") end
 local function markOff() return not QoL.On("markTarget") end
 
--- The eight raid icons, by the client's names, then a new one each press.
 local function markChoices()
 	local list = {}
 	for i = 1, 8 do
@@ -36,10 +29,6 @@ local function markChoices()
 	return list
 end
 
--- Controls shown on two pages: on their home page and on Quality of Life,
--- where players look for conveniences (Fitz, 2026-11-05). One setting, two
--- places: both read and write the same key. Each call makes fresh tables, as
--- the registry keeps per-control state (rows, caches).
 local C = {}
 function C.autoAccept()
 	return { kind = "toggle", key = "behavior.autoAccept", label = L["Accept guide quests"], help = L["Only quests in the next steps of your open guides. Hold Shift to skip."],
@@ -79,7 +68,7 @@ function C.rewardEquip()
 end
 function C.hideQuestTracker()
 	return { kind = "toggle", key = "qol.hideQuestTracker", label = L["Hide the game's quest tracker"],
-		help = L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions, as Questie can. Not with the gamepad interface."],
+		help = L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions. Not with the gamepad interface."],
 		search = "tracker, objectives, objective tracker, quest watch, watch frame" }
 end
 function C.itemButton()
@@ -140,7 +129,6 @@ register(QUESTING, L["Rewards & gear"], L["Loot and merchants"], {
 })
 
 register(QUESTING, L["Quests"], L["Faster questing"], {
-	-- Accepting and turning in the guide's quests (behavior.*, Core/Engine.lua): here with the other questing helpers.
 	C.autoAccept(),
 	C.autoTurnin(),
 	C.instantQuestText(),
@@ -228,7 +216,6 @@ local function restockSlider(kind, label, step, help)
 		disabled = function() return not QoL.On("restock") end, help = help }
 end
 
--- Only with QoL/Restock.lua loaded: its limits and amounts are its own.
 if QoL.Restock then
 	register(QOL, L["Vendors"], L["Restock"], {
 		{ kind = "toggle", key = "qol.restock", label = L["Restock button"],

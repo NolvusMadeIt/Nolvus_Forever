@@ -1,12 +1,3 @@
--- The spots to walk with /psrec trail for Polestar's navigation checks
--- (level 30 or lower; the ones waiting for a higher level cap are left out),
--- in each faction's tour order (Panel.lua). Generated once from the
--- maintainers' trail list (data/local/research/RecordSpots.md, not shipped);
--- English only: a tool for the people recording.
---
--- { id, name, zone, fac = "A" | "H" | "N" | "Both", min = level, why, todo, label }
--- A trail whose label is the spot's label, or starts with "#<id>", ticks it.
-
 local _, ns = ...
 
 ns.SPOTS = {
@@ -57,7 +48,6 @@ ns.SPOTS = {
 	{ id = 45, name = "Shadowthread Cave → egg", zone = "Teldrassil", fac = "A", min = 6, why = "Cave", todo = "", label = "#45 Shadowthread Cave" },
 }
 
--- Tour order per faction (spot ids); spots not in a tour follow by id.
 ns.SPOT_TOURS = {
 	Horde = { 43, 34, 10, 33, 17, 16, 8, 27, 28, 42, 31, 18, 1, 2, 37, 44, 13, 12, 41 },
 	Alliance = { 11, 20, 26, 3, 4, 45, 6, 5, 7, 35, 21, 9, 22, 29, 30, 23, 24, 25, 39, 32, 14, 36, 19, 15, 40, 38 },

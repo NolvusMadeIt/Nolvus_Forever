@@ -1,14 +1,3 @@
--- The Recorder window (/psrec ui, Polestar's Options > Recorder and its
--- guide menu): recording on/off, the position trail (label, Start/Stop,
--- elapsed time, points, distance, the auto-stop countdown), a mark at the
--- player's position, the spots still to walk for the navigation checks
--- (Spots.lua, ticked when a trail with a spot's label stops; the ticks live
--- in PolestarRecorderDB.spots), this session's trails, and Save now (a
--- /reload, which makes the game write the recording to disk).
---
--- Drawn with Polestar's own theme and widgets when Polestar is loaded (its
--- `Polestar` global: Theme, Widgets), else with the game's templates.
-
 local _, ns = ...
 local L = ns.L
 
@@ -20,7 +9,7 @@ local HEAD_H = 44
 local ROWS = 6
 local ROW_H = 20
 local TRAILS_SHOWN = 4
-local REFRESH = 0.5 -- seconds between live updates while shown
+local REFRESH = 0.5
 
 ---------------------------------------------------------------------------
 -- Spots
@@ -42,7 +31,6 @@ local function isDone(spot)
 	return s and s[spot.id] and true or false
 end
 
--- The player's faction's spots in tour order, then the rest by id.
 local ordered, orderedFor
 local function spots()
 	local fac = faction()
@@ -62,7 +50,6 @@ local function spots()
 	return list
 end
 
--- The next spot to walk: the first not done the player's level allows.
 local function suggestion()
 	local lvl = UnitLevel and UnitLevel("player") or 1
 	local first
@@ -75,7 +62,6 @@ local function suggestion()
 	return first
 end
 
--- The spot a trail label names: its label exactly, or "#<id>" first.
 local function spotOfLabel(label)
 	if type(label) ~= "string" then return nil end
 	local id = tonumber(label:match("^#(%d+)%f[^%d]") or "")
@@ -96,10 +82,6 @@ ns.OnTrailStop(function(summary)
 	end
 end)
 
----------------------------------------------------------------------------
--- Looks: Polestar's theme when it is there, else the game's templates
----------------------------------------------------------------------------
-
 local function nolvus()
 	local P = Nolvus
 	if type(P) == "table" and type(P.Theme) == "table" and type(P.Widgets) == "table"
@@ -115,7 +97,7 @@ local PLAIN = {
 }
 local PLAIN_FONT = { title = "GameFontNormalLarge", label = "GameFontNormal", body = "GameFontHighlight", note = "GameFontHighlightSmall", small = "GameFontHighlightSmall" }
 
-local P -- Polestar, when it styles the window
+local P
 
 local function color(fs, name)
 	if P then return P.Widgets.Color(fs, name) end
@@ -218,7 +200,6 @@ end
 
 local function trimmed(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 
--- The label a trail started now takes (also for the key binding).
 function ns.PanelLabel()
 	if F then
 		local t = trimmed(F.Label:GetText())
@@ -265,7 +246,6 @@ local function build()
 	F:Hide()
 	local inner = WIDTH - PAD * 2
 
-	-- Head: the title, dragged to move, and the close button.
 	local head = CreateFrame("Frame", nil, F)
 	head:SetPoint("TOPLEFT", F, "TOPLEFT", 1, -1)
 	head:SetPoint("TOPRIGHT", F, "TOPRIGHT", -1, -1)
@@ -305,7 +285,6 @@ local function build()
 		y = y + (h or 0)
 	end
 
-	-- Recording on/off.
 	F.Status = text(F, "body", "text")
 	F.Toggle = button(F, L["Start recording"], function()
 		NolvusRecorder_Command(ns.IsEnabled() and "off" or "on")
@@ -316,7 +295,6 @@ local function build()
 	F.Status:SetHeight(26)
 	y = y + 38
 
-	-- Trail.
 	place(heading(F, L["Trail"]), 0, 20)
 	F.Label = editBox(F, inner, function() NolvusRecorder_Command("trail toggle") end)
 	F.Label:SetScript("OnTextChanged", function(_, user) if user then state.autoLabel = false end end)
@@ -330,7 +308,6 @@ local function build()
 	F.Info:SetWidth(inner)
 	place(F.Info, 0, 24)
 
-	-- Mark.
 	place(heading(F, L["Mark"]), 0, 20)
 	local function mark()
 		local t = trimmed(F.MarkText:GetText())
@@ -344,7 +321,6 @@ local function build()
 	F.Mark:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -y)
 	y = y + 38
 
-	-- Spots: a list scrolled by the mouse wheel, then the chosen spot's text.
 	F.SpotsHead = heading(F, L["Spots"])
 	place(F.SpotsHead, 0, 22)
 	local list = CreateFrame("Frame", nil, F)
@@ -377,7 +353,6 @@ local function build()
 	place(F.Spot, 0, 84)
 	F.Spot:SetHeight(80)
 
-	-- This session's trails.
 	place(heading(F, L["This session's trails"]), 0, 20)
 	F.Trails = {}
 	for i = 1, TRAILS_SHOWN do
@@ -389,7 +364,6 @@ local function build()
 	end
 	y = y + 10
 
-	-- Save now.
 	F.Save = button(F, L["Save now"], function()
 		ns.Print(L["saving: the interface reloads and the game writes the recording to disk"])
 		ReloadUI()
@@ -406,8 +380,6 @@ local function build()
 		if now - state.last >= REFRESH then refresh() end
 	end)
 	F:SetScript("OnShow", function() refresh() end)
-	-- Escape closes it; not with the gamepad interface (its focus owns the
-	-- window list), as Polestar's own windows.
 	if P and P.CloseOnEscape then
 		P.CloseOnEscape("NolvusRecorderPanel")
 	elseif not ns.GamepadUI() then
@@ -487,7 +459,6 @@ end
 
 function ns.RefreshPanel() refresh() end
 
--- After a trail stops, the next spot fills the label again.
 ns.OnTrailStop(function()
 	state.autoLabel = true
 	refresh()
@@ -498,6 +469,5 @@ function ns.TogglePanel()
 	if F:IsShown() then F:Hide() else F:Show() end
 end
 
--- Key bindings (Bindings.xml), listed after Polestar's own.
 BINDING_NAME_NOLVUS_RECORDER_TRAIL = L["Recorder: start or stop the position trail"]
 BINDING_NAME_NOLVUS_RECORDER_WINDOW = L["Recorder: show or hide the window"]

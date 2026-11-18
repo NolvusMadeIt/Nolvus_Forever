@@ -1,31 +1,3 @@
--- Polestar.Rares: rare NPCs and treasures. Contract: docs/ARCHITECTURE.md,
--- "Rares".
---
--- This file holds the module's settings, the "last seen" history, and the
--- decision every sighting goes through; Detect.lua feeds it sightings from
--- the client, Toast.lua shows the alert, Pins.lua the map pins, View.lua the
--- hub section. The Codex (Polestar_Codex) is only read once something else
--- loaded it or a feature that needs it is used (Codex.Load never runs in
--- combat).
---
---   Rares.Decide(s, ctx) -> action, reason          pure
---     s   = { source = "vignette"|"nameplate"|"target"|"mouseover", kind = "rare"|"treasure",
---             id, name, classification, dead, player, level }
---     ctx = { get = fn(key) -> setting (key without "rares."), now = epoch seconds,
---             history = { [key] = entry }, inCombat, inInstance, known = fn(kind, id) -> bool }
---     action: "alert" | "hold" (alert once combat ends) | "record" (remember, no alert) | "skip"
---   Rares.Key(kind, id, name) -> "rare:61" | "treasure:2843" | "name:<name>"
---   Rares.Sighting(s, where) -> action, reason        the live path: decide, record, alert
---   Rares.History() -> { [key] = entry }              this realm's; entry = { kind, id, name, level,
---       t (last seen, epoch), first, n, map, x, y, src, alerted (epoch) }
---   Rares.Info(kind, id) -> { kind, id, name, level, levelMax, elite, spawns, loot } | nil  (Codex loaded only)
---   Rares.Codex(load) -> Codex | nil                  load = true loads it (out of combat)
---   Rares.Nearest(spawns, point) -> spawn, yards      nearest spawn on the player's continent
---   Rares.Show(kind, id)                              open the hub section at it (SHOW_RARES)
---   Rares.Nearby() -> { name, ... }                   rares in range now, newest sighting first (reused list)
--- Messages: RARE_SPOTTED(alert) when an alert fires; RARES_HISTORY(key) when
--- the history changes; RARE_NEARBY when the rares in range change.
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -39,22 +11,19 @@ local type, pairs, tostring, tonumber, floor, sqrt, format = type, pairs, tostri
 
 ns.RegisterDefaults("rares", {
 	enabled = true,
-	-- Detection paths (Detect.lua).
 	vignettes = true,
 	nameplates = true,
 	target = true,
 	mouseover = true,
-	-- Alerts.
 	alerts = true,
 	treasureAlerts = true,
 	sound = true,
 	soundKit = "raid",
-	cooldown = 10, -- minutes per rare
+	cooldown = 10,
 	toastSeconds = 20,
 	combatAlerts = false,
-	toastPoint = false, -- { point, x, y } once dragged
-	ignored = false, -- { [key] = true }
-	-- Pins (Pins.lua).
+	toastPoint = false,
+	ignored = false,
 	worldRares = false,
 	worldTreasures = false,
 	minimapRares = false,
@@ -65,8 +34,6 @@ ns.RegisterDefaults("rares", {
 local HISTORY_MAX = 400
 local CLASS_RARE = { rare = true, rareelite = true }
 
--- Sounds the alert may play: SOUNDKIT names in Blizzard_SharedXML/Mainline/
--- SoundKitConstants.lua (Forever 1.60.1), with their ids as the fallback.
 Rares.SOUNDS = {
 	{ value = "raid", label = L["Raid warning"], kit = "RAID_WARNING", id = 8959 },
 	{ value = "ready", label = L["Ready check"], kit = "READY_CHECK", id = 8960 },
@@ -97,8 +64,6 @@ function Rares.Decide(s, ctx)
 	if s.player then return "skip", "player" end
 	local kind = s.kind == "treasure" and "treasure" or "rare"
 	if kind == "rare" then
-		-- A vignette on a creature is a rare by the client's own word; a unit
-		-- must say so itself or be one the Codex knows.
 		local known = s.id and ctx.known and ctx.known("rare", s.id)
 		if source ~= "vignette" and not CLASS_RARE[s.classification or ""] and not known then return "skip", "notRare" end
 	end
@@ -115,10 +80,6 @@ function Rares.Decide(s, ctx)
 	if ctx.inCombat and not cfg("combatAlerts") then return "hold", "combat" end
 	return "alert", nil
 end
-
----------------------------------------------------------------------------
--- History (account-wide, per realm: PolestarDB.rares.history[realm])
----------------------------------------------------------------------------
 
 local function realm()
 	local r = GetRealmName and GetRealmName()
@@ -153,7 +114,6 @@ local function prune(h)
 	if n > HISTORY_MAX and oldestKey then h[oldestKey] = nil end
 end
 
--- where = { map, x, y } (0-100, live frame) | nil
 function Rares.Record(s, where, now, alerted)
 	local kind = s.kind == "treasure" and "treasure" or "rare"
 	local key = Rares.Key(kind, s.id, s.name)
@@ -208,7 +168,6 @@ local function known(kind, id)
 end
 Rares.Known = known
 
--- A Codex rare or treasure in one shape (Codex loaded only).
 function Rares.Info(kind, id)
 	local C = Rares.Codex(false)
 	id = tonumber(id)
@@ -235,7 +194,6 @@ local function world(p)
 	return ns.Compat.MapToWorld(p.map, p.x, p.y, p.f)
 end
 
--- Yards between two points { map, x, y, f } on one continent, else nil.
 function Rares.Yards(a, b)
 	local c1, x1, y1 = world(a)
 	local c2, x2, y2 = world(b)
@@ -244,7 +202,6 @@ function Rares.Yards(a, b)
 	return sqrt(dx * dx + dy * dy)
 end
 
--- The spawn nearest to point (same continent), else the first spawn.
 function Rares.Nearest(spawns, point)
 	if type(spawns) ~= "table" or #spawns == 0 then return nil end
 	if not point then return spawns[1], nil end
@@ -261,12 +218,10 @@ end
 -- Text
 ---------------------------------------------------------------------------
 
--- The palette name for a kind: Theme's rare token, treasures the object colour.
 function Rares.ColorName(kind)
 	return kind == "treasure" and "object" or "rare"
 end
 
--- "Rare" | "Rare Elite" | "Treasure"
 function Rares.KindText(kind, elite)
 	if kind == "treasure" then return L["Treasure"] end
 	return elite and L["Rare Elite"] or L["Rare"]
@@ -284,7 +239,6 @@ function Rares.YardsText(yd)
 	return ns.FormatDistance(yd, { round = 5, compact = true })
 end
 
--- "just now", "12 min ago", "3 h ago", "2 days ago"
 function Rares.AgoText(t, now)
 	if not t then return nil end
 	local d = (now or serverTime()) - t
@@ -299,7 +253,7 @@ end
 -- The live path
 ---------------------------------------------------------------------------
 
-local held -- the alert waiting for combat to end
+local held
 local HOLD_FOR = 60
 
 local function context()
@@ -322,15 +276,6 @@ function Rares.PlaySound()
 	end
 end
 
--- The alert for a sighting: what the toast shows, and where its waypoint goes.
---   * A vignette with a position: the thing's own position, at its distance.
---   * A unit seen by nameplate, target or mouseover: in sight, so the waypoint
---     is where it was seen (the player's spot then), not one of its spawns,
---     which can be across the zone from a rare that walks.
---   * A vignette without a position: its nearest known spawn, flagged
---     (spawnYards) so the toast says it is a spawn; no waypoint when no spawn
---     is on the player's continent. The toast asks the vignette again when
---     the waypoint is set (a.vignette).
 local function alertOf(s, where, exact)
 	local kind = s.kind == "treasure" and "treasure" or "rare"
 	local info = s.id and Rares.Info(kind, s.id)
@@ -370,10 +315,6 @@ local function fire(a)
 	ns.Fire("RARE_SPOTTED", a)
 end
 
--- Rares in range of the player now, for the rare button (QoL/Buttons.lua).
--- A sighting keeps its rare here for NEAR_FOR seconds; after that it stays
--- only while the client still shows it (its vignette, or its unit as target,
--- mouseover or a nameplate). A dead one goes at once.
 local NEAR_FOR = 45
 local nearby, nearbyList, nearbyTimer = {}, {}, false
 
@@ -400,7 +341,6 @@ local function stillShown(e)
 	return false
 end
 
--- Names of the rares in range, newest sighting first (a reused list).
 function Rares.Nearby()
 	local now = clock()
 	local list = {}
@@ -444,14 +384,10 @@ local function track(s)
 	ns.Fire("RARE_NEARBY")
 end
 
--- where = { map, x, y } (0-100, live frame): the thing's own position (a
--- vignette's); without it a unit sighting is recorded where the player stands.
 function Rares.Sighting(s, where)
 	local ctx = context()
 	local action, reason = Rares.Decide(s, ctx)
 	if action == "skip" then return action, reason end
-	-- An NPC id can name several creatures. Without a GUID, a death cannot
-	-- safely be tied to the held sighting; the history's death is not proof.
 	if s.dead and held and s.guid and s.guid == held.s.guid then held = nil end
 	track(s)
 	local now = ctx.now
@@ -468,7 +404,6 @@ function Rares.Sighting(s, where)
 	return action, reason
 end
 
--- Combat ended: the held alert, if it is still fresh and still due.
 function Rares.Release()
 	local h = held
 	held = nil
@@ -488,9 +423,6 @@ function Rares.Show(kind, id)
 	ns.Fire("SHOW_RARES", kind, id)
 end
 
--- A sample alert (Options, /pole rares test): the nearest rare the Codex
--- knows when it is loaded, else a stand-in at the player's level. It plays
--- the sound and leaves the history alone.
 function Rares.ShowSample()
 	local me = ns.PlayerPoint()
 	local best, bestD

@@ -1,8 +1,3 @@
--- The quest settings on the Questing options page (its Quests tab; the page
--- and its tabs are declared in UI/Options.lua), the quest markers' section
--- of the Map page (Polestar.RegisterOptions, defined in Theme/Widgets.lua),
--- and the /polestar questdb command.
-
 local ADDON, ns = ...
 
 local Q = ns.QuestDB
@@ -15,7 +10,6 @@ local function areasOff() return objectivesOff() or ns.Get("qol.objectiveSpots")
 local function guideOff() return not ns.Get("qol.questDB") or not ns.Get("qol.guideHighlight") end
 local function platesOff() return not ns.Get("qol.questDB") or not ns.Get("qol.nameplateIcons") end
 
--- "Your level", "+5", "Any level" at the top of the slider.
 local function levelWindow(v)
 	v = math.floor((tonumber(v) or 0) + 0.5)
 	if v >= Q.LEVEL_WINDOW_ANY then return L["Any level"] end
@@ -33,7 +27,6 @@ Q.OPTIONS = {
 				help = L["Quest, NPC and item data for markers and tooltips, loaded when one of them is on (about 5 MB of memory)."] },
 		},
 	},
-	-- The markers live with every other map icon, on the Map page.
 	{
 		page = L["Map"], tab = L["Guide & quests"], section = L["Quest markers"],
 		controls = {
@@ -94,9 +87,6 @@ local function register()
 	for i = 1, #Q.OPTIONS do ns.RegisterOptions(Q.OPTIONS[i]) end
 end
 
--- Registered once every file has loaded (ADDON_LOADED), and again at login,
--- as Gear's page is: the registry (Theme/Widgets.lua) is there by then
--- whichever files were loaded.
 ns.OnInit(register)
 ns.OnLogin(register)
 

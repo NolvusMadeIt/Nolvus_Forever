@@ -1,18 +1,3 @@
--- At a vendor, when an item a quest still needs leaves your bags, ask whether
--- to buy it back (qol.questSellWarning): "You sold [Murloc Eye], which
--- Stocking Jetsteam still needs. Buy it back for 3c?" Yes buys it back from
--- the merchant's buyback list, which costs what the sale paid.
---
--- The sale itself is the game's and cannot be stopped from an addon without
--- replacing a secure function, so this reacts to it: the bags are counted for
--- quest items (QuestDB.IsItemNeeded) when the merchant opens and again after
--- each BAG_UPDATE_DELAYED, and a drop that matches an entry in the buyback
--- list raises the question. Nothing is bought without the player pressing
--- Yes (the buyback runs from the dialog's accept, a click).
---
--- Client: GetNumBuybackItems, GetBuybackItemInfo, GetBuybackItemLink,
--- BuybackItem, GetMoney; C_Container.GetContainerItemInfo.
-
 local ADDON, ns = ...
 
 local Q = ns.QuestDB
@@ -21,16 +6,15 @@ local L = ns.L
 local type, pairs, tonumber = type, pairs, tonumber
 
 local WHICH = "NOLVUS_QUEST_BUYBACK"
-local DELAY = 0.3 -- seconds: the buyback list follows the bag update
+local DELAY = 0.3
 
 local open = false
-local snap -- itemID -> count in the bags, for items a quest needs
+local snap
 
 local function isOn()
 	return Q.IsRunning() and ns.Get("qol.questSellWarning") and not ns.GamepadUI()
 end
 
--- QoL loads after Quests, so its client helpers are looked up on use.
 local function counts()
 	local out = {}
 	local Client = ns.QoL and ns.QoL.Client
@@ -49,7 +33,6 @@ local function itemIDOf(link)
 	return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
 end
 
--- Newest first: the buyback entry for itemID, as index, link, price.
 local function buybackFor(itemID)
 	if not (GetNumBuybackItems and GetBuybackItemLink and GetBuybackItemInfo) then return nil end
 	for i = GetNumBuybackItems() or 0, 1, -1 do
@@ -135,6 +118,5 @@ ns.RegisterEvent("MERCHANT_SHOW", onShow)
 ns.RegisterEvent("MERCHANT_CLOSED", onClosed)
 ns.RegisterEvent("BAG_UPDATE_DELAYED", schedule)
 
--- For tests.
 Q.CheckSold = check
 Q.SellWarningOpen = function(v) open = v; snap = v and counts() or nil end

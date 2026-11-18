@@ -1,61 +1,28 @@
--- Fights and loot (docs/RECORDING.md, "Fights and loot"): the creatures the
--- player sees (`unit` census, `rare`), treasures behind vignettes, kills with
--- the XP they paid and the objective they ticked, the spawn each kill was
--- (`spawn`: the creature GUID's spawn part), loot windows per source with
--- the open item objectives (the drop-chance denominator), the world objects
--- gathered with a skill (`gather`: herbs, ore, fishing pools, locks),
--- instance entrances and encounters.
---
--- Kills: Forever's combat log is closed to addons (COMBAT_LOG_EVENT_* are
--- callback events; C_CombatLog has no GetCurrentEventInfo), so deaths come
--- from PARTY_KILL and UNIT_DIED, which carry only GUIDs, and from the XP
--- line in chat. A death waits LINK_WINDOW seconds for its XP line and the
--- objective it ticked, then is written at the time it happened. Recorded:
--- the player's or pet's kills, deaths of creatures the player targeted (or
--- the client flags as quest-related), deaths that ticked an objective, an
--- XP line naming a creature the player saw, and every corpse looted.
---
--- APIs, verified against .ref/wow-ui-source-forever: UnitClassification,
--- UnitIsTapDenied, UnitReaction (UnitDocumentation), NAME_PLATE_UNIT_ADDED,
--- C_VignetteInfo and VIGNETTE_MINIMAP_UPDATED / VIGNETTES_UPDATED,
--- CanLootUnit, ENCOUNTER_START / ENCOUNTER_END, UNIT_SPELLCAST_SUCCEEDED,
--- PLAYER_LEAVING_WORLD, GetInstanceInfo (8th return: the instance map id),
--- the loot globals GetNumLootItems / GetLootSlotInfo / GetLootSlotLink /
--- GetLootSourceInfo / IsFishingLoot (LootFrame.lua), C_SkillInfo
--- .GetSkillLineInfoByID (the gathering skill's rank), and the XP lines'
--- COMBATLOG_XPGAIN_* global strings. Unit identity is secret in combat and
--- in instances on this client: every read goes through ns.Usable, and a
--- secret reads as unknown.
-
 local ADDON, ns = ...
 
 local type, GetTime, tonumber, ipairs, pairs, wipe, concat = type, GetTime, tonumber, ipairs, pairs, wipe, table.concat
 local usable, Str, Num = ns.Usable, ns.Str, ns.Num
 
-local SIGHT_YARDS = 50 -- one rare / treasure sighting per npc (object) per this many yards per session
-local UNIT_YARDS = 100 -- one `unit` per npc per this many yards per session (and per new level)
-local CACHE_SIZE = 128 -- units remembered by GUID
-local DONE_SIZE = 128 -- GUIDs already handled as dead / looted
-local LOOT_CHECK = 1 -- seconds after a death to ask CanLootUnit whose loot it is
-local LINK_WINDOW = 3 -- seconds a death waits for its objective tick and XP line
-local XP_WINDOW = 1.5 -- seconds between a death and its XP line, either order
-local GATHER_WINDOW = 3 -- seconds between a gathering cast and its loot window
-local GATHER_AGAIN = 300 -- seconds before the same object (a fishing pool) is a `gather` again
-local GATHER_PER_MINUTE = 20 -- most `gather` records in any 60 seconds
-local BOBBER = 35591 -- the Fishing Bobber: a catch from open water, not from a pool
+local SIGHT_YARDS = 50
+local UNIT_YARDS = 100
+local CACHE_SIZE = 128
+local DONE_SIZE = 128
+local LOOT_CHECK = 1
+local LINK_WINDOW = 3
+local XP_WINDOW = 1.5
+local GATHER_WINDOW = 3
+local GATHER_AGAIN = 300
+local GATHER_PER_MINUTE = 20
+local BOBBER = 35591
 
 local RARE = { rare = true, rareelite = true, worldboss = true }
 
--- Gathering casts whose loot window is not a kill's or a chest's (Classic
--- spell ids, every rank).
 local GATHER = {}
 for _, id in ipairs({ 2366, 2368, 3570, 11993 }) do GATHER[id] = "h" end
 for _, id in ipairs({ 2575, 2576, 3564, 10248 }) do GATHER[id] = "m" end
 for _, id in ipairs({ 8613, 8617, 8618, 10768 }) do GATHER[id] = "s" end
 function ns.IsGatherSpell(spell) return GATHER[spell] ~= nil end
 
--- A world object's `gather` kind (the loot record's `gather`, or Pick Lock)
--- and the skill line it takes: Herbalism, Mining, Fishing, Lockpicking.
 local PICK_LOCK = 1804
 local SKILL_LINE = { h = 182, m = 186, f = 356, l = 633 }
 
@@ -68,7 +35,6 @@ local function call(fn, ...)
 	return nil
 end
 
--- instance map id, difficulty, type while in a dungeon or raid.
 local function instance()
 	if not GetInstanceInfo then return nil end
 	local _, kind, diff, _, _, _, _, id = GetInstanceInfo()
@@ -79,7 +45,6 @@ local function instance()
 	return id, Num(diff), kind
 end
 
--- A fixed ring of recently used keys; evicted keys leave `set`.
 local function ring(size)
 	local set, keys, pos = {}, {}, 0
 	return set, function(key)
@@ -91,14 +56,8 @@ local function ring(size)
 	end
 end
 
----------------------------------------------------------------------------
--- Units seen: GUID -> { npc, name, cls, lvl, tapped, targeted, related }.
--- Names stay in memory (to read XP lines and objective texts), never in a
--- record.
----------------------------------------------------------------------------
-
 local units, unitKeys, unitPos = {}, {}, 0
-local byName = {} -- name -> GUID last seen with it
+local byName = {}
 
 local function remember(guid, u)
 	if not units[guid] then
@@ -127,8 +86,8 @@ end
 -- Sightings: the unit census, rares and treasures
 ---------------------------------------------------------------------------
 
-local levelSeen = {} -- "npc:level" seen this session
-local placesSeen = {} -- "u<npc>" | "r<npc>" | "t<object>" -> { { map, x, y } }
+local levelSeen = {}
+local placesSeen = {}
 
 local function near(key, map, x, y, yards)
 	local list = placesSeen[key]
@@ -242,13 +201,6 @@ ns.On("VIGNETTES_UPDATED", function()
 	for _, vguid in ipairs(list) do vignette(vguid) end
 end)
 
----------------------------------------------------------------------------
--- XP lines: the client's COMBATLOG_XPGAIN_* format strings as Lua patterns,
--- so every client language reads. Captures come back in argument order
--- (positional %1$s forms included).
----------------------------------------------------------------------------
-
--- fmt -> pattern, { argIndex per capture }
 local function formatPattern(fmt)
 	if type(fmt) ~= "string" or fmt == "" then return nil end
 	local out, args, n, i = {}, {}, 0, 1
@@ -272,7 +224,6 @@ local function formatPattern(fmt)
 end
 ns.FormatPattern = formatPattern
 
--- Global string names, most specific first: { name, rested (arg 3 is the bonus) }.
 local XP_FORMATS = {
 	{ "COMBATLOG_XPGAIN_EXHAUSTION1_GROUP", true }, { "COMBATLOG_XPGAIN_EXHAUSTION1_RAID", true },
 	{ "COMBATLOG_XPGAIN_EXHAUSTION2_GROUP", false }, { "COMBATLOG_XPGAIN_EXHAUSTION2_RAID", false },
@@ -280,9 +231,8 @@ local XP_FORMATS = {
 	{ "COMBATLOG_XPGAIN_FIRSTPERSON_GROUP", false }, { "COMBATLOG_XPGAIN_FIRSTPERSON_RAID", false },
 	{ "COMBATLOG_XPGAIN_FIRSTPERSON", false },
 }
-local xpPatterns -- built on first use (global strings load late)
+local xpPatterns
 
--- name, xp, rested of a kill's XP line, or nil.
 function ns.ParseKillXP(text)
 	if not (usable(text) and type(text) == "string") then return nil end
 	if not xpPatterns then
@@ -312,18 +262,14 @@ end
 ---------------------------------------------------------------------------
 
 local dead, markDead = ring(DONE_SIZE)
-local pending = {} -- deaths waiting for their XP line and objective
-local recent = { at = -math.huge, q = nil, oi = nil, text = nil, left = 0 } -- progress no death claimed yet
-local xpLine = nil -- { name, xp, rested, at } no death claimed yet
+local pending = {}
+local recent = { at = -math.huge, q = nil, oi = nil, text = nil, left = 0 }
+local xpLine = nil
 
 local function nameMatches(name, text)
 	return not name or not text or text:find(name, 1, true) ~= nil
 end
 
--- The spawn part of a creature GUID ("Creature-0-<server>-<instance>-<zone>-
--- <npc>-<spawn>"): the last of its seven parts when that is 1-16 hex digits
--- (uppercase), else nil and no `spawn` is written. No other part of the GUID
--- is ever kept.
 local function spawnUid(guid)
 	if type(guid) ~= "string" then return nil end
 	local uid = guid:match("^%a+%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-%d+%-(%x+)$")
@@ -344,7 +290,6 @@ local function finish(k)
 	end
 end
 
--- A creature seen with this name that is not dead (the XP line may be its).
 local function seenAlive(name)
 	local guid = byName[name]
 	return guid ~= nil and not dead[guid]
@@ -370,7 +315,6 @@ local function onDeath(guid, byPlayer, keep)
 		t = now, p = ns.P(), q = {},
 		keep = keep or byPlayer or (e and (e.targeted or e.related)) or false,
 	}
-	-- The objective may have ticked just before the death was reported.
 	if recent.left > 0 and now - recent.at <= LINK_WINDOW and nameMatches(k.name, recent.text) then
 		recent.left = recent.left - 1
 		k.q[1] = ("%d:%d"):format(recent.q, recent.oi)
@@ -379,7 +323,6 @@ local function onDeath(guid, byPlayer, keep)
 	pending[#pending + 1] = k
 	if CanLootUnit then
 		C_Timer.After(LOOT_CHECK, function()
-			-- A tapped or round-robin corpse is someone else's loot.
 			local ok, hasLoot, canLoot = pcall(CanLootUnit, guid)
 			if ok and ns.Value(hasLoot) == true and ns.Value(canLoot) == false then k.denied = true end
 		end)
@@ -411,10 +354,6 @@ ns.OnProgress(function(q, oi, o, delta)
 	recent.at, recent.q, recent.oi, recent.text, recent.left = now, q, oi, text, delta
 end)
 
--- A kill's XP line: to the waiting death it names, else kept for the death
--- about to be reported, else (no death at all) a kill of the creature seen
--- with that name. A death whose name is unknown takes it only when no
--- living creature the player saw carries that name.
 ns.On("CHAT_MSG_COMBAT_XP_GAIN", function(_, text)
 	if not ns.Recording() then return end
 	local name, xp, rested = ns.ParseKillXP(text)
@@ -450,7 +389,7 @@ end)
 -- Encounters
 ---------------------------------------------------------------------------
 
-local encounter -- { enc, diff, size }
+local encounter
 
 ns.On("ENCOUNTER_START", function(_, id, _, diff, size)
 	id = Num(id)
@@ -480,23 +419,15 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)
 	if spell then lastCast, lastCastAt = spell, GetTime() end
 end)
 
--- The loot record's `gather` for this window, and whether it was Pick Lock.
 local function gathering()
 	local spell = lastCast
-	lastCast = nil -- one cast opens one loot window
+	lastCast = nil
 	if spell and GetTime() - lastCastAt <= GATHER_WINDOW then return GATHER[spell], spell == PICK_LOCK end
 	return nil, false
 end
 
----------------------------------------------------------------------------
--- `gather`: a world object gathered with a skill (herb, ore, a fishing pool,
--- a lock picked), with the skill line and the player's rank in it. Its items
--- are in the `loot` record written just before it. Once per object per
--- GATHER_AGAIN seconds (a pool gives many catches), GATHER_PER_MINUTE a minute.
----------------------------------------------------------------------------
-
-local gathered = {} -- object GUID -> GetTime() of its last `gather`
-local gatherTimes = {} -- GetTime() of the `gather` records in the last minute
+local gathered = {}
+local gatherTimes = {}
 
 local function skillRank(line)
 	local get = C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID
@@ -525,8 +456,6 @@ local function noteGather(guid, id, how, p)
 	end
 end
 
--- The fishing pool a catch came from: the game object the client names as
--- its source, unless that is the bobber (open water).
 local function pool()
 	if not GetLootSourceInfo then return nil end
 	for slot = 1, GetNumLootItems() do
@@ -540,8 +469,6 @@ local function pool()
 	return nil
 end
 
--- { guid, count, guid, count, ... } for a slot; the dead target when the
--- client does not say.
 local function sources(slot)
 	if GetLootSourceInfo then
 		local list = { GetLootSourceInfo(slot) }
@@ -603,7 +530,6 @@ ns.On("LOOT_OPENED", function()
 		local s = bySource[key]
 		local kind, id = ns.RefOfGUID(s.guid)
 		if kind == "c" or kind == "o" or kind == "i" then
-			-- a corpse looted is a kill counted, so loots never outnumber kills
 			if kind == "c" and not gather then onDeath(s.guid, false, true) end
 			markLooted(key)
 			if ns.Rec("loot", kind, id, p, gather, itemList(s.items), wanted) and kind == "o" then
@@ -617,8 +543,8 @@ end)
 -- Instance entrances
 ---------------------------------------------------------------------------
 
-local inInstance -- instance map id while inside one
-local outdoor -- { map, x, y }: the last position outside any instance
+local inInstance
+local outdoor
 
 local function noteOutdoor()
 	if instance() then return end
@@ -641,7 +567,6 @@ local function checkInstance()
 	ns.Rec("enter", id, kind, diff, o and ns.PAt(o.map, o.x, o.y) or ns.NO_P)
 end
 
--- The loading screen into an instance starts here, still at the portal.
 ns.On("PLAYER_LEAVING_WORLD", noteOutdoor)
 ns.On("PLAYER_ENTERING_WORLD", checkInstance)
 ns.On("ZONE_CHANGED_NEW_AREA", checkInstance)

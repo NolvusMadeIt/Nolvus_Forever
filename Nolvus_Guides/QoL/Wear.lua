@@ -1,24 +1,3 @@
--- Gear worth wearing that reaches the bags from loot or a merchant
--- (qol.wearOffer, on by default, with Gear advice on): the guide window's
--- banner offers it, one item at a time, with "Wear it" and "Not this one".
--- Nothing goes on without that press, and an item that would bind when worn
--- still brings up the client's own confirmation. The slot is the one a quest
--- reward would take (Equip.Placement: the weaker ring or trinket, a
--- one-hander against a worn two-hander). "Not this one" is remembered for
--- the item, per character; closing the banner only lets that copy go.
---
--- Only a new copy counts: what the bags held at login or at the last look
--- is never offered, and neither is a piece just taken off. Left alone too: an
--- item a later step needs (QoL.Kept), one marked as junk, and a turn-in's
--- item QoL/Equip.lua is putting on itself. An offer whose item has left the
--- bags, or that stopped being an upgrade (something better went on), goes.
---
--- Fires WEAR_OFFER when the offer shown changes.
---
--- Client: C_Item.GetItemInfoInstant (itemEquipLoc), C_Item.EquipItemByName
--- (ItemDocumentation); GetInventoryItemID; BAG_UPDATE_DELAYED,
--- PLAYER_EQUIPMENT_CHANGED.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -30,14 +9,14 @@ local wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t en
 local Wear = {}
 QoL.Wear = Wear
 
-local SLOTS = 19 -- inventory slots 1..19: everything worn
+local SLOTS = 19
 
-local counts           -- itemID -> copies in the bags at the last look; nil before the first
-local links = {}       -- itemID -> a link of it in the bags (random suffixes differ per copy)
-local spareCounts, spareLinks = {}, {} -- the look before last, reused for the next
-local worn = {}        -- itemID -> true: worn at the last look
-local offers = {}      -- { id, link, slot, pct }, oldest first
-local putting          -- { id, slot, link, pct }: pressed Wear it, not on yet
+local counts
+local links = {}
+local spareCounts, spareLinks = {}, {}
+local worn = {}
+local offers = {}
+local putting
 local shown
 
 local function gear()
@@ -85,12 +64,8 @@ local function announce()
 	end
 end
 
--- The bags against the last look: a new copy of something wearable that
--- was not worn a moment ago is offered when it is an upgrade; offers that
--- no longer hold are dropped.
 function Wear.Scan()
 	if not on() then
-		-- Off: forget the last look, so turning it on offers nothing that came meanwhile.
 		counts = nil
 		wipe(offers)
 		announce()
@@ -145,12 +120,10 @@ function Wear.Scan()
 end
 local scanSoon = QoL.Coalesce(Wear.Scan)
 
--- The offer the banner shows: { id, link, slot, pct } or nil.
 function Wear.Offer()
 	return on() and offers[1] or nil
 end
 
--- Wear it: the offer goes on (once combat ends, if it has to wait).
 function Wear.Take()
 	local o = Wear.Offer()
 	if not o then return end
@@ -162,7 +135,6 @@ function Wear.Take()
 	announce()
 end
 
--- Not this one: never offered again on this character.
 function Wear.Decline()
 	local o = Wear.Offer()
 	if not o then return end
@@ -173,7 +145,6 @@ function Wear.Decline()
 	announce()
 end
 
--- Closed: this copy is let go; a new one may be offered again.
 function Wear.Dismiss()
 	if not Wear.Offer() then return end
 	tremove(offers, 1)

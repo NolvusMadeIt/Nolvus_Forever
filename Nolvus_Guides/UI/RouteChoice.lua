@@ -1,26 +1,3 @@
--- "Choose your path": the route choice window. Where a guide's `next` names
--- several guides, the Engine asks (ROUTE_CHOICE) instead of deciding, and this
--- window shows one card per zone the character can level in next. The window
--- wears the welcome's chrome: the gold rim on top (W.Rim), a night header
--- (the band, and in the house style a gradient and the haze) with the emblem
--- in its glow. Each card is a panel with its hairline and reads top-down on
--- one grid shared by every card: the zone painting inset 6px (a dark hairline
--- round it) with its name on it; the stat row that decides it for a leveller
--- ("10–14 · ~2 min away · 28 quests", the levels in text, the rest dim) at
--- the same y on every card; the state chip; the author's pitch; then at most
--- 3 pros and 2 cons, one line each. The full pitch, pros and cons are in the
--- card's tooltip. The recommended zone (one the character has not
--- outlevelled, the quickest to reach) carries the Recommended chip, a 1px
--- accent outline and the primary button. Choosing calls Engine.ChooseRoute;
--- "Decide later" and the header ✕ close it, and the guide window keeps
--- offering the choice.
---
--- Colours are Theme tokens only (the name's shadow in shade), repainted on a
--- scheme change.
---
--- Built on first use; nothing runs while it is hidden. In combat the window
--- waits for the fight to end before it opens.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -37,16 +14,16 @@ local GAP = 12
 local HEAD_H = 112
 local FOOT_H = 56
 local LINE_GAP = 6
-local ART_H = 116 -- the zone art band at the top of each card (UI.ZoneArt)
-local ART_X = 6 -- the art's inset in the card
-local MAX_PROS, MAX_CONS = 3, 2 -- the rest wait in the card's tooltip
+local ART_H = 116
+local ART_X = 6
+local MAX_PROS, MAX_CONS = 3, 2
 local SEP = "  \194\183  "
 
-local F -- the window
+local F
 local cards = {}
-local fromId -- the guide whose choice is shown
-local waiting -- a choice to show once combat ends
-local unasked = false -- the choice on screen came by itself (the engine's offer), not for the player
+local fromId
+local waiting
+local unasked = false
 
 local function Engine() return ns.Engine end
 
@@ -54,7 +31,6 @@ local function inCombat()
 	return InCombatLockdown and InCombatLockdown() or false
 end
 
--- "~3 min away" from travel seconds; nil when unknown.
 local function awayText(seconds)
 	if type(seconds) ~= "number" then return nil end
 	if seconds < 60 then return L["Right here"] end
@@ -72,8 +48,6 @@ end
 -- Cards
 ---------------------------------------------------------------------------
 
--- One bullet line (a pro or a con), pooled per card: a single line,
--- truncated with an ellipsis at the card's width (the tooltip has it whole).
 local function bullet(c, list, i, glyph, color, textColor)
 	local b = list[i]
 	if not b then
@@ -85,8 +59,6 @@ local function bullet(c, list, i, glyph, color, textColor)
 	return b
 end
 
--- The stat row: the levels in text, travel and quests dim. Rebuilt from the
--- card's facts on a theme change, since the levels' colour is an escape.
 local function paintStats(fs)
 	local c = fs:GetParent()
 	local parts = {}
@@ -95,7 +67,6 @@ local function paintStats(fs)
 	fs:SetText(table.concat(parts, SEP))
 end
 
--- The whole card, for its tooltip: stats, pitch, every pro and con.
 local function cardTip(c)
 	local o = c.psOption
 	if not o then return end
@@ -114,10 +85,8 @@ local function card(i)
 	if c then return c end
 	c = CreateFrame("Button", nil, F)
 	c:SetWidth(CARD_W)
-	-- A panel card with its hairline, the hover wash over it.
 	Theme.Skin(c, "panel")
 	W.Hover(c)
-	-- The recommended card: a 1px accent outline round it.
 	c.Ring = {}
 	for k = 1, 4 do
 		local t = c:CreateTexture(nil, "OVERLAY")
@@ -141,8 +110,6 @@ local function card(i)
 			if k <= 2 then t:SetHeight(px) else t:SetWidth(px) end
 		end
 	end)
-	-- The zone art inset in the card as on the welcome's cards (a dark
-	-- hairline round it), with the zone's name over its fade.
 	c.Art = ZoneArt.Create(c, CARD_W - ART_X * 2, ART_H, "panel")
 	c.Art:SetPoint("TOPLEFT", c, "TOPLEFT", ART_X, -ART_X)
 	c.Art.Rule:Hide()
@@ -173,7 +140,6 @@ local function card(i)
 		fs:SetShadowOffset(0, -1)
 		fs:SetShadowColor(r, g, b, 0.85)
 	end)
-	-- The stat row, straight under the painting at the same y on every card.
 	c.Stats = W.Text(c, "small", "textDim")
 	c.Stats:SetWidth(CARD_W - CARD_PAD * 2)
 	c.Stats:SetPoint("TOPLEFT", c, "TOPLEFT", CARD_PAD, -(ART_X + ART_H + 12))
@@ -194,18 +160,12 @@ local function card(i)
 	return c
 end
 
--- Fill a card and lay out its content top-down on the grid every card shares
--- (grid.tag: some card has a state chip; grid.pitch: the tallest pitch;
--- grid.pros / grid.cons: the most bullet rows any card shows), so stat rows,
--- chips, rules and the first con line up across cards. Returns the content
--- height (the button is placed at the bottom once every card's is known).
 local function fillCard(c, o, grid)
 	c.psId, c.psOption = o.id, o
 	local inner = CARD_W - CARD_PAD * 2
 	c.psArt = ZoneArt.Paint(c.Art, o.zone, o.focusX, o.focusY, c.psIndex)
 	c.Name:SetText(o.zoneName or o.title or o.id)
 	c.Name:SetWidth(inner)
-	-- "10–14 · ~2 min away · 28 quests"
 	local facts = {}
 	local away = awayText(o.seconds)
 	if away then facts[#facts + 1] = away end
@@ -241,8 +201,6 @@ local function fillCard(c, o, grid)
 	c.Rule:SetPoint("TOPLEFT", c, "TOPLEFT", CARD_PAD, -y)
 	c.Rule:SetPoint("TOPRIGHT", c, "TOPRIGHT", -CARD_PAD, -y)
 	y = y + 14
-	-- One line per bullet (the stat row's role, so one step); rows = the
-	-- grid's share, so the next block aligns across cards.
 	local step = c.Stats:GetLineHeight() + LINE_GAP
 	local function lines(list, items, cap, rows, glyph, color, textColor, size)
 		local n = 0
@@ -272,7 +230,6 @@ local function fillCard(c, o, grid)
 	lines(c.Pros, o.pros, MAX_PROS, grid.pros, "check", "success", "text", 12)
 	if grid.pros > 0 and grid.cons > 0 then y = y + 4 end
 	lines(c.Cons, o.cons, MAX_CONS, 0, "cross", "textMuted", "textDim", 9)
-	-- The recommended card leads: accent ring and the primary button.
 	for k = 1, 4 do c.Ring[k]:SetShown(o.recommended and not o.open) end
 	c.Go.psPrimary = o.recommended and not o.open
 	Theme.Repaint(c.Go)
@@ -296,8 +253,6 @@ local function build()
 	F:Hide()
 	Theme.Skin(F, "window")
 
-	-- Header: the night sky (in the house style a scrim-to-ground gradient
-	-- and the haze under the band), the emblem in its glow, the question.
 	local head = CreateFrame("Frame", nil, F)
 	head:SetPoint("TOPLEFT", F, "TOPLEFT", 1, -1)
 	head:SetPoint("TOPRIGHT", F, "TOPRIGHT", -1, -1)
@@ -348,7 +303,6 @@ local function build()
 	F.Close = W.IconButton(head, "close", 28, L["Close"], function() RC.Hide() end, 14)
 	F.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
 
-	-- Footer: always take the recommendation; decide later.
 	local foot = CreateFrame("Frame", nil, F)
 	foot:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 1, 1)
 	foot:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -1, 1)
@@ -362,7 +316,6 @@ local function build()
 		ns.Set("behavior.routeChoice", self:GetChecked() and "recommended" or "ask")
 	end)
 	F.Always:SetPoint("LEFT", foot, "LEFT", PAD, 8)
-	-- Two lines beside the checkbox: the setting, and how to choose again.
 	F.AlwaysLabel = W.Text(foot, "label", "textDim")
 	F.AlwaysLabel:SetPoint("LEFT", F.Always, "RIGHT", 10, 0)
 	F.AlwaysLabel:SetText(L["From now on, take the recommended zone"])
@@ -375,8 +328,6 @@ local function build()
 
 	F:SetScript("OnShow", function(self) Anim.To(self, "alpha", 0, 1, Anim.BASE, "out") end)
 	ns.CloseOnEscape("NolvusRouteChoice")
-	-- A gamepad (UI/Gamepad.lua) starts on the recommended route. Offered by
-	-- itself, the window waits for the player before it takes the gamepad.
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(F, {
 			initial = function(rows)
@@ -397,7 +348,6 @@ local function layout(choice)
 	F:SetWidth(width)
 	if W.LayoutRim then W.LayoutRim(F) end
 	F.Band:SetTexCoord(Theme.BandCoords(width - 2, HEAD_H))
-	-- "You finished Durotar. Both routes meet again in Stonetalon Mountains."
 	local parts = {}
 	if choice.fromTitle and not choice.offeredAgain then parts[#parts + 1] = string.format(L["You finished %s."], choice.fromTitle) end
 	if choice.joinsAt then
@@ -408,8 +358,6 @@ local function layout(choice)
 	F.Subtitle:SetText(table.concat(parts, " "))
 	F.Subtitle:SetWidth(width - PAD * 2 - 48 - 40)
 
-	-- The grid every card shares: a chip row when any card has a state, the
-	-- tallest pitch, the most pro and con rows shown.
 	local grid = { tag = false, pitch = 0, pros = 0, cons = 0 }
 	local inner = CARD_W - CARD_PAD * 2
 	for i, o in ipairs(opts) do
@@ -440,10 +388,6 @@ local function layout(choice)
 	F.Always:SetChecked(ns.Get("behavior.routeChoice") == "recommended")
 end
 
--- Show the choice after `id` (a guide whose `next` lists several guides).
--- Returns true when the window opened (or will, after combat). byItself:
--- the engine offered it, the player did not ask (so does a choice put off
--- until a fight ends).
 function RC.Show(id, byItself)
 	local E = Engine()
 	local choice = id and E and E.GetRouteChoice and E.GetRouteChoice(id)

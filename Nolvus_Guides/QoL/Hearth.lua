@@ -1,15 +1,8 @@
--- Hearthstone state for the UI: cooldown and bind location. The button that
--- casts it lives in Buttons.lua (shown while a `hearth` goal is active).
---
---   Polestar.QoL.GetHearth() -> { item, have, bind, ready, remaining, start, duration }
---     (one reused table: read it, do not keep it)
---   message QOL_HEARTH_CHANGED (fired on bind and cooldown changes)
-
 local ADDON, ns = ...
 local QoL = ns.QoL
 local Client = QoL.Client
 
-local GCD = 1.5 -- a cooldown this short is the global cooldown, not the Hearthstone's
+local GCD = 1.5
 
 local info = { item = Client.HEARTHSTONE }
 
@@ -36,7 +29,6 @@ end
 
 ns.RegisterEvent("HEARTHSTONE_BOUND", changed)
 ns.RegisterEvent("BAG_UPDATE_COOLDOWN", function()
-	-- Fire only when the Hearthstone's own cooldown moved.
 	local start, duration = Client.ItemCooldown(Client.HEARTHSTONE)
 	local key = duration > GCD and start or 0
 	if key ~= lastRemaining then

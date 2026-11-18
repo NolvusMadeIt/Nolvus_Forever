@@ -1,13 +1,3 @@
--- A small window holding text to copy (a position from /polestar where, a
--- link): the band with a title, a read-only copy box with the text selected
--- and focused, and how to copy it. The ✕ and Escape close it.
--- UI.ShowCopy(title, text, opts), or SHOW_COPY(title, text) from Core.
--- opts: { icon = media name shown before the title, iconColor = palette
--- name (default text), hint = the line above the box }; the Polestar
--- Discord's invite comes with its mark (UI/Report.lua).
---
--- Built on first use; colours are Theme tokens only.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -42,7 +32,6 @@ local function build()
 	F.Band = Theme.Band(head, "BACKGROUND", -5)
 	F.Band:SetAllPoints(head)
 	F.Band:SetTexCoord(Theme.BandCoords(WIDTH - 2, HEAD_H))
-	-- The house window's light: the gold rim over a faint haze in the band.
 	W.Haze(head, { width = WIDTH * 0.9, height = HEAD_H })
 	W.Rim(F, { width = WIDTH * 0.7 })
 	F.Close = W.IconButton(head, "close", 28, L["Close"], function() F:Hide() end, 14)
@@ -67,7 +56,6 @@ local function build()
 	if ns.Gamepad and ns.Gamepad.Register then ns.Gamepad.Register(F, {}) end
 end
 
--- The box is made for the number of lines it holds.
 local function box(lines)
 	local cur = rawget(F, "Box")
 	if cur and cur.psLines == lines then return cur end
@@ -78,7 +66,6 @@ local function box(lines)
 		b = W.CopyBox(F, { lines = lines })
 		b.psLines = lines
 		b:SetWidth(WIDTH - PAD * 2)
-		-- Escape in the box closes the window (the text is copied by then).
 		b:SetScript("OnEscapePressed", function() F:Hide() end)
 		F.boxes[lines] = b
 	end

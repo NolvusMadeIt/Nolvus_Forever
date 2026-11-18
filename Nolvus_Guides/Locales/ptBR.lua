@@ -1,13 +1,7 @@
--- Portuguese (Brazil) (ptBR): Polestar's interface strings.
--- Keys are the English strings exactly as the code writes them; a key
--- missing here, or commented out, shows in English. Grouped by the file that
--- first uses each key. docs/TRANSLATING.md explains the rest.
-
 local _, ns = ...
 if not (GetLocale and GetLocale() == "ptBR") then return end
 local L = ns.L
 
--- Core/Init.lua
 L["%.1f km"] = "%.1f km"
 L["%d m"] = "%d m"
 L["%.1fk yd"] = "%.1fk jd"
@@ -15,12 +9,10 @@ L["%d yd"] = "%d jd"
 L["Commands"] = "Comandos"
 L["Unknown command '%s'."] = "Comando desconhecido '%s'."
 
--- Core/Data.lua
 L["%s not installed"] = "%s não instalado"
 L["Nolvus Guides no longer uses the old folders Nolvus_Pack_<language> and Nolvus_Names_<language> (%s): Nolvus_<language> holds both now. Close the game and delete them from Interface/AddOns."] = "O Nolvus Guides não usa mais as pastas antigas Nolvus_Pack_<idioma> e Nolvus_Names_<idioma> (%s): agora Nolvus_<idioma> contém as duas. Feche o jogo e apague-as de Interface/AddOns."
 L["Your install is mixed or incomplete (%s). Close the game, delete every Nolvus Guides folder in Interface/AddOns and install Nolvus Guides again: with the Nolvus Guides Client, the CurseForge app, or the latest zip from GitHub Releases (not \"Source code\")."] = "Sua instalação está misturada ou incompleta (%s). Feche o jogo, apague todas as pastas do Nolvus Guides em Interface/AddOns e instale o Nolvus Guides de novo: com o Nolvus Guides Client, o app do CurseForge ou o zip mais recente do GitHub Releases (não \"Source code\")."
 
--- Core/Guides.lua
 L["Needs Nolvus Guides %s or newer."] = "Requer Nolvus Guides %s ou mais recente."
 L["Needs a newer Nolvus Guides."] = "Requer um Nolvus Guides mais recente."
 L["1 guide dropped."] = "1 guia descartado."
@@ -38,7 +30,6 @@ L["Registered no guides."] = "Nenhum guia registrado."
 L["Guide %s was refused: %s already holds that id."] = "Guia %s recusado: %s já tem esse id."
 L["This guide could not be read."] = "Não foi possível ler este guia."
 
--- Core/Search.lua
 L["Guides"] = "Guias"
 L["Mounts"] = "Montarias"
 L["Pets"] = "Mascotes"
@@ -52,7 +43,6 @@ L["Dungeons and raids"] = "Masmorras e raides"
 L["Zones"] = "Zonas"
 L["Treasures"] = "Tesouros"
 
--- Core/Engine.lua
 L["Quest"] = "Missão"
 L["No longer offered: you took %s"] = "Não é mais oferecida: você pegou %s"
 L["Requires level %d"] = "Requer nível %d"
@@ -137,17 +127,11 @@ L["Only once %s is handed in"] = "Só depois de entregar %s"
 L["Skipped for your character: its conditions do not hold"] = "Pulada para o seu personagem: as condições não são atendidas"
 L["Skipped for your character: none of its goals apply"] = "Pulada para o seu personagem: nenhum dos objetivos se aplica"
 L["For %s: %s"] = "Para %s: %s"
--- L["Hand in %s to %s"] = ""
--- L["Hand in %s"] = ""
--- L["%s, %d more"] = ""
 
--- Core/Closes.lua
 L["Taking %s closes %s for good."] = "Pegar %s fecha %s para sempre."
 
--- Core/Automation.lua
 L["Choose a reward to finish the turn-in."] = "Escolha uma recompensa para concluir a entrega."
 
--- Core/Commands.lua
 L["Toggle guide window"] = "Alternar janela do guia"
 L["Next step"] = "Próxima etapa"
 L["Previous step"] = "Etapa anterior"
@@ -205,7 +189,6 @@ L["Next waypoint"] = "Próximo ponto de rota"
 L["Previous waypoint"] = "Ponto de rota anterior"
 L["List the quests in your log the route never hands in"] = "Listar as missões do seu registro que a rota nunca entrega"
 
--- Theme/Theme.lua
 L["Dusk"] = "Crepúsculo"
 L["Night"] = "Noite"
 L["Graphite"] = "Grafite"
@@ -215,7 +198,6 @@ L["Blizzard"] = "Blizzard"
 L["Classic"] = "Classic"
 L["WoW Forever"] = "WoW Forever"
 
--- Theme/Widgets.lua
 L["Click to copy"] = "Clique para copiar"
 L["Click again to confirm"] = "Clique de novo para confirmar"
 L["Search"] = "Buscar"
@@ -225,7 +207,6 @@ L["Close"] = "Fechar"
 L["Reset to default"] = "Restaurar padrão"
 L["OK"] = "OK"
 
--- Nav/Nav.lua
 L["Waypoint"] = "Ponto de rota"
 L["Greyed out while Shortest Path Forever guides: it does this itself."] = "Desativado enquanto Shortest Path Forever guia: ele mesmo faz isso."
 L["Waypoint arrow: show, hide, reset"] = "Seta do ponto de rota: mostrar, ocultar, redefinir"
@@ -235,7 +216,6 @@ L["Shortest Path Forever is guiding a journey of its own. Nolvus Guides' arrow c
 L["Shortest Path Forever is guiding. Turn off \"Hand guiding to Shortest Path Forever\" (Options, Integrations) to use Nolvus Guides' arrow."] = "Shortest Path Forever está guiando. Desative \"Passar a guia ao Shortest Path Forever\" (Opções, Integrações) para usar a seta do Nolvus Guides."
 L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."] = "O guia está oculto e \"Ocultar a seta com o guia\" está ligado, então a seta também está: /nolvus show traz os dois de volta."
 
--- Nav/Arrow.lua
 L["Search here"] = "Procure aqui"
 L["Arrived"] = "Chegou"
 L["Click the arrow for the next spot"] = "Clique na seta para o próximo local"
@@ -248,14 +228,12 @@ L["Drag to move."] = "Arraste para mover."
 L["Click for the next spot."] = "Clique para o próximo local."
 L["Shift-drag to move."] = "Shift + arrastar para mover."
 
--- Nav/Layers.lua
 L["Spot %d of %d"] = "Local %d de %d"
 L["It also spawns here"] = "Também aparece aqui"
 L["Click to search here next"] = "Clique para procurar aqui a seguir"
 L["Travel route, step %s"] = "Rota de viagem, etapa %s"
 L["Click to point the arrow here"] = "Clique para apontar a seta para cá"
 
--- Nav/Transit.lua
 L["top"] = "topo"
 L["bottom"] = "base"
 L["Boat docked, leaves in %s"] = "Barco atracado, parte em %s"
@@ -276,7 +254,6 @@ L["Zeppelin: average wait %s"] = "Zepelim: espera média de %s"
 L["Tram: average wait %s"] = "Metrô: espera média de %s"
 L["Lift: average wait %s"] = "Elevador: espera média de %s"
 
--- Nav/Travel.lua
 L["Go to %s"] = "Vá para %s"
 L["Walk to the boat"] = "Vá até o barco"
 L["Walk to the zeppelin tower"] = "Vá até a torre do zepelim"
@@ -323,9 +300,7 @@ L["Hostile town: %s"] = "Cidade hostil: %s"
 L["Ride the elevator up"] = "Subir pelo elevador"
 L["Ride the elevator down"] = "Descer pelo elevador"
 L["Ride the elevator"] = "Pegar o elevador"
--- L["%s Inn"] = ""
 
--- Nav/Journey.lua
 L["%s %d, %d"] = "%s %d, %d"
 L["No route can be planned to that spot."] = "Não dá para planejar uma rota até esse local."
 L["%s could be %s."] = "%s pode ser %s."
@@ -349,7 +324,6 @@ L["Fastest"] = "Mais rápida"
 L["Balanced"] = "Equilibrada"
 L["Roads"] = "Estradas"
 
--- Nav/Nearby.lua
 L["Profession trainer"] = "Instrutor de profissão"
 L["Class trainer"] = "Instrutor de classe"
 L["Repair"] = "Conserto"
@@ -397,13 +371,11 @@ L["Usage: /nolvus near trainer [profession] | class | weapon | repair | reagents
 L["Nearby services button"] = "Botão de serviços próximos"
 L["A button in the guide window's header, left of the menu, finds the nearest vendor, repair, inn, flight master or trainer and points the arrow there."] = "Um botão no cabeçalho da janela do guia, à esquerda do menu, encontra o vendedor, o reparo, a estalagem, o mestre de voo ou o instrutor mais próximo e aponta a seta para lá."
 L["Food & drink"] = "Comida e bebida"
--- L["General goods"] = ""
 L["Arrows"] = "Flechas"
 L["Bullets"] = "Balas"
 L["Bows & guns"] = "Arcos e armas de fogo"
 L["Mailbox"] = "Caixa de correio"
 
--- Nav/Prompts.lua
 L["Right-click to skip this leg."] = "Clique direito para pular este trecho."
 L["No travel leg to skip."] = "Nenhum trecho de viagem para pular."
 L["Skip this leg"] = "Pular este trecho"
@@ -416,7 +388,6 @@ L["Along the route"] = "Ao longo da rota"
 L["Travel button"] = "Botão de viagem"
 L["When the route says to hearth or teleport, a button under the arrow casts it. Right-click the arrow to skip a leg."] = "Quando a rota mandar regressar ou teleportar, um botão sob a seta faz isso. Clique direito na seta para pular um trecho."
 
--- Nav/Alerts.lua
 L["Boat to %s"] = "Barco para %s"
 L["Zeppelin to %s"] = "Zepelim para %s"
 L["Tram to %s"] = "Metrô para %s"
@@ -436,15 +407,12 @@ L["The game's icon flashes while the game is in the background."] = "O ícone do
 L["Show a sample alert"] = "Mostrar alerta de exemplo"
 L["See the banner and hear the boat's bell."] = "Veja o aviso e ouça o sino do barco."
 
--- Quests/Tracker.lua
 L["Done"] = "Feito"
 L["Not done"] = "Não feito"
 
--- Quests/Tooltips.lua
 L["Starts a quest"] = "Inicia uma missão"
 L["%d/%d (not accepted)"] = "%d/%d (não aceita)"
 
--- Quests/Options.lua
 L["Any level"] = "Qualquer nível"
 L["Your level"] = "Seu nível"
 L["Questing"] = "Missões"
@@ -498,7 +466,6 @@ L["How strongly the objective areas tint the map."] = "O quanto as áreas de obj
 L["Quest marker size"] = "Tamanho dos marcadores de missão"
 L["The size of every quest marker on the world map and the minimap."] = "O tamanho de todos os marcadores de missão no mapa-múndi e no minimapa."
 
--- Quests/Party.lua
 L["%s done"] = "%s concluiu"
 L["Not on this quest: %s"] = "Sem esta missão: %s"
 L["Party"] = "Grupo"
@@ -538,7 +505,6 @@ L["When a party member on your quest still needs an objective you finished, the 
 L["Say who still needs quest loot"] = "Dizer quem ainda precisa de saque de missão"
 L["On a loot window or roll, a line under a quest item a party member still needs and you don't. Nothing is passed or said for you."] = "Numa janela de saque ou rolagem, uma linha sob um item de missão que um membro do grupo ainda precisa e você não. Nada é passado nem dito por você."
 L["Party panel"] = "Painel do grupo"
--- L["Opens by itself when someone in your party runs Polestar too: each member's level, step and what they still need of yours; click a name to point the arrow at them. Closed, it stays closed; /polestar party opens it again."] = ""
 L["Tell my party about objectives and ready quests"] = "Avisar meu grupo sobre objetivos e missões prontas para entregar"
 L["A party chat line with the quest's link when you finish its objectives, and one when the quest is ready to turn in. Everyone in the party sees it, Nolvus Guides or not. Never solo or in a raid."] = "Uma linha no chat do grupo com o link da missão quando você conclui os objetivos dela, e outra quando a missão está pronta para entregar. Todo o grupo vê, com ou sem Nolvus Guides. Nunca sozinho nem em raide."
 L["Tell my party when I loot an item that starts a quest"] = "Avisar meu grupo quando eu saquear um item que inicia uma missão"
@@ -550,7 +516,6 @@ L["Party members' Nolvus Guides lines leave your chat. Shown, they carry Nolvus 
 L["Only when someone in the party doesn't have Nolvus Guides"] = "Só quando alguém do grupo não tem o Nolvus Guides"
 L["Nothing goes to chat while everyone in your party runs Nolvus Guides: they see your progress in their guide."] = "Nada vai para o chat enquanto todos no seu grupo usam o Nolvus Guides: eles veem seu progresso no guia deles."
 
--- Gear/Gear.lua
 L["big upgrade"] = "grande melhoria"
 L["setting"] = "configuração"
 L["talents"] = "talentos"
@@ -567,7 +532,6 @@ L["custom"] = "personalizada"
 L["No custom scales yet. /nolvus gear import adds one."] = "Ainda não há escalas personalizadas. /nolvus gear import adiciona uma."
 L["Custom scales"] = "Escalas personalizadas"
 
--- Gear/Tooltip.lua
 L["Nolvus Guides"] = "Nolvus Guides"
 L["not for your class"] = "não é para sua classe"
 L["armor you cannot wear"] = "armadura que você não pode usar"
@@ -583,7 +547,6 @@ L["Item"] = "Item"
 L["Reward pick"] = "Recompensa escolhida"
 L["weapon skill not trained"] = "perícia com arma não treinada"
 
--- Gear/Options.lua
 L["Automatic (talents)"] = "Automático (talentos)"
 L["Rewards & gear"] = "Recompensas e equipamento"
 L["Gear advice"] = "Dicas de equipamento"
@@ -609,7 +572,6 @@ L["Leave bag arrows to Pawn"] = "Deixar as setas das bolsas com o Pawn"
 L["Pawn is installed and draws its own upgrade arrows in your bags. Turn this on to hide Nolvus Guides', so an item does not carry two."] = "O Pawn está instalado e desenha as próprias setas de melhoria nas suas bolsas. Ative isto para ocultar as do Nolvus Guides, para que um item não tenha duas."
 L["Manage"] = "Gerenciar"
 
--- Maps/Maps.lua
 L["Rares & travel"] = "Raros e viagem"
 L["Dungeons and travel"] = "Masmorras e viagem"
 L["Dungeon entrances"] = "Entradas de masmorras"
@@ -658,11 +620,9 @@ L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the 
 L["Forget"] = "Esquecer"
 L["Minimap"] = "Minimapa"
 
--- Maps/WorldMap.lua
 L["Player"] = "Jogador"
 L["Cursor"] = "Cursor"
 
--- Maps/Dungeons.lua
 L["Raid"] = "Raide"
 L["Dungeon"] = "Masmorra"
 L["Levels"] = "Níveis"
@@ -670,7 +630,6 @@ L["Click to open its page"] = "Clique para abrir a página"
 L["Shift-click to set a waypoint"] = "Shift+clique para definir um ponto de rota"
 L["Click to set a waypoint"] = "Clique para definir um ponto de rota"
 
--- Maps/TravelPins.lua
 L["Deeprun Tram to %s"] = "Metrô Correfundo para %s"
 L["Flight master, known"] = "Mestre de voo, conhecido"
 L["Flight master, not discovered"] = "Mestre de voo, não descoberto"
@@ -683,11 +642,9 @@ L["Departs about every"] = "Parte mais ou menos a cada"
 L["Inn"] = "Estalagem"
 L["Your Hearthstone is bound here"] = "Sua Pedra de Regresso está vinculada aqui"
 
--- Maps/FlightTimer.lua
 L["landing"] = "pousando"
 L["In flight"] = "Em voo"
 
--- Maps/Instances.lua
 L["Instance history cleared."] = "Histórico de instâncias limpo."
 L["%d/%d this hour"] = "%d/%d nesta hora"
 L["next in %s"] = "próxima em %s"
@@ -706,12 +663,10 @@ L["resets in %s"] = "reinicia em %s"
 L["Classic limits; Forever may differ (set them under Quality of Life, Trackers)."] = "Limites do Classic; o Forever pode ser diferente (ajuste em Qualidade de vida, Rastreadores)."
 L["Instance limits, runs and lockouts (instances clear: forget them)"] = "Limites de instâncias, incursões e vínculos (instances clear: esquecê-los)"
 
--- QoL/QoL.lua
 L["%dh %02dm"] = "%dh %02dmin"
 L["%dm"] = "%dmin"
 L["%ds"] = "%ds"
 
--- QoL/Buttons.lua
 L["Target"] = "Alvo"
 L["Click again for the next name. Drag to move."] = "Clique de novo para o próximo nome. Arraste para mover."
 L["Click again for the next name. Shift-drag to move."] = "Clique de novo para o próximo nome. Shift + arrastar para mover."
@@ -719,7 +674,6 @@ L["Press again to delete"] = "Aperte de novo para apagar"
 L["Bag space"] = "Espaço nas bolsas"
 L["Press twice to delete it."] = "Aperte duas vezes para apagar."
 
--- QoL/XP.lua
 L["Level %d"] = "Nível %d"
 L["Level %d %.1f%%"] = "Nível %d %.1f%%"
 L["%s XP/h"] = "%s EXP/h"
@@ -733,37 +687,30 @@ L["Level %d: %s, %d kills, %d quests%s"] = "Nível %d: %s, %d abates, %d missõe
 L[" (partial)"] = " (parcial)"
 L["XP per hour, time to level and level splits"] = "EXP por hora, tempo para subir e tempos por nível"
 
--- QoL/Vendor.lua
 L["Not enough money to repair (%s)."] = "Dinheiro insuficiente para consertar (%s)."
 L["Repaired for %s, guild bank first."] = "Consertado por %s, primeiro com o banco da guilda."
 L["Repaired for %s."] = "Consertado por %s."
 L["Sold %d grey item for %s."] = "%d item cinza vendido por %s."
 L["Sold %d grey items for %s."] = "%d itens cinzas vendidos por %s."
 
--- QoL/Buy.lua
 L["Left %d %s (%s) for you to buy."] = "Ficou para você comprar: %d %s (%s)."
 L["Not enough money to buy %d %s (%s)."] = "Dinheiro insuficiente para comprar %d %s (%s)."
 L["Bought %d %s for %s."] = "Comprado: %d %s por %s."
 
--- QoL/Trainer.lua
 L["Learned %d spell for %s."] = "%d feitiço aprendido por %s."
 L["Learned %d spells for %s."] = "%d feitiços aprendidos por %s."
 L["Not enough money for %d more (%s)."] = "Dinheiro insuficiente para mais %d (%s)."
 
--- QoL/Rewards.lua
 L["best vendor value"] = "maior valor de venda"
 L["Took %s (%s)."] = "Recompensa escolhida: %s (%s)."
 L["Best reward: %s (%s)."] = "Melhor recompensa: %s (%s)."
 
--- QoL/Equip.lua
 L["Wearing %s (%s)."] = "Equipado: %s (%s)."
 L["Wearing %s."] = "Equipado: %s."
 
--- QoL/Flight.lua
 L["Route: fly to %s."] = "Rota: voe para %s."
 L["Not enough money to fly to %s: it costs %s."] = "Dinheiro insuficiente para voar até %s: custa %s."
 
--- QoL/Death.lua
 L["Run back to your corpse: %s (~%s). The Spirit Healer costs %s of resurrection sickness."] = "Corra até seu cadáver: %s (~%s). O Anjo da Cura custa %s de Enjoo de Ressurreição."
 L["Run back to your corpse: %s (~%s)."] = "Corra até seu cadáver: %s (~%s)."
 L["Resurrect at the Spirit Healer (%s): no resurrection sickness at your level."] = "Ressuscite com o Anjo da Cura (%s): sem Enjoo de Ressurreição no seu nível."
@@ -775,7 +722,6 @@ L["Run back to %s, your corpse is inside: %s (~%s)."] = "Corra de volta para %s,
 L["%s (your corpse is inside)"] = "%s (seu cadáver está lá dentro)"
 L["the dungeon"] = "a masmorra"
 
--- QoL/Social.lua
 L["Accepted a summon from %s to %s."] = "Evocação de %s para %s aceita."
 L["Accepted a summon."] = "Evocação aceita."
 L["Accepted a resurrection from %s."] = "Ressurreição de %s aceita."
@@ -785,7 +731,6 @@ L["Declined an invitation to %s."] = "Convite para %s recusado."
 L["Declined a duel from %s."] = "Duelo de %s recusado."
 L["Declined a duel."] = "Duelo recusado."
 
--- QoL/Options.lua
 L["Off by default: %s does this too."] = "Desativado por padrão: %s também faz isso."
 L["Buttons"] = "Botões"
 L["Action buttons"] = "Botões de ação"
@@ -879,7 +824,7 @@ L["When the step sets your home and you talk to its innkeeper, binds your Hearth
 L["Riding reminder"] = "Lembrete de equitação"
 L["At level 40 and 60, if you have not learned riding yet, says the cost in chat (with any Honored discount) and points the arrow at your race's riding trainer when you can afford it. Warlocks and Alliance Paladins are sent to their free-mount quest NPC instead. Once per tier per character."] = "Nos níveis 40 e 60, se você ainda não aprendeu equitação, informa o custo no bate-papo (com o desconto de Honrado, se houver) e aponta a seta para o instrutor de equitação da sua raça quando você puder pagar. Bruxos e Paladinos da Aliança são enviados ao PNJ da missão da montaria gratuita. Uma vez por patamar por personagem."
 L["Hide the game's quest tracker"] = "Ocultar o rastreador de missões do jogo"
-L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions, as Questie can. Not with the gamepad interface."] = "Oculta o rastreador do jogo à direita da tela, com suas missões, conquistas e profissões, como o Questie faz. Não funciona com a interface de controle."
+L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions. Not with the gamepad interface."] = "Oculta o rastreador do jogo à direita da tela, com suas missões, conquistas e profissões. Não funciona com a interface de controle."
 L["Reset"] = "Redefinir"
 L["The item the current step uses, or a quest item it collects, glows in your bags (and in Baganator). An item a later step needs gets a lock, so you don't sell it."] = "O item que a etapa atual usa, ou um item de missão que ela coleta, brilha nas suas bolsas (e no Baganator). Um item de que uma etapa posterior precisa ganha um cadeado, para você não vendê-lo."
 L["Loot and merchants"] = "Saque e mercadores"
@@ -909,7 +854,6 @@ L["Picks the only option of NPCs without quests. Hold Shift to read it. Off, the
 L["Click objectives to target"] = "Clicar nos objetivos seleciona o alvo"
 L["Clicking an objective row or NPC heading also targets its NPC outside combat, using the same marking settings as the Target button. This replaces your current target; a failed search clears it."] = "Clicar numa linha de objetivo ou no cabeçalho de um PNJ também seleciona esse PNJ fora de combate, com as mesmas opções de marcação do Botão de alvo. Isso substitui o seu alvo atual; uma busca sem sucesso o limpa."
 
--- Lookup/Sources.lua
 L["Alliance only"] = "Só Aliança"
 L["Horde only"] = "Só Horda"
 L["Requires level"] = "Requer nível"
@@ -951,7 +895,6 @@ L["Cooking"] = "Culinária"
 L["Fishing"] = "Pesca"
 L["First Aid"] = "Primeiros Socorros"
 
--- Lookup/Guide.lua
 L["Lookup is turned off (Options > Discovery > Lookup)."] = "A Consulta está desativada (Opções > Descoberta > Consulta)."
 L["NPC"] = "PNJ"
 L["First do the quest"] = "Primeiro faça a missão"
@@ -961,7 +904,6 @@ L["Enter"] = "Entrar"
 L["Choose this reward:"] = "Escolha esta recompensa:"
 L["Lookup"] = "Consulta"
 
--- Lookup/Spotter.lua
 L["From"] = "De"
 L["Alt-click: guide me"] = "Alt+clique: me guie"
 L["Mount"] = "Montaria"
@@ -970,7 +912,6 @@ L["No mount found on your target or mouseover."] = "Nenhuma montaria encontrada 
 L["Look up your target's mount"] = "Consultar a montaria do alvo"
 L["Search guides, items, mounts, NPCs and quests"] = "Busque guias, itens, montarias, PNJs e missões"
 
--- Lookup/Options.lua
 L["Discovery"] = "Descoberta"
 L["How to get anything"] = "Como obter qualquer coisa"
 L["Search every item, mount, pet, NPC and quest, and see where it comes from (/nolvus lookup)."] = "Busque qualquer item, montaria, mascote, PNJ e missão, e veja de onde vem (/nolvus lookup)."
@@ -981,7 +922,6 @@ L["Alt-click an item link, bag item or loot to open a guide that gets it."] = "A
 L["Spot other players' mounts"] = "Identificar montarias de outros"
 L["Name the mount of a player you target or point at, and where it comes from (/nolvus mount)."] = "Mostra a montaria do jogador no alvo ou sob o cursor, e de onde vem (/nolvus mount)."
 
--- Dungeons/Dungeons.lua
 L["Dungeons are turned off (Options > Discovery > Dungeons)."] = "Masmorras estão desativadas (Opções > Descoberta > Masmorras)."
 L["Dungeon quests, bosses and entrances"] = "Missões, chefes e entradas de masmorras"
 L["Dungeons"] = "Masmorras"
@@ -995,20 +935,12 @@ L["Dungeons in leveling guides"] = "Masmorras nos guias de evolução"
 L["Off: the guide skips this group quest and keeps to the solo route. Until you choose, it asks when it gets there."] = "Desativado: o guia pula esta missão de grupo e segue a rota solo. Até você escolher, ele pergunta ao chegar lá."
 L["Group quests"] = "Missões de grupo"
 L["Group quests in leveling guides"] = "Missões de grupo nos guias de evolução"
--- L["Tell me when a dungeon opens up"] = ""
--- L["When a level-up opens a dungeon's quests to this character, a card on the guide window says so, once per dungeon, with a button that picks up its quests in a new tab."] = ""
--- L["Entrance in Horde territory (outside the Undercity)"] = ""
--- L["Entrance in Alliance territory (in Ironforge)"] = ""
--- L["Entrance in Horde territory (in Orgrimmar)"] = ""
--- L["Entrance in Alliance territory (in Stormwind)"] = ""
 
--- Dungeons/Pickup.lua
 L["Quest giver"] = "Recrutador de missões"
 L["In your log already: %s"] = "Já no seu registro: %s"
 L["After the run: open this dungeon's page (/nolvus dungeons %s) and choose Hand in the quests."] = "Depois da incursão: abra a página desta masmorra (/nolvus dungeons %s) e escolha \"Entregar as missões\"."
 L["%s: pick up the quests"] = "%s: pegar as missões"
 
--- Dungeons/Handin.lua
 L["Not finished yet: %s"] = "Ainda não concluída: %s"
 L["Turned in inside the dungeon: %s"] = "Entregue dentro da masmorra: %s"
 L["Where it is turned in is not known: %s"] = "Local de entrega desconhecido: %s"
@@ -1018,7 +950,6 @@ L["Not finished yet: %s."] = "Ainda não concluídas: %s."
 L["Turned in inside the dungeon: %s."] = "Entregues dentro da masmorra: %s."
 L["Where it is turned in is not known: %s."] = "Local de entrega desconhecido: %s."
 
--- Dungeons/Attune.lua
 L["%s drops it inside %s."] = "%s o deixa cair dentro de %s."
 L["%s: %s"] = "%s: %s"
 L["Lets Lothos Riftwaker in Blackrock Mountain send you to the Molten Core; without it, walk in through Blackrock Depths."] = "Permite que Lothos Fendefenda, na Montanha Rocha Negra, envie você ao Núcleo Derretido; sem isso, entre a pé pelo Abismo Rocha Negra."
@@ -1035,7 +966,6 @@ L["Opens Gnomeregan's back door, the Workshop entrance."] = "Abre a porta dos fu
 L["Opens the doors of the Armory and the Cathedral."] = "Abre as portas do Arsenal e da Catedral."
 L["Opens the gate of the Horde's way into the City of Dalaran; one key opens it for the group. The Alliance walks in through the sewer pipe in Cantrips & Crows."] = "Abre o portão do caminho da Horda para a Cidade de Dalaran; uma chave o abre para o grupo. A Aliança entra pelo cano de esgoto em Cantrips & Crows."
 
--- UI/UI.lua
 L["Map %d"] = "Mapa %d"
 L["from %s (lvl %s)"] = "de %s (Nvl %s)"
 L["Not offered"] = "Não oferecida"
@@ -1086,18 +1016,7 @@ L["%d:%02d left"] = "%d:%02d restantes"
 L["%s and %s"] = "%s e %s"
 L["The object here"] = "O objeto aqui"
 L["Use %s:"] = "Use %s:"
--- L["%s (part %d of %d)"] = ""
--- L["%s, from %s"] = ""
--- L["+%d more"] = ""
--- L["Leads to"] = ""
--- L["Chain ends with"] = ""
--- L["%s (part %d)"] = ""
--- L["Final reward"] = ""
--- L["%s (%d parts)"] = ""
--- L["%s and %d more"] = ""
--- L["Skipping also skips: %s"] = ""
 
--- UI/GuideFrame.lua
 L["Location"] = "Local"
 L["Reward"] = "Recompensa"
 L["Skill"] = "Perícia"
@@ -1288,35 +1207,11 @@ L["Later in this step"] = "Mais adiante nesta etapa"
 L["Along the way, until step %d"] = "No caminho, até a etapa %d"
 L["Share with your party"] = "Compartilhar com seu grupo"
 L["Not on it: %s"] = "Não tem: %s"
--- L["Its objectives are still open."] = ""
 L["Share"] = "Compartilhar"
--- L["still open"] = ""
 L["Go on without them"] = "Seguir sem eles"
 L["The step stops waiting for the party and moves on as usual."] = "A etapa para de esperar o grupo e segue como de costume."
 L["Click to show or hide the party panel."] = "Clique para mostrar ou ocultar o painel do grupo."
--- L["Then out here"] = ""
--- L["Out here"] = ""
--- L["The guide window hides in dungeons and battlegrounds. Type /polestar to show it here, or change it in Options > Guide > Window."] = ""
--- L["Level %d quest: you're %s"] = ""
--- L["Behind: %s (%d) at step %d, you're %s; grind ~%s first"] = ""
--- L["Behind: %s (%d) at step %d, you're %s; reach %d first"] = ""
--- L["Behind: %s (%d) at step %d, you'll be %s; grind ~%s first"] = ""
--- L["Behind: %s (%d) at step %d, you'll be %s; reach %d first"] = ""
--- L["%s levels"] = ""
--- L["1 bar"] = ""
--- L["%d bars"] = ""
--- L["Behind by %s: step %d grinds to level %s (~%s)"] = ""
--- L["Behind by %s: step %d grinds to level %s"] = ""
--- L["Behind by %s for level %s by step %d: grind ~%s before then"] = ""
--- L["Behind by %s for level %s by step %d, and no grind step ahead"] = ""
--- L["While you're here:"] = ""
--- L["Not now (right-click)"] = ""
--- L["Step %d does this later; done now, that step is shorter or skipped when you get there."] = ""
--- L["Left out because you skipped %s"] = ""
--- L["Ticked by you, but the game still counts its objectives open: finish them first."] = ""
--- L["Right-click: not now, around here (twice: for the rest of this zone)."] = ""
 
--- UI/JourneyPanel.lua
 L["Lift to %s"] = "Elevador para %s"
 L["Portal to %s"] = "Portal para %s"
 L["Teleport to %s"] = "Teleporte para %s"
@@ -1336,11 +1231,9 @@ L["Show the journey"] = "Mostrar a viagem"
 L["The route's steps in the guide window with a time for each, counting down: walks, lifts, boats and flights. Click the current step to skip it."] = "As etapas da rota na janela do guia, cada uma com seu tempo em contagem regressiva: caminhadas, elevadores, barcos e voos. Clique na etapa atual para pulá-la."
 L["average wait %s"] = "espera média %s"
 
--- UI/GearPick.lua
 L["new"] = "novo"
 L["Take"] = "Pegar"
 
--- UI/Picker.lua
 L["Home"] = "Início"
 L["Browse"] = "Explorar"
 L["Current"] = "Atual"
@@ -1413,7 +1306,6 @@ L["You are level %d. Level %d is recommended for this guide; from there:"] = "Vo
 L["No guides shown: Nolvus Guides' own guides are switched off. Turn them on under Options, Community guides (/nolvus packs)."] = "Nenhum guia exibido: os guias do próprio Nolvus Guides estão desativados. Ative-os em Opções, Guias da comunidade (/nolvus packs)."
 L["Other starting zones"] = "Outras zonas iniciais"
 
--- UI/Lookup.lua
 L["Companion"] = "Mascote"
 L["Recipe"] = "Receita"
 L["Tabard"] = "Tabardo"
@@ -1508,7 +1400,6 @@ L["Look up everything for %s"] = "Consultar tudo sobre %s"
 L["Opens Lookup with this search."] = "Abre a Consulta com esta busca."
 L["No guide to this mount yet: the sources above say where it comes from and what it takes. Guide on one leads you there."] = "Ainda não há guia para esta montaria: as fontes acima dizem de onde ela vem e o que exige. O botão Guia de uma delas leva você até lá."
 
--- UI/Dungeons.lua
 L["Ready to turn in"] = "Pronta para entregar"
 L["In your log"] = "No seu registro"
 L["Not known"] = "Desconhecido"
@@ -1630,7 +1521,6 @@ L["If you finish this quest and the chain before it"] = "Se você terminar esta 
 L["You are level %d. Level %d is recommended for the first quest in this chain; from there:"] = "Você está no nível %d. O nível %d é recomendado para a primeira missão desta série; a partir dele:"
 L["%s XP with its chain"] = "%s XP com a sua série"
 
--- UI/RouteChoice.lua
 L["Right here"] = "Bem aqui"
 L["A long trip from here"] = "Longe daqui"
 L["~%d min away"] = "~%d min daqui"
@@ -1648,7 +1538,6 @@ L["Both routes meet again in %s."] = "As duas rotas se encontram de novo em %s."
 L["Every route meets again in %s."] = "Todas as rotas se encontram de novo em %s."
 L["Pick where you want to level next."] = "Escolha onde quer subir de nível agora."
 
--- UI/Welcome.lua
 L["level %d %s"] = "%2$s nível %1$d"
 L["level %d character"] = "personagem de nível %d"
 L["Your first guide, for your %s in %s"] = "Primeiro guia para seu %s em %s"
@@ -1677,6 +1566,7 @@ L["Join us on Discord"] = "Entre no nosso Discord"
 L["Choose your first guide"] = "Escolha seu primeiro guia"
 L["Nolvus Guides has no guide to suggest for where you are."] = "O Nolvus Guides não tem guia para sugerir onde você está."
 L["Beta"] = "Beta"
+L["Alpha - test"] = "Alpha - teste"
 L["Back"] = "Voltar"
 L["Pages"] = "Páginas"
 L["The shortest walk. Cuts across fields and goes straight over hills."] = "O caminho mais curto. Corta pelos campos e sobe direto pelas colinas."
@@ -1695,10 +1585,8 @@ L["Played to the end in tests, but not yet by players. If a step is wrong, press
 L["Feedback, bug reports and news."] = "Opiniões, relatos de bugs e novidades."
 L["Guides by other players, installed like any addon. They show under Community guides in the guide list."] = "Guias de outros jogadores, instalados como qualquer addon. Aparecem em Guias da comunidade na lista de guias."
 
--- UI/Copy.lua
 L["Selected for you: copy it with Ctrl+C (Cmd+C on a Mac), then press Escape."] = "Já selecionado: copie com Ctrl+C (Cmd+C no Mac) e aperte Esc."
 
--- UI/Report.lua
 L["Nolvus Guides %s"] = "Nolvus Guides %s"
 L["client %s (%s)"] = "cliente %s (%s)"
 L["level %d"] = "nível %d"
@@ -1749,9 +1637,7 @@ L["Settings: %s"] = "Configurações: %s"
 L["Log:"] = "Registro:"
 L["Step %d of %d (guide step %d): %s"] = "Etapa %d de %d (etapa %d do guia): %s"
 L["Install: %s"] = "Instalação: %s"
--- L["While here: %s"] = ""
 
--- UI/Packs.lua
 L["turned off in the AddOns list"] = "desativado na lista de AddOns"
 L["not loaded: %s"] = "não carregado: %s"
 L["not loaded"] = "não carregado"
@@ -1785,7 +1671,6 @@ L["Installed"] = "Instalados"
 L["Read more:"] = "Saiba mais:"
 L["Read more: docs/GUIDE_PACKS.md in Nolvus Guides' source"] = "Saiba mais: docs/GUIDE_PACKS.md no código do Nolvus Guides"
 
--- UI/Options.lua
 L["Recorder"] = "Gravador"
 L["About"] = "Sobre"
 L["Appearance"] = "Aparência"
@@ -2019,7 +1904,6 @@ L["Every Nolvus Guides setting goes back to its default. Your guides and progres
 L["Preview"] = "Prévia"
 L["Live"] = "Ao vivo"
 L["Tirisfal Glades"] = "Clareiras de Tirisfal"
--- L["Garren's Haunt"] = ""
 L["Collect Doom Weed"] = "Coletar Erva-do-demo"
 L["Rot Hide Mongrel"] = "Mestiço Putricouro"
 L["381 yd"] = "381 jd"
@@ -2062,23 +1946,7 @@ L["Hide the arrow with the guide"] = "Ocultar a seta com o guia"
 L["When the guide window is hidden, hide the arrow too."] = "Quando a janela do guia estiver oculta, ocultar a seta também."
 L["Small conveniences: questing, travel, invitations, merchants, bags, trackers and the map."] = "Pequenas conveniências: missões, viagem, convites, mercadores, bolsas, rastreadores e o mapa."
 L["Did you mean:"] = "Você quis dizer:"
--- L["Minimap icon size"] = ""
--- L["Polestar's marks on the minimap; the world map keeps its own. A mark over your arrow fades so the arrow shows through it. Right-click to reset."] = ""
--- L["Dungeons and battlegrounds"] = ""
--- L["In dungeons and battlegrounds"] = ""
--- L["What the window, its buttons and alerts do in dungeons, raids, battlegrounds and arenas. /polestar or the key binding opens it there until you leave."] = ""
--- L["How close"] = ""
--- L["Include nearby hand-ins"] = ""
--- L["Also a quest ready to hand in whose NPC stands right here, when the guide hands it in later."] = ""
--- L["Wait for Spoken"] = ""
--- L["Waits 200 ms before each automatic quest accept, turn-in and reward pick, so Spoken has time to notice the window and read it."] = ""
--- L["Dynamic Questing"] = ""
--- L["How near its spawn area must be for a suggestion to show. It goes again a little further out."] = ""
--- L["Sound for a new suggestion"] = ""
--- L["Suggests objectives from later steps when you are near them, from your quest log and what is around you. They show under the step in a \"While you're here\" panel: click one to point the arrow there; right-click to dismiss it around here (dismissed twice, it stays away for the zone)."] = ""
--- L["A soft chime for each new suggestion (once when several come together), at the game's sound effects volume."] = ""
 
--- Rares/Rares.lua
 L["Raid warning"] = "Aviso do raide"
 L["Ready check"] = "Verificação de prontidão"
 L["Boss whisper"] = "Sussurro de chefe"
@@ -2092,7 +1960,6 @@ L["Unknown rare"] = "Raro desconhecido"
 L["A rare"] = "Um raro"
 L["rares [test]: open Rares, or show a sample alert"] = "rares [test]: abre Raros ou mostra um alerta de exemplo"
 
--- Rares/Pins.lua
 L["Level %s"] = "Nível %s"
 L["Last seen %s"] = "Visto por último %s"
 L["1 item of loot"] = "1 item de saque"
@@ -2100,14 +1967,12 @@ L["%d items of loot"] = "%d itens de saque"
 L["Click: show it in Rares"] = "Clique: mostrar em Raros"
 L["Shift-click: set a waypoint"] = "Shift+clique: definir ponto de rota"
 
--- Rares/Toast.lua
 L["in sight"] = "à vista"
 L["known spawn %s"] = "local conhecido %s"
 L["Set waypoint"] = "Definir ponto de rota"
 L["Show rare"] = "Mostrar raro"
 L["Show treasure"] = "Mostrar tesouro"
 
--- Rares/Options.lua
 L["1 minute"] = "1 minuto"
 L["%d minutes"] = "%d minutos"
 L["%d s"] = "%d s"
@@ -2146,7 +2011,6 @@ L["Rares too low to give experience leave the map."] = "Raros baixos demais para
 L["Forget rares met on this realm"] = "Esquecer raros vistos neste reino"
 L["Clears the Seen list, alert cooldowns and the glow on recently seen pins."] = "Limpa a lista Vistos, as recargas de alerta e o brilho nos marcadores vistos há pouco."
 
--- Rares/View.lua
 L["Seen"] = "Vistos"
 L["Click: every way to get it in Lookup"] = "Clique: todas as formas de obter na Consulta"
 L["Alt-click: a guide to get it"] = "Alt+clique: um guia para obter"
@@ -2202,17 +2066,14 @@ L["Rares needs the Codex"] = "Raros precisa do Codex"
 L["Search rares and treasures"] = "Buscar raros e tesouros"
 L["Search rares"] = "Buscar raros"
 
--- Talents/Talents.lua
 L["Talent point: %s (%s plan)."] = "Ponto de talento: %s (plano %s)."
 L["Open your talent plan"] = "Abrir seu plano de talentos"
 
--- Talents/Overlay.lua
 L["Nolvus Guides: not in your %s plan"] = "Nolvus Guides: fora do seu plano %s"
 L["Nolvus Guides: done for your %s plan"] = "Nolvus Guides: concluído no seu plano %s"
 L["Nolvus Guides: pick #%d, rank %d/%d (%s plan)"] = "Nolvus Guides: escolha nº %d, grau %d/%d (plano %s)"
 L["next"] = "próximo"
 
--- Talents/Options.lua
 L["Talent plans"] = "Planos de talentos"
 L["Mark the talent frame"] = "Marcar a janela de talentos"
 L["A ring on the next talent in your plan and a flag on points the plan does not spend."] = "Um anel no próximo talento do plano e uma marca em pontos que o plano não gasta."
@@ -2224,7 +2085,6 @@ L["Remind me of unspent points"] = "Lembrar de pontos não gastos"
 L["A chat line naming the plan's next talent when a point is waiting."] = "Uma linha no chat com o próximo talento do plano quando houver um ponto livre."
 L["Follow a talent plan for your class and spec (/nolvus talents)."] = "Siga um plano de talentos para sua classe e especialização (/nolvus talents)."
 
--- Talents/View.lua
 L["Follow this plan"] = "Seguir este plano"
 L["Follow my spec"] = "Seguir minha espec."
 L["Pick the plan for the spec Nolvus Guides' gear advice uses."] = "Escolhe o plano da especialização usada pelas dicas de equipamento do Nolvus Guides."
@@ -2257,7 +2117,6 @@ L["Coming soon"] = "Em breve"
 L["Talent plans for every class are on their way. We're taking the time to get every pick right before Nolvus Guides suggests one."] = "Planos de talentos para todas as classes estão a caminho. Estamos levando o tempo necessário para acertar cada escolha antes que o Nolvus Guides sugira uma."
 L["Gear advice still follows the talents you choose."] = "As dicas de equipamento continuam seguindo os talentos que você escolher."
 
--- Gear/Weights.lua
 L["Arms"] = "Armas"
 L["Fury"] = "Fúria"
 L["Protection (tank)"] = "Proteção (tanque)"
@@ -2282,13 +2141,11 @@ L["Destruction"] = "Destruição"
 L["Balance"] = "Equilíbrio"
 L["Feral"] = "Combate Feral"
 
--- Maps/MinimapButton.lua
 L["Click: show or hide the guide"] = "Clique: mostrar ou ocultar o guia"
 L["Right-click: menu"] = "Clique direito: menu"
 L["Drag: move it around the minimap"] = "Arrastar: mover ao redor do minimapa"
 L["Show window"] = "Mostrar janela"
 
--- UI/Gamepad.lua
 L["D-pad up"] = "Direcional para cima"
 L["D-pad down"] = "Direcional para baixo"
 L["D-pad left"] = "Direcional para a esquerda"
@@ -2320,7 +2177,6 @@ L["Adjust"] = "Ajustar"
 L["Tabs"] = "Abas"
 L["Use the gamepad here"] = "Usar o controle aqui"
 
--- UI/GamepadGuide.lua
 L["Use the item"] = "Usar o item"
 L["Point the arrow"] = "Apontar a seta"
 L["Details"] = "Detalhes"
@@ -2355,7 +2211,6 @@ L["Browsing the guide needs the game's gamepad interface (Options, Gamepad, Enab
 L["Use with the keyboard and mouse"] = "Usar com teclado e mouse"
 L["Off, Nolvus Guides uses the gamepad only with the game's gamepad interface (Options, Gamepad, Enable Gamepad UI). On, also with the keyboard and mouse interface, while the gamepad is turned on in the game's options and plugged in."] = "Desativado: o Nolvus Guides usa o controle só com a interface de controle do jogo (opções do jogo, Controle). Ativado: também com a interface de teclado e mouse, enquanto o controle estiver ativado nas opções do jogo e conectado."
 
--- Core/RoutePlan.lua
 L["step %d"] = "etapa %d"
 L["%s · %s"] = "%s · %s"
 L["Turn in at this step · %s"] = "Entregar nesta etapa · %s"
@@ -2368,12 +2223,6 @@ L["No turn-in in this route"] = "Nenhuma entrega nesta rota"
 L["Select a guide to see its turn-in plan"] = "Selecione um guia para ver o plano de entregas dele"
 L["%s (optional)"] = "%s (opcional)"
 
--- UI/QuestieTurnIns.lua
-L["Nolvus Guides: %s"] = "Nolvus Guides: %s"
-L["Show planned turn-ins in Questie"] = "Mostrar entregas planejadas no Questie"
-L["Completed quests in Questie's tracker show their Nolvus Guides turn-in step. Earlier, skipped and unplanned hand-ins are flagged."] = "Missões concluídas no rastreador do Questie mostram a etapa de entrega do Nolvus Guides. Entregas anteriores, puladas e não planejadas são sinalizadas."
-
--- Talents/Builds.lua
 L["Holy"] = "Sagrado"
 L["Protection"] = "Proteção"
 L["Level as Retribution (quickest solo, with a two-hander and Seal of Command) or Protection (safe group pulls, dungeon-tank ready). Holy suits raids; it can level through its melee build, more slowly, if you want to heal dungeons on the way."] = "Suba de nível como Retribuição (mais rápido solo, com uma arma de duas mãos e Selo de Comando) ou Proteção (puxadas seguras em grupo, pronto para tanquear masmorras). Sagrado combina com raides; ele pode subir de nível pela build corpo a corpo, mais devagar, se você quiser curar masmorras no caminho."
@@ -2567,11 +2416,9 @@ L["Nolvus Guides, with ForeverDB's talent data"] = "Nolvus Guides, com os dados 
 L["ForeverDB"] = "ForeverDB"
 L["ForeverDB's leveling builds, adapted to level 30"] = "Builds de evolução do ForeverDB, adaptadas ao nível 30"
 
--- Nav/Handoff.lua
 L["Hand guiding to Shortest Path Forever"] = "Passar a guia ao Shortest Path Forever"
 L["Shortest Path Forever's arrow, route and journey take you to each goal. Nolvus Guides' arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay. Off: Nolvus Guides guides, and steps aside only while a journey you started in Shortest Path Forever runs."] = "A seta, a rota e a jornada do Shortest Path Forever levam você a cada objetivo. A seta do Nolvus Guides, linhas de rota, etapas da jornada, botão de viagem, alertas de transporte, cliques no mapa e /way saem de cena; a janela do guia e os marcadores no mapa ficam. Desativado: o Nolvus Guides guia e só sai de cena durante uma jornada iniciada no Shortest Path Forever."
 
--- Core/Import.lua
 L["Imported"] = "Importados"
 L["This import string is damaged or incomplete. Copy the whole string again."] = "Este texto de importação está danificado ou incompleto. Copie o texto inteiro de novo."
 L["This import string needs a newer Nolvus Guides."] = "Este texto de importação precisa de um Nolvus Guides mais novo."
@@ -2603,7 +2450,6 @@ L["No imported guide with id %s."] = "Nenhum guia importado com o id %s."
 L["Open the Import page; import clear / import delete <id>: remove imports"] = "Abre a página Importar; import clear / import delete <id>: remove importações"
 L["Its guide has %d entries in %s; an import string holds %d there at most."] = "O guia tem %d entradas em %s; um texto de importação comporta no máximo %d ali."
 
--- UI/Import.lua
 L["by %s"] = "de %s"
 L["1 step"] = "1 etapa"
 L["%d steps"] = "%d etapas"
@@ -2641,10 +2487,8 @@ L["Guides someone shared with you, as an import string or a community addon."] =
 L["The author differs from the stored guide's."] = "O autor é diferente do autor do guia salvo."
 L["The licence differs from the stored guide's."] = "A licença é diferente da licença do guia salvo."
 
--- Nav/Pins.lua
 L["Nolvus Guides trail dots"] = "Pontos de trilha do Nolvus Guides"
 
--- UI/LineStyle.lua
 L["How the route lines are drawn: Nolvus Guides' dots, or sparkles that drift along the way to the goal."] = "Como as linhas da rota são desenhadas: os pontos do Nolvus Guides ou brilhos que flutuam pelo caminho até o objetivo."
 L["Dots"] = "Pontos"
 L["Sparkle"] = "Brilho"
@@ -2673,17 +2517,14 @@ L["Subtle"] = "Sutil"
 L["Dazzling"] = "Deslumbrante"
 L["Route line style"] = "Estilo da linha da rota"
 
--- QoL/XPMark.lua
 L["Guide: %d"] = "Guia: %d"
 L["Guide: %d (%d levels)"] = "Guia: %d (%d níveis)"
 L["Guide: %d%% of this level"] = "Guia: %d%% deste nível"
 L["Guide: %d (%d%%)"] = "Guia: %d (%d%%)"
 
--- QoL/Bind.lua
 L["Bound your Hearthstone to %s."] = "Pedra de Regresso vinculada a %s."
 L["Bound your Hearthstone."] = "Pedra de Regresso vinculada."
 
--- UI/LevelTip.lua
 L["+%s levels"] = "+%s níveis"
 L["+%d%% of a level"] = "+%d%% de um nível"
 L["1 quest for you, not done yet."] = "1 missão para você, ainda não feita."
@@ -2702,7 +2543,6 @@ L["After: level %d"] = "Depois: nível %d"
 L["After: %d%% into level %d"] = "Depois: %d%% do nível %d"
 L["Recommended: level %d"] = "Recomendado: nível %d"
 
--- Gear/Pawn.lua
 L["Pawn scale"] = "Escala do Pawn"
 L["%s (copy)"] = "%s (cópia)"
 L["Paste a Pawn scale string first."] = "Cole primeiro um texto de escala do Pawn."
@@ -2721,12 +2561,10 @@ L["Updated '%s': %d stats"] = "'%s' atualizado: %d atributos"
 L["Imported '%s': %d stats"] = "'%s' importado: %d atributos"
 L[", %d ignored: %s"] = ", %d ignorados: %s"
 
--- Maps/ServiceClusters.lua
 L["Previous"] = "Anterior"
 L["NPC services"] = "Serviços de PNJ"
 L["%d service points"] = "%d pontos de serviço"
 
--- Maps/Services.lua
 L["Mailboxes"] = "Caixas de correio"
 L["Class trainers"] = "Instrutores de classe"
 L["Weapon masters"] = "Mestres de armas"
@@ -2745,7 +2583,6 @@ L["Shows the enabled NPC service categories on the minimap as well."] = "Mostra 
 L["Shows trainers for your character's class."] = "Mostra os instrutores da classe do seu personagem."
 L["Shows this service category on the map."] = "Mostra esta categoria de serviço no mapa."
 
--- UI/GearScales.lua
 L["Strength"] = "Força"
 L["Agility"] = "Agilidade"
 L["Stamina"] = "Vigor"
@@ -2800,7 +2637,6 @@ L["Copy a built-in spec"] = "Copiar uma especialização incluída"
 L["Copied %s. Change its weights below."] = "%s copiada. Altere os pesos abaixo."
 L["No custom scales yet. Paste a Pawn string above."] = "Ainda não há escalas personalizadas. Cole um texto do Pawn acima."
 
--- UI/Thanks.lua
 L["Special thanks to:"] = "Agradecimento especial a:"
 L["Guiding Stars"] = "Estrelas-guia"
 L["Everyone who supports Nolvus Guides and helps build it."] = "Todos que apoiam o Nolvus Guides e ajudam a construí-lo."
@@ -2818,13 +2654,10 @@ L["on GitHub"] = "no GitHub"
 L["Thank you for making Nolvus Guides possible."] = "Obrigado por tornar o Nolvus Guides possível."
 L["No names here yet."] = "Nenhum nome ainda."
 
--- Alts/Snapshot.lua
 L["Show your characters"] = "Mostrar seus personagens"
 
--- Alts/Options.lua
 L["Keep a note of each character you play, for the Characters page (/nolvus alts)."] = "Guarda um registro de cada personagem que você joga, para a página Personagens (/nolvus alts)."
 
--- Alts/View.lua
 L["Last played"] = "Jogado por último"
 L["Most rested"] = "Mais descansado"
 L["None yet"] = "Nenhum ainda"
@@ -2848,29 +2681,24 @@ L["%d characters on %s · each as of their last logout"] = "%d personagens em %s
 L["Characters is turned off. Turn it on under Options > Discovery > Characters."] = "Personagens está desativado. Ative em Opções > Descoberta > Personagens."
 L["Forget %s"] = "Esquecer %s"
 
--- QoL/Keep.lua
 L["Don't sell: the guide needs it at step %d"] = "Não venda: o guia precisa dele na etapa %d"
 L["Kept for the guide: step %d needs it"] = "Guardado para o guia: a etapa %d precisa dele"
 L["Keep %s: a later step of the guide needs it."] = "Guarde %s: uma etapa posterior do guia precisa dele."
 L["Keep %s: later steps of the guide need them."] = "Guarde %s: etapas posteriores do guia precisam deles."
 
--- QoL/BagGlow.lua
 L["Nolvus Guides: kept for the guide"] = "Nolvus Guides: guardado para o guia"
 
--- QoL/Marks.lua
 L["%s is junk now: sold at merchants, and the first to go when your bags are full."] = "%s agora é lixo: vendido nos mercadores e o primeiro a sair quando suas bolsas enchem."
 L["%s is kept now: Nolvus Guides never sells or deletes it."] = "%s agora está guardado: o Nolvus Guides nunca o vende nem apaga."
 L["%s: mark cleared."] = "%s: marca removida."
 L["Marked as junk"] = "Marcado como lixo"
 L["Marked to keep"] = "Marcado para guardar"
 
--- QoL/Space.lua
 L["Deleted %s."] = "%s apagado."
 L["Free slots: %d of %d"] = "Espaços livres: %d de %d"
 L["Cheapest junk: %s (%s)"] = "Lixo mais barato: %s (%s)"
 L["Free bag slots and the cheapest junk"] = "Espaços livres nas bolsas e o lixo mais barato"
 
--- QoL/Restock.lua
 L["Restock"] = "Reabastecer"
 L["Restock (%s)"] = "Reabastecer (%s)"
 L["Drinks"] = "Bebidas"
@@ -2882,7 +2710,6 @@ L["Usage: /nolvus restock [drink|food|ammo|<item>] <amount>"] = "Uso: /nolvus re
 L["Restock: %s forgotten"] = "Reabastecer: %s esquecido"
 L["Amounts to restock at merchants: drink, food, ammo or an item"] = "Quantidades para reabastecer nos mercadores: drink (bebida), food (comida), ammo (munição) ou um item"
 
--- UI/QuestRoom.lua
 L["The route passed its hand-in"] = "A rota já passou da entrega"
 L["You skipped its hand-in"] = "Você pulou a entrega"
 L["Not handed in on this route"] = "Não é entregue nesta rota"
@@ -2896,7 +2723,6 @@ L["Grey: no XP any more"] = "Cinza: não dá mais EXP"
 L["The route doesn't need these: it never hands them in, or they give no XP any more. Abandon asks in the game's own window first."] = "A rota não precisa destas: nunca as entrega, ou não dão mais EXP. Abandonar pergunta antes na janela do próprio jogo."
 L["Lists the quests in your log the route doesn't need: those it never hands in, and grey ones that give no XP any more. Each has an Abandon button that asks first. The guide window's menu has it too while there are any."] = "Lista as missões do seu registro de que a rota não precisa: as que ela nunca entrega e as cinzas que não dão mais EXP. Cada uma tem um botão Abandonar que pergunta antes. O menu da janela do guia também mostra isso enquanto houver alguma."
 
--- UI/ClassCard.lua
 L["NEW ABILITY"] = "NOVA HABILIDADE"
 L["NEW PET"] = "NOVO PET"
 L["NEW MOUNT"] = "NOVA MONTARIA"
@@ -2915,7 +2741,6 @@ L["%s quest taken: hand it in to %s, later in this guide"] = "Missão %s aceita:
 L["%s quest taken: hand it in to %s"] = "Missão %s aceita: entregue a %s"
 L["%s quest taken"] = "Missão %s aceita"
 
--- UI/ClassToast.lua
 L["LEVEL %d · %s"] = "NÍVEL %d · %s"
 L["Get it from %s, %s."] = "Pegue com %s, %s."
 L["Get it from %s."] = "Pegue com %s."
@@ -2927,7 +2752,6 @@ L["Show me"] = "Mostrar"
 L["Summon %s"] = "Invocar %s"
 L["%s ready"] = "%s pronto"
 
--- UI/GuideEnd.lua
 L["You've completed %s"] = "Você concluiu %s"
 L["You've reached the end of %s"] = "Você chegou ao fim de %s"
 L["1 step was left undone."] = "1 etapa ficou por fazer."
@@ -2936,23 +2760,18 @@ L["Next: %s"] = "Próximo: %s"
 L["Pick a guide"] = "Escolher um guia"
 L["Not now"] = "Agora não"
 
--- UI/NameTargets.lua
 L["Click to target and mark %s (out of combat)."] = "Clique para selecionar e marcar %s (fora de combate)."
 L["Click to target %s (out of combat)."] = "Clique para selecionar %s (fora de combate)."
 L["%s not found nearby."] = "%s não encontrado por perto."
 
--- Quests/BagMarks.lua
 L["Nolvus Guides quest items"] = "Itens de missão do Nolvus Guides"
 
--- Quests/DeleteWarning.lua
 L["Needed for:"] = "Necessário para:"
 
--- Quests/SellWarning.lua
 L["It is no longer in the vendor's buyback list."] = "Ele não está mais na lista de recompra do vendedor."
 L["Not enough money to buy it back."] = "Dinheiro insuficiente para recomprá-lo."
 L["You sold %s, which %s still needs. Buy it back for %s?"] = "Você vendeu %s, de que %s ainda precisa. Recomprar por %s?"
 
--- UI/PartyPanel.lua
 L["Click to point the arrow at them."] = "Clique para apontar a seta para este membro."
 L["The game doesn't say where they are (in an instance, or out of reach)."] = "O jogo não diz onde ele está (numa instância ou fora de alcance)."
 L["%d%% XP"] = "%d%% EXP"
@@ -2962,86 +2781,10 @@ L["Dead"] = "Morto"
 L["Far away"] = "Longe"
 L["Still needs: %s"] = "Ainda precisa: %s"
 L["Show or hide the party panel"] = "Mostrar ou ocultar o painel do grupo"
--- L["Party sync is off: turn it on in Options > Questing > Quests > Group."] = ""
--- L["The party panel shows in a party (not a raid)."] = ""
--- L["The party panel shows with the guide window."] = ""
--- L["No one else in your party has been heard running Polestar yet. The panel opens by itself as soon as someone is."] = ""
--- L["The party panel comes back after combat."] = ""
 
--- UI/DungeonToast.lua
--- L["LEVEL %d · DUNGEON"] = ""
--- L["%s is open to you"] = ""
--- L["1 quest to pick up"] = ""
--- L["%d quests to pick up"] = ""
--- L["Open in Dungeons"] = ""
--- L["Turn these off"] = ""
--- L["Dungeon heads-ups are off. Turn them back on under Options > Discovery > Dungeons."] = ""
--- L["No dungeon has opened up for this character."] = ""
--- L["Show the dungeon heads-up again (the next one due, or a dungeon)"] = ""
-
--- UI/WhileHere.lua
--- L["While you're here"] = ""
-
--- Quests/PartyChat.lua
 L["{rt1} Nolvus Guides: "] = "{rt1} Nolvus Guides: "
 L["party chat: %s %s"] = "%s %s"
 L["party chat: , "] = ", "
 L["Nolvus Guides told your party about your quest progress in chat (Options > Questing > Quests > Group to change this)."] = "O Nolvus Guides contou ao seu grupo no chat como vão suas missões (Opções > Missões > Missões > Grupo para mudar isso)."
 L["%s is ready to turn in"] = "%s está pronta para entregar"
 L["looted %s, which starts %s"] = "saqueou %s, que inicia %s"
-
--- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Shortest Path Forever is guiding. Turn off \"Guide with Shortest Path Forever when it's installed\" (Options, Arrow & routes) to use Polestar's arrow."] = "Shortest Path Forever está guiando. Desative \"Guiar com Shortest Path Forever quando instalado\" (Opções, Seta e rotas) para usar a seta do Polestar."
--- L["Shortest Path Forever is guiding. Turn off \"Guide with Shortest Path Forever when it's installed\" (Options, Integrations) to use Polestar's arrow."] = "Shortest Path Forever está guiando. Desative \"Guiar com Shortest Path Forever quando instalado\" (Opções, Integrações) para usar a seta do Polestar."
--- L["Guide with Shortest Path Forever when it's installed"] = "Guiar com Shortest Path Forever quando instalado"
--- L["Shortest Path Forever's arrow, route and journey take you to each goal. Polestar's arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay."] = "A seta, a rota e a jornada do Shortest Path Forever levam você a cada objetivo. A seta do Polestar, linhas de rota, etapas da jornada, botão de viagem, alertas de transporte, cliques no mapa e /way saem de cena; a janela do guia e os marcadores no mapa ficam."
--- L["Browsing the guide needs a gamepad: turn it on in the game's options and plug one in."] = "Navegar pelo guia requer um controle: ative-o nas opções do jogo e conecte um."
--- L["Follow a talent plan for your class and spec (/pole talents). Paladin only for now."] = "Siga um plano de talentos para sua classe e especialização (/pole talents). Só Paladino por enquanto."
--- L["Talent plans cover the Paladin for now. More classes will follow."] = "Por enquanto, planos de talentos só cobrem o Paladino. Mais classes virão."
--- L["The game's own font (the default), Inter, or EllesmereUI's."] = "A fonte do próprio jogo (padrão), Inter ou a do EllesmereUI."
--- L["Your report"] = "Seu relato"
--- L["Select report"] = "Selecionar relato"
--- L["Copy your report with Ctrl+C (Cmd+C on a Mac), switch to Discord and paste it in the Polestar server. Not in it yet? Get the invite once and open it in your browser."] = "Copie seu relato com Ctrl+C (Cmd+C no Mac), vá ao Discord e cole no servidor do Polestar. Ainda não está lá? Pegue o convite uma vez e abra no navegador."
--- L["Next boat in about %s"] = "Próximo barco em cerca de %s"
--- L["Next zeppelin in about %s"] = "Próximo zepelim em cerca de %s"
--- L["Next tram in about %s"] = "Próximo metrô em cerca de %s"
--- L["Next lift in about %s"] = "Próximo elevador em cerca de %s"
--- L["leaves in about %s"] = "parte em cerca de %s"
--- L["Scale of the quest item, Hearthstone and target buttons. Drag one to move them all."] = "Escala dos botões de item de missão, Pedra de Regresso e alvo. Arraste um para mover todos."
--- L["Route"] = "Rota"
--- L["Talent plans cover the Paladin for now. More classes will follow."] = "Por enquanto, planos de talentos só cobrem o Paladino. Mais classes virão."
--- L["Open the Import page: guides shared as text"] = "Abrir a página Importar: guias compartilhados como texto"
--- L["Take %s"] = "Pegue %s"
--- L["Take the lift"] = "Pegue o elevador"
--- L["The step you are on."] = "A etapa em que você está."
--- L["Points the way."] = "Mostra o caminho."
--- L["The map marks each place."] = "O mapa marca cada lugar."
--- L["Planned in a simulator and played to the end in tests, but nobody has followed them through the live game yet. Skip a wrong step with %s and tell us on Discord."] = "Planejadas num simulador e jogadas até o fim em testes, mas ninguém as seguiu no jogo real ainda. Pule uma etapa errada com %s e conte para nós no Discord."
--- L["Feedback, bug reports and news"] = "Opiniões, relatos de bugs e novidades"
--- L["Guides made by other players for Polestar, not our own routes: each community addon is installed like any other addon. Its guides appear in %s under Community guides, credited to their author, who supports them. More in Options > Community guides."] = "Guias feitos por outros jogadores para o Polestar, não nossas rotas: cada addon da comunidade é instalado como qualquer outro addon. Os guias aparecem em %s em Guias da comunidade, creditados ao autor, que dá suporte a eles. Mais em Opções > Guias da comunidade."
--- L["How the arrow walks you. You can change it any time in Options."] = "Como a seta guia você. Dá para mudar a qualquer momento em Opções."
--- L["Sessions stored"] = "Sessões salvas"
--- L["Kept in SavedVariables until imported with the toolchain."] = "Guardadas em SavedVariables até serem importadas com as ferramentas."
--- L["Events this session"] = "Eventos nesta sessão"
--- L["Character"] = "Personagem"
--- L["Session"] = "Sessão"
--- L["Counts and the current session in chat."] = "Contagens e a sessão atual no chat."
--- L["Opens the gate of the Horde's way into the City of Dalaran; one key opens it for the group. The Alliance is sent in by the Image of Archmage Modera."] = "Abre o portão do caminho da Horda para a Cidade de Dalaran; uma chave o abre para o grupo. A Aliança é enviada pela Imagem da Arquimaga Modera."
--- L["Accepted a resurrection."] = "Ressurreição aceita."
--- L["The item the current step uses, or a quest item it collects, glows in your bags (and in Baganator)."] = "O item que a etapa atual usa, ou um item de missão que ela coleta, brilha nas suas bolsas (e no Baganator)."
--- L["Sells Poor-quality items when a merchant opens and prints the total. Never sells anything else."] = "Vende itens de qualidade Inferior ao abrir um mercador e mostra o total. Nunca vende mais nada."
--- L["Picks the only option of NPCs without quests. Hold Shift to read it."] = "Escolhe a única opção de PNJs sem missões. Segure Shift para ler."
--- L["Earlier quests of this chain are not listed."] = "Missões anteriores desta sequência não estão listadas."
--- L["Small conveniences: travel, invitations, merchants and trackers."] = "Pequenas conveniências: viagem, convites, mercadores e rastreadores."
--- L["Party members who run Polestar see your counts under their quest goals. Nothing goes to chat."] = "Membros do grupo que usam Polestar veem suas contagens sob os objetivos das missões deles. Nada vai para o chat."
--- L["Their counts under your quest goals, and who lacks a quest you took."] = "As contagens deles sob seus objetivos, e quem não tem uma missão que você pegou."
--- L["Share %s with %s"] = "Compartilhar %s com %s"
--- L["Click to share the quest with your party."] = "Clique para compartilhar a missão com seu grupo."
--- L["Each Polestar member's level, step and what they still need of yours; click a name to point the arrow at them. /polestar party shows or hides it."] = "O nível e a etapa de cada membro com Polestar, e o que ainda falta da sua; clique num nome para apontar a seta para ele. /polestar party mostra ou oculta o painel."
--- L["In dungeons"] = "Em masmorras"
--- L["What the window does in dungeons and raids. /polestar or the key binding opens it there until you leave."] = "O que a janela faz em masmorras e raides. Lá dentro, /polestar ou o atalho de teclado abre a janela até você sair."
--- L["%s from another version"] = "%s de outra versão"
--- L["Polestar %s is installed incompletely: %s. Close the game, delete every Polestar folder in Interface/AddOns and unzip the latest Polestar zip there (CurseForge or GitHub Releases, not \"Source code\")."] = "Polestar %s está instalado de forma incompleta: %s. Feche o jogo, apague todas as pastas do Polestar em Interface/AddOns e descompacte lá o zip mais recente do Polestar (CurseForge ou GitHub Releases, não \"Source code\")."
--- L["About %d bars short of level %s by step %d"] = "Cerca de %d barras abaixo do nível %s na etapa %d"
--- L["Objective areas"] = "Áreas de objetivos"
--- L["Shade the area each group of mobs or objects spreads over on the world map."] = "Sombreia no mapa a área por onde cada grupo de criaturas ou objetos se espalha."

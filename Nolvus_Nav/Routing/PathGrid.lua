@@ -1,46 +1,27 @@
--- Polestar's walking router. Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified for Polestar since 2026-10-16.
--- Routing/PathGrid.lua: Copyright (C) 2026 Cillian Berragan (https://github.com/cjber/shortest-path-forever); Polestar's
--- changes Copyright (c) 2026 The Polestar authors. This program is free software: you can redistribute it and/or modify
--- it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3
--- of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY; see the GNU General
--- Public License in this folder's LICENSE.
----@class SPFNamespace
 local ns = select(2, ...)
 
--- Walking routes over a continent's collision map: HPA* between ADT-tile clusters, an 8 yd grid inside them,
--- then string-pulling so the drawn line is not jagged. FindMany resolves costs in one abstract Dijkstra.
--- Costs use the graph and local grid weights; smoothing changes only the drawing.
--- Coordinates are UnitPosition's frame (x north, y west).
--- A cell holds its base surface and, where surfaces overlap (a tunnel under a mountain, a city under ruins, both
--- ends of a lift), floors above or below it. A node is a local cell (the base surface) or C * C + a floor's index.
--- A map of format 2 also carries a ground class byte per node (the class field, Routing/Costs.lua) and graph edges
--- priced per profile with their yards (edgeValue), and may carry the zone of each cluster's 16 x 16 chunks (the zone
--- field, zoneAt); format 1 maps (0.2.4's) have no classes (class 0 everywhere) and one edge cost for every profile.
--- This file holds the decoded maps, their memory ceilings, frame slicing and string-pulling; Path.lua searches them
--- and PathJobs.lua schedules the searches.
----@class SPFPath
 local Path = {}
 ns.Path = Path
 
-Path.budget = 3 -- milliseconds of path work a frame, whatever the frame rate (PathJobs.lua)
-Path.clusters = 64 -- secondary count ceiling per map (at least 4)
-Path.graphKB = 4096 -- decoded entrances/edges across all maps while a search runs (API.lua sets Polestar's)
-Path.graphRestKB = 4096 -- the same with no search queued (Idle trims to it)
-Path.cacheKB = 8192 -- decoded grids across all maps; active coroutine locals are additional
-Path.endsMax = 256  -- max cached endpoint-connection entries; raise offline to avoid repeated connect() searches
+Path.budget = 3
+Path.clusters = 64
+Path.graphKB = 4096
+Path.graphRestKB = 4096
+Path.cacheKB = 8192
+Path.endsMax = 256
 Path.clock = debugprofilestop or function()
 	return os.clock() * 1000
 end
 
 local TILE = 1600 / 3
-local SNAP = 6 -- cells searched around an off-grid endpoint
-local ZTOL = 10 -- an endpoint stands on a surface within this height (yd)
-local CHECK = 64 -- expansions between clock reads
-local EDGE1, EDGE2 = 7, 14 -- symbols in a graph edge record of format 1 and format 2 (edges)
+local SNAP = 6
+local ZTOL = 10
+local CHECK = 64
+local EDGE1, EDGE2 = 7, 14
 
 local byte, floor, sqrt, huge, max, abs = string.byte, math.floor, math.sqrt, math.huge, math.max, math.abs
 local yield = coroutine.yield
-local Costs = ns.Costs -- Routing/Costs.lua loads first
+local Costs = ns.Costs
 local Mult = Costs.Mult
 
 local B64 = {}
@@ -57,8 +38,6 @@ local function num(s, i, width)
 	return width == 2 and value or value * 64 + B64[c]
 end
 
--- A number of maps format 5's columns at i: base 32, five bits a symbol, low first, a symbol >= 32 saying another
--- follows. -> value, the position after it.
 local function b32(s, i)
 	local value, scale = 0, 1
 	while true do
@@ -71,12 +50,10 @@ local function b32(s, i)
 	end
 end
 
--- A zigzag column number as the difference it stands for: 0, 1, 2, 3, 4, ... -> 0, -1, 1, -2, 2, ...
 local function unzig(v)
 	return v % 2 == 0 and v / 2 or -(v + 1) / 2
 end
 
--- Slicing yields at the shared deadline; pump swaps each coroutine's private search scratch before resuming it.
 local deadline, ops, expansions = huge, 0, 0
 local clock = function()
 	return Path.clock()
@@ -99,25 +76,19 @@ local function tick()
 	end
 end
 
--- Pump and the synchronous searches arm the deadline; math.huge never yields.
 local function Deadline(limit)
 	deadline, ops = limit, 0
 end
 
--- The running expansion count, replaced when count is given.
 local function Expansions(count)
 	expansions = count or expansions
 	return expansions
 end
 
--- Compressed terrain is bundled with the main addon; decoded clusters stay lazy. A map of Leffe's (maps format 5)
--- keeps only its metadata here: its parts ship in a load-on-demand addon (D.part, Polestar_Nav_EK or
--- Polestar_Nav_Kalimdor) that State loads the first time a search needs the map.
 local function Data(map)
 	return NolvusPathData and NolvusPathData[map]
 end
 
--- Every packed field holds the clusters its counts promise (API.lua drops a map that does not at load).
 local function Whole(D)
 	if type(D.packed) ~= "table" or type(D.counts) ~= "table" then
 		return true
@@ -134,9 +105,6 @@ local function Whole(D)
 	return true
 end
 
--- A map's part addon, loaded once, never in combat (loading builds tens of MB of packed strings: Nav/Walk.lua's
--- rule for Polestar_Nav itself). -> whether the map's data is whole now; false in combat (asked again later),
--- and for good when the part fails to load (the map is dropped: the arrow points straight there).
 local function EnsurePart(map, D)
 	if not D.part or D.partReady then
 		return true
@@ -161,8 +129,6 @@ end
 
 local states = {}
 
--- A field's string for cluster key (k + 1), decoded on first use; nil when the map lacks it (format 1 has no class
--- field) or the cluster has none.
 local function unpackField(data, field, key)
 	local loose = data[field]
 	if loose == nil then
@@ -182,7 +148,6 @@ local function unpackField(data, field, key)
 	local chunks = {}
 	for i, block in ipairs(blocks) do
 		slice()
-		-- Maps format 5 may carry the zlib bytes themselves (D.blocks == "zlib") instead of base64.
 		local compressed = data.blocks == "zlib" and block or C_EncodingUtil.DecodeBase64(block)
 		local raw = compressed and C_EncodingUtil.DecompressString(compressed, Enum.CompressionMethod.Zlib)
 		if not raw then
@@ -195,7 +160,6 @@ local function unpackField(data, field, key)
 	return raw
 end
 
--- Does a map's data carry ground classes (format 2)?
 local function Classed(D)
 	return D.class ~= nil or (D.packed ~= nil and D.packed.class ~= nil)
 end
@@ -223,20 +187,19 @@ local function State(map)
 			cs = TILE / C,
 			swim = D.swim,
 			zstep = D.zstep,
-			classed = Classed(D), -- format 2: Path.lua prices steps by class (and style) and the heuristic by its least
-			zoned = D.zone ~= nil, -- the zone field: Path.lua prices a step into a zone by its caller's danger table
-			columns = D.format == 5, -- maps format 5: the floor field in columns (floorColumns)
-			sizes = {}, -- [k] = a decoded cluster's KiB (its strings and area)
-			used = {}, -- [k] = last use, for eviction
+			classed = Classed(D),
+			zoned = D.zone ~= nil,
+			columns = D.format == 5,
+			sizes = {},
+			used = {},
 			decoded = 0,
-			cl = {}, -- [k] = the decoded cluster's strings (decodeGrid), false when the cluster has no data
-			area = {}, -- [k] = the cluster's area field string (maps format 3; nodeArea reads it), kept while it is decoded
+			cl = {},
+			area = {},
 			graphUsed = {},
 			graphSize = {},
-			nodes = {}, -- [k] = entrance ids (k * 4096 + i); each one's cell, layer and component are read from the graph
-			-- string (metadata)
-			adj = {}, -- [k][i + 1] = the position of entrance i's first edge record in the cluster's graph string (edges)
-			ends = {}, -- bounded local connections, shared by successive endpoint batches
+			nodes = {},
+			adj = {},
+			ends = {},
 			endCount = 0,
 		}
 		states[map] = st
@@ -244,38 +207,21 @@ local function State(map)
 	return st
 end
 
--- Directions of floor links: +x, -x, +y, -y, +x+y, +x-y, -x+y, -x-y.
 local DX = { [0] = 1, -1, 0, 0, 1, 1, -1, -1 }
 local DY = { [0] = 0, 0, 1, -1, 1, -1, 1, -1 }
 local OPPOSITE = { [0] = 1, 0, 3, 2, 7, 6, 5, 4 }
-local DIRECTION = {} -- [(dx + 1) * 3 + dy + 1] = direction
+local DIRECTION = {}
 for d = 0, 7 do
 	DIRECTION[(DX[d] + 1) * 3 + DY[d] + 1] = d
 end
 
--- A decoded cluster (grid(st, k)) is a handful of byte strings read with string.byte: nothing per node lives in a
--- table (AddonSizeOptimisation.md, section 4a: one byte string a cluster holds a tenth of what four tables do, and
--- reads as fast). T = N + F nodes: the N = C * C base cells, then the F floors.
---   kind   T bytes          val * KINDS + its class byte: val 0 blocked, 1 walkable, 2 water (floors up to 4); the
---                           class byte Routing/Costs.lua's (0 on a map or cluster without classes), below KINDS
---   mv     N bytes          open moves (1 +x, 2 +y, 4 +x+y, 8 +x-y) + 16 * the data file's step flags
---   z      2 T bytes        height * 2 + 32768, high byte first (0 for a blocked base cell)
---   fl     2 F bytes        a floor's local cell
---   first  3 N bytes        a cell's floors: (its first floor node + 1) * 64 + their count, 0 for none (the others
---                           follow the first, one node each)
---   lm     T bytes          the node's steps to the surface nearest its height on a neighbouring cell (layer -1),
---                           bit d for direction d (DX, DY)
---   xo     3 (T + 1) bytes  where node i's other moves start in xs (they end where node i + 1's start)
---   xs                      those moves: a step to a layer (b < 248: direction b % 8, layer floor(b / 8) - 1; or
---                           248, direction, layer + 1), a one-way arc (254, its end (3), yards * 4 (2)), the same arc
---                           backwards at its end, for a search out of a goal (255, its start (3), yards * 4 (2))
 local char, concat, unpack, min = string.char, table.concat, unpack, math.min
-local KINDS = 48 -- every byte a class field's run-length literal can hold
-local VAL, CLS = {}, {} -- [kind byte] = val, class byte
+local KINDS = 48
+local VAL, CLS = {}, {}
 for b = 0, 255 do
 	VAL[b], CLS[b] = floor(b / KINDS), b % KINDS
 end
-local BIT, MASK = {}, {} -- [d] = 2 ^ d; [mask] = { the directions of its bits, ascending }
+local BIT, MASK = {}, {}
 for d = 0, 7 do
 	BIT[d] = 2 ^ d
 end
@@ -288,22 +234,17 @@ for mask = 0, 255 do
 	end
 	MASK[mask] = dirs
 end
--- The decoder's move list (below): an entry is node * NODE + its payload, the payload a step's d + 8 * (layer + 1), an
--- arc's ARC (backwards ARC2) + the node at its other end * 65536 + yards * 4 (nodes below 2 ^ 17: 52 bits).
 local NODE, ARC, ARC2 = 2 ^ 35, 2 ^ 33, 2 ^ 34
 
--- Node's height in decoded cluster c.
 local function zOf(c, node)
 	local a, b = byte(c.z, 2 * node + 1, 2 * node + 2)
 	return (a * 256 + b - 32768) / 2
 end
--- A floor node's local cell in decoded cluster c.
 local function floorCell(c, node)
 	local i = 2 * (node - c.N)
 	local a, b = byte(c.fl, i + 1, i + 2)
 	return a * 256 + b
 end
--- Local cell lc's first floor node in decoded cluster c and its floors' count; nil, 0 for none.
 local function floorsOf(c, lc)
 	local a, b, d = byte(c.first, 3 * lc + 1, 3 * lc + 3)
 	local v = (a * 256 + b) * 256 + d
@@ -313,8 +254,6 @@ local function floorsOf(c, lc)
 	return floor(v / 64) - 1, v % 64
 end
 
--- The node on local cell lc for a link layer (0 the base surface, i the ith floor up, -1 the surface nearest
--- height h), with its height gap for -1. The cluster must be decoded (c: its strings, st.cl[k] when not given).
 local function surface(st, k, lc, layer, h, c)
 	c = c or st.cl[k]
 	local kind = c.kind
@@ -338,12 +277,6 @@ local function surface(st, k, lc, layer, h, c)
 	return best, gap
 end
 
--- The decoder's scratch: arrays reused from one decode to the next, so a decode allocates little besides its strings
--- (Idle drops them). A decode that yields holds its set; another decode meanwhile takes a fresh one.
---   v, z    [node + 1] = val (then the kind byte), height; m [lc + 1] = moves; at [floor + 1] = local cell;
---   first   [lc + 1] = first floor node + 1 or 0; lm [node + 1] = layer -1 step mask;
---   x       the other moves (entries above, nx of them; sorted by node before they are written); cells a floor
---           field's cells; buf, parts the string being written, xbuf the move bytes
 local spare
 local function takeScratch()
 	local S = spare
@@ -351,8 +284,7 @@ local function takeScratch()
 	return S or { v = {}, z = {}, m = {}, at = {}, first = {}, lm = {}, x = {}, cells = {}, buf = {}, xbuf = {}, parts = {}, nx = 0, xmax = 0, np = 0 }
 end
 
--- The writers below finish a decode: each CHUNK a slice point (a decode holds its scratch across a yield).
-local CHUNK = 4096 -- bytes a string.char call
+local CHUNK = 4096
 local function chunk(S, n)
 	S.np = S.np + 1
 	S.parts[S.np] = char(unpack(S.buf, 1, n))
@@ -366,7 +298,6 @@ local function finish(S)
 	S.np = 0
 	return s
 end
--- t[first .. last], each a byte, as a string.
 local function bytes(S, t, first, last)
 	S.np = 0
 	for i = first, last, CHUNK do
@@ -376,7 +307,6 @@ local function bytes(S, t, first, last)
 	end
 	return finish(S)
 end
--- t[first .. last] plus bias, each as width (2 or 3) bytes, high first.
 local function wide(S, t, first, last, width, bias)
 	local buf, n = S.buf, 0
 	S.np = 0
@@ -403,7 +333,6 @@ local function wide(S, t, first, last, width, bias)
 	return finish(S)
 end
 
--- Heights t[1 .. last] as height * 2 + 32768 in 2 bytes, high first.
 local function wide2(S, t, last)
 	local buf, n = S.buf, 0
 	S.np = 0
@@ -419,7 +348,6 @@ local function wide2(S, t, last)
 	return finish(S)
 end
 
--- A move of node besides the base grid's: a step d to layer (-1 joins the node's step mask), or any payload.
 local function addMove(S, node, payload)
 	local nx = S.nx + 1
 	S.x[nx], S.nx = node * NODE + payload, nx
@@ -435,7 +363,6 @@ local function link(S, node, d, layer)
 	end
 end
 
--- surface on the decoder's scratch (T nodes, N base cells).
 local function surfaceS(S, N, T, lc, layer, h)
 	local V, Z, AT = S.v, S.z, S.at
 	local first = S.first[lc + 1]
@@ -490,8 +417,6 @@ local function decodeHeights(st, V, Z, s)
 	end
 end
 
--- The floor field's floors and explicit links into the scratch (rows, maps formats 1-3). -> the first node past the
--- floors.
 local function floorRows(S, N, s)
 	local V, Z, AT, FIRST, LM = S.v, S.z, S.at, S.first, S.lm
 	local node, pos = N, 4
@@ -518,13 +443,9 @@ local function floorRows(S, N, s)
 	return node
 end
 
--- The same from maps format 5's columns (Nav<map>.lua's header): n | n cell gaps | n counts (1) | the floors' values
--- (1) | their heights (zigzag, against the floor below, a cell's first against the previous cell's first) | their
--- steps (2) | m | m link nodes (zigzag, against the previous link's) | m directions (1) | m layers (1).
 local function floorColumns(S, N, s)
 	local V, Z, AT, FIRST, LM = S.v, S.z, S.at, S.first, S.lm
 	local n, pos = b32(s, 1)
-	-- The cells go into AT's tail end first (AT[F + i] for the ith cell): read once each, below.
 	local counts, floors = 0, 0
 	local cells = S.cells
 	local lc = -1
@@ -592,8 +513,6 @@ local function floorColumns(S, N, s)
 	return node
 end
 
--- One-way arcs (maps format 5's columns): n | n from-node gaps (by from node) | n to-nodes (zigzag, against the from
--- node) | n yards * 4 -> into the move list: each arc at its start, then each backwards at its end.
 local function decodeArcs(S, s)
 	local n, pos = b32(s, 1)
 	local X, e0 = S.x, S.nx
@@ -613,7 +532,7 @@ local function decodeArcs(S, s)
 		end
 		local d
 		d, pos = b32(s, pos)
-		X[e0 + i] = X[e0 + i] + X[e0 + i] / NODE + unzig(d) -- its start * NODE + its end
+		X[e0 + i] = X[e0 + i] + X[e0 + i] / NODE + unzig(d)
 	end
 	for i = 1, n do
 		if i % 256 == 0 then
@@ -638,8 +557,6 @@ local function decodeArcs(S, s)
 	end
 end
 
--- Decode cluster k into its strings (above). -> the cluster ({ kind, mv, z, fl, first, lm, xo, xs, N, T, bytes }), or
--- false when it has no data.
 local function decodeGrid(st, k)
 	Path.decodes = (Path.decodes or 0) + 1
 	local s = unpackField(st.D, "grid", k + 1)
@@ -680,8 +597,6 @@ local function decodeGrid(st, k)
 			end
 		end
 	end
-	-- M[i] packs the open moves (1 = +x, 2 = +y, 4 = +x+y, 8 = +x-y) over the data flags * 16.
-	-- Descending cells let diagonals reuse their forward neighbours' decoded moves in the same pass.
 	for a = N - 1, 0, -1 do
 		if a % 256 == 0 then
 			slice()
@@ -696,7 +611,6 @@ local function decodeGrid(st, k)
 				M[i] = M[i] + 2
 			end
 		end
-		-- Diagonals: either L-shaped detour open, or an explicit link.
 		if a + C < N and V[i] ~= 0 then
 			if
 				ly < C - 1
@@ -729,11 +643,9 @@ local function decodeGrid(st, k)
 	local T = N
 	if floors then
 		T = (st.columns and floorColumns or floorRows)(S, N, floors)
-		if T >= 131072 then -- the move list's node numbers (NODE)
+		if T >= 131072 then
 			error("PathGrid: cluster " .. k .. " has more than 131071 nodes")
 		end
-		-- A base cell's links to floors inside the cluster are the reverse of the floors' own (the floors' layer -1
-		-- steps, then their links to other layers).
 		local AT, X, explicit = S.at, S.x, S.nx
 		for f = N, T - 1 do
 			if f % 64 == 0 then
@@ -777,8 +689,6 @@ local function decodeGrid(st, k)
 	if arcs then
 		decodeArcs(S, arcs)
 	end
-	-- Kinds: val * KINDS + the class field's byte (one a node in node order, run-length like the grid field: a symbol
-	-- >= 48 repeats the previous value (symbol - 47) more times; nodes past its end are class 0).
 	n = 0
 	if classes then
 		local value = 0
@@ -807,7 +717,6 @@ local function decodeGrid(st, k)
 		end
 		V[i] = V[i] * KINDS
 	end
-	-- Heights in half yards (whole numbers: zstep 2 and floors in yards), a blocked base cell's 0 (after the bias).
 	for i = 1, N do
 		if i % 1024 == 0 then
 			slice()
@@ -816,7 +725,6 @@ local function decodeGrid(st, k)
 			Z[i] = -16384
 		end
 	end
-	-- Each cell's floors: the first's node + 1 and their count (the consecutive floors on that cell).
 	local AT = S.at
 	for i = 1, N do
 		if i % 1024 == 0 then
@@ -831,8 +739,6 @@ local function decodeGrid(st, k)
 			FIRST[i] = f * 64 + min(count, 63)
 		end
 	end
-	-- The other moves by node (then by payload: steps, arcs, arcs backwards), each node's first byte in xs (xo) and
-	-- the moves' bytes (xs), in one pass.
 	local X, nx = S.x, S.nx
 	for i = nx + 1, S.xmax do
 		X[i] = nil
@@ -840,7 +746,7 @@ local function decodeGrid(st, k)
 	S.xmax = nx
 	table.sort(X)
 	local buf, w, off = S.buf, 0, 0
-	local o1, o2, o3 = 0, 0, 0 -- off's bytes
+	local o1, o2, o3 = 0, 0, 0
 	local xb, xw = S.xbuf, 0
 	local xparts, xnp = S.xparts or {}, 0
 	S.xparts, S.np = xparts, 0
@@ -943,12 +849,10 @@ local function trim(st, size)
 	end
 end
 
--- Cluster k of st decoded (its strings, above), false when it has no data.
 local function grid(st, k)
 	local c = st.cl[k]
 	if c == nil then
 		c = decodeGrid(st, k)
-		-- Decoding may yield; only complete grids are published to concurrent searches.
 		if st.cl[k] ~= nil then
 			return grid(st, k)
 		end
@@ -982,15 +886,7 @@ local function grid(st, k)
 	return c
 end
 
--- The cluster Path.SurfacesAt reads (the player's, for Polestar's walking floor): never decoded by the read itself,
--- only by Path.Prefetch's job under the frame budget (prefetch, run from PathJobs as a search is). The reader keeps
--- at most one cluster: the one the player stands in, read last. A read of another decoded cluster makes it the
--- reader's at once and evicts the old one unless a search has used it since (its use stamp moved: the search's now,
--- Idle drops it later). A Prefetch that lands takes the slot only when its cluster is still the one read last (walked
--- A to B and back to A before B landed: A stays, Idle drops B). Idle keeps the reader's cluster (the floor reads it
--- again within a quarter second); Path.ReleaseSurfaces drops it when the caller stops reading (Walk.lua: no target, or
--- no arrow update for 2 s).
-local reader = {} -- { st, k, use } the cluster kept; { wantSt, wantK } the cluster read last
+local reader = {}
 local function drop()
 	local st, k = reader.st, reader.k
 	if st and states[st.map] == st and st.used[k] ~= nil and st.used[k] == reader.use then
@@ -998,11 +894,9 @@ local function drop()
 	end
 	reader.st, reader.k, reader.use, reader.wantSt, reader.wantK = nil, nil, nil, nil, nil
 end
--- Cluster k of st is the one read last (decoded or not).
 local function wantRead(st, k)
 	reader.wantSt, reader.wantK = st, k
 end
--- Cluster k of st, decoded, is read: the reader's.
 local function keepRead(st, k)
 	if reader.st ~= st or reader.k ~= k then
 		drop()
@@ -1010,14 +904,12 @@ local function keepRead(st, k)
 	end
 	reader.wantSt, reader.wantK = st, k
 end
--- Path.Prefetch's job: decode cluster k of st (slicing under the job's deadline); the reader's if still read last.
 local function prefetch(st, k)
 	if grid(st, k) and reader.wantSt == st and reader.wantK == k then
 		keepRead(st, k)
 	end
 end
 
--- A node's local cell.
 local function cellOf(st, k, node)
 	if node < st.C * st.C then
 		return node
@@ -1096,29 +988,16 @@ local function metadata(st, id)
 	return (B64[a] * 64 + B64[b]) * 64 + B64[c], B64[d], B64[e] * 64 + B64[f]
 end
 
--- An entrance's edges stay in the graph string; a search reads each record where it lies (edges, edgeTarget,
--- edgeValue). graph[k + 1] is n(2) | n x [cell(3) layer(1) component(2) degree(1)] | the edges in node order, each an
--- edge record:
---   format 1 (7 symbols): cluster offset(1) ((dx + 1) * 3 + dy + 1), node(2), cost(2) swimming with water at swim,
---     cost(2) walking on water, in running yards. Values: 1 cost swimming, 2 cost walking on water.
---   format 2 (a map with the class field, 14 symbols): cluster offset(1), node(2), costAlliance(3), costHorde(3),
---     costNone(3), yards(2): the edge's grid path priced under each profile's multipliers (Routing/Costs.lua, no
---     profile for costNone, water at swim) and its walked length in yards. Values: 1 costAlliance, 2 costHorde,
---     3 costNone, 4 yards. These readers are the layout's one definition: the packer writes what they read.
--- An entrance's graph string (its cluster's graph decoded: nodesOf), its first record's position, its record count
--- and the record width.
 local function edges(st, id)
 	local s = st.D.graph[floor(id / 4096) + 1]
 	return s, st.adj[floor(id / 4096)][id % 4096 + 1], B64[byte(s, 9 + (id % 4096) * 7)], st.classed and EDGE2 or EDGE1
 end
 
--- The target entrance of the record at pos of cluster k's graph string s.
 local function edgeTarget(st, s, pos, k)
 	local offset = B64[byte(s, pos)]
 	return (k + (floor(offset / 3) - 1) * st.ny + offset % 3 - 1) * 4096 + num(s, pos + 1, 2)
 end
 
--- Value i of the record at pos (the numbering above).
 local function edgeValue(st, s, pos, i)
 	if st.classed then
 		if i == 4 then
@@ -1129,7 +1008,6 @@ local function edgeValue(st, s, pos, i)
 	return num(s, pos + 1 + 2 * i, 2)
 end
 
--- An entrance's node in its cluster.
 local function entrance(st, id)
 	local k = floor(id / 4096)
 	if not st.nodes[k] then
@@ -1140,7 +1018,6 @@ local function entrance(st, id)
 	return surface(st, k, cell, layer)
 end
 
--- Cluster k and local cell of a world point, or nil outside the data.
 local function locate(st, x, y)
 	local gx, gy = floor((x - st.x0) / st.cs), floor((y - st.y0) / st.cs)
 	if gx < 0 or gy < 0 or gx >= st.GX or gy >= st.GY then
@@ -1150,8 +1027,6 @@ local function locate(st, x, y)
 	return floor(gx / C) * st.ny + floor(gy / C), (gx % C) * C + gy % C
 end
 
--- The walkable node of local cell lc a point at height h stands on (the base surface when h is unknown), and the
--- height gap to it.
 local function standing(st, k, lc, h)
 	local c = grid(st, k)
 	if not c then
@@ -1163,9 +1038,6 @@ local function standing(st, k, lc, h)
 	return surface(st, k, lc, -1, h, c)
 end
 
--- The node an endpoint stands on: within SNAP cells, the surface with the least distance plus twice the height gap,
--- among those within ZTOL of its height. A point off every surface (in a lift shaft, mid-jump, deep under water) takes
--- the nearest surface of any height.
 local function snap(st, k, lc, x, y, h)
 	local C, cs = st.C, st.cs
 	local lx, ly = floor(lc / C), lc % C
@@ -1196,7 +1068,6 @@ local function snap(st, k, lc, x, y, h)
 	return best or any
 end
 
--- Global grid helpers for smoothing across clusters.
 local function value(st, gx, gy)
 	if gx < 0 or gy < 0 or gx >= st.GX or gy >= st.GY then
 		return 0
@@ -1206,7 +1077,6 @@ local function value(st, gx, gy)
 	return c and VAL[byte(c.kind, (gx % C) * C + gy % C + 1)] or 0
 end
 
--- Is the base surface's step from (gx, gy) to (gx + dx, gy + dy) open, for an orthogonal unit step?
 local function stepOpen(st, gx, gy, dx, dy, water)
 	local ax, ay = gx, gy
 	if dx < 0 or dy < 0 then
@@ -1224,7 +1094,6 @@ local function stepOpen(st, gx, gy, dx, dy, water)
 	return f % 4 < 2
 end
 
--- Is the base surface's diagonal step from (gx, gy) by (sx, sy) open?
 local function diagonalOpen(st, gx, gy, sx, sy, water)
 	local b = value(st, gx + sx, gy + sy)
 	if b == 0 or (not water and b == 2) then
@@ -1236,7 +1105,7 @@ local function diagonalOpen(st, gx, gy, sx, sy, water)
 	then
 		return true
 	end
-	local ax, ay, up = gx, gy, sy > 0 -- links are stored on the lower-x cell
+	local ax, ay, up = gx, gy, sy > 0
 	if sx < 0 then
 		ax, ay, up = gx + sx, gy + sy, sy < 0
 	end
@@ -1252,8 +1121,6 @@ local function diagonalOpen(st, gx, gy, sx, sy, water)
 	return f >= 8
 end
 
--- The node one step (dx, dy) on from node of cluster k at global cell (gx, gy): the base surface's own step first,
--- then the node's floor links. Nil when the step is closed.
 local function neighbour(st, k, node, gx, gy, dx, dy, water)
 	local tx, ty = gx + dx, gy + dy
 	if tx < 0 or ty < 0 or tx >= st.GX or ty >= st.GY then
@@ -1264,8 +1131,6 @@ local function neighbour(st, k, node, gx, gy, dx, dy, water)
 	if node < C * C then
 		local open
 		local c = tk == k and grid(st, k)
-		-- Most string-pulling steps stay on one base grid. Its decoded moves already check the
-		-- same detours; only a dry diagonal beside water needs the stricter surface checks below.
 		local kind = c and c.kind
 		if
 			c
@@ -1299,7 +1164,6 @@ local function neighbour(st, k, node, gx, gy, dx, dy, water)
 	end
 	local c = grid(st, k)
 	local here, h, d = VAL[byte(c.kind, node + 1)], zOf(c, node), DIRECTION[(dx + 1) * 3 + dy + 1]
-	-- The node's step to the surface nearest its height that way first, then its other moves that way, in order.
 	if floor(byte(c.lm, node + 1) / BIT[d]) % 2 == 1 then
 		local tc = grid(st, tk)
 		local v = surface(st, tk, tlc, -1, h, tc)
@@ -1333,20 +1197,15 @@ local function neighbour(st, k, node, gx, gy, dx, dy, water)
 	return nil
 end
 
--- A node's class byte (0 on a map without classes), decoding its cluster again if it was evicted.
 local function classOf(st, k, node)
 	local c = st.cl[k] or grid(st, k)
 	return c and CLS[byte(c.kind, node + 1)] or 0
 end
 
--- The zone field (metadata zone[k + 1], format 2, optional; tools/lib/nav/pack.js HEADER): per cluster the uiMapID of
--- each of its 16 x 16 chunks, read straight from the string (never decoded and kept: a cluster's search builds its
--- chunk multipliers once, chunkDanger). Chunk q (0-based) of local cell lc.
 local function chunkOf(C, lc)
 	return floor(floor(lc / C) * 16 / C) * 16 + floor(lc % C * 16 / C)
 end
 
--- The uiMapID of local cell lc of cluster k; nil in no zone, or on a map or cluster without the zone field.
 local function zoneAt(st, k, lc)
 	local s = st.D.zone and st.D.zone[k + 1]
 	if not s then
@@ -1367,9 +1226,6 @@ local function zoneAt(st, k, lc)
 	return nil
 end
 
--- The area field (maps format 3; tools/lib/nav/pack.js HEADER): node's WMOAreaTable row id in decoded cluster k (the
--- client's subzone on that floor), read straight from its string (kept with the cluster's grid: the reader asks a few
--- nodes now and then, so nothing more is decoded); 0 in none, or on a map or cluster without the field.
 local function nodeArea(st, k, node)
 	local s = st.area[k]
 	if not s then
@@ -1390,8 +1246,6 @@ local function nodeArea(st, k, node)
 	return 0
 end
 
--- The multiplier of a step into each chunk of cluster k (index q + 1) under danger ({ [uiMapID] = multiplier > 1 },
--- Path.lua's weights); nil when no chunk of the cluster is dangerous (or it has no zone field).
 local function chunkDanger(st, k, danger)
 	local s = danger and st.D.zone and st.D.zone[k + 1]
 	if not s then
@@ -1417,10 +1271,6 @@ local function chunkDanger(st, k, danger)
 	return any and out or nil
 end
 
--- Line of sight between two path entries, walking every cell the segment between their cell centres crosses and
--- following the surface from node to node, so it cannot jump between floors. With limit (a map with classes), every
--- node crossed must also cost no more than limit (Costs.Mult for profile in style, times dangerAt(k, node) when
--- given: smooth's zone danger) and, unless hostileOK, carry no hub bit hb (the one hostile to profile; nil for none).
 local function sight(st, P, a, b, water, limit, profile, hb, hostileOK, style, dangerAt)
 	local ax, ay, bx, by = P.x[a], P.y[a], P.x[b], P.y[b]
 	local k, node = P.k[a], P.n[a]
@@ -1430,10 +1280,9 @@ local function sight(st, P, a, b, water, limit, profile, hb, hostileOK, style, d
 	local x, y, ix, iy = ax, ay, 0, 0
 	while ix < nx or iy < ny do
 		tick()
-		-- Compare the next x and y boundary crossings: (0.5 + ix) / nx against (0.5 + iy) / ny.
 		local d = (1 + 2 * ix) * ny - (1 + 2 * iy) * nx
 		local mx, my = 0, 0
-		if d == 0 then -- through a corner
+		if d == 0 then
 			mx, my = sx, sy
 		elseif d < 0 then
 			mx = sx
@@ -1460,11 +1309,8 @@ local function sight(st, P, a, b, water, limit, profile, hb, hostileOK, style, d
 	return k == P.k[b] and node == P.n[b]
 end
 
--- Path.Sight's clusters: the ones its line has read and their use stamps before (reused, at most SIGHT_CLUSTERS).
 local SIGHT_CLUSTERS = 4
 local sightK, sightU, sightN = {}, {}, 0
--- May Path.Sight read cluster k of st? true once it is decoded (its stamp kept to be put back); false for a cluster
--- without data; nil while it is not decoded (Sight decodes nothing) or the line has read SIGHT_CLUSTERS already.
 local function sightCluster(st, k)
 	for i = 1, sightN do
 		if sightK[i] == k then
@@ -1485,25 +1331,6 @@ end
 
 local INDOOR_CLASS, CITY_CLASS = Costs.CLASS.INDOOR, Costs.CLASS.CITY
 
--- Polestar's arrow beside its path (Nav/Follow.lua `sight`): can a player standing at the world point (x1, y1) at
--- height z1 on map walk straight to (x2, y2)? Walks every cell the segment between the two cells crosses, following
--- the surface from the node under the start (the one nearest z1, within ZTOL), as the drawn line's straightening does
--- (sight): never through a closed step (a wall, a cliff edge, a building's side), from one floor to another or into
--- water, and on a map with classes never onto indoor or indoor city ground nor into a town hostile to profile ("Horde",
--- "Alliance"; nil: none is). True when it reaches the end cell on a surface within ZTOL of z2 (any, z2 nil); false
--- when blocked or the start stands on no surface within ZTOL of z1. Reads decoded clusters only, as Path.SurfacesAt:
--- nil when the line (or a diagonal step's corner) touches one that is not, touches more than SIGHT_CLUSTERS, or
--- leaves the map's data. It decodes nothing, puts back every use stamp it moved (the cache's order and the
--- reader's slot stay as they were), never yields and allocates nothing.
----@param map number
----@param x1 number
----@param y1 number
----@param z1 number
----@param x2 number
----@param y2 number
----@param z2? number
----@param profile? string
----@return boolean?
 function Path.Sight(map, x1, y1, z1, x2, y2, z2, profile)
 	local st = states[map]
 	if not (st and x1 and y1 and z1 and x2 and y2) then
@@ -1541,7 +1368,6 @@ function Path.Sight(map, x1, y1, z1, x2, y2, z2, profile)
 		else
 			my = sy
 		end
-		-- The step's cells: its target, and a diagonal's two corners (stepOpen and diagonalOpen read them).
 		clear = sightCluster(st, floor((x + mx) / C) * ny + floor((y + my) / C))
 		if clear and mx ~= 0 and my ~= 0 then
 			clear = sightCluster(st, floor((x + mx) / C) * ny + floor(y / C))
@@ -1574,12 +1400,6 @@ function Path.Sight(map, x1, y1, z1, x2, y2, z2, profile)
 	return clear
 end
 
--- Collapse a node path to its turns, then pull the string: from each anchor, jump to the furthest point in sight.
--- Water may only be crossed where the path itself swam. On a map with classes a straight segment replaces the path
--- between two entries only over ground no costlier for profile in style (times the zone danger of danger, Path.lua's
--- weights, when given) than the costliest node of that path stretch, and into a hub hostile to profile only where
--- that stretch already entered one: the drawn line (and the hubs it reports) never cuts a road's bend, a hostile
--- hub's rim or a dangerous zone's edge the cost-best path kept to.
 local function smooth(st, P, profile, style, danger)
 	local PX, PY, PW, PK, PN = P.x, P.y, P.w, P.k, P.n
 	local n = #PX
@@ -1595,7 +1415,6 @@ local function smooth(st, P, profile, style, danger)
 	local classed = st.classed
 	profile = Costs.Profile(profile)
 	local hb = profile == "Horde" and Costs.HUB_ALLIANCE or profile == "Alliance" and Costs.HUB_HORDE or nil
-	-- A node's zone multiplier, each cluster's chunk multipliers built once (false: none dangerous).
 	local dangerAt
 	if classed and danger then
 		local chunks, C = {}, st.C
@@ -1611,8 +1430,6 @@ local function smooth(st, P, profile, style, danger)
 	local out, a = { keep[1] }, 1
 	while a < #keep do
 		local b = a + 1
-		-- The costliest node of the path after keep[a] up to keep[j], and whether it entered a hostile hub, grown with
-		-- j: the anchor's own node is never stepped into, by the path or by the straight segment (sight).
 		local limit, hostile, last
 		if classed then
 			limit, hostile, last = 0, false, keep[a]
@@ -1646,9 +1463,6 @@ local function smooth(st, P, profile, style, danger)
 	return out
 end
 
--- With no search queued (PathJobs.lua's rest): drop the strings of clusters whose decode never finished and trim the
--- decoded graph to its resting ceiling. Decoded grids, the decoder's scratch and the endpoint trees stay for the next
--- search (within Path.cacheKB, ENDTREES), until Idle.
 local function Rest()
 	for _, st in pairs(states) do
 		if st.D.packed then
@@ -1661,8 +1475,6 @@ local function Rest()
 	trimGraphs(math.min(Path.graphRestKB or Path.graphKB, Path.graphKB))
 end
 
--- Rested Path.restSeconds with no search (PathJobs.lua): drop decoded grids (but the one Path.SurfacesAt reads: the
--- player's), the decoder's scratch and local trees as well; exact endpoint costs stay.
 local function Idle()
 	spare = nil
 	for _, st in pairs(states) do
@@ -1695,17 +1507,10 @@ local function Reset()
 	decodedKB, decodedCount, graphKB, spare = 0, 0, 0, nil
 end
 
----@param map number
----@return boolean
 function Path.HasData(map)
 	return Data(map) ~= nil
 end
 
--- Is map's walking data in memory: Polestar_Nav's own maps, or a map whose part addon (maps format 5) has loaded? A
--- search on a map that is not loads its part first (State, EnsurePart): Polestar asks for walks only on its player's
--- continent and on resident ones, so the other continent's part loads when the player gets there.
----@param map number
----@return boolean
 function Path.Resident(map)
 	local D = Data(map)
 	if not D then
@@ -1714,8 +1519,6 @@ function Path.Resident(map)
 	return not D.part or D.partReady == true or (type(D.packed) == "table" and type(D.packed.grid) == "table" and next(D.packed.grid) ~= nil)
 end
 
----@param map number
----@return boolean
 function Path.IsLoaded(map)
 	local data = Data(map)
 	local state = states[map]
@@ -1723,7 +1526,6 @@ function Path.IsLoaded(map)
 		or (data ~= nil and data.packed == nil)
 end
 
----@class SPFPathGrid
 ns.PathGrid = {
 	clock = clock,
 	tick = tick,

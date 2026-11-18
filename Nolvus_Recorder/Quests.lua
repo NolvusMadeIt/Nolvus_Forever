@@ -1,33 +1,23 @@
--- Quest records (docs/RECORDING.md, "Quests"): offer, detail, text, accept,
--- objectives, progress (diffs of C_QuestLog.GetQuestObjectives, positioned
--- at each increment), complete, turnin, abandon, the gossip option chosen,
--- escort/timed quests, and `fail` (C_QuestLog.IsFailed turning true for a
--- quest in the log: its timer ran out, the escort died). Also ns.Wanted():
--- the item objectives open now, the drop-chance denominator of every `loot`
--- record.
-
 local ADDON, ns = ...
 
 local type, pairs, ipairs, GetTime, tonumber, select, concat = type, pairs, ipairs, GetTime, tonumber, select, table.concat
 local usable, Str, Num = ns.Usable, ns.Str, ns.Num
 
-local CONTEXT_TTL = 600 -- seconds a QUEST_DETAIL / QUEST_COMPLETE context stays valid
-local SCAN_DELAY = 0.1 -- coalesces bursts of quest log events into one scan
-local OFFER_REPEAT = 60 -- a quest detail within this long of the same NPC's gossip is no new offer
-local INDEX_SLICE = 200 -- quests per step while building the NPC -> quests index
+local CONTEXT_TTL = 600
+local SCAN_DELAY = 0.1
+local OFFER_REPEAT = 60
+local INDEX_SLICE = 200
 local INDEX_STEP = 0.05
 
--- questID -> { cur = { [oi] = numFulfilled }, ready, fresh, listed (objectives recorded), escort, failed }
 local tracked = {}
-local turnedIn = {} -- questID -> GetTime() of QUEST_TURNED_IN
-local detail, completion -- NPC/position contexts of the open quest frame
-local chosen -- { q, item } from GetQuestReward
+local turnedIn = {}
+local detail, completion
+local chosen
 local lastOffer = { kind = nil, id = nil, at = -math.huge }
 local scanQueued = false
 local progressHooks = {}
 local wanted, wantedDirty = nil, true
 
--- fn(q, oi, objective, delta, t) after every recorded progress increment.
 function ns.OnProgress(fn) progressHooks[#progressHooks + 1] = fn end
 
 local function questID()
@@ -41,9 +31,6 @@ local function isReady(q)
 	return C_QuestLog.IsComplete and C_QuestLog.IsComplete(q) and true or false
 end
 
--- totalXp of a quest in the log, or nil while unknown. The global is what
--- Forever's own UI calls (Blizzard_FrameXMLUtil QuestUtils.lua) but it is
--- not in the API documentation, so it may vanish.
 local function rewardXP(q)
 	if type(GetQuestLogRewardXP) ~= "function" then return nil end
 	local ok, total = pcall(GetQuestLogRewardXP, q)
@@ -51,7 +38,6 @@ local function rewardXP(q)
 	return total
 end
 
--- The ids of every quest in the log, in log order.
 local function logIds()
 	local out = {}
 	if not (C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo) then return out end
@@ -68,11 +54,6 @@ end
 
 local OBJ_TYPES = { monster = true, item = true, object = true, event = true, reputation = true, log = true }
 
--- "Kobold Vermin slain: 0/3" -> "Kobold Vermin slain" (also "0/3 Kobold ...").
--- The frFR client's kill objectives are "%1$s : %2$d/%3$d |4personnage
--- tué:personnages tués;": the grammar escape (and any other escape) is not
--- part of the name, and the space before its colon is a no-break one. A
--- name is at most MAX_NAME characters (docs/RECORDING.md).
 local MAX_NAME = 255
 local function objectiveText(text)
 	if not (usable(text) and type(text) == "string") then return "" end
@@ -80,7 +61,6 @@ local function objectiveText(text)
 	text = text:gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", ""):gsub("^%s*%d+%s*/%s*%d+%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
 	text = ns.ListText(ns.Scrub(text))
 	if #text > MAX_NAME then
-		-- at most MAX_NAME characters, cut at a UTF-8 character boundary
 		local n, i = 0, 1
 		while i <= #text do
 			local b = text:byte(i)
@@ -117,9 +97,6 @@ local function failed(q)
 	return ok and ns.Value(v) and true or false
 end
 
--- Snapshot a quest's objectives without recording progress. `fresh`: just
--- accepted, so the objectives the client lists later count from 0 and are
--- recorded once they appear.
 local function track(q, fresh)
 	local st = tracked[q]
 	if not st then
@@ -136,13 +113,11 @@ local function track(q, fresh)
 	end
 	if not fresh then st.listed = true end
 	st.ready = isReady(q)
-	-- a quest already failed when first seen never writes `fail`
 	st.failed = failed(q)
 	wantedDirty = true
 	return st
 end
 
--- Every quest already in the log (at session start).
 local function trackLog()
 	for _, q in ipairs(logIds()) do
 		if not tracked[q] then track(q, false) end
@@ -199,8 +174,6 @@ local function queueScan()
 end
 ns.ScanQuests = scan
 
--- q, oi of the first unfinished objective of `kind` ("monster", "item")
--- whose text mentions `name`.
 function ns.FindObjective(name, kind)
 	if not name or name == "" then return nil end
 	for q in pairs(tracked) do
@@ -217,7 +190,6 @@ function ns.FindObjective(name, kind)
 	return nil
 end
 
--- `questId:index` of every unfinished item objective in the log (nil: none).
 function ns.Wanted()
 	if not wantedDirty then return wanted end
 	wantedDirty = false
@@ -235,13 +207,7 @@ function ns.Wanted()
 	return wanted
 end
 
----------------------------------------------------------------------------
--- What Polestar's data says an NPC or object starts (for `offer`): an index
--- built from Polestar.QuestDB (or Polestar.Codex) when one is loaded, a
--- slice per step so it never stalls a frame. Never loads either.
----------------------------------------------------------------------------
-
-local starts -- "c<npc>" | "o<object>" -> { questID, ... }, once built
+local starts
 local building
 
 local function addStart(index, key, q)
@@ -253,8 +219,6 @@ local function addStart(index, key, q)
 	list[#list + 1] = q
 end
 
--- The number of quests and step(i, index) adding quest i's starters, or nil
--- when no Polestar data is loaded.
 local function indexSource()
 	local P = Nolvus
 	if type(P) ~= "table" then return nil end
@@ -288,7 +252,6 @@ local function indexSource()
 	return nil
 end
 
--- Builds the index INDEX_SLICE quests per step; `starts` is set once whole.
 local function buildStarts()
 	if starts or building then return end
 	local n, step = indexSource()
@@ -308,7 +271,6 @@ local function buildStarts()
 	end)
 end
 
--- The quests Polestar's data says this NPC/object starts, or nil.
 local function startsOf(kind, id)
 	if not id or (kind ~= "c" and kind ~= "o") then return nil end
 	if not starts then
@@ -389,7 +351,6 @@ end)
 -- Detail, text, accept
 ---------------------------------------------------------------------------
 
--- The NPC (or object) and position of the open quest frame.
 local function context(q)
 	local kind, id = ns.Ref("npc")
 	local ctx = { q = q, kind = kind, id = id, at = GetTime() }
@@ -404,7 +365,6 @@ local function take(ctx, q)
 	return ctx
 end
 
--- `itemId:count` of the open quest frame's rewards ("reward") or choices.
 local function frameItems(kind, n)
 	if not (Num(n) and n > 0) then return nil end
 	local out = {}
@@ -419,7 +379,6 @@ local function frameItems(kind, n)
 	return #out > 0 and concat(out, ";") or nil
 end
 
--- The rewards the quest frame shows (QUEST_DETAIL, QUEST_COMPLETE).
 local function frameRewards(ctx)
 	if type(GetQuestItemInfo) ~= "function" then return end
 	if GetNumQuestRewards then ctx.items = frameItems("reward", GetNumQuestRewards()) end
@@ -438,9 +397,6 @@ local function recordText(q)
 	if ns.Rec("text", q, ns.Scrub(title), ns.Scrub(objective), ns.Scrub(text)) then seen[q] = true end
 end
 
--- An item-started quest fires QUEST_DETAIL twice: once with the item id when
--- the item is used, again (without it) when its quest popup is clicked. The
--- second keeps the item of the first when it is for the same quest.
 ns.On("QUEST_DETAIL", function(_, questStartItemID)
 	local prev = detail
 	local q = questID()
@@ -450,7 +406,6 @@ ns.On("QUEST_DETAIL", function(_, questStartItemID)
 	elseif prev and prev.item and prev.q == detail.q and detail.at - prev.at <= CONTEXT_TTL then
 		detail.item = prev.item
 		if not detail.kind then
-			-- the popup has no giver unit; the item use's position is the start point
 			detail.map, detail.x, detail.y = prev.map, prev.x, prev.y
 		end
 	end
@@ -459,7 +414,6 @@ ns.On("QUEST_DETAIL", function(_, questStartItemID)
 	if not (q and ns.Recording()) then return end
 	local repeated = detail.kind == lastOffer.kind and detail.id == lastOffer.id and detail.at - lastOffer.at <= OFFER_REPEAT
 	if not repeated and detail.kind ~= "i" then recordOffer(detail.kind, detail.id, { q }, {}) end
-	-- The item quest's popup shows the same detail again: one record.
 	local again = prev and prev.q == q and prev.kind == detail.kind and prev.id == detail.id and detail.at - prev.at <= OFFER_REPEAT
 	if not again then ns.Rec("detail", q, detail.kind, detail.id, ns.PAt(detail.map, detail.x, detail.y), detail.item) end
 	recordText(q)
@@ -481,13 +435,11 @@ end)
 
 local function onCompletionFrame(event)
 	completion = context(questID())
-	-- the reward frame; QUEST_PROGRESS shows only what the quest asks for
 	if event == "QUEST_COMPLETE" then frameRewards(completion) end
 end
 ns.On("QUEST_PROGRESS", onCompletionFrame)
 ns.On("QUEST_COMPLETE", onCompletionFrame)
 
--- The reward the player picks (hooked: runs after the client's own).
 if type(GetQuestReward) == "function" then
 	hooksecurefunc("GetQuestReward", function(choice)
 		local q = questID()
@@ -512,8 +464,6 @@ ns.On("QUEST_TURNED_IN", function(_, q, xpReward, moneyReward)
 	wantedDirty = true
 end)
 
--- QUEST_REMOVED fires for turn-ins too; a removal that no turn-in explains
--- (within a second, either order) is an abandon.
 ns.On("QUEST_REMOVED", function(_, q)
 	if not Num(q) then return end
 	local st = tracked[q]
@@ -583,7 +533,6 @@ ns.OnSession(function()
 	buildStarts()
 end)
 
--- The log is only fully populated after login; pick up anything missed.
 ns.On("PLAYER_ENTERING_WORLD", function()
 	C_Timer.After(2, trackLog)
 end)

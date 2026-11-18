@@ -1,13 +1,3 @@
--- A small player coordinate readout at the bottom of the minimap (setting
--- maps.minimapCoords; the world map's own player and cursor readout lives in
--- WorldMap.lua's info bar). Map percent of the zone the player is in, to one
--- decimal (Maps.FormatCoords); blank where the client gives no position
--- (instances).
---
--- Cost: nothing until the setting is first turned on (no frame exists).
--- While on, a 5 Hz tick reads the position and repaints only when the shown
--- tenth changed; turning it off hides the frame, which stops the tick.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 

@@ -1,18 +1,3 @@
--- Items the guide keeps for later: what a step from the live one on still
--- needs in the bags (Engine.KeptItems: a `use` item, a `collect`'s or a
--- `buy`'s, a `craft`'s reagents, the item an `accept` starts from, a quest's
--- items until its turn-in). They are never sold as junk (QoL/Vendor.lua),
--- their bag slot carries a lock (QoL/BagGlow.lua), their tooltip says which
--- step needs them, in the warning colour while a merchant is open, and
--- opening a merchant with any that sell in the bags names them in chat
--- first, so none goes by mistake.
---
---   QoL.Kept(itemID) -> the step that needs it | nil
---   QoL.KeptLine(itemID) -> text, r, g, b | nil   -- its tooltip line (a warning while a merchant is open)
---   QoL.KeptToSell() -> { { item, link }, ... }   -- kept items in the bags a merchant buys, once each, in bag order
---
--- Client: C_Container.GetContainerItemInfo (hasNoValue, hyperlink), C_Item.GetItemInfo's sell price.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -43,7 +28,6 @@ end
 
 local atMerchant = false
 
--- The theme's colour `name` ("accent": its accent), else the given one.
 local function color(name, r, g, b)
 	local T = ns.Theme
 	local cr, cg, cb
@@ -56,14 +40,12 @@ end
 function QoL.KeptLine(itemID)
 	local s = QoL.Kept(itemID)
 	if not s then return nil end
-	-- The step as the player counts it (#942: steps not theirs left out).
 	local E = ns.Engine
 	if E and E.StepNumber then s = E.StepNumber(s) end
 	if atMerchant then return format(L["Don't sell: the guide needs it at step %d"], s), color("warning", 1, 0.6, 0.25) end
 	return format(L["Kept for the guide: step %d needs it"], s), color("accent", 1, 0.82, 0)
 end
 
--- Hooks (Core/Hooks.lua) owns the tooltips; a partial load without it has none.
 local H = ns.Hooks
 if H and H.ItemLines then
 	H.ItemLines("keep", function(tooltip, _, itemID)
@@ -72,7 +54,6 @@ if H and H.ItemLines then
 	end)
 end
 
--- The item as chat shows it: its link, else its name.
 local function itemText(e)
 	if type(e.link) == "string" and e.link ~= "" then return e.link end
 	local N = ns.Names

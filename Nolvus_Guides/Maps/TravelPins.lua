@@ -1,16 +1,3 @@
--- Travel icons on the world map (and optionally the minimap), through
--- Polestar.Pins, from the travel data Nav registers (TravelData.lua):
---   maps.taxi   flight masters of this faction and neutral ones; known ones
---               green, undiscovered ones amber; the tooltip lists direct
---               destinations with this character's learned flight time or
---               an estimate.
---   maps.docks  both ends of every boat, zeppelin and the tram this faction
---               may ride; the tooltip names where it goes, the ride and the
---               rough wait.
---   maps.inns   innkeepers; the one the Hearthstone is bound to glows.
--- Layers are rebuilt on login, discovery (taxi map), binding, settings and
--- theme changes; never per frame.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 local L = ns.L
@@ -23,8 +10,6 @@ local KIND = {
 	tram = { label = L["Deeprun Tram to %s"], color = "object", icon = "map:tram" },
 }
 
--- Names to show, in the client's language (Nav/Travel.lua: by area and node
--- id), else the data's English.
 local function placeName(p)
 	local T = ns.Nav and ns.Nav.travel
 	return T and T.PlaceName and T.PlaceName(p) or p.name
@@ -111,12 +96,6 @@ local function pinAt(p, icon, size, col, tooltip, priority)
 	}
 end
 
----------------------------------------------------------------------------
--- Layer building (pure: everything comes in `o`)
---   o = { data = Nav.GetTravelData(), faction = 1|2|0, known = { [nodeID] = true }, bind = "Goldshire" | nil }
--- -> taxi, docks, inns (pin lists)
----------------------------------------------------------------------------
-
 function Maps.BuildTravelPins(o)
 	local data, faction, known = o.data, o.faction or 0, o.known or {}
 	local taxi, docks, inns = {}, {}, {}
@@ -127,7 +106,6 @@ function Maps.BuildTravelPins(o)
 			local isKnown = known[node.id] and true or false
 			local p = pinAt(node, "map:flightmaster", 15, isKnown and knownCol or unknownCol,
 				taxiTooltip(node, data, faction, known), isKnown and 2 or 3)
-			-- Not yet learned: in the warning colour, with a "?".
 			p.nodeID, p.known, p.badge = node.id, isKnown, not isKnown and "?" or nil
 			p.minimapSize = 14
 			taxi[#taxi + 1] = p
@@ -153,7 +131,6 @@ function Maps.BuildTravelPins(o)
 				if lower(n) == bind then bound = true end
 			end
 		end
-		-- The inn the Hearthstone is bound to: larger, in the success colour, circled.
 		local p = pinAt(inn, "map:inn", bound and 16 or 12, color(bound and "success" or "npc"), innTooltip(inn, bound), bound and 2 or 0)
 		p.ring, p.bound = bound and color("success") or nil, bound
 		inns[#inns + 1] = p

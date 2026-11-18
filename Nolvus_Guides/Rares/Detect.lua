@@ -1,27 +1,3 @@
--- Rares detection: what the Forever client tells an addon about rares and
--- treasures near the player, fed to Rares.Sighting. Every API below is
--- verified against .ref/wow-ui-source-forever (1.60.1.70338):
---   * Vignettes (VignetteInfoDocumentation.lua): VIGNETTE_MINIMAP_UPDATED
---     (vignetteGUID, onMinimap), VIGNETTES_UPDATED, C_VignetteInfo.GetVignettes,
---     GetVignetteInfo (objectGUID, name, isDead, onMinimap) and
---     GetVignettePosition(vignetteGUID, uiMapID) -> Vector2D. Forever's world
---     map adds VignetteDataProvider (Blizzard_WorldMap.lua), so the system is
---     live; a creature behind a vignette is a rare, a game object a treasure.
---   * Nameplates (NamePlateManagerDocumentation.lua): NAME_PLATE_UNIT_ADDED
---     (unitToken), with UnitClassification "rare" | "rareelite"
---     (UnitDocumentation.lua).
---   * Target and mouseover: PLAYER_TARGET_CHANGED, UPDATE_MOUSEOVER_UNIT.
---   * Unit reads may be secret values (SecretWhenUnitIdentityRestricted on
---     UnitGUID, UnitName, UnitCreatureType): a secret reads as unknown and the
---     unit is passed over.
---
--- Cost: event payloads only. A unit is looked at once per GUID per few
--- seconds (DEBOUNCE), except a confirmed alive-to-dead transition; the full
--- vignette scan runs at most every SCAN_EVERY seconds and never in combat
--- (it waits for PLAYER_REGEN_ENABLED). Nothing
--- here loads the Codex. Each path is its own setting; a path that is off has
--- no event registered.
-
 local ADDON, ns = ...
 local Rares = ns.Rares
 
@@ -38,7 +14,6 @@ local readable = ns.Compat.Readable
 
 local function clock() return GetTime and GetTime() or 0 end
 
--- guid -> time last looked at, and its readable dead state then.
 local recent, recentDead, recentCount = {}, {}, 0
 
 local function fresh(guid, dead)
@@ -62,7 +37,6 @@ local function fresh(guid, dead)
 	return true
 end
 
--- "Creature-0-4372-0-17-61-0000123456" -> "Creature", 61
 local function guidId(guid)
 	if type(guid) ~= "string" then return nil end
 	local kind, _, _, _, _, id = strsplit("-", guid)
@@ -111,8 +85,6 @@ local function positionOn(vguid, map)
 	return { map = map, x = x * 100, y = y * 100 }
 end
 
--- The vignette's position on the player's map, else on the first parent map
--- that has it (a subzone or cave map can lack it while the zone has it).
 local function vignetteWhere(vguid)
 	local V, M = C_VignetteInfo, C_Map
 	if not (vguid and V and V.GetVignettePosition and M and M.GetBestMapForUnit) then return nil end
@@ -202,8 +174,8 @@ local PATHS = {
 	{ key = "mouseover", events = { UPDATE_MOUSEOVER_UNIT = onMouseover } },
 }
 
-local wired = {} -- path key -> true
-local supported = {} -- path key -> bool (the client knows its events)
+local wired = {}
+local supported = {}
 
 function D.Wire()
 	local on = Rares.Get("enabled")
@@ -229,7 +201,6 @@ function D.Wire()
 	end
 end
 
--- path key -> true (wired, its events known) | false (the client lacks them) | nil (off)
 function D.Paths()
 	local out = {}
 	for _, p in ipairs(PATHS) do

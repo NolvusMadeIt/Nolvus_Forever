@@ -1,8 +1,3 @@
--- Slash commands and key binding labels. Init.lua owns the /polestar
--- dispatcher; every command registers here or in its module, after the
--- locale file, so its help line is read in the client's language.
--- Bindings.xml (addon root) calls into the functions below.
-
 local ADDON, ns = ...
 
 local L = ns.L
@@ -18,9 +13,6 @@ BINDING_NAME_NOLVUS_OPTIONS = L["Open Nolvus Guides options"]
 BINDING_NAME_NOLVUS_REPORT = L["Report a problem"]
 BINDING_NAME_NOLVUS_NEXT_WAYPOINT = L["Next waypoint"]
 BINDING_NAME_NOLVUS_PREV_WAYPOINT = L["Previous waypoint"]
--- Labels for the QoL secure buttons' CLICK bindings (QoL/Buttons.lua). The
--- client looks these names up as globals; they contain spaces and a colon,
--- so they can only be set through _G.
 _G["BINDING_NAME_CLICK NolvusQuestItemButton:LeftButton"] = L["Use quest item"]
 _G["BINDING_NAME_CLICK NolvusTargetButton:LeftButton"] = L["Target quest mob"]
 _G["BINDING_NAME_CLICK NolvusRareButton:LeftButton"] = L["Target rare"]
@@ -29,7 +21,6 @@ _G["BINDING_NAME_CLICK NolvusStepButton:LeftButton"] = L["Step action: NPC, ques
 _G["BINDING_NAME_CLICK NolvusTravelButton:LeftButton"] = L["Use the route's Hearthstone or teleport"]
 _G["BINDING_NAME_CLICK NolvusBagButton:LeftButton"] = L["Make bag room: delete the cheapest junk (press twice)"]
 
--- Entry points for Bindings.xml (and Polestar's gamepad chords, UI/Gamepad.lua).
 ns.Bindings = {
 	Toggle = function() ns.Fire("TOGGLE_FRAME") end,
 	Next = function() Engine.Next() end,
@@ -38,7 +29,6 @@ ns.Bindings = {
 	Menu = function() ns.Fire("TOGGLE_PICKER") end,
 	Options = function() ns.Fire("TOGGLE_OPTIONS") end,
 	Report = function() ns.Fire("SHOW_REPORT") end,
-	-- The arrow to the step's next or previous place: spawn spot, else goal.
 	NextWaypoint = function() Engine.CycleWaypoint(1) end,
 	PrevWaypoint = function() Engine.CycleWaypoint(-1) end,
 }
@@ -83,13 +73,15 @@ ns.RegisterCommand("guide", function(rest)
 		ns.Print(g and (L["Current guide: %s (%s)"]):format(g.title, ns.EscapeText(g.id)) or L["No guide selected."])
 		return
 	end
-	-- Guide ids are lower-case; an exact match still wins.
 	local g = ns.Guides.Get(id) or ns.Guides.Get(id:lower())
 	if not g then
 		ns.Print((L["Unknown guide '%s'."]):format(id))
 		return
 	end
-	Engine.SetGuide(g.id)
+	if not Engine.OpenTab(g.id, true) then
+		ns.Print(L["Six tabs is the limit. Close one to open another."])
+		return
+	end
 	ns.Print((L["Guide: %s"]):format(g.title))
 end, L["Switch to a guide by id"])
 
@@ -159,9 +151,6 @@ ns.RegisterCommand("welcome", function()
 	ns.Fire("SHOW_WELCOME")
 end, L["Show the welcome again"])
 
--- Where the player stands as guide lines (ns.WhereLines, Core/Compat.lua),
--- printed with a hint for other goals (`@x,y live`), and shown in a box to
--- copy (UI/Copy.lua).
 ns.RegisterCommand("where", function()
 	local lines, xy = ns.WhereLines()
 	if not lines then

@@ -1,29 +1,3 @@
--- The class-quest card: above the goals of a step whose accept is one of
--- the character's class quests: the quest data limits the quest to a few
--- classes, the character's among them (UI/ClassRewards.lua). A step or goal
--- `only <Class>` is a route choice, not a class quest (Mulgore's Druid trip
--- to Thunder Bluff), and a Class guide carries open errands too.
--- In the class colour: a border, a 4 px stripe on the left and a soft glow
--- from it; the chain's reward icon in a ring (the spell it teaches, else the
--- item it gives, else the class icon); "<CLASS> · LEVEL <n>", the quest's
--- name, "Learn <spell>" / "Earn <item>", a badge for what it brings (a new
--- ability, pet, mount, weapon or armour), the trip (the zones the chain's
--- remaining steps go through and how many steps) and "Only you see this ...
--- Part of your route: just follow the guide." The step's accept folds into
--- the card with its tick box. Once that accept is done, the card shrinks to
--- one slim line in the class colour ("Mage quest taken: hand it in to
--- Marryk Nurribit"), so the step's person keeps the focus; it goes once the
--- quest is handed in or its reward known.
--- The step's quest names take the class colour too (GuideFrame fillCard).
---
--- The first time a chain's card shows on a character it shines once (a soft
--- flash under ui.reduceMotion) and, with ui.classCardSound on, plays a short
--- chime on the game's sound effects channel.
---
--- What each chain gives comes from UI/ClassRewards.lua (classrewards build).
--- GuideFrame calls Fill on every render and Layout in its card layout; the
--- card is built on first use, under the guide window's card.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -34,18 +8,17 @@ UI.ClassCard = CC
 
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 local BADGE = { ability = L["NEW ABILITY"], pet = L["NEW PET"], mount = L["NEW MOUNT"], weapon = L["NEW WEAPON"], armor = L["NEW ARMOR"] }
--- "›", not "→": the game's font has no arrow glyph and drew a box between the route's places.
 local ARROW = "  \226\128\186  "
 local DOT = "  \194\183  "
-local INSET = 8   -- the card's margin in the window
+local INSET = 8
 local RING = 40
 local RING_COMPACT = 28
 local STRIPE = 4
 local SHINE_W = 70
 local SHINE_SECONDS = 0.7
 
-local F -- the card frame
-local shown -- what the card shows: { key, reward, class, quest }
+local F
+local shown
 
 local function GF() return UI.GuideFrame end
 
@@ -93,26 +66,18 @@ local function matches(only, p)
 	return (only.classes == nil or lists(only.classes, p.class)) and (only.factions == nil or lists(only.factions, p.faction))
 end
 
--- Whether `goal` (a guide step's goal) is a quest of class `class`: its data
--- names the class among a few (ClassRewards keeps no mask for a quest open
--- to every class, or to every class but one, #812).
 local function classQuest(goal, class)
 	local e = goal.quest and entry(goal.quest)
 	return e ~= nil and hasBit(e[1], CLASS_BIT[class])
 end
 CC.ClassQuest = classQuest
 
--- Whether the chain of class quest `quest` gives what the character already
--- knows or owns (CT.RewardKnown): a Skyborne Druid who learned Bear Form on
--- Zephras Isle is not told to learn it at Child of Nature.
 local function rewardKnown(quest)
 	local e, d, CT = entry(quest), ns.ClassRewards, UI.ClassToast
 	local reward = e and e[3] and e[3] > 0 and d and d.rewards and d.rewards[e[3]] or nil
 	return reward ~= nil and CT ~= nil and CT.RewardKnown ~= nil and CT.RewardKnown(reward) or false
 end
 
--- Whether the class quest of accept goal `goal` is handed in: the game says
--- so, or the step's own turn-in of it is done.
 local function handedIn(step, view, goal)
 	local C = ns.Compat
 	local ok, done = false, false
@@ -125,11 +90,6 @@ local function handedIn(step, view, goal)
 	return false
 end
 
--- The step's class quest the card is for: its first accept of one that
--- applies, else its first such turn-in. None for a chain whose reward the
--- character already knows or owns, nor once the accept is done and its quest
--- handed in: the card is gone then, and the accept reads as a row like any
--- other. -> goal index | nil
 local function cardGoal(step, view, p)
 	local turnin
 	for gi, goal in ipairs(step.goals) do
@@ -145,14 +105,11 @@ local function cardGoal(step, view, p)
 	return turnin
 end
 
--- The chain a quest belongs to: its data's, else the quest itself.
 local function chainOf(quest)
 	local e = entry(quest)
 	return e and e[2] or quest
 end
 
--- The steps from `index` on that carry a quest of the chain: their count and
--- the zones they go through, in order, each once in a row.
 local function trip(guide, index, chain, quest, p)
 	local zones, n, last = {}, 0, nil
 	for s = index, #guide.steps do
@@ -182,10 +139,6 @@ local function npcOf(goal, gv)
 	return (gv and gv.npcName) or goal.npcName or goal.objName
 end
 
--- Who the class quest goes to after its accept at step `index`: the step's
--- own turn-in of it, else the first later step that carries the chain (its
--- turn-in of the quest, else its first goal of the chain).
--- -> name | nil, whether it is a later step
 local function handIn(guide, index, view, quest, chain, p)
 	local step = guide.steps[index]
 	for gi, goal in ipairs(step.goals) do
@@ -246,7 +199,6 @@ local function classIcon(class)
 	return "Interface\\Icons\\ClassIcon_" .. class:sub(1, 1) .. class:sub(2):lower()
 end
 
--- The reward's icon: its spell's, else its (first) item's, else the class's.
 function CC.Icon(reward, class)
 	local t
 	if reward and reward.show == "spell" and reward.spell then t = spellIcon(reward.spell) end
@@ -262,8 +214,6 @@ local function split(s)
 	return out
 end
 
--- "Whirlwind Axe, Sword or Warhammer": a choice's names, the words they all
--- start with said once.
 local function choiceText(names)
 	if #names == 1 then return names[1] end
 	local words = {}
@@ -291,15 +241,12 @@ local function hexOf(r, g, b)
 	return format("ff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
 end
 
--- The class colour for text: lifted until it reads on the window.
 local function textColor(class)
 	local r, g, b = Theme.ClassColor(class)
 	if not r then return Theme.Accent() end
 	return Theme.Legible(r, g, b)
 end
 
--- The reward's name in the client's language: its spell's, else its item's
--- (a choice's names together); and whether it is a spell to learn. -> name, learns | nil
 function CC.RewardName(reward)
 	if not reward then return nil end
 	if reward.spell and (reward.show == "spell" or reward.kind == "ability") and reward.show ~= "item" then
@@ -314,11 +261,8 @@ function CC.RewardName(reward)
 	return nil
 end
 
--- Exposed for the level-up heads-up (UI/ClassToast.lua).
 CC.Entry, CC.ChainOf, CC.Player, CC.Matches, CC.TextColor = entry, chainOf, player, matches, textColor
 
--- The reward line: "Learn Cat Form", "Earn the Whirlwind Axe, Sword or
--- Warhammer", "Earn Verigan's Fist"; nil without a reward.
 function CC.RewardLine(reward, hex)
 	if not reward then return nil end
 	local paint = function(s) return hex and ("|c" .. hex .. s .. "|r") or s end
@@ -360,7 +304,6 @@ local function build()
 	F.Stripe:SetPoint("TOPLEFT", F, "TOPLEFT", 0, 0)
 	F.Stripe:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 0, 0)
 
-	-- The ring: a class-colour disc, a dark one inside it, the icon on top.
 	F.Ring = F:CreateTexture(nil, "ARTWORK", nil, 0)
 	F.Ring:SetTexture(Theme.Media("circle"))
 	F.Disc = F:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -384,16 +327,13 @@ local function build()
 	F.Trip:SetWordWrap(true)
 	F.Only = text(F, "small", "textMuted")
 	F.Only:SetWordWrap(true)
-	-- The guide carries the class quest: the player just follows it.
 	F.Only:SetText(L["Only you see this: it's your class's quest."] .. " " .. L["Part of your route: just follow the guide."])
 
-	-- The folded accept: its line and the step's tick box at the right.
 	F.Accept = CreateFrame("Frame", nil, F)
 	F.Accept.Text = text(F.Accept, "small", "textDim")
 	F.Accept.Text:SetPoint("LEFT", F.Accept, "LEFT", 0, 0)
 	F.Accept.Text:SetWordWrap(true)
 	F.Accept.Check = W.Checkbox(F.Accept, function(c)
-		-- The Engine's view is the truth: put the box back, STEP_UPDATED repaints it.
 		c:SetChecked(c.psChecked)
 		local E, gv = ns.Engine, F.Accept.psGoal
 		if E and E.ToggleGoal and gv and gv.tickable and F.psStep and F.psFold then E.ToggleGoal(F.psStep, F.psFold) end
@@ -409,7 +349,6 @@ local function build()
 	F.Badge.Text = text(F.Badge, "caption", "text")
 	F.Badge.Text:SetPoint("CENTER", F.Badge, "CENTER", 0, 0)
 
-	-- The shine: a soft band of the class colour that crosses the card once.
 	F.Shine = F:CreateTexture(nil, "OVERLAY")
 	F.Shine:SetTexture(Theme.Media("white"))
 	F.Shine:SetWidth(SHINE_W)
@@ -417,7 +356,6 @@ local function build()
 	return F
 end
 
--- Colour every part in the class colour (raw for the fills, legible for text).
 local function paint(class)
 	local r, g, b = Theme.ClassColor(class)
 	if not r then r, g, b = Theme.Accent() end
@@ -448,8 +386,6 @@ end
 -- Fill, layout, the first-time shine
 ---------------------------------------------------------------------------
 
--- Fill the card for step `index` of `guide` as `view` shows it. -> the
--- class colour's hex for the step's quest names, or nil when no card shows.
 function CC.Fill(guide, index, view)
 	shown = nil
 	CC.shown = nil
@@ -482,12 +418,8 @@ function CC.Fill(guide, index, view)
 	local count = n == 1 and L["1 step"] or format(L["%d steps"], n)
 	F.Trip:SetText(#zones > 0 and (table.concat(zones, ARROW) .. DOT .. count) or count)
 	F.psCompact = compact()
-	-- The step's accept, folded into the card: "Accept from <giver>, <zone>"
-	-- with its tick box; GuideFrame lists no row of its own for it.
 	local fold = CC.Fold(guide, view)
 	F.psFold, F.psStep = fold, index
-	-- Once taken, the card folds to one slim line in the class colour that
-	-- says who gets the quest; the step's person keeps the focus.
 	local slim = fold ~= nil and gv.status == "done"
 	F.psSlim = slim
 	F.Glow:SetShown(not slim)
@@ -507,9 +439,6 @@ function CC.Fill(guide, index, view)
 				line = format(L["%s quest taken"], className)
 			end
 		elseif gv.noticeText then
-			-- Ticked by hand while the quest is not in the log (the tick
-			-- never stands for the quest), or not listed by its giver: the
-			-- game's word, as the accept's own row would say it.
 			line = gv.noticeText
 		else
 			local where = goal.map and UI.MapName(goal.map)
@@ -525,10 +454,6 @@ function CC.Fill(guide, index, view)
 			W.Color(F.Accept.Text, "textDim")
 		end
 		F.Accept.psGoal = gv
-		-- The box ticks the accept only. Taken, it stays just for a hand tick
-		-- to undo: the quest log already says the quest is taken. A hand tick
-		-- shows ticked, so it can be seen and undone, though the accept stays
-		-- open until the quest is in the log.
 		F.Accept.Check:SetShown(gv.tickable and (not slim or gv.ticked) and true or false)
 		local on = done or gv.ticked and true or false
 		F.Accept.Check.psChecked = on
@@ -543,9 +468,6 @@ function CC.Fill(guide, index, view)
 	return hex
 end
 
--- The goal the card stands for, when it is an accept to fold into it (open,
--- or done, not skipped or out of reach): its index in the step. nil when no
--- card shows or the card is for a turn-in.
 function CC.Fold(guide, view)
 	local step = guide and view and guide.steps and guide.steps[view.index]
 	local p = step and player()
@@ -556,18 +478,15 @@ function CC.Fold(guide, view)
 	return gi
 end
 
--- Whether quest goal `goal` takes the card's colour.
 function CC.Colours(goal)
 	if not (shown and goal) then return false end
 	return classQuest(goal, shown.class)
 end
 
--- Place the card at the top of the guide window's card, `width` wide. -> its height (0 hidden)
 function CC.Layout(width)
 	if not (F and F:IsShown()) then return 0 end
 	local w = width - INSET * 2
 	if F.psSlim then
-		-- One line by the class stripe, no ring, no frame.
 		local x = STRIPE + 8
 		local checkW = F.Accept.Check:IsShown() and 18 + 6 or 0
 		F.Accept.Text:SetWidth(max(30, w - x - 6 - checkW))
@@ -605,8 +524,6 @@ function CC.Layout(width)
 	F.Head:ClearAllPoints()
 	F.Head:SetPoint("TOPLEFT", F, "TOPLEFT", x, -y)
 	y = y + F.Head:GetStringHeight() + 4
-	-- The badge (top right, 20 high from 10 down) sits beside the class line;
-	-- the title starts below it with a gap, never in its shadow.
 	if F.Badge:IsShown() then y = max(y, 10 + 20 + 6) end
 	F.Title:ClearAllPoints()
 	F.Title:SetPoint("TOPLEFT", F, "TOPLEFT", x, -y)
@@ -647,15 +564,11 @@ function CC.Layout(width)
 	return h + INSET + 4
 end
 
--- Whether the game plays sound effects (Sound_EnableAllSound and
--- Sound_EnableSFX; an unset value counts as on).
 function CC.GameSoundOn()
 	if not GetCVar then return true end
 	return GetCVar("Sound_EnableAllSound") ~= "0" and GetCVar("Sound_EnableSFX") ~= "0"
 end
 
--- The shine and the chime, once per chain per character, when the card
--- shows in a visible window. -> true when it played
 function CC.Celebrate()
 	if not (F and F:IsVisible() and shown) or shown.slim then return false end
 	local st = ns.CharState()
@@ -668,7 +581,6 @@ function CC.Celebrate()
 	end
 	local w = F:GetWidth()
 	if Anim.Reduced() then
-		-- No movement: the glow brightens and settles.
 		Anim.To(F.Glow, "alpha", 0.4, 1, Anim.SLOW * 2, "out")
 		return true
 	end

@@ -1,24 +1,3 @@
--- Quest intel on the map: objective markers for every quest in the log,
--- turn-in markers once a quest is ready, and markers on quest givers with
--- quests this character can take now. Markers go through Polestar.Pins.
---
--- Work is event-driven and coalesced: quest log, level and setting events
--- only mark state dirty; one flush per THROTTLE seconds re-reads the log and
--- compares it with what it saw last time. Markers and the per-entity indexes
--- (Tooltips.lua) are rebuilt only when what they show changed: a quest came
--- or went, got ready, changed title, or an objective was done or undone. A
--- progress count alone ("3/10" to "4/10") only fires QUESTDB_UPDATED: tooltips
--- and nameplates read it live, and a marker covers every spawn of its target,
--- so rebuilding thousands of them on every kill would cost for nothing.
--- Markers are kept in a per-map index (QuestDB.GetMarkers(map)).
---
--- Look is applied when a layer is published (stylePin): an objective's
--- spots close together draw as one soft area with one marker at its centre
--- (qol.objectiveSpots, "Objective spots" below); while a Polestar guide runs,
--- the quests of its current step are enlarged and haloed (qol.guideHighlight)
--- and, with qol.guideDim, every other marker fades. qol.questMarkerSize
--- scales every quest marker.
-
 local ADDON, ns = ...
 
 local Q = ns.QuestDB
@@ -29,8 +8,6 @@ local client = Q._client
 local pairs, type, tostring = pairs, type, tostring
 
 local THROTTLE = 0.25
--- How long a QUEST_TURNED_IN counts the quest done while the client has
--- not listed it yet (a repeatable quest it never lists).
 local TURNIN_BRIDGE = 10
 
 local LAYER_OBJECTIVES = "quests.objectives"
@@ -40,10 +17,6 @@ Q.LAYERS = { objectives = LAYER_OBJECTIVES, turnin = LAYER_TURNIN, available = L
 
 local KIND_KILL, KIND_ITEM, KIND_OBJECT, KIND_EVENT = 1, 2, 3, 4
 
--- Marker look: map mark and colour per kind, in the skin's medallion so it
--- reads over any map art; size on the world map, mini on the minimap; rank
--- picks the glyph when objectives of several kinds share one spawn cluster.
--- skull: a mob to kill; loot: a mob that drops a quest item.
 local STYLE = {
 	kill = { icon = "map:kill", color = "danger", size = 16, mini = 14, priority = 2, area = true, rank = 5 },
 	skull = { icon = "map:kill", color = "danger", size = 16, mini = 14, priority = 2, area = true, rank = 5 },
@@ -56,22 +29,17 @@ local STYLE = {
 	turnin = { icon = "map:quest-turnin", color = "quest", size = 18, mini = 16, priority = 3 },
 	available = { icon = "map:quest-available", color = "quest", size = 16, mini = 14, priority = 1 },
 }
--- The active guide step's quests: the same glyph x FOCUS_SCALE, circled in
--- the accent, on top (a turn-in also glows). Others, while a guide runs and
--- qol.guideDim is on: the same look at DIM_ALPHA (receding, still legible in
--- its medallion).
 local FOCUS_SCALE, FOCUS_PRIORITY, DIM_ALPHA = 1.3, 3, 0.6
 Q.STYLE, Q.FOCUS_SCALE, Q.DIM_ALPHA = STYLE, FOCUS_SCALE, DIM_ALPHA
 
--- Only read when Theme is absent; the Dusk values.
 local FALLBACK_COLORS = {
 	danger = { 0.96, 0.45, 0.45, 1 }, item = { 0.78, 0.68, 1, 1 }, place = { 0.96, 0.68, 0.52, 1 },
 	quest = { 1, 0.84, 0.45, 1 }, textDim = { 0.765, 0.793, 0.868, 1 }, success = { 0.42, 0.85, 0.6, 1 }, text = { 0.969, 0.973, 0.992, 1 },
 	accent = { 0.902, 0.729, 0.4, 1 }, white = { 1, 1, 1, 1 },
 }
 
-local colors = {} -- name -> { r, g, b, a }, refreshed on theme change
-local dimmed = {} -- name -> the same at DIM_ALPHA
+local colors = {}
+local dimmed = {}
 local function color(name)
 	local c = colors[name]
 	if c then return c end
@@ -83,7 +51,7 @@ local function color(name)
 		r, g, b, a = fb[1], fb[2], fb[3], fb[4]
 	end
 	a = a or 1
-	c = { r, g, b, a, r = r, g = g, b = b, a = a } -- positional per the Pins contract, named for tooltips
+	c = { r, g, b, a, r = r, g = g, b = b, a = a }
 	colors[name] = c
 	return c
 end
@@ -104,28 +72,22 @@ end
 ---------------------------------------------------------------------------
 
 local running = false
-local entries = {} -- questID -> entry (quests in the log)
-local logIDs = {} -- scratch: quest IDs in log order
+local entries = {}
+local logIDs = {}
 local generation = 0
-local ctx = {} -- player context (QuestDB.PlayerContext)
-local candidates = nil -- quest IDs this character could ever take (static filters)
-local available = {} -- questID -> true
+local ctx = {}
+local candidates = nil
+local available = {}
 local availableCount = 0
-local completed = {} -- scratch set for the bulk completed-quest call
+local completed = {}
 local haveCompletedSet = false
--- questID -> GetTime() deadline: a QUEST_TURNED_IN counts the quest done
--- for TURNIN_BRIDGE seconds, as the client's completed flag and list can lag
--- the event; until then, the client listing it, or the quest accepted again.
 local turnedIn = {}
 local dirtyLog, dirtyAvailable, dirtyPublish = false, false, false
 local pending = false
 
--- Per-entity indexes over quests in the log: id -> { objective, ... }.
--- objective = { q, kind, id, count, name, cur, max, done, entry }
 local index = { npc = {}, item = {}, object = {}, objectName = {} }
 Q._index = index
 
--- Markers: layer -> { [map] = { pin, ... } } and the flat list given to Pins.
 local markers = { [LAYER_OBJECTIVES] = {}, [LAYER_TURNIN] = {}, [LAYER_AVAILABLE] = {} }
 local flat = { [LAYER_OBJECTIVES] = {}, [LAYER_TURNIN] = {}, [LAYER_AVAILABLE] = {} }
 
@@ -136,9 +98,6 @@ Q.stats = stats
 -- Quest log
 ---------------------------------------------------------------------------
 
--- The name an objective's client line is matched on: the client's language
--- where Polestar.Names has it (a French line says "Vermine kobold tuée"),
--- else the database's English.
 local function entityName(kind, id)
 	local N = ns.Names
 	if kind == KIND_KILL then
@@ -171,15 +130,8 @@ end
 
 local find, sort = string.find, table.sort
 
--- Client objective lines carry counts: "Kobold Vermin slain: 3/10",
--- "Linen Cloth: 2/6", on some clients "3/10 Kobold Vermin slain". A line's
--- label is its text without them (Compat.ObjectiveLabel, shared with the
--- guide's objective goals), the name an objective is matched on; a line of
--- counts alone (" slain: 0/8", ": 0/1") has no name yet.
 local lineLabel = ns.Compat.ObjectiveLabel
 
--- Same-name objectives, one group per name, longest name first (database
--- order between equal lengths).
 local function nameGroups(objs)
 	local groups, byName = {}, {}
 	for i = 1, #objs do
@@ -202,9 +154,6 @@ local function nameGroups(objs)
 	return groups
 end
 
--- Gives a group's objectives without a line the free lines `fits` accepts:
--- first a line requiring the objective's own count, then the first left,
--- in database order.
 local function claim(g, client, n, used, fits)
 	for pass = 1, 2 do
 		for j = 1, #g do
@@ -221,16 +170,6 @@ local function claim(g, client, n, used, fits)
 	end
 end
 
--- Gives each database objective its client line (o.ci), one objective per
--- line, by precedence: a label equal to the name, then a name inside the
--- text (longest name first, so "Gnoll" never takes "Gnoll Brute slain"),
--- objectives of one name preferring the line with their count, then the
--- line an objective of the identical name holds (the database lists one
--- target twice, the client counts it once), then the same position, then,
--- when as many objectives as lines are left, the rest in order. An
--- objective left without a line reads 0 until the quest is ready. False
--- while a line has no name yet (no text, or only counts as in " slain:
--- 0/8"): match again on the next scan.
 local function matchLines(objs, client, n)
 	local labels, used, settled = {}, {}, true
 	for k = 1, n do
@@ -283,11 +222,6 @@ local function matchLines(objs, client, n)
 	return settled
 end
 
--- Reads one quest's title, readiness and objective progress. Lines are
--- matched again when the client's count of them changes, and on every scan
--- until each has a name. Returns two
--- booleans: what markers show changed (title, ready, an objective done or
--- undone), and a progress count changed.
 local function readProgress(e)
 	local shape, progress = false, false
 	local title = ns.Compat.GetQuestTitle(e.q) or (e.rec and e.rec[F.TITLE]) or ("Quest " .. e.q)
@@ -328,13 +262,8 @@ local function readProgress(e)
 	return shape, progress
 end
 
--- Quests the log enumeration may not show (under a collapsed header): seeded
--- by a sweep at start and by QUEST_ACCEPTED, kept while the client says the
--- character is on them.
 local hidden = {}
 
--- Read one quest; returns (shape, progress) as readProgress, a new quest
--- counting as a shape change.
 local function visit(q)
 	local e = entries[q]
 	local added = false
@@ -349,8 +278,6 @@ local function visit(q)
 	return shape or added, progress
 end
 
--- Re-read the log: (shape, progress) over every quest, a quest that left
--- the log counting as a shape change.
 local function scanLog()
 	stats.scans = stats.scans + 1
 	generation = generation + 1
@@ -394,9 +321,6 @@ end
 -- Indexes (tooltips, nameplates)
 ---------------------------------------------------------------------------
 
--- An objective is listed once per key: an item dropped by several objects
--- that share a name (Sapphire of Aku'Mai: three) meets the name key once per
--- object.
 local function push(t, id, o)
 	local list = t[id]
 	if not list then
@@ -431,7 +355,6 @@ local function rebuildIndex()
 					for k = 1, (r[j] or 0) do
 						local obj = r[j + 2 * k - 1]
 						push(index.object, obj, o)
-						-- Matched against the object tooltip's name: the client's language.
 						if Q.ObjectRecord(obj) then push(index.objectName, Q.EntityName(-obj), o) end
 					end
 				end
@@ -440,13 +363,11 @@ local function rebuildIndex()
 	end
 end
 
--- Objectives (in the log) an NPC / item / object is for; nil when none.
 function Q.ObjectivesForNpc(id) return id and index.npc[id] or nil end
 function Q.ObjectivesForItem(id) return id and index.item[id] or nil end
 function Q.ObjectivesForObject(id) return id and index.object[id] or nil end
 function Q.ObjectivesForObjectName(name) return name and index.objectName[name] or nil end
 
--- "3/10", or the objective's done state.
 function Q.ProgressText(o)
 	if o.kind == KIND_EVENT or (o.max or 0) <= 1 then
 		return o.done and ns.L["Done"] or ns.L["Not done"]
@@ -481,11 +402,6 @@ local function addTooltipLines(tt, pin)
 	end
 end
 
--- Pins kept from the last rebuild of each layer, by key, and reused by the
--- next: no new tables or closures, and the world position (c, wx, wy) worked
--- out once, so Pins.SetLayer skips converting it. A key names one spawn
--- cluster (or event point), whose position the data never changes. Each
--- rebuild keeps only the pins it used (poolGen).
 local pools = { [LAYER_OBJECTIVES] = {}, [LAYER_TURNIN] = {}, [LAYER_AVAILABLE] = {} }
 local poolGen = 0
 
@@ -496,10 +412,6 @@ local function prune(layer)
 	end
 end
 
--- One pin per entity spawn cluster and layer: a mob two objectives need
--- (killed for one quest, looted for another) carries both refs under the
--- glyph of the higher-ranked style (STYLE[*].rank). radius: how far the
--- cluster's spawns spread (yards), for the spot areas of a spread style.
 local function newPin(layer, key, kind, style, map, f, x, y, header, byKey, radius)
 	local s = STYLE[style]
 	local area = s.area and radius or nil
@@ -546,7 +458,6 @@ local function addRef(pin, ref)
 	refs[#refs + 1] = ref
 end
 
--- EachSpawn callback context: one table reused for the whole rebuild.
 local spawnCtx = {}
 local function onSpawn(c, _, map, f, x, y, r, ci)
 	local key = c.prefix .. map .. ":" .. ci
@@ -562,14 +473,9 @@ local function spawnPins(layer, kind, style, entity, ref, byKey)
 	Q.EachSpawn(entity, onSpawn, c)
 end
 
----------------------------------------------------------------------------
--- Guide focus: the active Polestar guide step's quests stand out
----------------------------------------------------------------------------
-
 local guideQuests, nextGuideQuests = {}, {}
 local guideRunning = false
 
--- Reads the active guide's current step; true when the set changed.
 local function readGuide()
 	local set = nextGuideQuests
 	for k in pairs(set) do set[k] = nil end
@@ -605,8 +511,6 @@ local function refQuest(ref)
 	return ref.q
 end
 
--- "focus" (a quest of the guide step), "dim" or nil for a pin. highlight and
--- dim are qol.guideHighlight and qol.guideDim (read once per publish).
 local function focusWith(pin, highlight, dim)
 	if not (guideRunning and highlight) then return nil end
 	local refs = pin.refs
@@ -622,7 +526,6 @@ local function focusOf(pin)
 end
 Q.FocusOf = focusOf
 
--- sizeK: qol.questMarkerSize (read once per publish).
 local function stylePin(pin, highlight, dim, sizeK)
 	local s = STYLE[pin.style]
 	local focus = focusWith(pin, highlight, dim)
@@ -635,7 +538,6 @@ local function stylePin(pin, highlight, dim, sizeK)
 	pin.glow = focus == "focus" and pin.style == "turnin" or nil
 	pin.color = focus == "dim" and dimColor(s.color) or color(s.color)
 end
-
 
 local function clearMarkers(layer)
 	local byMap = markers[layer]
@@ -682,43 +584,15 @@ end
 -- Objective spots: one soft area for a group of spots (#1085)
 ---------------------------------------------------------------------------
 
--- Each objective's spread spots (its mobs', drop sources' and objects'
--- spawn clusters) are grouped into regions by Polestar.Regions
--- (Nav/Regions.lua, as the guide's spawn regions). qol.objectiveSpots picks
--- how they draw:
---   "groups" (default): a region of GROUP_MIN or more spots is one soft area
---     in the theme's accent with one marker at its centre; fewer stay markers.
---   "icons": every spot its own marker, no areas.
---   "areas": every region an area and no marker (vendors and event points,
---     which spread over nothing, stay markers).
--- An area is drawn qol.objectiveAreaAlpha times the Pins hull's own fill and
--- rim, fades with its marker under qol.guideDim, and shows on the minimap
--- too while the layer does (qol.minimapObjectives). GROUP_MIN is three: a
--- pair of markers still reads, three or more pile into one blot. Over the
--- shipped database it cuts every quest's objective markers from about
--- 122,000 to 41,000. GROUP_WORK lets the busiest objective group (Salve via
--- Mining's 3,136 ore spots: about 198,000 pair checks, some 60 ms once as it
--- enters the log); an objective past it keeps its markers.
---
--- Cost: regions are gathered only when the objective layer is published on
--- a surface with areas to draw (a marker rebuild only marks them stale), so
--- with the objective markers off they cost nothing. An objective's spots do
--- not change while it is in the log, so its grouping is kept (by objective,
--- with the spot keys it was made from) and a quest log change groups only the
--- objectives that came; a region's area and centre marker are kept by the
--- keys of its spots and reused while a rebuild still has the region. A step
--- change or a setting only restyles.
 local GROUP_MIN, GROUP_WORK = 3, 250000
 local SPOT_MODES = { groups = true, icons = true, areas = true }
 Q.GROUP_MIN = GROUP_MIN
 
--- { { area = hull pin, pin = centre marker (GROUP_MIN or more spots), refs }, ... }
 local spotRegions = {}
-local grouped = {}  -- pin -> true: a member of a region of GROUP_MIN or more spots
-local regioned = {} -- pin -> true: a member of any region
--- objective -> { keys = { pin key, ... }, regions = { { rg, sig }, ... } | false (past GROUP_WORK) }
+local grouped = {}
+local regioned = {}
 local groupingOf = setmetatable({}, { __mode = "k" })
-local regionPool = {} -- sig (its spots' keys) -> region, kept from the last gathering
+local regionPool = {}
 local regionGen = 0
 local regionsDirty = true
 
@@ -733,12 +607,8 @@ local function clearRegions()
 	for p in pairs(regioned) do regioned[p] = nil end
 end
 
--- Scratch for addRegion: refs already listed, names already in the header.
 local hasRef, heads, named = {}, {}, {}
 
--- One region of member pins: the area, and its centre marker under the
--- glyph of the highest-ranked member, naming every member's mob or object
--- and listing every quest objective they serve. Kept in regionPool by sig.
 local function addRegion(cr, members)
 	local rg, n = cr.rg, #members
 	local g = regionPool[cr.sig]
@@ -787,8 +657,6 @@ local function addRegion(cr, members)
 	spotRegions[#spotRegions + 1] = g
 end
 
--- An objective's grouping: its regions with the indexes (into its pins) and
--- keys of their spots; false regions when past GROUP_WORK.
 local cs, xs, ys, rs = {}, {}, {}, {}
 local function groupObjective(o, pins, R)
 	local n = #pins
@@ -815,7 +683,6 @@ local function groupObjective(o, pins, R)
 	return grouping
 end
 
--- The kept grouping still fits when the objective has the same pins in the same order.
 local function fits(grouping, pins)
 	local keys = grouping.keys
 	if #keys ~= #pins then return false end
@@ -831,7 +698,6 @@ local function buildRegions()
 	local R = ns.Regions
 	if not R then return end
 	regionGen = regionGen + 1
-	-- Each objective's spread pins, in marker order (maps ascending, quests by ID).
 	local byMap = markers[LAYER_OBJECTIVES]
 	local maps = {}
 	for map in pairs(byMap) do maps[#maps + 1] = map end
@@ -855,8 +721,6 @@ local function buildRegions()
 			end
 		end
 	end
-	-- Two objectives on the same spots (one mob killed for one quest, looted
-	-- for another) draw their region once.
 	local seen, members = {}, {}
 	for _, o in ipairs(objs) do
 		local pins = of[o]
@@ -879,9 +743,6 @@ local function buildRegions()
 	end
 end
 
--- Quests in ID order, so the pins (and the refs a shared pin lists) come
--- out in the same order whatever order pairs() walks the log in: overlapping
--- markers stack the same way in every session.
 local rebuildIDs = {}
 local function rebuildObjectiveMarkers()
 	stats.rebuilds = stats.rebuilds + 1
@@ -902,10 +763,6 @@ local function rebuildObjectiveMarkers()
 	regionsDirty = true
 end
 
--- A quest log change only marks the objective and turn-in markers stale:
--- they are rebuilt when one of their layers is next published on a map (or
--- Q.GetMarkers asks), so with both layers off a quest log change builds none
--- (tooltips and nameplates read the indexes, not the markers).
 local markersDirty = false
 local function ensureMarkers()
 	if markersDirty then
@@ -918,8 +775,6 @@ end
 -- Available quests
 ---------------------------------------------------------------------------
 
--- True while quest q's turn-in still bridges the client's lag; drops the
--- mark once the client lists the quest (`listed`) or the window has passed.
 local function bridged(q, listed)
 	local t = turnedIn[q]
 	if not t then return false end
@@ -938,8 +793,6 @@ local function isDone(q)
 	end
 	return bridged(q, false)
 end
--- After a log scan (always first in a flush) `entries` holds every quest in
--- the log, collapsed headers included.
 local function isOn(q)
 	return entries[q] ~= nil
 end
@@ -949,7 +802,6 @@ local function skillRank(line)
 end
 local checkOpts = { lowLevel = false, skillRank = skillRank, levelAbove = nil }
 
--- Settings that filter available quests: grey ones and the level window.
 function Q.RefreshCheckOptions()
 	checkOpts.lowLevel = ns.Get("qol.lowLevelQuests") and true or false
 	local window = tonumber(ns.Get("qol.questLevelWindow"))
@@ -964,14 +816,11 @@ local function hasGiver(r)
 	return false
 end
 
--- Candidates, and for each quest the candidates whose availability reads its
--- done or in-log state (QuestDB.EachAvailabilityRef), so a turn-in or accept
--- rechecks only the quests it can affect.
-local dependents = {} -- questID -> { candidate, ... }
-local skillCandidates = {} -- candidates that need a profession skill
-local fullAvailable = true -- the next scan rechecks every candidate
-local lastCompleted = {} -- the completed set at the last scan (swapped with `completed`)
-local lastOn = {} -- quests in the log at the last scan
+local dependents = {}
+local skillCandidates = {}
+local fullAvailable = true
+local lastCompleted = {}
+local lastOn = {}
 
 local function buildCandidates()
 	candidates, dependents, skillCandidates = {}, {}, {}
@@ -994,7 +843,6 @@ local function buildCandidates()
 	fullAvailable = true
 end
 
--- Rechecks one candidate; true when its availability changed.
 local function recheck(q)
 	stats.availableChecks = stats.availableChecks + 1
 	local ok = Q.CheckAvailable(q, ctx, isDone, isOn, checkOpts)
@@ -1012,16 +860,11 @@ local function recheck(q)
 	return false
 end
 
--- Recomputes the available set; true when it changed. A full pass after a
--- level, skill or filter change (or without the bulk completed-quest call);
--- otherwise only the dependents of quests whose done or in-log state moved
--- since the last scan.
 local function scanAvailable()
 	stats.availableScans = stats.availableScans + 1
 	local changed = false
 	if not candidates then
 		buildCandidates()
-		-- Only candidates are ever available: start from nothing.
 		if next(available) then
 			for q in pairs(available) do available[q] = nil end
 			changed = true
@@ -1087,7 +930,6 @@ local function rebuildAvailableMarkers()
 	prune(LAYER_AVAILABLE)
 end
 
--- Sorted IDs of the quests this character can take now (needs a flush).
 function Q.GetAvailableQuests()
 	local out = {}
 	if candidates then
@@ -1100,18 +942,11 @@ end
 
 function Q.IsAvailable(q) return available[q] == true end
 
--- Why a quest is or is not available to this character right now.
 function Q.WhyUnavailable(q)
 	local ok, reason = Q.CheckAvailable(q, ctx, isDone, isOn, checkOpts)
 	return ok and nil or reason
 end
 
----------------------------------------------------------------------------
--- Publishing to Polestar.Pins
----------------------------------------------------------------------------
-
--- World map: each layer's own toggle. Minimap: qol.minimapObjectives for the
--- objective layer; available quests and turn-ins also need their own toggle.
 local function layerOpts(layer)
 	local mm = ns.Get("qol.minimapObjectives") and true or false
 	local world
@@ -1131,13 +966,8 @@ local function setting(key, default, lo, hi)
 	return v
 end
 
--- The objective areas' colours, refilled at each publish (the accent and
--- qol.objectiveAreaAlpha), dimmed under qol.guideDim.
 local areaPlain, areaFaded = { 1, 1, 1, 1 }, { 1, 1, 1, 1 }
 
--- The layer's pins styled for this publish: on the objective layer, the
--- markers qol.objectiveSpots keeps, then the regions it draws (gathered
--- here, once after each marker rebuild, while some are drawn).
 local function flatten(layer)
 	local out = {}
 	local byMap = markers[layer]
@@ -1186,13 +1016,12 @@ local function flatten(layer)
 	return out
 end
 
-local published = {} -- layer -> true while Pins holds it
+local published = {}
 
 local function publish(layer)
 	local Pins = ns.Pins
 	if not (Pins and Pins.SetLayer) then return end
 	local world, minimap = layerOpts(layer)
-	-- A layer shown nowhere is not built or styled (nor its regions gathered).
 	local shown = running and (world or minimap)
 	if shown and layer ~= LAYER_AVAILABLE then ensureMarkers() end
 	local pins = shown and flatten(layer)
@@ -1204,14 +1033,12 @@ local function publish(layer)
 		end
 		return
 	end
-	-- Areas on the minimap too (cut at its rim) while the objective layer draws any.
 	local areas = layer == LAYER_OBJECTIVES and spotMode() ~= "icons"
 	Pins.SetLayer(layer, pins, { world = world, minimap = minimap, edge = false, scale = 1, minimapAreas = areas or nil })
 	published[layer] = true
 	stats.publishes = stats.publishes + 1
 end
 
--- Pins on one map for a layer ("objectives" | "turnin" | "available"), or all.
 function Q.GetMarkers(map, which)
 	ensureMarkers()
 	local out = {}
@@ -1246,7 +1073,6 @@ local function flush()
 		publish(LAYER_TURNIN)
 		ns.Fire("QUESTDB_UPDATED")
 	elseif progressChanged then
-		-- Counts only: markers and indexes stay; tooltips and nameplates re-read.
 		stats.changes = stats.changes + 1
 		ns.Fire("QUESTDB_UPDATED")
 	end
@@ -1255,7 +1081,6 @@ local function flush()
 		if ns.Get("qol.availableQuests") then
 			availChanged = scanAvailable()
 		else
-			-- Off: nothing is tracked, so the next scan starts over.
 			fullAvailable = true
 			if availableCount > 0 or next(available) then
 				for k in pairs(available) do available[k] = nil end
@@ -1291,7 +1116,6 @@ local function onLogEvent(event, arg)
 		turnedIn[arg] = nil
 	elseif event == "QUEST_TURNED_IN" and type(arg) == "number" then
 		turnedIn[arg] = GetTime() + TURNIN_BRIDGE
-		-- Recheck once the window has passed, in case the client never lists it.
 		ns.After(TURNIN_BRIDGE, function()
 			if not running then return end
 			dirtyAvailable = true
@@ -1359,7 +1183,6 @@ end
 
 function Q.IsRunning() return running end
 
--- Run a pending update now (tests, /polestar commands).
 function Q.Flush()
 	if pending or dirtyLog or dirtyAvailable or dirtyPublish then flush() end
 end
@@ -1368,8 +1191,6 @@ end
 -- Settings and lifecycle
 ---------------------------------------------------------------------------
 
--- Loads the pack and starts when a quest feature wants it, stops when none
--- does. A load refused in combat is retried once combat ends.
 local retryAfterCombat = false
 local function enable()
 	if not Q.IsWanted() then
@@ -1398,8 +1219,6 @@ local function onGuide()
 	end
 end
 
--- Settings that need the database (Q.IsWanted), filter available quests,
--- or only change how layers are published.
 local WANT = { ["qol.questDB"] = true, ["qol.mapObjectives"] = true, ["qol.minimapObjectives"] = true, ["qol.availableQuests"] = true,
 	["qol.turnInMarkers"] = true, ["qol.questTooltips"] = true, ["qol.questBagMarks"] = true, ["qol.questSellWarning"] = true, ["qol.nameplateIcons"] = true }
 local FILTER = { ["qol.availableQuests"] = true, ["qol.lowLevelQuests"] = true, ["qol.questLevelWindow"] = true }
@@ -1425,9 +1244,6 @@ ns.On("STEP_CHANGED", onGuide)
 ns.On("GUIDE_CHANGED", onGuide)
 ns.On("QUESTDB_STARTED", onGuide)
 
--- The names pack arrived late (refused in combat, Core/Names.lua): the
--- objectives were named in English, so read their names again, match the
--- client's lines anew and rebuild what is keyed by name.
 ns.On("NAMES_LOADED", function()
 	for _, e in pairs(entries) do
 		for i = 1, #e.objs do
@@ -1448,7 +1264,6 @@ local function onTheme()
 	for k in pairs(colors) do colors[k] = nil end
 	for k in pairs(dimmed) do dimmed[k] = nil end
 	if not running then return end
-	-- Pins keep a reference to their colour table: restyle on the next publish.
 	dirtyPublish = true
 	schedule()
 end

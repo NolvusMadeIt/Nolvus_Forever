@@ -1,26 +1,15 @@
--- Breath warning (qol.breathWarning, off by default): while the game's breath
--- timer runs down under water, a red pulse round the screen's edge, the
--- raid-warning sound and the taskbar flash when WARN_AT seconds are left, and
--- again at LAST_AT. Nothing while breath fills back up; the edge goes the
--- moment the timer stops or turns.
---
--- Client: MIRROR_TIMER_START(timer, value, maxValue, scale, paused, label) and
--- MIRROR_TIMER_STOP(timer), GetMirrorTimerProgress("BREATH") (milliseconds
--- left), PlaySound(SOUNDKIT.RAID_WARNING), FlashClientIcon.
-
 local ADDON, ns = ...
 local QoL = ns.QoL
 
 local Breath = {}
 QoL.Breath = Breath
 
-local WARN_AT, LAST_AT = 10, 4 -- seconds of breath left
+local WARN_AT, LAST_AT = 10, 4
 local POLL = 0.25
 
 local edge, ticker
-local warned -- the last mark said: WARN_AT or LAST_AT
+local warned
 
--- A soft red frame round the screen, pulsing; made on first use.
 local function edgeFrame()
 	if edge then return edge end
 	edge = CreateFrame("Frame", nil, UIParent)
@@ -70,7 +59,6 @@ local function stop()
 	end
 end
 
--- Seconds of breath left, or nil when the timer is not running down.
 function Breath.Left()
 	local ms = GetMirrorTimerProgress and GetMirrorTimerProgress("BREATH")
 	return type(ms) == "number" and ms / 1000 or nil
@@ -90,7 +78,6 @@ end
 
 local function onStart(_, timer, _, _, scale)
 	if timer ~= "BREATH" then return end
-	-- Breath filling back up (scale above 0) needs no warning.
 	if type(scale) == "number" and scale >= 0 then return stop() end
 	if not ticker then ticker = ns.NewTicker(POLL, check) end
 	check()

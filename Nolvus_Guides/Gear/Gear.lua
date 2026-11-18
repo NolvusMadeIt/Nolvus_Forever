@@ -1,51 +1,3 @@
--- Polestar.Gear: upgrade advice for the character being levelled.
---
---   Gear.ScoreItem(link) -> score | nil
---       Weighted value of an item for this character's spec (Weights.lua).
---       nil: not equippable, not usable by this class, or stats unknown.
---   Gear.CompareToEquipped(link) -> result | nil
---       result = { score, old, new, delta, pct (nil for an empty slot), slot,
---                  usable, reason ("class"|"armor"|"weapon"|"skill"|"dualwield"|nil),
---                  minLevel (level it can be worn), equipped (this very item
---                  is worn), empty (the slot is empty) }
---       Rings and trinkets replace the weaker of the two (a unique item only
---       its own copy); a two-hander is weighed against main hand + off hand;
---       a one-hander or off-hand piece against an equipped two-hander is
---       paired with the best matching piece in the bags; dual wielders also
---       try a one-hander in the off hand. Results are cached per link and
---       must be treated as read-only.
---   Gear.IsUpgrade(link) -> bool, delta, pct
---       Wearable now (level and proficiency) and at least gear.minUpgrade
---       percent better (any gain fills an empty slot).
---   Gear.FillsEmptySlot(link) -> bool
---       Wearable now into an empty slot and no worse than nothing (score 0
---       or more): what the bag arrow adds to IsUpgrade, so a weapon the
---       weights give no value (a staff for a Druid) still beats a bare hand.
---   Gear.GetSpec() -> key, label, source ("setting" | "talents" | "default" | "custom")
---       "custom": an imported Pawn scale (Pawn.lua); key is "custom:<id>", label
---       "Custom: <name>", and its weights are used as they are, at every level
---   Gear.GetWeights() -> weights (read-only): the spec's band for this level
---       (Gear.WEIGHT_BANDS, generated SpecData.lua), else the authored table;
---       a small melee weapon DPS weight is added where the spec has none
---       (Feral's is 14x its attack power weight)
---   Gear.GetWeightsInfo() -> { source, note, upTo, level } of the weights in use
---   Gear.GetPlayer() -> { class, classID, level, race, raceID, faction } (read-only)
---   Gear.GetRacial() -> the racial gear traits in use (Gear.RACIALS by raceID) | nil
---   Gear.IsEnabled() -> bool
---   Gear.Scales, Gear.Pawn: custom weights from Pawn scale strings (Pawn.lua)
---
--- Item stats: the client's C_Item.GetItemStats (Forever's own numbers,
--- including random "of the Bear" suffixes) when it answers; equip bonuses it
--- does not list and everything for uncached items come from Polestar.ItemDB.
--- Every client call is in Gear.Client so tests can replace it.
---
--- Race and class are independent: Forever's new pairs (Undead Paladin,
--- Dwarf Shaman, Skyborne of every class) score with their class's weights
--- and proficiencies, plus their race's gear traits (weapon crit, stat
--- multipliers) from Gear.RACIALS. Weapon crit counts by how much the spec
--- fights with that kind of weapon (weaponShare): whole for a Warrior's axe,
--- a little for a Hunter's, whose crit weight is the bow's.
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear or {}
@@ -70,23 +22,18 @@ do
 		enabled = true,
 		tooltip = true,
 		rewards = true,
-		pickTooltip = true, -- "Best pick" on quest reward items' tooltips
-		bagArrows = true, -- the upgrade arrow on bag items (Bags.lua)
-		hideForPawn = false, -- no bag arrows while Pawn is installed (it draws its own)
+		pickTooltip = true,
+		bagArrows = true,
+		hideForPawn = false,
 		useBags = true,
-		minUpgrade = 1, -- percent
-		spec = spec, -- per class: "auto" or a spec key
+		minUpgrade = 1,
+		spec = spec,
 	})
 end
 
 function Gear.IsEnabled()
 	return ns.Get("gear.enabled") and true or false
 end
-
----------------------------------------------------------------------------
--- Client access (Forever 1.60.1 API, checked against
--- Blizzard_APIDocumentationGenerated and FrameXML). Secret values read as nil.
----------------------------------------------------------------------------
 
 local Client = {}
 Gear.Client = Client
@@ -103,7 +50,6 @@ function Client.PlayerLevel()
 	return (UnitLevel and readable(UnitLevel("player"))) or 1
 end
 
--- -> race file ("Scourge"), race ID (ChrRaces), faction ("Alliance" | "Horde" | nil)
 function Client.PlayerRace()
 	if not UnitRace then return nil end
 	local _, race, raceID = UnitRace("player")
@@ -116,7 +62,6 @@ function Client.InventoryLink(slot)
 	return GetInventoryItemLink and readable(GetInventoryItemLink("player", slot)) or nil
 end
 
--- C_Item.GetItemStats(link) -> { ITEM_MOD_STRENGTH_SHORT = 5, ... } | nil
 function Client.ItemStats(link)
 	local f = C_Item and C_Item.GetItemStats
 	if not f then return nil end
@@ -125,7 +70,6 @@ function Client.ItemStats(link)
 	return nil
 end
 
--- -> equipLoc, classID, subclassID, minLevel, quality (nil when unknown)
 function Client.ItemInfo(link)
 	if not C_Item then return nil end
 	if C_Item.GetItemInfo then
@@ -158,7 +102,6 @@ function Client.NumSpecs(classID)
 	return nil
 end
 
--- -> tab name, points spent in it
 function Client.SpecInfo(index)
 	local S = C_SpecializationInfo
 	if not (S and S.GetSpecializationInfo) then return nil end
@@ -172,8 +115,6 @@ function Client.KnowsSpell(spellID)
 	return C and C.IsSpellKnown and C.IsSpellKnown(spellID) or false
 end
 
--- The chosen primary tree on clients with spec selection (Forever's
--- PaperDollFrame reads it this way); nil otherwise.
 function Client.PrimarySpec(classID)
 	local S = C_SpecializationInfo
 	if not (classID and S and S.IsSpecSelectionEnabled and S.GetSpecialization) then return nil end
@@ -199,8 +140,6 @@ local EQUIP_LOC = {
 }
 Gear.EQUIP_LOC = EQUIP_LOC
 
--- Inventory type -> equipment slot(s). Missing types (shirt, tabard, bag,
--- ammo, quiver) are not scored.
 local SLOTS_OF = {
 	[1] = { 1 }, [2] = { 2 }, [3] = { 3 }, [5] = { 5 }, [20] = { 5 }, [6] = { 6 }, [7] = { 7 }, [8] = { 8 },
 	[9] = { 9 }, [10] = { 10 }, [11] = { 11, 12 }, [12] = { 13, 14 }, [16] = { 15 },
@@ -215,12 +154,10 @@ local MAIN, OFF = 16, 17
 local RANGED_INV = { [15] = true, [25] = true, [26] = true }
 local MELEE_INV = { [13] = true, [17] = true, [21] = true, [22] = true }
 local OFFHAND_INV = { [14] = true, [22] = true, [23] = true }
--- Armor-class items every class wears whatever their subclass says.
 local ANY_ARMOR_INV = { [2] = true, [11] = true, [12] = true, [16] = true, [23] = true }
-local OFFHAND_DPS = 0.5 -- off-hand weapons hit for half damage
+local OFFHAND_DPS = 0.5
 local DUAL_WIELD_SPELL = 674
 
--- C_Item.GetItemStats keys -> canonical stat keys. Unknown keys are ignored.
 local CLIENT_STATS = {
 	ITEM_MOD_STRENGTH_SHORT = "str", ITEM_MOD_AGILITY_SHORT = "agi", ITEM_MOD_STAMINA_SHORT = "sta",
 	ITEM_MOD_INTELLECT_SHORT = "int", ITEM_MOD_SPIRIT_SHORT = "spi", RESISTANCE0_NAME = "armor",
@@ -240,8 +177,6 @@ local CLIENT_STATS = {
 }
 Gear.CLIENT_STATS = CLIENT_STATS
 
--- Stats the client always reports when it reports an item at all; for the
--- rest (equip bonuses) ItemDB fills what the client left out.
 local BASE_STATS = { str = true, agi = true, sta = true, int = true, spi = true, armor = true, dps = true, health = true, mana = true }
 
 local function itemID(link)
@@ -251,8 +186,6 @@ local function itemID(link)
 end
 Gear.ItemID = itemID
 
--- Caches, keyed by link (or item ID). Wiped whenever the answer can change;
--- capped so browsing an auction house cannot grow them without bound.
 local CACHE_CAP = 400
 local infoCache, infoCount = {}, 0
 local resultCache, resultCount = {}, 0
@@ -272,7 +205,6 @@ local function clientStats(link)
 	return out
 end
 
--- -> info = { id, link, inv, req, quality, class, subclass, allow, unique, stats } | nil
 local function buildInfo(link)
 	local id = itemID(link)
 	if not id then return nil end
@@ -349,7 +281,6 @@ function Gear.GetRacial()
 	return racial
 end
 
--- Re-read class, level, race and faction (login, and tests).
 function Gear.RefreshPlayer()
 	refreshPlayer()
 	Gear.Invalidate("spec")
@@ -381,9 +312,6 @@ local function specKeyOf(meta, name, index)
 	return meta.specs[index] and meta.specs[index].key
 end
 
--- The talent tree with the most points, else the primary tree chosen on
--- clients with spec selection, else the class's levelling default (before
--- the first point, or when the client cannot tell).
 function Gear.DetectSpec(class, classID)
 	local meta = CLASSES[class]
 	if not meta then return nil, "default" end
@@ -405,16 +333,9 @@ function Gear.DetectSpec(class, classID)
 	return meta.default, "default"
 end
 
--- Melee weapon DPS for the specs whose weights leave it out: every caster, and
--- Druids. Low-level casters and Druids still fight with the weapon, so a staff
--- or dagger that hits harder counts. A tiebreaker: the stats that matter
--- outweigh it; a weight the spec has is never changed. Feral weighs weapon DPS
--- as the other melee specs do, 14 attack power per DPS (AP_PER_DPS): in
--- Forever, Cat, Bear and Dire Bear Form hit with the equipped weapon's DPS
--- (Blizzard's Forever Druid class deep dive; #731).
 local MELEE_DPS = 0.01
 local AP_PER_DPS = 14
-local withMelee = setmetatable({}, { __mode = "k" }) -- weights -> weights with dps
+local withMelee = setmetatable({}, { __mode = "k" })
 
 local function withMeleeDps(w, class, key)
 	if not w or w.dps ~= nil then return w end
@@ -428,10 +349,6 @@ local function withMeleeDps(w, class, key)
 	return c
 end
 
--- The spec's weights at a level: the first band whose upTo covers it (the
--- last band past the end), else the authored table; with a melee DPS weight
--- where the spec has none (below).
--- -> weights, info { source, note, upTo }
 function Gear.WeightsFor(class, key, level)
 	local bands = BANDS[class] and BANDS[class][key]
 	if bands and #bands > 0 then
@@ -497,10 +414,6 @@ end
 -- Scoring
 ---------------------------------------------------------------------------
 
--- How much the spec fights with this kind of weapon, 0 to 1: the weights' DPS
--- weight for its kind (melee `dps`, ranged `rdps`) against the larger of the
--- two. A Warrior's melee weapon is 1; a Hunter's is 0.5 against 6.5, since
--- the bow does the work and its crit weight is the bow's.
 local function weaponShare(info, w)
 	local melee, ranged = w.dps or 0, w.rdps or 0
 	local top = melee > ranged and melee or ranged
@@ -508,11 +421,6 @@ local function weaponShare(info, w)
 	return (RANGED_INV[info.inv] and ranged or melee) / top
 end
 
--- Racial gear traits: `weaponCrit` adds its percent of crit (and spell
--- crit) to a weapon of a listed subclass, by how much the spec fights with
--- that weapon (weaponShare: an Orc Hunter's axe gets a twelfth of it, so a
--- 2.9 DPS axe no longer outscores a 6.0 DPS dagger, #833); `statMult` scales
--- a stat.
 local function racialBonus(info, w, asOffhand)
 	local r = racial
 	if not r then return 0 end
@@ -558,14 +466,10 @@ local function canDualWield()
 	return Client.KnowsSpell(DUAL_WIELD_SPELL) and true or false
 end
 
--- Weapon subclass -> weapon skill line (SkillLine.db2). The class may be able
--- to train a weapon the character has not learned yet (weapon masters).
 local WEAPON_SKILL = {
 	[0] = 44, [1] = 172, [2] = 45, [3] = 46, [4] = 54, [5] = 160, [6] = 229, [7] = 43,
 	[8] = 55, [10] = 136, [13] = 473, [15] = 173, [16] = 176, [18] = 226, [19] = 228,
 }
--- line -> known; false when the client can't list weapon skills (then every
--- weapon the class can train counts, as before). Reset by invalidate().
 local weaponSkills
 
 local function knowsWeaponSkill(line)
@@ -575,13 +479,11 @@ local function knowsWeaponSkill(line)
 		for _, id in pairs(WEAPON_SKILL) do
 			if ns.Compat.GetSkillRank(id) then known[id], any = true, true end
 		end
-		-- Every character knows some weapon skill; none means no usable API.
 		if any then weaponSkills = known end
 	end
 	return not weaponSkills or weaponSkills[line] == true
 end
 
--- -> usable, reason, minLevel (the level it can first be worn)
 local function usability(info)
 	local class = player.class
 	local prof, meta = PROFICIENCY[class], CLASSES[class]
@@ -601,7 +503,7 @@ local function usability(info)
 			if prof.relic ~= sub then return false, "armor", minLevel end
 		end
 	elseif info.class == 2 and sub then
-		if sub == 20 then return false, "weapon", minLevel end -- fishing poles
+		if sub == 20 then return false, "weapon", minLevel end
 		if sub ~= 14 and not prof.weapons[sub] then return false, "weapon", minLevel end
 		if WEAPON_SKILL[sub] and not knowsWeaponSkill(WEAPON_SKILL[sub]) then return false, "skill", minLevel end
 		if info.inv == 22 and not canDualWield() then return false, "dualwield", minLevel end
@@ -625,7 +527,6 @@ end
 
 local eqLink, eqInfo, eqScore = {}, {}, {}
 local eqDirty = true
--- Per kind: best and second-best score and link ({ s1, l1, s2, l2 }).
 local bagMain, bagOff = {}, {}
 local bagDirty = true
 
@@ -651,8 +552,6 @@ local function keepBest(t, link, s)
 	end
 end
 
--- Best one-handed main hand and best off-hand piece in the bags (wearable
--- now), to pair with a one-hand candidate when a two-hander is worn.
 local function refreshBags(w)
 	if not bagDirty then return end
 	bagDirty = false
@@ -677,7 +576,6 @@ local function refreshBags(w)
 	end
 end
 
--- Best bag piece of a kind that is not the candidate itself.
 local function bagBest(t, exceptLink)
 	if t[1] and t[2] ~= exceptLink then return t[1] end
 	return t[3] or 0
@@ -722,7 +620,6 @@ local function compare(link)
 		elseif info.unique and ib and ib.id == info.id then
 			option(r, b, eqScore[b], r.score, false)
 		else
-			-- the weaker ring/trinket goes; an empty slot is the weakest
 			local slot = (not eqLink[a] and a) or (not eqLink[b] and b) or (eqScore[b] < eqScore[a] and b or a)
 			option(r, slot, eqScore[slot], r.score, not eqLink[slot])
 		end
@@ -822,20 +719,11 @@ ns.On("SETTING_CHANGED", function(path)
 end)
 ns.On("ITEMDB_LOADED", function() invalidate("items") end)
 
--- Login only reads class, level and race: no bag or ItemDB work. The item
--- data loads on the first comparison that needs it (ItemDB.Get).
 ns.OnLogin(function()
 	refreshPlayer()
 	invalidate("spec")
 end)
 
----------------------------------------------------------------------------
--- /polestar gear [item link]
----------------------------------------------------------------------------
-
--- A gain in a few characters: whole percents ("+12%", "-8%", "+<1%"), and
--- words past doubling, where a percent stops meaning much ("big upgrade").
--- -> text, outsized
 local BIG = 100
 function Gear.GainText(pct)
 	if pct >= BIG then return L["big upgrade"], true end
@@ -844,10 +732,8 @@ function Gear.GainText(pct)
 	return (pct >= 0 and "+" or "-") .. n .. "%", false
 end
 
--- Where the spec in use came from (Gear.GetSpec's source).
 local SPEC_SOURCE = { setting = L["setting"], talents = L["talents"], default = L["default"], custom = L["custom"] }
 
--- /polestar gear scales: the custom scales for this class, the chosen one marked.
 function Gear.PrintScales()
 	local class = Gear.GetPlayer().class
 	local list = class and Gear.Scales.List(class) or {}

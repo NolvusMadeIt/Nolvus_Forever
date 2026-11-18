@@ -1,21 +1,3 @@
--- Instance tracker: dungeon and raid entries against the instance caps,
--- time and experience per run, and saved raid lockouts.
---
--- The cap is Classic's: 5 new instances per hour per account, and Classic
--- Era's 30 per 24 hours. Forever may differ; both numbers are settings.
--- Entering a new instance counts once; going back into the same, unreset
--- instance (a corpse run, a reload, a hearth back in) continues the run and
--- does not count. "Same" means: same instance map, entered again within
--- RESUME seconds of leaving, and no "<name> has been reset." in between. When
--- a creature GUID inside reveals a different instance copy than the run
--- remembered (another group's instance), the run is split and counted.
---
--- Account-wide entries: PolestarDB.instances.entries = { { t, name, char }, ... }
--- (pruned to 24 hours). Per character: CharState().instanceRuns = { run, ... }
--- (last RUNS_KEPT), run = { id, name, kind, entered, since, left, time, xp,
--- level, zone, reset }. Times are server epoch seconds, so runs survive
--- reloads and logouts.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 local Client = Maps.Client
@@ -27,7 +9,7 @@ local type, ipairs, tonumber, floor, max, format = type, ipairs, tonumber, math.
 local tremove, sort = table.remove, table.sort
 
 local HOUR, DAY = 3600, 86400
-local RESUME = HOUR       -- an instance left longer than this has reset on its own
+local RESUME = HOUR
 local RUNS_KEPT = 30
 local TRACKED = { party = true, raid = true }
 
@@ -38,9 +20,6 @@ local TRACKED = { party = true, raid = true }
 local scratch = {}
 local function byTime(a, b) return a < b end
 
--- entries: { { t = epoch }, ... }; perDay 0 = no daily cap.
--- -> inHour, inDay, wait (seconds until a new instance may be entered; 0 = now),
---    clears (seconds until the oldest entry of the hour drops out; nil = none)
 function Maps.InstanceWindow(entries, now, perHour, perDay)
 	local n = 0
 	local inDay = 0
@@ -77,8 +56,8 @@ end
 -- State
 ---------------------------------------------------------------------------
 
-local active          -- the run we are inside, or nil
-local visitChecked    -- this visit's instance copy has been read from a GUID
+local active
+local visitChecked
 local lastLevel, lastXP, lastMax
 local lockouts, lockoutsAt = {}, 0
 
@@ -92,8 +71,6 @@ local function runs()
 	return Maps.CharTable("instanceRuns")
 end
 
--- "Name-Realm" as Alts.Key() forms it (Compat.UnitFullName: "Ana Smith" on
--- Forever).
 local function charName()
 	local C = ns.Compat
 	local info = C and C.GetPlayerInfo and C.GetPlayerInfo()
@@ -134,9 +111,8 @@ local function newRun(name, kind, id, now)
 	return run
 end
 
-local refreshDisplay -- forward
+local refreshDisplay
 
--- Arrived in a tracked instance (or reloaded inside one).
 local function enter(name, kind, id)
 	local now = serverTime()
 	local r = runs()
@@ -176,8 +152,6 @@ local function situation()
 	end
 end
 
--- A creature GUID inside names the instance copy:
--- "Creature-0-<server>-<instanceMap>-<zoneUID>-<npcID>-<spawnUID>".
 local function observe(unit)
 	if not active or visitChecked then return end
 	local guid = readable(UnitGUID and UnitGUID(unit))
@@ -188,8 +162,6 @@ local function observe(unit)
 	if not active.zone then
 		active.zone = zone
 	elseif active.zone ~= zone then
-		-- Another copy of this instance: the run we resumed ended when we
-		-- left it; this visit is a new instance and counts.
 		local now = serverTime()
 		local visit = active.since or now
 		if active.resumed then
@@ -218,7 +190,6 @@ local function trackXP()
 	lastLevel, lastXP, lastMax = level, xp, xpMax
 end
 
--- "%s has been reset." (INSTANCE_RESET_SUCCESS) -> a Lua pattern.
 local RESET_PATTERN
 do
 	local fmt = type(INSTANCE_RESET_SUCCESS) == "string" and INSTANCE_RESET_SUCCESS or "%s has been reset."
@@ -248,7 +219,6 @@ end
 -- Public
 ---------------------------------------------------------------------------
 
--- { inHour, inDay, perHour, perDay, wait, clears, run } for displays and commands.
 function Maps.GetInstanceStatus()
 	local now = serverTime()
 	local perHour, perDay = tonumber(ns.Get("maps.perHour")) or 5, tonumber(ns.Get("maps.perDay")) or 0
@@ -259,7 +229,6 @@ function Maps.GetInstanceStatus()
 	}
 end
 
--- Seconds the active run has lasted so far (or a finished run's total).
 function Maps.RunSeconds(run, now)
 	if not run then return 0 end
 	local t = run.time or 0
@@ -267,7 +236,6 @@ function Maps.RunSeconds(run, now)
 	return t
 end
 
--- Saved instances with seconds until reset, as of now.
 function Maps.GetSavedLockouts()
 	local out = {}
 	local elapsed = serverTime() - lockoutsAt
@@ -304,7 +272,6 @@ local function digits(n)
 end
 Maps.FormatNumber = digits
 
--- 3725 -> "1h 02m", 95 -> "2m", 200000 -> "2d 7h".
 local function span(s)
 	s = floor(s or 0)
 	if s >= DAY then return format("%dd %dh", floor(s / DAY), floor(s % DAY / HOUR)) end

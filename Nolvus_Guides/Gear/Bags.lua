@@ -1,46 +1,3 @@
--- Upgrade arrows on bag items: the quest reward panel's green arrow
--- (QoL/Rewards.lua) on every item in the bags that Gear.IsUpgrade calls an
--- upgrade, so the bags show at a glance what the tooltip's comparison line
--- (Gear/Tooltip.lua) says on hover (gear.bagArrows, on by default; nothing
--- with gear advice off, or with gear.hideForPawn on and Pawn installed). An
--- item that fits an empty slot and is worth nothing under the weights, but no
--- loss, gets the arrow too (Gear.FillsEmptySlot), as the tooltip's "upgrade
--- (empty slot)" says. The verdict is this character's.
---
---   Gear.Bags.IsUpgrade(link) -> bool   -- the verdict an arrow shows
---   Gear.Bags.Redraw()                  -- repaint the shown bags now
---
--- Three bag views:
---   * The client's bags (Blizzard_UIPanels_Game Mainline ContainerFrame.lua,
---     which Forever loads): each container frame's UpdateItems is post-hooked
---     on the frame itself (ContainerFrameMixin's functions are copied onto
---     each frame as it is made, so a hook on the mixin would miss them): the
---     bag frames (ContainerFrameContainer.ContainerFrames) and the combined
---     backpack (ContainerFrameCombinedBags). The client runs UpdateItems once
---     a bag's items have loaded, on BAG_UPDATE and as a bag opens. The arrow
---     is a texture on the item button (the gamepad interface hooks only
---     CreateFrame), in the top-left corner where the client's own, unused,
---     UpgradeIcon sits, at OVERLAY sublevel 3: over the icon overlays (1, 2),
---     under the search overlay (4), so a bag search dims it with the icon.
---     Nothing is written into the button's table: arrows are kept here by
---     button.
---   * Baganator: a corner widget (top-left, first), the way Baganator shows
---     Pawn's arrow; it hides and places the arrow itself. Registered as this
---     file loads when Baganator is in, else when it loads.
---   * EllesmereUI Bags (EllesmereUIBags), which replaces the client's bag
---     frames, so there is nothing to hook: it runs the painters registered with
---     EUI_Bags.RegisterItemOverlayIcon(name, fn(button, data)) on every slot it
---     paints (grid and list, bags, reagent bag and bank). The arrow is a texture
---     on the button's _textOverlay, bottom-left: top-left is where it shows
---     the item's level (btn.ItemLevelText), which the arrow would cover, and
---     bottom-right is its own Pawn arrow's. Registered as this file loads when
---     it is in, else when EllesmereUIBags loads. New verdicts re-mark the
---     shown slots from the link each last painted, so its window is not
---     rebuilt (a full RefreshInventory) for them, in or out of combat.
---
--- New verdicts (GEAR_UPDATED: equipment, bags, level, spec, item data, gear
--- settings) repaint the shown bags at most once every REDRAW seconds.
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear
@@ -51,13 +8,11 @@ local type, pairs, ipairs, pcall = type, pairs, ipairs, pcall
 local Bags = {}
 Gear.Bags = Bags
 
-local BADGE = 20 -- the arrow texture's size, as on the reward panel
-local LAYER = 3 -- OVERLAY sublevel: over IconOverlay2, under searchOverlay
-local REDRAW = 0.2 -- seconds: GEAR_UPDATED repaints at most this often
-local WIDGET = "nolvus_upgrade" -- Baganator corner widget id
+local BADGE = 20
+local LAYER = 3
+local REDRAW = 0.2
+local WIDGET = "nolvus_upgrade"
 
--- Pawn draws its own arrows on bag items: gear.hideForPawn leaves the bags to
--- it while Pawn is installed and enabled.
 function Bags.IsOn()
 	if not (Gear.IsEnabled() and ns.Get("gear.bagArrows")) then return false end
 	if ns.Get("gear.hideForPawn") and ns.Compat.AddOnPresent("Pawn") then return false end
@@ -81,8 +36,8 @@ local function paint(t)
 	if r then t:SetVertexColor(r, g, b, 1) end
 end
 
-local arrows = setmetatable({}, { __mode = "k" }) -- item button -> arrow texture (the client's bags)
-local widgets = setmetatable({}, { __mode = "k" }) -- arrow textures made for Baganator
+local arrows = setmetatable({}, { __mode = "k" })
+local widgets = setmetatable({}, { __mode = "k" })
 
 ---------------------------------------------------------------------------
 -- The client's bags
@@ -147,10 +102,6 @@ end
 hookBags()
 ns.OnLogin(hookBags)
 
----------------------------------------------------------------------------
--- Baganator
----------------------------------------------------------------------------
-
 local baganator = false
 
 local function baganatorAPI()
@@ -186,14 +137,10 @@ end
 
 if not registerBaganator() then ns.RegisterEvent("ADDON_LOADED", onAddonLoaded) end
 
----------------------------------------------------------------------------
--- EllesmereUI Bags
----------------------------------------------------------------------------
-
-local ELLESMERE = "Nolvus Guides" -- the painter's name in EUI_Bags.itemOverlayIcons
+local ELLESMERE = "Nolvus Guides"
 local ellesmere = false
-local marks = setmetatable({}, { __mode = "k" }) -- item button -> arrow texture
-local painted = setmetatable({}, { __mode = "k" }) -- item button -> link it last painted (false: none)
+local marks = setmetatable({}, { __mode = "k" })
+local painted = setmetatable({}, { __mode = "k" })
 
 local function ellesmereAPI()
 	local B = _G.EUI_Bags
@@ -201,8 +148,6 @@ local function ellesmereAPI()
 	return nil
 end
 
--- One slot's arrow from its link. EllesmereUI Bags reruns the painters each
--- time it fills a button, so the link last painted is the button's item.
 local function markEllesmere(button, link)
 	local t = marks[button]
 	if link and Bags.IsUpgrade(link) then
@@ -221,7 +166,6 @@ local function markEllesmere(button, link)
 	end
 end
 
--- data = { bag, slot, info, itemLink }, valid during the call only.
 local function paintEllesmere(button, data)
 	local link
 	if type(data) == "table" then
@@ -257,8 +201,6 @@ function Bags.Redraw()
 	for _, f in ipairs(containerFrames()) do
 		if hooked[f] and f:IsShown() then onUpdateItems(f) end
 	end
-	-- EllesmereUI Bags: re-mark the shown slots from the links they last
-	-- painted (bags and bank alike), without making it rebuild its window.
 	for button, link in pairs(painted) do
 		if button:IsVisible() then markEllesmere(button, link or nil) end
 	end

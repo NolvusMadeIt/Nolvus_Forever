@@ -1,90 +1,23 @@
--- Quest levels before quest titles ("[12] Kobold Camp Cleanup", "[24+] ..."
--- for elite quests) wherever the client draws a quest title without one.
--- Setting qol.questLevels; turning it off puts back the text Polestar
--- changed and nothing else: a prefix the client drew itself stays.
---
--- What the camelot client (WoW: Forever 1.60.1.70338) already shows, from
--- .ref/wow-ui-source-forever/Interface/AddOns:
---   * Quest log and objective tracker prefix every title natively and
---     unconditionally: Blizzard_FrameXMLUtil/Camelot/QuestUtilsOverrides.lua
---     GetQuestTitlePrefix -> "[" .. difficultyLevel .. ("+" if
---     C_QuestLog.IsEliteQuest) .. "] ", used by
---     Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua QuestLogQuests_GetTitle
---     (camelot loads the Mainline QuestMapFrame; QuestLogFrame is
---     vanilla/tbc/wrath/cata only, Blizzard_UIPanels_Game.toc) and by
---     Blizzard_FrameXMLUtil/Mainline/DifficultyUtil.lua
---     SetQuestTitleLevelAndDifficultyColor (Blizzard_ObjectiveTracker/
---     Blizzard_QuestObjectiveTracker.lua QuestObjectiveTrackerMixin:UpdateSingle,
---     which also appends "(Elite)"/"(Dungeon)" via Camelot/
---     Blizzard_QuestObjectiveTrackerOverride.lua GetQuestTagText). The hooks
---     there find the level already drawn and change nothing; they stay for
---     clients that do not prefix.
---   * Gossip quest lists, the quest giver greeting and quest detail titles
---     carry no level: Polestar adds it.
---
--- Hooks (all post-hooks: hooksecurefunc / HookScript run after Blizzard's
--- code and never taint it; every write is SetText/SetHeight on unprotected
--- FontStrings and buttons, so it works in combat):
---   * Quest log: global QuestLogQuests_Update (Mainline/QuestMapFrame.lua),
---     then QuestScrollFrame.titleFramePool:EnumerateActive(); button.Text,
---     button.questID, button.info (C_QuestLog.GetInfo struct, difficultyLevel).
---     Button heights come from button.Text:GetHeight() before the layout, so
---     a prefix that would wrap the title onto another line is not applied.
---   * Tracker: the QuestObjectiveTracker and CampaignQuestObjectiveTracker
---     frames' UpdateSingle(quest) (LayoutContents calls it through
---     self.UpdateSingle), then self:GetExistingBlock(questID).HeaderText
---     (Blizzard_ObjectiveTrackerModule.lua, Blizzard_ObjectiveTrackerBlock.xml).
---     Block heights come from SetHeader, so the same no-wrap rule applies.
---   * Gossip: GossipAvailableQuestButtonMixin.Setup / GossipActiveQuestButtonMixin.Setup
---     (Mainline/GossipFrame.lua, Shared/GossipFrameShared.lua). Buttons get
---     the mixin when GossipFrameSharedMixin:Update first creates them, after
---     this file loads. questInfo.questLevel (GossipInfoDocumentation.lua
---     GossipQuestUIInfo); button:Resize() afterwards as Blizzard does.
---   * Greeting: QuestFrameGreetingPanel's OnShow script (bound to the
---     original function in Mainline/QuestFrame.xml, hence HookScript) and the
---     global QuestFrameGreetingPanel_OnShow (called directly from
---     QuestFrame.lua); titleButtonPool, button.isActive, button:GetID(),
---     GetActiveQuestID(i) / 5th return of GetAvailableQuestInfo(i) (both
---     called by Mainline/QuestFrame.lua; legacy globals absent from the
---     generated docs); height re-set as Blizzard does (GetTextHeight + 2).
---   * Detail titles: global QuestInfo_Display(template) (Mainline/QuestInfo.lua)
---     when template.elements holds QuestInfo_ShowTitle; QuestInfoTitleHeader;
---     quest from C_QuestLog.GetSelectedQuest() (template.questLog) or
---     GetQuestID() (QuestInfo_GetQuestID). Later elements anchor below it.
---   Frames missing when Polestar initializes are hooked on ADDON_LOADED.
---
--- Level: the surface's own (log difficultyLevel, gossip questLevel), else
--- C_QuestLog.GetQuestDifficultyLevel (what Blizzard prefixes with), else the
--- quest database's level. Elite: C_QuestLog.IsEliteQuest. Both documented in
--- Blizzard_APIDocumentationGenerated/QuestLogDocumentation.lua. Text, IDs
--- and levels that are secret values (issecretvalue,
--- FrameScriptDocumentation.lua) read as unknown: the title is left alone.
---
--- Cost: per title a few table writes, one GetText, two plain finds and, when
--- the prefix is new, the new string. Prefix strings are cached per level.
-
 local ADDON, ns = ...
 
 local Q = ns.QuestDB
 local readable = ns.Compat.Readable
 local type, pairs, tostring, select, find, sub, max = type, pairs, tostring, select, string.find, string.sub, math.max
 
-local KIND_FIXED = 1 -- log and tracker: height already laid out, never add a line
-local KIND_GOSSIP = 2 -- gossip button: Resize() after
-local KIND_GREETING = 3 -- greeting button: height from text after
-local KIND_FLOW = 4 -- detail title: the next element anchors below it
+local KIND_FIXED = 1
+local KIND_GOSSIP = 2
+local KIND_GREETING = 3
+local KIND_FLOW = 4
 
 local enabled = false
 
--- Per text object (FontString or button), weak so pooled frames are not kept.
 local weak = { __mode = "k" }
-local questOf = setmetatable({}, weak) -- obj -> questID of the title Blizzard drew last
-local levelOf = setmetatable({}, weak) -- obj -> level the surface gave, or false
-local kindOf = setmetatable({}, weak) -- obj -> KIND_*; every object ever seen
-local origText = setmetatable({}, weak) -- obj -> text before Polestar's prefix
-local ourText = setmetatable({}, weak) -- obj -> text Polestar set
+local questOf = setmetatable({}, weak)
+local levelOf = setmetatable({}, weak)
+local kindOf = setmetatable({}, weak)
+local origText = setmetatable({}, weak)
+local ourText = setmetatable({}, weak)
 
--- "[12]" / "[12+]" (to recognise a drawn level) and "[12] " / "[12+] " (to add).
 local TAG, TAG_ELITE, PREFIX, PREFIX_ELITE = {}, {}, {}, {}
 
 local function tags(level)
@@ -98,8 +31,6 @@ local function tags(level)
 	return tag, TAG_ELITE[level]
 end
 
--- Escapes a title may start with (colour, atlas, texture, quest decoration
--- link, spaces): the level goes after them, right before the words.
 local LEAD = { "^|c%x%x%x%x%x%x%x%x", "^|cn[%w_]+:", "^|A.-|a", "^|T.-|t", "^|H.-|h.-|h", "^ +" }
 
 local function bodyStart(text)
@@ -146,8 +77,6 @@ local function relayout(obj, kind)
 	end
 end
 
--- Adds the level to obj's current text unless it is unknown or already
--- there. `noGrow`: refuse a prefix that wraps the text onto another line.
 local function apply(obj, noGrow)
 	local q = questOf[obj]
 	if not q then return end
@@ -163,7 +92,6 @@ local function apply(obj, noGrow)
 	local at = bodyStart(text)
 	local new = at == 1 and prefix .. text or sub(text, 1, at - 1) .. prefix .. sub(text, at)
 	local kind = kindOf[obj]
-	-- Buttons (gossip, greeting) measure through their FontString.
 	local measure = (noGrow or kind == KIND_FIXED) and (obj.GetNumLines and obj or obj.GetFontString and obj:GetFontString())
 	local lines = measure and measure:GetNumLines()
 	obj:SetText(new)
@@ -184,7 +112,6 @@ local function restore(obj)
 	ourText[obj], origText[obj] = nil, nil
 end
 
--- Blizzard just drew a quest title into obj.
 local function mark(obj, kind, q, level)
 	if not obj then return end
 	ourText[obj], origText[obj] = nil, nil
@@ -258,7 +185,6 @@ local function onInfoDisplay(template)
 	mark(QuestInfoTitleHeader, KIND_FLOW, q, nil)
 end
 
--- Each: ready() -> true once the client defines what install() hooks.
 local SURFACES = {
 	{
 		ready = function()
@@ -327,7 +253,6 @@ local function sync()
 	if on == enabled then return end
 	enabled = on
 	if on then
-		-- Titles on screen now; the next refresh of each surface redraws anyway.
 		for obj in pairs(kindOf) do apply(obj, true) end
 	else
 		for obj in pairs(ourText) do restore(obj) end
@@ -338,11 +263,6 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "qol.questLevels" or path == "qol" or path == "" then sync() end
 end)
 
--- Not with the gamepad interface (ns.GamepadUI): every surface is a window
--- its navigation manages, and these hooks resize the game's buttons there
--- from Polestar's code. A list that lays itself out again then rebuilds the
--- gamepad's buttons in that code (ScrollBoxListView.lua RefreshSmartNav),
--- and the window's next close is blocked.
 ns.OnInit(function()
 	enabled = ns.Get("qol.questLevels") and true or false
 	if ns.GamepadUI() then return end

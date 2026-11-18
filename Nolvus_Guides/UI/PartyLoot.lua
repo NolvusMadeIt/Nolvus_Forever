@@ -1,10 +1,3 @@
--- Loot a party member still needs: on a loot window or a loot roll holding
--- a quest item a member's counts are short of while you need none
--- (Quests/Party.lua, Party.ItemNeeds), a short line under it: "Boar Ribs:
--- For Ana: she still needs 2". Only words on screen: nothing is passed,
--- rolled or said in chat for you. Listens only while party sync does
--- (PARTY_LIVE) and party.lootNeeds is on.
-
 local ADDON, ns = ...
 local UI, W = ns.UI, ns.Widgets
 local L = ns.L
@@ -16,16 +9,14 @@ local PAD = 8
 local DOT = "  \194\183  "
 
 local F
-local looted = {} -- the open loot window's lines
-local rolls = {} -- roll id -> its lines
+local looted = {}
+local rolls = {}
 
 local function itemOf(link)
 	if type(link) ~= "string" then return nil end
 	return tonumber(link:match("item:(%d+)")), link:match("%[(.-)%]")
 end
 
--- The lines for one item link: "<name>: For Ana: she still needs 2", one per
--- member who needs it.
 function PL.LinesFor(link)
 	local id, name = itemOf(link)
 	local P = ns.Party
@@ -38,7 +29,6 @@ function PL.LinesFor(link)
 	return out
 end
 
--- Every line shown now: the loot window's, then each roll's.
 function PL.Lines()
 	local out = {}
 	for _, line in ipairs(looted) do out[#out + 1] = line end
@@ -105,7 +95,6 @@ local function onRoll(_, rollID, rollTime)
 	local lines = PL.LinesFor(GetLootRollItemLink and GetLootRollItemLink(rollID))
 	rolls[rollID] = #lines > 0 and lines or nil
 	paint()
-	-- The roll ends by itself when its time runs out (milliseconds).
 	if rolls[rollID] and C_Timer then
 		ns.After((tonumber(rollTime) or 60000) / 1000 + 1, function()
 			if rolls[rollID] then
@@ -127,7 +116,6 @@ local function want(event, on, fn)
 	if on then ns.RegisterEvent(event, fn) else ns.UnregisterEvent(event, fn) end
 end
 
--- Listen only while party sync does and the setting is on.
 function PL.Sync()
 	local P = ns.Party
 	local on = P and P.IsLive and P.IsLive() and ns.Get("party.show") and ns.Get("party.lootNeeds") and true or false

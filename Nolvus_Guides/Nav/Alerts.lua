@@ -1,27 +1,3 @@
--- Transport alerts: a heads-up before your boat, zeppelin or tram comes in,
--- for anyone waiting away from the keyboard.
---
--- Adapted from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
--- used with permission), UI/Alert.lua: the two moments (waiting at the dock,
--- AT_DOCK seconds before a timed arrival; riding, ON_BOARD seconds before the
--- next dock), the once-per-visit rule, no alerts for lifts or in combat, and
--- the sound each transport makes in the game itself, on the Master channel so
--- it is heard with the game in the background. Polestar shows its own banner
--- in place of the raid-warning text.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
---
--- Timings come from ns.Transit (Nav/Transit.lua):
---   ns.Transit.Now()                                  server seconds
---   ns.Transit.NextArrival(kind, id, now, side)       -> arriveIn, departIn, timed
---   ns.Transit.Riding(now)                            -> { kind, route, dock, arriveIn } | nil
--- Waiting means the route's current leg is a ride (leg.transport, leg.side)
--- and you stand within RADIUS yards of its dock (leg.from).
---
--- Each part has its own switch: nav.alerts (all), nav.alertBanner,
--- nav.alertSound, nav.alertFlash (the taskbar icon, FlashClientIcon).
--- Checked on Nav's once-a-second tick; nothing runs per frame except the
--- banner's countdown while it is shown.
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 local L = ns.L
@@ -33,27 +9,22 @@ Nav.alerts = Alerts
 
 ns.RegisterDefaults("nav", { alerts = true, alertBanner = true, alertSound = true, alertFlash = true })
 
-local AT_DOCK = 30    -- seconds before a timed arrival, waiting at the dock
-local ON_BOARD = 20   -- seconds before the next dock, riding
-local WINDOW = 5      -- an alert is due for this long after its lead time
-local RADIUS = 120    -- yards from the dock that count as waiting there
-local REPEAT = 120    -- seconds before the same visit may alert again
-local LINGER = 6      -- the banner stays this long after the arrival
+local AT_DOCK = 30
+local ON_BOARD = 20
+local WINDOW = 5
+local RADIUS = 120
+local REPEAT = 120
+local LINGER = 6
 Alerts.AT_DOCK, Alerts.ON_BOARD, Alerts.RADIUS = AT_DOCK, ON_BOARD, RADIUS
 
--- Lifts come round every few seconds, so they never alert.
 local ARRIVES = {
 	boat = L["Boat to %s"],
 	zeppelin = L["Zeppelin to %s"],
 	tram = L["Tram to %s"],
 }
--- What the game plays for each (FileDataIDs, sound/doodad/): the bell a ship
--- rings as it docks (boatdockedwarning.ogg), the zeppelin's horn
--- (zeppelinhorn.ogg), the tram pulling in (subwaystop.ogg).
 local SOUND = { boat = 566652, zeppelin = 566719, tram = 566056 }
 Alerts.SOUND = SOUND
 
--- [route .. ":" .. dock] = GetTime() of its alert.
 local alerted = {}
 
 function Alerts.Due(seconds, lead)
@@ -65,14 +36,6 @@ function Alerts.Countdown(seconds)
 	if seconds < 0 then seconds = 0 end
 	return format("%d:%02d", floor(seconds / 60), seconds % 60)
 end
-
----------------------------------------------------------------------------
--- The banner: a small window in the rare alert's chrome, centred near the
--- top: the gold rim (W.Rim) over a compact night band (the band, and in the
--- house style a scrim-to-ground gradient and the haze), the transport's glyph
--- in a ring, what is coming in Title and a live countdown in Small textDim,
--- a 2px accent line draining to the arrival. A click dismisses it.
----------------------------------------------------------------------------
 
 local WIDTH, HEIGHT, PAD = 320, 56, 16
 local DEFAULT_Y = -72
@@ -86,11 +49,9 @@ local function build()
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
 	f:SetPoint("TOP", UIParent, "TOP", 0, DEFAULT_Y)
-	-- A toast: the game's looks give it the guide window's light frame.
 	f.psLight = true
 	Theme.Skin(f, "window")
 
-	-- The night band under everything the banner says.
 	local head = CreateFrame("Frame", nil, f)
 	head:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
 	head:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
@@ -121,9 +82,6 @@ local function build()
 	f.Glyph:SetSize(16, 16)
 	f.Glyph:SetPoint("CENTER", f.Ring, "CENTER", 0, 0)
 
-	-- In the skins (DIRECTION_B_HALO.md §3, DIRECTION_A_BLIZZARD.md §5): Halo's
-	-- 30-unit ring in the accent; Hearth's and the game's looks' 32-unit ring
-	-- edged #C79C3E, their title in gold.
 	W.Painter(f.Ring, function(t)
 		local skin = Theme.SkinKey()
 		if skin == "nolvus" then
@@ -149,7 +107,6 @@ local function build()
 	f.When:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
 	f.When:SetJustifyH("LEFT")
 	f.When:SetWordWrap(false)
-	-- Text on the band: the deeper shade under it, as on the rare alert.
 	for _, fs in ipairs({ f.Title, f.When }) do
 		W.Painter(fs, function(t)
 			local r, g, b = Theme.Color("shade")
@@ -161,7 +118,6 @@ local function build()
 	f.Timer = W.ProgressLine(head, 2)
 	f.Timer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
 	f.Timer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
-	-- The rim's light kept inside the banner.
 	if W.Rim then W.Rim(f, { height = HEIGHT }) end
 
 	f:SetScript("OnMouseUp", function(self) self:Hide() end)
@@ -184,7 +140,6 @@ local function build()
 	Alerts.banner = f
 end
 
--- title: what is coming; whenFormat: "Arrives in %s" or the like.
 local function showBanner(title, whenFormat, seconds)
 	if not (ns.Theme and ns.Widgets and ns.Anim) then return end
 	if not banner then build() end
@@ -230,8 +185,6 @@ local function rideLeg()
 	return nil
 end
 
--- One check; returns true when it alerted. Shortest Path Forever announces
--- its own rides while the target is handed to it (Nav/Handoff.lua).
 function Alerts.Check()
 	if not ns.Get("nav.alerts") or not ns.GuideShown() or Nav.HandedOff() then return false end
 	if InCombatLockdown and InCombatLockdown() then return false end
@@ -265,22 +218,14 @@ function Alerts.Check()
 		format(ARRIVES[leg.kind], to), L["Arrives in %s"], arriveIn)
 end
 
--- Nav's once-a-second tick.
 function Alerts:Refresh() Alerts.Check() end
 Nav.RegisterModule(Alerts)
 ns.On("NAV_TRANSIT", function() Alerts.Check() end)
 
--- A sample, from the options page.
 function Alerts.ShowSample()
 	showBanner(format(ARRIVES.boat, L["Menethil Harbor"]), L["Arrives in %s"], AT_DOCK)
 	if ns.Get("nav.alertSound") and PlaySoundFile then PlaySoundFile(SOUND.boat, "Master") end
 end
-
----------------------------------------------------------------------------
--- Options: Guide > Arrow & routes > Along the route; the alerts' switch also
--- on Quality of Life > Travel > Along the route (one setting, a fresh control
--- per page: the registry keeps per-control state).
----------------------------------------------------------------------------
 
 if ns.RegisterOptions then
 	local function off() return not ns.Get("nav.alerts") end

@@ -1,29 +1,3 @@
--- Death helper: as a ghost, compare running back to the corpse with
--- resurrecting at the nearest Spirit Healer (spawns from Data.lua), point
--- the arrow at the faster choice and say why in one line. A point picked
--- before dying (a map click, /way, another addon's) comes back once alive,
--- if the guide is still on the same step. The arrow's route to either is
--- planned like any target (Nav/Travel.lua walks a ghost there on foot), and
--- it shows even while the guide window is hidden with the arrow (Death.Guides).
---
--- Cost of each choice in seconds: the run (ghost run speed) and, for the
--- Spirit Healer, resurrection sickness. That is the length the game last gave
--- this character at its level (read from the debuff once it is on them),
--- else Forever's current rule: none through level 10, then ten minutes
--- (#390; Classic's one minute per level above 10 is not what Forever gives).
--- A choice only flips when the other one is clearly better, so the arrow
--- does not flicker.
---
---   Polestar.QoL.GetDeathAdvice() -> { choice = "corpse"|"healer", corpseYards, healerYards,
---                                      corpseSeconds, healerSeconds, sickness, note } | nil
---
--- Died in a dungeon or raid and released outside it, the corpse is on no map
--- the client answers for: the instance's entrance (the Codex) stands for it.
---
--- Client: UnitIsGhost, C_DeathInfo.GetCorpseMapPosition, GetUnitSpeed,
--- C_UnitAuras.GetPlayerAuraBySpellID (AuraData.duration), IsInInstance,
--- GetInstanceInfo (through Compat) (Forever API docs).
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -35,15 +9,13 @@ local Death = {}
 QoL.Death = Death
 
 local RUN_SPEED = 7
-local HYSTERESIS = 5      -- seconds the other choice must win by to flip
+local HYSTERESIS = 5
 local INTERVAL = 1
 local LAYER = "qol.death"
 
-local SICKNESS_SPELL = 15007 -- Resurrection Sickness
-local SICKNESS = 600         -- Forever, from level 11 on
+local SICKNESS_SPELL = 15007
+local SICKNESS = 600
 
--- Resurrection sickness in seconds at a level. `seen` is the debuff the game
--- last gave ({ level, seconds }); it wins at that level.
 function Death.Sickness(level, seen)
 	level = level or 1
 	if type(seen) == "table" and seen.level == level and type(seen.seconds) == "number" then return seen.seconds end
@@ -51,8 +23,6 @@ function Death.Sickness(level, seen)
 	return SICKNESS
 end
 
--- The debuff's full length while it is on the player, kept per character
--- with the level it came at.
 local function readSickness()
 	local A = C_UnitAuras
 	if not (A and A.GetPlayerAuraBySpellID) then return end
@@ -66,7 +36,6 @@ local function readSickness()
 end
 Death.ReadSickness = readSickness
 
--- Nearest Spirit Healer on continent c: c, wx, wy, map, x, y, yards.
 local liveCache = {}
 function Death.NearestHealer(c, px, py)
 	local best, bestD
@@ -76,7 +45,6 @@ function Death.NearestHealer(c, px, py)
 		local h = list[i]
 		local hc, hx, hy = h[1], h[2], h[3]
 		if not hc then
-			-- Live-frame point: placed through the client once.
 			local w = liveCache[h]
 			if w == nil then
 				local cc, wx, wy = C.MapToWorld(h[4], h[5], h[6])
@@ -113,10 +81,6 @@ local function runSpeed()
 	return RUN_SPEED
 end
 
--- Corpse in world yards: c, wx, wy, map, x, y (live percent on the zone that
--- holds it). The client answers on the player's map, off its edge when the
--- ghost is in the next zone (#270), so the point is moved onto the zone under
--- it on the continent map; the player's map when that finds none.
 local function corpse()
 	local C = ns.Compat
 	local map = C.GetPlayerMapPosition and C.GetPlayerMapPosition()
@@ -140,9 +104,6 @@ local function corpse()
 	return c, wx, wy, map, x * 100, y * 100
 end
 
--- The entrance of the dungeon or raid with instance map `map` (the Codex's
--- instance record, Lookup's pack: read only while it is loaded or Lookup is
--- on): map, x, y, name; nil when unknown. Found once per instance.
 local entrances = {}
 function Death.EntranceOf(map)
 	if not map then return nil end
@@ -163,9 +124,6 @@ function Death.EntranceOf(map)
 	return e.map, e.x, e.y, hit.name
 end
 
--- Where the character died, when in a dungeon or raid (QoL.State().diedIn =
--- { map }), kept until alive: once released outside, the corpse is on no map
--- the client answers for, so the run back is to the instance's entrance.
 local function noteDeathPlace()
 	local C = ns.Compat
 	local inside, kind = C.IsInInstance()
@@ -178,20 +136,16 @@ end
 ---------------------------------------------------------------------------
 
 local advice = {}
-local current          -- "corpse" | "healer" | nil
-local mine             -- the Nav target we set
+local current
+local mine
 local ticker
 local noted = false
-local previous -- the picked target (Nav override) the death helper replaced
+local previous
 
--- Whether `t` (a Nav target) is the way back the death helper set: that
--- arrow shows even while the guide window hides it (Nav.HiddenWithGuide).
 function Death.Guides(t)
 	return t ~= nil and t == mine
 end
 
--- Pure decision, for tests and the tick: choice, corpseSeconds, healerSeconds, sickness.
--- `seen` as for Death.Sickness.
 function Death.Decide(corpseYards, healerYards, speed, level, previous, seen)
 	speed = speed and speed > 0 and speed or RUN_SPEED
 	local sickness = Death.Sickness(level, seen)
@@ -208,7 +162,6 @@ end
 local function noteFor(a)
 	local D = ns.FormatDistance
 	if a.choice == "corpse" then
-		-- Died in a dungeon: the run is to its entrance, the corpse inside.
 		if a.via then
 			return format(L["Run back to %s, your corpse is inside: %s (~%s)."], a.via, D(a.corpseYards), QoL.Duration(a.corpseSeconds))
 		end
@@ -232,15 +185,12 @@ local function point(a)
 	local Nav = ns.Nav
 	if not (Nav and Nav.SetTarget) then return end
 	if Nav.GetTarget and mine and Nav.GetTarget() == mine and a.choice == current then return end
-	-- A point picked before dying (a map click, /way, another addon's) is
-	-- handed back after resurrecting.
 	if not mine and Nav.IsOverride and Nav.IsOverride() then previous = Nav.GetTarget() end
 	local C = ns.Compat
 	local ok
 	if a.choice == "corpse" then
 		ok = Nav.SetTarget(a.corpseMap, a.corpseX, a.corpseY, a.via and format(L["%s (your corpse is inside)"], a.via) or L["Your corpse"])
 	else
-		-- Live percent on the healer's own map; Era frame if the client cannot convert.
 		local x, y = C.WorldToMap(a.healerC, a.healerWX, a.healerWY, a.healerMap)
 		if x then
 			ok = Nav.SetTarget(a.healerMap, x, y, L["Spirit Healer"])
@@ -250,8 +200,6 @@ local function point(a)
 	end
 	current = a.choice
 	mine = ok and Nav.GetTarget and Nav.GetTarget() or nil
-	-- The arrow looked at the target before it was known as ours: once more,
-	-- so a guide hidden with the arrow still shows the way back.
 	if mine and Nav.Refresh then Nav.Refresh() end
 end
 
@@ -287,8 +235,6 @@ function Death.Update()
 	local pc, px, py = C.GetPlayerWorldPosition()
 	if not pc then return nil end
 	local cc, cwx, cwy, cmap, cx, cy = corpse()
-	-- Released outside the dungeon or raid the character died in: its
-	-- entrance stands for the corpse.
 	local died, via = QoL.State().diedIn, nil
 	if not cc and type(died) == "table" and not C.IsInInstance() then
 		local em, ex, ey, name = Death.EntranceOf(died.map)
@@ -336,7 +282,6 @@ local function release()
 		local E = ns.Engine
 		local step = E and E.GetStepIndex and E.GetStepIndex() or nil
 		if previous and previous.stepIndex == step then
-			-- Picked before dying, on the same guide step: hand it back.
 			Nav.SetTarget(previous.map, previous.x, previous.y, previous.label, previous.f, previous.stop, previous.z)
 		elseif Nav.ReleaseTarget then
 			Nav.ReleaseTarget()
@@ -360,8 +305,6 @@ local function check()
 end
 Death.Check = check
 
--- Back from the Spirit Healer (or a /reload while sick): note the debuff's
--- length, again a second later in case it lands after the event.
 local function alive()
 	check()
 	if not isGhost() and not readable(UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then QoL.State().diedIn = nil end

@@ -1,41 +1,3 @@
--- Lookup, a section of the hub (the guide menu's window, UI.RegisterSection
--- "Lookup"): one search over the guides and every entity in the Codex
--- (items, mounts, pets, recipes, quests, NPCs, rares, dungeons, zones,
--- treasures), and for the selection, where to get it, ranked for this
--- character, with one click to a guide.
---
--- Search only, never browsing: nothing lists a whole data set. The hub's
--- search box drives it while the section is shown (typing searches after a
--- short pause; Up/Down walk the results, Enter acts on the selection). An
--- empty search shows the recent lookups (CharState().ui.recentLookups) and
--- a hint. The sidebar filters the current results by kind: Everything, then
--- the kinds found, with their counts. Under the 152 line, left: the results
--- grouped by kind, one line each (icon in the gutter, the name in its
--- quality or subject colour, a short subtitle right); under Everything a
--- kind shows its first few and a "Show all" line; a kind shows a page of
--- results and a "Show more" line for the next. Only the rows in view are
--- drawn.
--- Right: the selection's details (its sources asked for once per
--- selection): a band (the zone art of where it is got, the night band
--- without) with the kind, the icon and the name; key facts; the sources
--- from Lookup.Sources, best first (label, detail, travel time, chance, price
--- or standing; ones this character cannot use yet dimmed and saying why);
--- the selected source carries its own "Guide" button; pinned at the bottom
--- "Guide me" (or "Open guide" when a curated guide collects it), which opens
--- the guide in a new tab (Lookup.Guide). Guides in the results open in a new
--- tab or show among the guides; dungeons also open in the Dungeons section.
---
--- Without the Codex pack (Search.Status) it says what is missing and still
--- searches the guides.
---
--- Opened by SHOW_LOOKUP(query, kind, id) (Polestar.Lookup.Show) or
--- UI.ShowLookup({ query, kind, id }): the hub at this section.
---
--- The hub's guide search lists entity matches under its guide results
--- through UI.LookupRows / UI.LookupCount / UI.LookupTotal (an "In the
--- Codex" folder, a few per kind; UI.HideLookupRows clears them before the
--- menu draws a list); picking one opens this section at it.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -43,19 +5,19 @@ local floor, max, min, type, ipairs, pairs, tostring, format = math.floor, math.
 local ZoneArt = UI.ZoneArt
 
 local SH = W.SHELL
-local DETAIL_W = 372 -- the details pane, right (the guide menu's)
-local MID_W = 1120 - SH.sidebar - 2 - DETAIL_W -- the results pane, left; measured from the hub on build
-local ROW_X = 12 -- where list rows' grounds start in the middle pane
-local TEXT_X = SH.pad - ROW_X -- text inside a row, on the column's x=32 edge
+local DETAIL_W = 372
+local MID_W = 1120 - SH.sidebar - 2 - DETAIL_W
+local ROW_X = 12
+local TEXT_X = SH.pad - ROW_X
 local ROW_H, FOLDER_H = 28, 32
-local ART_H = 112 -- the details' band, under the tab row's hairline (the header band's height)
-local DPAD = SH.side -- details pane inset
+local ART_H = 112
+local DPAD = SH.side
 local INNER = DETAIL_W - DPAD * 2
 local FACT_W, FACT_GAP = 84, 10
-local ICON = 36 -- the selection's icon on the band
-local GROUP_MAX = 5 -- results per kind under Everything
-local PAGE = 50 -- results per page under one kind ("Show more" adds a page)
-local RECENT_MAX = 10 -- recent lookups kept per character
+local ICON = 36
+local GROUP_MAX = 5
+local PAGE = 50
+local RECENT_MAX = 10
 local PICKER_PER_KIND, PICKER_MAX = 3, 9
 local DEBOUNCE = 0.15
 local DOT = "  \194\183  "
@@ -64,8 +26,6 @@ local LQ, RQ = "\226\128\156", "\226\128\157"
 local LK = {}
 UI.Lookup = LK
 
--- Per kind: the glyph, the subject colour of its names (item kinds use
--- their quality), the singular name.
 local KIND = {
 	guide = { icon = "icon-level", color = "text", name = L["Guide"] },
 	mount = { icon = "icon-mount", color = "item", name = L["Mount"], item = true },
@@ -81,7 +41,6 @@ local KIND = {
 	treasure = { icon = "icon-treasure", color = "object", name = L["Treasure"] },
 }
 LK.KIND = KIND
--- The kinds in order without Search (its KINDS carry translated labels too).
 local FALLBACK_KINDS = {
 	{ key = "guide", label = L["Guides"] }, { key = "mount", label = L["Mounts"] }, { key = "pet", label = L["Pets"] },
 	{ key = "item", label = L["Items"] }, { key = "recipe", label = L["Recipes"] }, { key = "quest", label = L["Quests"] },
@@ -94,19 +53,17 @@ local SOURCE_ICON = {
 	rep = "icon-rep", pvp = "icon-achieve", container = "icon-use", world = "icon-explore",
 }
 
--- The client's colours, for a client (or preview) without the API.
 local QUALITY_RGB = {
 	[0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 }, { 0.9, 0.8, 0.5 },
 }
 local FACTION = { A = ns.FactionName("A"), H = ns.FactionName("H"), AH = L["Both factions"] }
 
-local shell, root, results, details -- the hub window, this section, the results scroll, the details pane
+local shell, root, results, details
 local query, kind = "", "all"
-local sel -- { kind, id, title, subtitle, quality }
-local sourceSel -- index into the selection's sources
-local visible = {} -- results in the middle pane, top to bottom
-local pending -- the debounce timer
--- The selection's sources (Lookup.Sources), kept until the selection changes.
+local sel
+local sourceSel
+local visible = {}
+local pending
 local detailCache = {}
 local rowPool, folderPool = {}, {}
 
@@ -126,8 +83,6 @@ local function kindLabel(key)
 	return L[key]
 end
 
--- -> codexLoaded, reason ("missing", "disabled", "combat", "notloaded",
--- "off" (lookup.enabled false: guides and registered kinds only), ...)
 local function status()
 	local S = ns.Search
 	if not (S and S.Status) then return false, "nosearch" end
@@ -136,10 +91,8 @@ local function status()
 end
 LK.Status = status
 
--- Turned off in Options: nothing may load the Codex.
 local function lookupOff() return select(2, status()) == "off" end
 
--- What is missing, in the player's words.
 function LK.ReasonText(reason)
 	if reason == "loading" then
 		return L["Loading the Codex\226\128\166"]
@@ -159,7 +112,6 @@ function LK.ReasonText(reason)
 	return format(L["The Codex pack could not load (%s)."], tostring(reason))
 end
 
--- A short line for the tab row.
 local function reasonShort(reason)
 	if reason == "loading" then return L["Loading the Codex\226\128\166"] end
 	if reason == "off" then return L["Lookup is off: searching guides only"] end
@@ -169,7 +121,6 @@ local function reasonShort(reason)
 	return L["Codex unavailable: searching guides only"]
 end
 
--- opts: { perKind, limit, offset (per kind: for the next page) }.
 local function search(text, only, opts)
 	local S = ns.Search
 	if text == "" or not (S and S.Query) then return {}, {} end
@@ -182,7 +133,6 @@ end
 local function codexRecord(k, id)
 	local C = ns.Codex
 	if not C or lookupOff() then return nil end
-	-- Looking an entity up loads the pack, as a search would.
 	if not (C.IsLoaded and C.IsLoaded()) and not (C.Load and C.Load()) then return nil end
 	if KIND[k] and KIND[k].item then return C.Item and C.Item(id) end
 	if k == "npc" or k == "rare" then return C.Npc and C.Npc(id) end
@@ -193,10 +143,8 @@ local function codexRecord(k, id)
 	return nil
 end
 
--- -> sources (ranked), entity; nil when the runtime has none for this kind.
 local function sourcesOf(k, id)
 	local Lk = ns.Lookup
-	-- Guides and kinds other modules register have no Codex sources.
 	if k == "guide" or not KIND[k] or not (Lk and Lk.Sources) then return nil, codexRecord(k, id) end
 	local list, entity = Lk.Sources(k, id)
 	return list, entity or codexRecord(k, id)
@@ -221,8 +169,6 @@ local function itemIcon(id)
 	return nil
 end
 
--- A quality's colour, lifted toward the text colour until it reads on the
--- lightest ground at 4.5:1 (Theme.Legible, the floor for subject colours).
 local function qualityColor(q)
 	if type(q) ~= "number" or secret(q) then return nil end
 	local r, g, b
@@ -244,11 +190,8 @@ local function qualityColor(q)
 end
 LK.QualityColor = qualityColor
 
--- Item qualities and standings in the client's words (Core/Init.lua).
 local qualityName, standingName = ns.QualityName, ns.StandingName
 
--- Paint a font string in a result's colour: its quality for item kinds,
--- else its kind's subject colour.
 local function paintName(fs, k, quality)
 	local r, g, b = qualityColor(quality)
 	if r and KIND[k] and KIND[k].item then
@@ -284,7 +227,6 @@ function LK.Percent(p)
 	return s .. "%"
 end
 
--- The third line of a source: its odds, price, standing, stock.
 local function sourceFacts(row)
 	local src = type(row.src) == "table" and row.src or {}
 	local parts = {}
@@ -295,7 +237,6 @@ local function sourceFacts(row)
 	local price = LK.Money(row.price)
 	if price then parts[#parts + 1] = price end
 	local standing = standingName(row.standing or src.standing)
-	-- Said once: the detail ("Reputation · Exalted") may carry it already.
 	if standing and not (type(row.detail) == "string" and row.detail:find(standing, 1, true)) then parts[#parts + 1] = standing end
 	if src.limited then parts[#parts + 1] = L["Limited stock"] end
 	if src.choice then parts[#parts + 1] = L["Reward choice"] end
@@ -335,7 +276,6 @@ local function makeRow(parent)
 	r.Bar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 	r.Bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 	W.Color(r.Bar, "accent")
-	-- The icon sits in the gutter left of the text edge.
 	r.Icon = r:CreateTexture(nil, "ARTWORK")
 	r.Icon:SetSize(12, 12)
 	r.Icon:SetPoint("CENTER", r, "LEFT", TEXT_X / 2 - 1, 0)
@@ -344,7 +284,6 @@ local function makeRow(parent)
 	r.Sub = W.Text(r, "small", "textMuted")
 	r.Sub:SetJustifyH("RIGHT")
 	r.Sub:SetPoint("RIGHT", r, "RIGHT", -TEXT_X, 0)
-	-- What makes it unobtainable, right after the name (STATUS_TEXT).
 	r.Status = W.Chip(r)
 	r.Status:SetPoint("LEFT", r.Title, "RIGHT", 8, 0)
 	r.Status:Hide()
@@ -359,18 +298,14 @@ local function setGlyph(tex, glyph, color)
 	W.Color(tex, color or "textDim")
 end
 
--- An entity's status (Codex item records, Search results): no longer
--- obtainable, or no source known. Shown for reference, never guided to.
 local STATUS_TEXT = { retired = L["No longer obtainable"], nosource = L["No known source"] }
 local STATUS_NOTE = {
 	retired = L["Not obtainable any more; shown for reference."],
 	nosource = L["No source is known for this; shown for reference."],
 }
--- A mount without a curated guide: nothing is built from its best source.
 local MOUNT_NOTE = L["No guide to this mount yet: the sources above say where it comes from and what it takes. Guide on one leads you there."]
 LK.STATUS_TEXT = STATUS_TEXT
 
--- A muted chip saying so.
 local function paintStatus(chip, status)
 	if not STATUS_TEXT[status] then
 		chip:Hide()
@@ -381,15 +316,11 @@ local function paintStatus(chip, status)
 	return w
 end
 
--- A result or selection's name in the client's language, else `fallback`.
 local function localTitle(kind, id, fallback)
 	local S = ns.Search
 	return S and S.LocalName and S.LocalName(kind, id) or fallback
 end
 
--- One result on a row: icon (the item's own, else the kind's glyph), the
--- name in its colour (a chip saying why when it cannot be got: the name keeps
--- its full colour), the subtitle right. note: the right-hand text.
 local function paintResult(r, res, note, width, on)
 	r.psResult = res
 	r.Selected:SetShown(on and true or false)
@@ -416,7 +347,6 @@ local function paintResult(r, res, note, width, on)
 	r:Show()
 end
 
--- A row that acts rather than shows: "Show all 14", "Search everything".
 local function paintAction(r, text, glyph, width)
 	r.psResult = nil
 	r.Selected:Hide()
@@ -441,8 +371,6 @@ local function keyOf(k, id) return tostring(k) .. ":" .. tostring(id) end
 
 function LK.Selected() return sel end
 
--- auto: picked by the search (the first result), not by the player; only a
--- page the player opens joins the recent lookups.
 function LK.Select(k, id, res, auto)
 	if k == nil or id == nil then
 		sel = nil
@@ -456,7 +384,6 @@ function LK.Select(k, id, res, auto)
 	LK.Render()
 end
 
--- The recent lookups, newest first.
 function LK.Recent()
 	local s = ns.CharState and ns.CharState()
 	if type(s) ~= "table" then return {} end
@@ -487,16 +414,12 @@ local function setStatus(text)
 	end
 end
 
--- Open a guide (curated or built) for the selection; source index i, else
--- the best one.
 function LK.Guide(i)
-	-- Nothing leads to what cannot be got.
 	if not sel or STATUS_TEXT[sel.status] then return nil end
 	local Lk = ns.Lookup
 	if not (Lk and Lk.Guide) then return nil end
 	local gid, reason = Lk.Guide(sel.kind, sel.id, i)
 	if gid then
-		-- The guide opens in its tab; the hub steps aside, as loading does.
 		ns.Set("ui.shown", true)
 		if shell then shell:Hide() end
 		return gid
@@ -511,7 +434,6 @@ function LK.Guide(i)
 	return nil, reason
 end
 
--- A guide result: open it in a new tab, or show it among the hub's guides.
 function LK.OpenGuide(id, inMenu)
 	if not id then return end
 	local P = UI.Picker
@@ -524,7 +446,6 @@ function LK.OpenGuide(id, inMenu)
 	P.Load(id, true)
 end
 
--- Hand a dungeon to the Dungeons section (its bosses and loot).
 local function hasDungeons() return ns.Dungeons and ns.Dungeons.Open and true or false end
 function LK.OpenDungeon(key)
 	if not hasDungeons() then return false end
@@ -532,10 +453,8 @@ function LK.OpenDungeon(key)
 	return true
 end
 
--- Enter: the selection's primary action.
 function LK.Activate()
 	if not sel then return end
-	-- Acting on it is opening it: it joins the recent lookups.
 	if LK.detail and LK.detail.kind == sel.kind and LK.detail.id == sel.id then
 		remember(sel.kind, sel.id, LK.detail.title, sel.quality, sel.status)
 	end
@@ -549,10 +468,6 @@ function LK.Activate()
 		LK.Guide(nil)
 	end
 end
-
----------------------------------------------------------------------------
--- Details pane
----------------------------------------------------------------------------
 
 local function factRow(i)
 	local f = details.Facts[i]
@@ -606,7 +521,6 @@ local function sourceRow(i)
 	r.Detail:SetPoint("TOPLEFT", r, "TOPLEFT", 30, -27)
 	r.Facts = W.Text(r, "small", "textMuted")
 	r.Facts:SetPoint("TOPLEFT", r, "TOPLEFT", 30, -43)
-	-- Why this character cannot use it yet, under the facts.
 	r.Why = W.Text(r, "small", "warning")
 	r.Guide = W.Button(r, L["Guide"], function(b) LK.Guide(b:GetParent().psIndex) end, { height = 24, icon = "icon-goto" })
 	r.Guide:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -8, 8)
@@ -639,8 +553,6 @@ local function buildDetails()
 	d.Art:RegisterForDrag("LeftButton")
 	d.Art:SetScript("OnDragStart", function() shell:StartMoving() end)
 	d.Art:SetScript("OnDragStop", function() shell:StopMovingOrSizing() end)
-	-- The icon in a dark well with a hairline in the quality colour, the
-	-- name beside it and a muted line under the name.
 	d.Well = CreateFrame("Frame", nil, d.Art.Over)
 	d.Well:SetSize(ICON, ICON)
 	d.Well:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD, 16)
@@ -656,7 +568,6 @@ local function buildDetails()
 	d.Title = W.Text(d.Art.Over, "display", "text")
 	d.Title:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD + ICON + 12, 16 + 11 + 7)
 	d.Title:SetWidth(INNER - ICON - 12)
-	-- A long name takes a second line, upward from the subtitle.
 	d.Title:SetWordWrap(true)
 	d.Title:SetMaxLines(2)
 	d.Title:SetJustifyH("LEFT")
@@ -672,10 +583,8 @@ local function buildDetails()
 	end
 
 	d.Facts = {}
-	-- What makes it unobtainable, first under the band.
 	d.Status = W.Chip(d)
 	d.Status:Hide()
-	-- The sources, under a small folder header, scrolling down to the note.
 	d.Head = makeFolder(d)
 	d.Head:SetWidth(INNER + TEXT_X * 2)
 	d.Scroll = W.Scroll(d)
@@ -686,7 +595,6 @@ local function buildDetails()
 	d.NoSource:SetWidth(INNER)
 	d.NoSource:SetPoint("TOPLEFT", d.Scroll.Child, "TOPLEFT", 0, -4)
 
-	-- Pinned at the bottom: a line saying what the button does, the button.
 	d.Note = W.Text(d, "note", "textDim")
 	d.Note:SetWordWrap(true)
 	d.Note:SetJustifyV("BOTTOM")
@@ -697,7 +605,6 @@ local function buildDetails()
 	d.Secondary = W.Button(d, L["Show in Guides"], function(b) if b.psAction then b.psAction() end end, { height = 32 })
 	d.Secondary:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
 
-	-- Nothing selected (or nothing to look in).
 	d.EmptyTitle = W.Text(d, "display", "text")
 	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 24))
 	d.EmptyTitle:SetWidth(INNER)
@@ -725,7 +632,6 @@ local function setButton(b, text, enabled)
 	b:SetAlpha(enabled == false and 0.5 or 1)
 end
 
--- Facts: { label, value, colour? }.
 local function factsFor(s, entity, list)
 	local k, e, out = s.kind, entity or {}, {}
 	local function add(label, value, color) if value and value ~= "" then out[#out + 1] = { label, value, color } end end
@@ -789,8 +695,6 @@ local function headText(k)
 	return L["Where to find it"]
 end
 
--- The band: where it is got (the best source with a place), or its own
--- map, else the night sky.
 local function bandMap(s, entity, list)
 	if s.kind == "zone" then return s.id end
 	if s.kind == "guide" then
@@ -819,8 +723,6 @@ local function emptyDetails(title, note)
 	LK.detail = { empty = title, note = note }
 end
 
--- The selection's sources, asked for once per selection (and again only
--- when the Codex or the guides change).
 local function selectionSources(s)
 	local key = keyOf(s.kind, s.id)
 	if detailCache.key ~= key or detailCache.gen ~= LK.gen then
@@ -852,14 +754,12 @@ local function renderDetails(loaded, reason)
 	local quality = entity and entity.quality or s.quality
 	local status = entity and entity.status or s.status
 	s.status = status
-	-- A page the player opened joins the recent lookups.
 	if s.remember then
 		s.remember = nil
 		remember(s.kind, s.id, title, quality, status)
 	end
 	local blocked = STATUS_TEXT[status] ~= nil
 
-	-- The band.
 	local map, fx, fy = bandMap(s, entity, list)
 	d.psArt = ZoneArt.Paint(d.Art, map, fx, fy, skyIndex(keyOf(s.kind, s.id)))
 	local icon = KIND[s.kind] and KIND[s.kind].item and itemIcon(s.id)
@@ -897,11 +797,9 @@ local function renderDetails(loaded, reason)
 	if not sub and s.kind ~= "guide" and ns.Lookup and ns.Lookup.Subtitle then sub = ns.Lookup.Subtitle(s.kind, s.id) end
 	d.Sub:SetText(sub or "")
 	d.Sub:SetShown(sub ~= nil and sub ~= "")
-	-- Alone, the name centres on the icon (one line, or two).
 	local base = d.Sub:IsShown() and (16 + 11 + 7) or (d.Title:GetNumLines() > 1 and 16 or (16 + 9))
 	d.Title:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD + ICON + 12, base)
 
-	-- Facts.
 	local y = ART_H + 18
 	if blocked then
 		paintStatus(d.Status, status)
@@ -933,7 +831,6 @@ local function renderDetails(loaded, reason)
 	end
 	y = y - FACT_GAP + 8
 
-	-- The bottom: what the button does, then the button(s).
 	local Lk = ns.Lookup
 	local curated = curatedOf(s.kind, s.id)
 	local note, primary, enabled, secondary
@@ -962,8 +859,6 @@ local function renderDetails(loaded, reason)
 	elseif not (Lk and Lk.Guide) then
 		note = L["Guides from the Codex need the Lookup module."]
 	elseif Lk.IsMount and Lk.IsMount(entity) then
-		-- Only a curated guide leads to a mount (Lookup.Guide): its sources
-		-- above, with their cost and requirements, and each row's Guide.
 		note = MOUNT_NOTE
 	elseif best then
 		primary = L["Guide me"]
@@ -974,8 +869,6 @@ local function renderDetails(loaded, reason)
 	else
 		note = L["The Codex knows no source for this."]
 	end
-	-- A dungeon also opens in the Dungeons section (its quests and bosses):
-	-- beside the guide to its entrance, or alone without one.
 	if dungeon then
 		local open = function() LK.OpenDungeon(s.id) end
 		if primary then
@@ -1011,7 +904,6 @@ local function renderDetails(loaded, reason)
 	local noteH = d.Note:IsShown() and (d.Note:GetStringHeight() + 12) or 0
 	local bottom = DPAD + (primary and (32 + 12) or 0) + noteH + 4
 
-	-- Sources.
 	local rowsShown = {}
 	if list and s.kind ~= "zone" then
 		d.Head.Text:SetText(headText(s.kind))
@@ -1055,7 +947,6 @@ local function renderDetails(loaded, reason)
 			r.Facts:SetText(facts or "")
 			r.Facts:SetShown(facts ~= nil)
 			r.Why:SetText(why or "")
-			-- Gone for good is a fact, not something to fix: muted.
 			W.Color(r.Why, (blocked or row.why == "retired") and "textMuted" or "warning")
 			r.Why:SetShown(why ~= nil)
 			r.Why:ClearAllPoints()
@@ -1105,11 +996,6 @@ local function renderDetails(loaded, reason)
 	if primary then LK.detail.enabled = d.Primary:IsEnabled() end
 end
 
----------------------------------------------------------------------------
--- Results pane: the current search's results by kind, or the recent
--- lookups; only the rows in view are drawn
----------------------------------------------------------------------------
-
 local function resultClick(self)
 	if self.psResult then
 		LK.Select(self.psResult.kind, self.psResult.id, self.psResult)
@@ -1151,15 +1037,9 @@ local function selectFirst()
 	if visible[1] then LK.Select(visible[1].kind, visible[1].id, visible[1], true) end
 end
 
--- Bumped when what a search finds may have changed (the Codex or the
--- guides loaded).
 LK.gen = 0
 local function stale() LK.gen = LK.gen + 1 end
 
--- The current search, run once per query and kind (the hub asks for the
--- sidebar's counts and the section's list in one render): the counts with a
--- few results per kind, and under one kind its first page. Subtitles are
--- filled for the rows drawn only (Search.Subtitle).
 local cache = {}
 local function current()
 	if cache.query == query and cache.kind == kind and cache.gen == LK.gen then return cache end
@@ -1172,7 +1052,6 @@ local function current()
 			list = (search(query, { [kind] = true }, { perKind = PAGE, limit = PAGE, offset = 0, subtitles = false }))
 		end
 	end
-	-- After the search: its first one loads the pack (or learns it is missing).
 	local loaded, reason = status()
 	local total = 0
 	for _, n in pairs(counts) do total = total + n end
@@ -1180,7 +1059,6 @@ local function current()
 	return cache
 end
 
--- The next page of the shown kind.
 function LK.More()
 	local c = current()
 	if kind == "all" or query == "" then return end
@@ -1189,9 +1067,6 @@ function LK.More()
 	LK.Render()
 end
 
--- The hub sidebar under the search: Everything, then the kinds this search
--- found, with their counts (the one shown always), as many as the sidebar
--- holds above its foot; the rest are a "Show all" away in the list.
 local NAV_MAX = 10
 function LK.Nav()
 	local c = current()
@@ -1205,7 +1080,6 @@ function LK.Nav()
 	return items, kind
 end
 
--- A drawn row's subtitle, asked for once.
 local function subtitleOf(res)
 	if res.subtitle == nil and not res.psSubtitled then
 		res.psSubtitled = true
@@ -1218,12 +1092,10 @@ local function subtitleOf(res)
 	return res.subtitle
 end
 
--- The list as laid out: { t = "folder"|"row"|"action", y, ... }, top down.
 local entries = {}
 
 local function viewHeight() return shell:GetHeight() - SH.top - 8 end
 
--- Draw the entries in view (and a row either side), from the pools.
 local function paintVisible()
 	if not (root and results) then return end
 	local top = results:GetVerticalScroll() or 0
@@ -1264,7 +1136,6 @@ local function paintVisible()
 end
 LK.PaintVisible = paintVisible
 
--- Keep the selection in view (arrow keys).
 local function reveal()
 	if not sel then return end
 	for _, e in ipairs(entries) do
@@ -1286,9 +1157,6 @@ function LK.Render()
 	local c = current()
 	local list, counts, total, loaded, reason = c.list, c.counts, c.total, c.loaded, c.reason
 
-	-- No tabs, so no tab row: the keys live in each row's tooltip. The row
-	-- comes back only to say why the Codex is not there to search (not while
-	-- it simply waits for the first search).
 	local status = not loaded and reason ~= nil and reason ~= "notloaded" and reasonShort(reason) or nil
 	shell.psKeepTabRow = status ~= nil
 	W.ShellTabs(shell, nil)
@@ -1298,7 +1166,6 @@ function LK.Render()
 		W.Color(root.CodexLine, (reason == "combat" or reason == "loading") and "textMuted" or "warning")
 	end
 
-	-- The header: what the list holds.
 	local title = (kind == "all" or query == "") and L["Lookup"] or kindLabel(kind)
 	local subtitle
 	if query == "" then
@@ -1309,7 +1176,6 @@ function LK.Render()
 	end
 	W.ShellTitle(shell, title, subtitle)
 
-	-- Lay the list out.
 	entries, visible = {}, {}
 	local groups = {}
 	local y = 8
@@ -1336,11 +1202,9 @@ function LK.Render()
 		y = y + ROW_H
 	end
 	if query == "" then
-		-- No search: the recent lookups, never a data set.
 		local recent = LK.Recent()
 		if #recent > 0 then
 			folder(L["Recent lookups"], #recent)
-			-- Copies: the saved entries stay as saved.
 			for _, r in ipairs(recent) do row({ kind = r.kind, id = r.id, title = r.title, quality = r.quality, status = r.status }) end
 		end
 	else
@@ -1392,7 +1256,6 @@ function LK.Render()
 	else
 		root.Empty:Hide()
 	end
-	-- The engraving only behind a list with nothing in it.
 	root.Watermark:SetShown(#entries == 0)
 	body:SetWidth(MID_W)
 	W.SetScrollContent(results, y + 16, viewHeight())
@@ -1405,7 +1268,6 @@ end
 -- Search, kinds, keys
 ---------------------------------------------------------------------------
 
--- The hub draws the sidebar (Nav) and this section together.
 local function refresh()
 	local P = UI.Picker
 	if P and P.Render and P.Section and P.Section() == "Lookup" then P.Render() else LK.Render() end
@@ -1429,8 +1291,6 @@ local function setQuery(text)
 	if query ~= "" then selectFirst() end
 end
 
--- The hub's search box, while this section is shown: each keystroke
--- restarts a short wait; the search runs when typing pauses.
 local function onSearch(text)
 	text = text or ""
 	cancelPending()
@@ -1444,7 +1304,6 @@ local function onSearch(text)
 	end)
 end
 
--- Enter: search now if typing has not paused yet, then act.
 local function onEnter()
 	local P = UI.Picker
 	if pending then
@@ -1474,7 +1333,6 @@ function LK.Step(delta)
 		for i, res in ipairs(visible) do if res.kind == sel.kind and res.id == sel.id then at = i end end
 	end
 	at = at and min(#visible, max(1, at + delta)) or 1
-	-- Walking the list opens no page for good: only a click or Enter does.
 	LK.Select(visible[at].kind, visible[at].id, visible[at], true)
 	reveal()
 end
@@ -1483,26 +1341,21 @@ end
 -- The hub section
 ---------------------------------------------------------------------------
 
--- build(parent, hub): parent spans the list and details area under the
--- tab row; the hub is the window (its header, tab row and search).
 function LK.Build(parent, hub)
 	if root then return root end
 	shell = hub
 	root = CreateFrame("Frame", nil, parent)
 	root:SetAllPoints(parent)
 	LK.root = root
-	-- The results take what the details leave of the section's width.
 	local w = parent:GetWidth() or 0
 	if w <= 0 then w = hub:GetWidth() - (hub.psRail or 0) - (hub.psSidebar or SH.sidebar) - 2 end
 	MID_W = floor(w - DETAIL_W)
 	results = W.Scroll(root)
-	-- Rows are drawn for what is in view: scrolling draws the rest.
 	results:HookScript("OnMouseWheel", function() paintVisible() end)
 	results:HookScript("OnVerticalScroll", function() paintVisible() end)
 	results:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -4)
 	results:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -(DETAIL_W + 4), 4)
 	LK.results = results
-	-- The emblem engraving, behind an empty list only.
 	root.Watermark = root:CreateTexture(nil, "BACKGROUND", nil, -4)
 	root.Watermark:SetTexture(Theme.Media("watermark"))
 	root.Watermark:SetSize(300, 300)
@@ -1514,11 +1367,9 @@ function LK.Build(parent, hub)
 	root.Empty:SetJustifyV("TOP")
 	root.Empty:SetWidth(MID_W - SH.pad * 2)
 	root.Empty:Hide()
-	-- In the hub's tab row, while the Codex is not there to search: why.
 	root.CodexLine = W.Text(hub.TabRow, "small", "textMuted")
 	root.CodexLine:SetPoint("LEFT", hub.TabRow, "LEFT", SH.pad, 0)
 	root.CodexLine:SetWidth(MID_W - SH.pad * 2)
-	-- It belongs to this section: other sections' tab rows stay theirs.
 	root:SetScript("OnShow", function() root.CodexLine:Show() end)
 	root:SetScript("OnHide", function()
 		cancelPending()
@@ -1528,8 +1379,6 @@ function LK.Build(parent, hub)
 	return root
 end
 
--- The hub renders the section: take up its search when it changed while
--- another section was shown (not while ShowLookup hands it one).
 local opening = false
 local function sectionRender()
 	local P = UI.Picker
@@ -1554,8 +1403,6 @@ if UI.RegisterSection then
 	})
 end
 
--- opts: { query, kind, id }: the hub at this section. With an id and no
--- query the search is the entity's name, and it is selected.
 function UI.ShowLookup(opts)
 	opts = type(opts) == "table" and opts or {}
 	local P = UI.Picker
@@ -1571,8 +1418,6 @@ function UI.ShowLookup(opts)
 		sourceSel = nil
 	end
 	LK.message = nil
-	-- Opening Lookup means looking something up: load the pack now, so the
-	-- section knows at once whether it is there.
 	local C = ns.Codex
 	if C and C.Load and not (C.IsLoaded and C.IsLoaded()) and not lookupOff() then C.Load() end
 	if q ~= nil then
@@ -1583,10 +1428,8 @@ function UI.ShowLookup(opts)
 	opening = true
 	UI.ShowPicker()
 	P.ShowSection("Lookup")
-	-- The hub's box shows the search (this section has it already).
 	if q ~= nil and P.SetQuery then
 		P.SetQuery(q)
-		-- The box's own state follows its text (a client fires OnTextChanged).
 		local box = P.search
 		if box and box.Placeholder then box.Placeholder:SetShown(q == "") end
 		if box and box.Clear then box.Clear:SetShown(q ~= "") end
@@ -1610,7 +1453,6 @@ end
 ns.On("SHOW_LOOKUP", function(q, k, id)
 	UI.ShowLookup({ query = q, kind = k, id = id })
 end)
--- A late names pack renames the results and the selection's sources.
 local function namesChanged()
 	stale()
 	refresh()
@@ -1623,19 +1465,16 @@ local function guidesChanged()
 end
 ns.On("GUIDES_REGISTERED", guidesChanged)
 ns.On("PACKS_CHANGED", guidesChanged)
--- Search ranks by the suggestion source's guides: a new source ranks anew.
 ns.On("SETTING_CHANGED", function(path)
 	if path == "behavior.suggestFrom" or path == "behavior" or path == "" then guidesChanged() end
 end)
--- Quality colours are lifted against the ground and the icon's hairline is
--- set by hand: a scheme change paints them again.
 Theme.OnChanged(function() LK.Render() end)
 
 ---------------------------------------------------------------------------
 -- The guide menu's search: entity matches under its guide results
 ---------------------------------------------------------------------------
 
-local pickerPools = setmetatable({}, { __mode = "k" }) -- parent -> { folder, rows }
+local pickerPools = setmetatable({}, { __mode = "k" })
 local pickerCount, pickerTotal = 0, 0
 
 local function pickerClick(self)
@@ -1647,8 +1486,6 @@ local function pickerClick(self)
 	end
 end
 
--- Draw up to a few matches per kind (items, mounts, NPCs, quests...) at y
--- in `parent` (the guide menu's list), rows `width` wide from x. -> new y.
 function UI.LookupRows(parent, y, q, width, x)
 	local pool = pickerPools[parent]
 	if not pool then
@@ -1719,9 +1556,6 @@ function UI.LookupRows(parent, y, q, width, x)
 	return y
 end
 
--- Hides the matches drawn in `parent` by UI.LookupRows. The guide menu calls
--- it before every render: a list drawn without them (search cleared, another
--- view) must not show the last search's rows over its own.
 function UI.HideLookupRows(parent)
 	local pool = pickerPools[parent]
 	pickerCount, pickerTotal = 0, 0
@@ -1730,8 +1564,6 @@ function UI.HideLookupRows(parent)
 	for _, r in ipairs(pool.rows) do r:Hide() end
 end
 
--- Entity rows the guide menu shows now (its empty state stays away).
 function UI.LookupCount() return pickerCount end
 
--- Everything the Codex matched for the guide menu's search (shown or not).
 function UI.LookupTotal() return pickerTotal end

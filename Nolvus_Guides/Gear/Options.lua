@@ -1,11 +1,3 @@
--- The "Gear" options page, through the options registry
--- (Polestar.RegisterOptions, defined in Theme/Widgets.lua). Registered once every
--- file has loaded, so the registry exists whichever module defines it. The
--- weights dropdown lists the player's own class specs; the setting is kept
--- per class (gear.spec.<CLASS>), so alts of other classes keep "Automatic".
--- Imported Pawn scales (Pawn.lua) follow the specs as "Custom: <name>"; one
--- button opens the window that manages them (UI/GearScales.lua).
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear
@@ -29,7 +21,6 @@ end
 
 local playerClass
 
--- The built-in specs, then this class's custom scales.
 local function choices()
 	local out = {}
 	for i = 1, #specChoices do out[i] = specChoices[i] end

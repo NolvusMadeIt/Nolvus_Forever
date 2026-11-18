@@ -1,47 +1,3 @@
--- Polestar.Names: quest, NPC, object and item names in the client's
--- language. Contract: docs/ARCHITECTURE.md, "Names".
---
--- The guides and data packs name things in English. On a client in another
--- language the guide window, the target button, objective matching, the quest
--- database's names and Lookup ask here first and keep their English when the
--- answer is nil.
---
---   Names.Quest(id) / Names.Npc(id) / Names.Object(id) / Names.Item(id) -> name | nil
---     The client's own name first (a quest's title, C_QuestLog; an item's,
---     C_Item; an NPC's or object's as the client named it in play, below),
---     then the names pack of its language, Names.lua in the language folder
---     Polestar_<locale> (built by `forge data names`; our guides' texts share
---     the folder), loaded on demand on the first
---     ask (or already in through GuideTexts), else nil. Always nil on an English client (enUS, enGB), which
---     loads nothing. A quest or item the client has not cached is asked for,
---     once a session; when the asked names arrive (QUEST_DATA_LOAD_RESULT,
---     ITEM_DATA_LOAD_RESULT) one STEP_UPDATED redraws the guide window.
---   Names.Spell(id)       -- the client's (C_Spell.GetSpellName, GetSpellInfo)
---   Names.Faction(id)     -- the client's (C_Reputation, GetFactionInfoByID), else the pack's
---   Names.Instance(mapID) -- the pack's (Map.csv), else GetRealZoneText(mapID)
---   Names.Area(areaID)    -- the client's (C_Map.GetAreaInfo)
---   Names.Taxi(id) / Names.Encounter(id)   -- the pack's (TaxiNodes, DungeonEncounter)
---     each -> name | nil, nil on an English client
---   Names.Get(kind, id) -> name | nil   -- the above by kind (quest npc object
---     item spell faction map area taxi encounter), and any other kind a pack
---     adds (its table only)
---   Names.Cached(kind, id) -> name | nil   -- the same, never asking the
---     server; an item's name from the pack only (Lookup indexes thousands)
---   Names.Learn(unit) -> name | nil   -- remembers the name the client shows
---     for an NPC or a quest-giving object (by its GUID's id), per client
---     language, in PolestarDB.names; done on target, mouseover, nameplates
---     and NPC windows. A learned name comes before the pack's; one equal to
---     the pack's is not kept; at most 2,000 per language, oldest dropped
---     first. A change fires NAME_LEARNED(kind, id) and redraws the guide
---     window when its current or next step names that id.
---   Names.Localised() -> bool   -- not an English client
---   Names.Ready() -> bool       -- the pack is in, or will not load this session
---   Names.PackName() -> "Polestar_<locale>" | nil (English)
---   Names.AddChunk(locale, kind, lo, hi, text)   -- the pack's files: one
---     LuaChunks chunk (Core/LuaChunks.lua) of "<id>\t<name>" lines of kind
---     quest npc object item, or another a pack adds; ignored unless locale is
---     the client's. A name stays text in its chunk and is cut out when asked.
-
 local ADDON, ns = ...
 
 local Names = {}
@@ -56,17 +12,12 @@ local PACK = localised and ("Nolvus_" .. locale) or nil
 
 local LuaChunks = ns.LuaChunks
 local store = LuaChunks.New()
--- Names the client showed in play live in PolestarDB.names[locale]
--- ({ npc = { [id] = name }, object = {...}, order = { "n<id>"|"o<id>", ... } },
--- oldest first), read through ns.DB() each time once saved variables are in
--- (ADDON_LOADED); at most LEARN_CAP ids, the oldest dropped first.
 local svReady = false
 local LEARN_CAP = 2000
-local ready = not localised -- the pack is in, or will not load this session
--- Ids asked of the server: 1 while waiting, 2 once answered. Never asked twice.
+local ready = not localised
 local asked = { quest = {}, item = {} }
 local redrawing = false
-local deferred = false -- a load was refused in combat
+local deferred = false
 
 function Names.Localised() return localised end
 function Names.Ready() return ready end
@@ -77,8 +28,6 @@ function Names.AddChunk(loc, kind, lo, hi, text)
 	store:Add(kind, lo, hi, text)
 end
 
--- One redraw for a burst of arrivals: the guide window refills its rows
--- (GuideFrame's STEP_UPDATED) with the names now cached.
 local function redraw()
 	redrawing = false
 	local E = ns.Engine
@@ -92,11 +41,6 @@ local function scheduleRedraw()
 	ns.After(0.2, redraw)
 end
 
--- Data.Pack refuses in combat: the load is tried again when combat ends
--- (PLAYER_REGEN_ENABLED) or at the next ask, and once it lands NAMES_LOADED
--- fires (the tracker reads its names again) and the guide window redraws:
--- what showed meanwhile was English. Any other answer (loaded, missing,
--- disabled...) is final for the session.
 local function load()
 	local Data = ns.Data
 	if not (Data and Data.Pack) then
@@ -121,7 +65,6 @@ local function fromPack(kind, id)
 	return LuaChunks.Unesc(store:Raw(kind, id))
 end
 
--- This client language's learned names, or nil before saved variables load.
 local function store()
 	if not svReady then return nil end
 	local db = ns.DB()
@@ -185,7 +128,6 @@ function Names.Object(id)
 	return fromPlay("object", id) or fromPack("object", id)
 end
 
--- A client API's answer when it is a usable name.
 local function clientName(fn, ...)
 	if not fn then return nil end
 	local ok, name = pcall(fn, ...)
@@ -201,17 +143,12 @@ function Names.Spell(id)
 	return clientName(C_Spell and C_Spell.GetSpellName, id) or clientName(GetSpellInfo, id)
 end
 
--- The client knows a faction the character has not met only by the pack.
 function Names.Faction(id)
 	if not valid(id) then return nil end
 	return clientName(C_Reputation and C_Reputation.GetFactionDataByID, id) or clientName(GetFactionInfoByID, id)
 		or fromPack("faction", id)
 end
 
--- An instance by its map ID (Map.csv): the pack's (the client's Map table),
--- else GetRealZoneText(mapID), which an older client answers with the
--- current zone whatever it is asked: trusted only inside that instance or
--- when it names somewhere else.
 function Names.Instance(id)
 	if not valid(id) then return nil end
 	local n = fromPack("map", id)
@@ -260,12 +197,8 @@ function Names.Cached(kind, id)
 	return fromPlay(kind, id) or fromPack(kind, id)
 end
 
--- The client names an NPC (or a quest-giving object, through the "npc"
--- unit) in its own language: that name is the truth, kept over the pack's.
 local LEARN_KIND = { Creature = "npc", Vehicle = "npc", GameObject = "object" }
 
--- Drops the oldest learned names, a tenth of the cap at once, once there
--- are more than LEARN_CAP.
 local function prune(mine)
 	local order = mine.order
 	local drop = #order - LEARN_CAP + floor(LEARN_CAP / 10)
@@ -285,7 +218,6 @@ local function prune(mine)
 	mine.order = keep
 end
 
--- The current or next step of the active guide names this NPC or object.
 local function onStep(kind, id)
 	local E = ns.Engine
 	local g = E and E.GetGuide and E.GetGuide()
@@ -300,9 +232,6 @@ local function onStep(kind, id)
 	return false
 end
 
--- A changed name fires NAME_LEARNED(kind, id) (caches drop their copy) and
--- redraws the guide window when its current or next step names that id.
--- A name the pack already gives is not kept.
 function Names.Learn(unit)
 	if not (localised and UnitGUID and UnitName) then return nil end
 	local mine = store()

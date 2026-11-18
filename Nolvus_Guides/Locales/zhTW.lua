@@ -1,13 +1,7 @@
--- Chinese (traditional) (zhTW): Polestar's interface strings.
--- Keys are the English strings exactly as the code writes them; a key
--- missing here, or commented out, shows in English. Grouped by the file that
--- first uses each key. docs/TRANSLATING.md explains the rest.
-
 local _, ns = ...
 if not (GetLocale and GetLocale() == "zhTW") then return end
 local L = ns.L
 
--- Core/Init.lua
 L["%.1f km"] = "%.1f 公里"
 L["%d m"] = "%d 公尺"
 L["%.1fk yd"] = "%.1fk 碼"
@@ -15,12 +9,10 @@ L["%d yd"] = "%d 碼"
 L["Commands"] = "指令"
 L["Unknown command '%s'."] = "未知的指令「%s」。"
 
--- Core/Data.lua
 L["%s not installed"] = "%s 未安裝"
 L["Nolvus Guides no longer uses the old folders Nolvus_Pack_<language> and Nolvus_Names_<language> (%s): Nolvus_<language> holds both now. Close the game and delete them from Interface/AddOns."] = "Nolvus Guides 已不再使用舊的資料夾 Nolvus_Pack_<language> 和 Nolvus_Names_<language>（%s）：現在兩者都已整合至 Nolvus_<language>。請關閉遊戲，並將它們從 Interface/AddOns 中刪除。"
 L["Your install is mixed or incomplete (%s). Close the game, delete every Nolvus Guides folder in Interface/AddOns and install Nolvus Guides again: with the Nolvus Guides Client, the CurseForge app, or the latest zip from GitHub Releases (not \"Source code\")."] = "你的安裝混雜了不同版本或不完整（%s）。請關閉遊戲，刪除 Interface/AddOns 中所有 Nolvus_Guides 資料夾，然後重新安裝 Nolvus Guides：使用 Nolvus Guides Client、CurseForge 應用程式，或 GitHub Releases 上最新的壓縮檔（不是「Source code」）。"
 
--- Core/Guides.lua
 L["Needs Nolvus Guides %s or newer."] = "需要 Nolvus Guides %s 或更新版本。"
 L["Needs a newer Nolvus Guides."] = "需要較新的 Nolvus Guides。"
 L["1 guide dropped."] = "已捨棄 1 份指南。"
@@ -38,7 +30,6 @@ L["Registered no guides."] = "未註冊任何指南。"
 L["Guide %s was refused: %s already holds that id."] = "指南 %s 遭拒絕：%s 已使用該 ID。"
 L["This guide could not be read."] = "無法讀取此指南。"
 
--- Core/Search.lua
 L["Guides"] = "指南"
 L["Mounts"] = "坐騎"
 L["Pets"] = "寵物"
@@ -52,7 +43,6 @@ L["Dungeons and raids"] = "地城與團隊"
 L["Zones"] = "地區"
 L["Treasures"] = "寶藏"
 
--- Core/Engine.lua
 L["Quest"] = "任務"
 L["No longer offered: you took %s"] = "已不再提供：你已接受 %s"
 L["Requires level %d"] = "需要等級 %d"
@@ -116,14 +106,6 @@ L["No Hearthstone in your bags"] = "背包中沒有爐石"
 L["Hearthstone ready in %s: walk to the inn, or wait for it"] = "爐石將於 %s 後就緒：請步行前往旅店，或等待冷卻"
 L["Hearthstone ready in %s"] = "爐石將於 %s 後就緒"
 L["%s isn't in your quest log"] = "%s 不在你的任務日誌中"
--- L["Not offered by %s? Report it with /polestar"] = ""
--- L["The inn is only %s away: travel there and keep the Hearthstone"] = ""
--- L["Hearthstone ready in %s; the trip takes %s: set off now"] = ""
--- L["Hearthstone ready in %s, sooner than the %s trip: wait for it"] = ""
--- L["Wait"] = ""
--- L["%d seconds"] = ""
--- L["Your Hearthstone is bound to %s, not %s: walk to the inn"] = ""
--- L["Your Hearthstone is bound to %s, not %s"] = ""
 L["Only if you skip the group quest %s"] = "僅在你跳過小隊任務%s時"
 L["Only if you do %s with a group"] = "僅在你與小隊一起完成%s時"
 L["Only below level %s"] = "僅在等級低於%s時"
@@ -137,17 +119,11 @@ L["Only once %s is handed in"] = "僅在繳交%s之後"
 L["Skipped for your character: its conditions do not hold"] = "你的角色已跳過：條件不符"
 L["Skipped for your character: none of its goals apply"] = "你的角色已跳過：沒有適用的目標"
 L["For %s: %s"] = "為 %s：%s"
--- L["Hand in %s to %s"] = ""
--- L["Hand in %s"] = ""
--- L["%s, %d more"] = ""
 
--- Core/Closes.lua
 L["Taking %s closes %s for good."] = "接受 %s 將永久關閉 %s。"
 
--- Core/Automation.lua
 L["Choose a reward to finish the turn-in."] = "選擇一項獎勵以完成繳交。"
 
--- Core/Commands.lua
 L["Toggle guide window"] = "切換指南視窗"
 L["Next step"] = "下一步"
 L["Previous step"] = "上一步"
@@ -200,12 +176,7 @@ L["Open the guide menu"] = "開啟指南選單"
 L["Open Nolvus Guides options"] = "開啟 Nolvus Guides 選項"
 L["Open the Gamepad page: button names and bindings"] = "開啟「控制器」頁面：按鈕名稱與綁定"
 L["Target rare"] = "選取稀有"
--- L["Make bag room: delete the cheapest junk (press twice)"] = ""
--- L["Next waypoint"] = ""
--- L["Previous waypoint"] = ""
--- L["List the quests in your log the route never hands in"] = ""
 
--- Theme/Theme.lua
 L["Dusk"] = "黃昏"
 L["Night"] = "夜晚"
 L["Graphite"] = "石墨"
@@ -215,17 +186,13 @@ L["Blizzard"] = "暴雪"
 L["Classic"] = "經典"
 L["WoW Forever"] = "WoW Forever"
 
--- Theme/Widgets.lua
 L["Click to copy"] = "點擊以複製"
 L["Click again to confirm"] = "再點一次以確認"
 L["Search"] = "搜尋"
 L["Version"] = "版本"
 L["A community project"] = "社群專案"
 L["Close"] = "關閉"
--- L["Reset to default"] = ""
--- L["OK"] = ""
 
--- Nav/Nav.lua
 L["Waypoint"] = "路徑點"
 L["Greyed out while Shortest Path Forever guides: it does this itself."] = "Shortest Path Forever 導引時停用：它會自行處理。"
 L["Waypoint arrow: show, hide, reset"] = "路徑點箭頭：顯示、隱藏、重置"
@@ -235,7 +202,6 @@ L["Shortest Path Forever is guiding a journey of its own. Nolvus Guides' arrow c
 L["Shortest Path Forever is guiding. Turn off \"Hand guiding to Shortest Path Forever\" (Options, Integrations) to use Nolvus Guides' arrow."] = "Shortest Path Forever 正在導引。若要使用 Nolvus Guides 的箭頭，請關閉\"交由 Shortest Path Forever 導引\"（選項，整合）。"
 L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."] = "指南已隱藏，且「隨指南隱藏箭頭」已開啟，因此箭頭也已隱藏：/nolvus show 可恢復顯示。"
 
--- Nav/Arrow.lua
 L["Search here"] = "在此搜尋"
 L["Arrived"] = "已抵達"
 L["Click the arrow for the next spot"] = "點擊箭頭前往下一處"
@@ -248,14 +214,12 @@ L["Drag to move."] = "拖曳以移動。"
 L["Click for the next spot."] = "點擊前往下一處。"
 L["Shift-drag to move."] = "Shift-拖曳以移動。"
 
--- Nav/Layers.lua
 L["Spot %d of %d"] = "第 %d/%d 處"
 L["It also spawns here"] = "這裡也會重生"
 L["Click to search here next"] = "點擊以接著搜尋此處"
 L["Travel route, step %s"] = "旅行路線，第 %s 步"
 L["Click to point the arrow here"] = "點擊將箭頭指向此處"
 
--- Nav/Transit.lua
 L["top"] = "上層"
 L["bottom"] = "下層"
 L["Boat docked, leaves in %s"] = "船已靠岸，%s後出發"
@@ -276,7 +240,6 @@ L["Zeppelin: average wait %s"] = "飛艇：平均等待 %s"
 L["Tram: average wait %s"] = "地鐵：平均等待 %s"
 L["Lift: average wait %s"] = "升降梯：平均等待 %s"
 
--- Nav/Travel.lua
 L["Go to %s"] = "前往 %s"
 L["Walk to the boat"] = "走到船邊"
 L["Walk to the zeppelin tower"] = "走到飛艇塔"
@@ -323,9 +286,7 @@ L["Hostile town: %s"] = "敵對城鎮：%s"
 L["Ride the elevator up"] = "搭乘升降梯上去"
 L["Ride the elevator down"] = "搭乘升降梯下去"
 L["Ride the elevator"] = "搭乘升降梯"
--- L["%s Inn"] = ""
 
--- Nav/Journey.lua
 L["%s %d, %d"] = "%s %d, %d"
 L["No route can be planned to that spot."] = "無法規劃前往該處的路線。"
 L["%s could be %s."] = "%s 可能是 %s。"
@@ -349,7 +310,6 @@ L["Fastest"] = "最快"
 L["Balanced"] = "均衡"
 L["Roads"] = "道路"
 
--- Nav/Nearby.lua
 L["Profession trainer"] = "專業技能訓練師"
 L["Class trainer"] = "職業訓練師"
 L["Repair"] = "修理"
@@ -396,14 +356,7 @@ L["The arrow is back on the guide."] = "箭頭重新指向指南。"
 L["Usage: /nolvus near trainer [profession] | class | weapon | repair | reagents | vendor | food | general | arrows | bullets | ranged | innkeeper | bank | mailbox | auction | flight | stable"] = "用法：/nolvus near trainer [專業] | class | weapon | repair | reagents | vendor | food | general | arrows | bullets | ranged | innkeeper | bank | mailbox | auction | flight | stable"
 L["Nearby services button"] = "附近服務按鈕"
 L["A button in the guide window's header, left of the menu, finds the nearest vendor, repair, inn, flight master or trainer and points the arrow there."] = "指南視窗標題列中、選單左側的按鈕，可找到最近的商人、修理、旅店、飛行管理員或訓練師，並讓箭頭指向那裡。"
--- L["Food & drink"] = ""
--- L["General goods"] = ""
--- L["Arrows"] = ""
--- L["Bullets"] = ""
--- L["Bows & guns"] = ""
--- L["Mailbox"] = ""
 
--- Nav/Prompts.lua
 L["Right-click to skip this leg."] = "右鍵點擊以跳過這一段。"
 L["No travel leg to skip."] = "沒有可跳過的旅行段。"
 L["Skip this leg"] = "跳過這一段"
@@ -416,7 +369,6 @@ L["Along the route"] = "沿路線"
 L["Travel button"] = "旅行按鈕"
 L["When the route says to hearth or teleport, a button under the arrow casts it. Right-click the arrow to skip a leg."] = "當路線要你使用爐石或傳送時，箭頭下方的按鈕會施放它。右鍵點擊箭頭可跳過一段。"
 
--- Nav/Alerts.lua
 L["Boat to %s"] = "前往 %s 的船"
 L["Zeppelin to %s"] = "前往 %s 的飛艇"
 L["Tram to %s"] = "前往 %s 的地鐵"
@@ -436,15 +388,12 @@ L["The game's icon flashes while the game is in the background."] = "遊戲在�
 L["Show a sample alert"] = "顯示範例提醒"
 L["See the banner and hear the boat's bell."] = "查看橫幅並聆聽船鐘。"
 
--- Quests/Tracker.lua
 L["Done"] = "已完成"
 L["Not done"] = "未完成"
 
--- Quests/Tooltips.lua
 L["Starts a quest"] = "開始一個任務"
 L["%d/%d (not accepted)"] = "%d/%d（未接受）"
 
--- Quests/Options.lua
 L["Any level"] = "任何等級"
 L["Your level"] = "你的等級"
 L["Questing"] = "解任務"
@@ -498,20 +447,11 @@ L["How strongly the objective areas tint the map."] = "目標區域為地圖著�
 L["Quest marker size"] = "任務標記大小"
 L["The size of every quest marker on the world map and the minimap."] = "世界地圖和小地圖上所有任務標記的大小。"
 
--- Quests/Party.lua
 L["%s done"] = "%s 已完成"
 L["Not on this quest: %s"] = "未接此任務：%s"
 L["Party"] = "隊伍"
 L["Share my quest progress with my party"] = "與隊伍分享我的任務進度"
 L["Show my party's progress in the guide"] = "在指南中顯示隊伍的進度"
--- L["%s has Polestar %s; you have %s. A newer version is out."] = ""
--- L["%s has a newer %s guide pack (%s; yours is %s)."] = ""
--- L["%s: 1 step ahead"] = ""
--- L["%s: %d steps ahead"] = ""
--- L["%s: 1 step behind"] = ""
--- L["%s: %d steps behind"] = ""
--- L["%s: on this step"] = ""
--- L["Still at it: %s"] = ""
 L["Party sync is on: your party sees your quest progress (Options > Questing > Quests > Group to turn it off)."] = "隊伍同步已開啟：你的隊伍能看到你的任務進度（在 選項 > 解任務 > 任務 > 小隊 中關閉）。"
 L["already done"] = "已完成"
 L["quest log full"] = "任務日誌已滿"
@@ -538,7 +478,6 @@ L["When a party member on your quest still needs an objective you finished, the 
 L["Say who still needs quest loot"] = "顯示誰還需要任務戰利品"
 L["On a loot window or roll, a line under a quest item a party member still needs and you don't. Nothing is passed or said for you."] = "在拾取視窗或擲骰時，在隊伍成員還需要而你不需要的任務物品下顯示一行。不會替你放棄或發言。"
 L["Party panel"] = "隊伍面板"
--- L["Opens by itself when someone in your party runs Polestar too: each member's level, step and what they still need of yours; click a name to point the arrow at them. Closed, it stays closed; /polestar party opens it again."] = ""
 L["Tell my party about objectives and ready quests"] = "告訴隊伍任務目標和可繳交的任務"
 L["A party chat line with the quest's link when you finish its objectives, and one when the quest is ready to turn in. Everyone in the party sees it, Nolvus Guides or not. Never solo or in a raid."] = "完成任務目標時在隊伍聊天中發一行附任務連結，任務可繳交時再發一行。隊伍所有人都看得到，無論是否使用 Nolvus Guides。單人或團隊中從不發送。"
 L["Tell my party when I loot an item that starts a quest"] = "拾取可開始任務的物品時告訴隊伍"
@@ -550,7 +489,6 @@ L["Party members' Nolvus Guides lines leave your chat. Shown, they carry Nolvus 
 L["Only when someone in the party doesn't have Nolvus Guides"] = "僅當隊伍中有人沒有 Nolvus Guides 時"
 L["Nothing goes to chat while everyone in your party runs Nolvus Guides: they see your progress in their guide."] = "隊伍所有人都使用 Nolvus Guides 時不向聊天傳送任何內容：他們在自己的指南中就看得到你的進度。"
 
--- Gear/Gear.lua
 L["big upgrade"] = "大幅提升"
 L["setting"] = "設定"
 L["talents"] = "天賦"
@@ -567,7 +505,6 @@ L["custom"] = "自訂"
 L["No custom scales yet. /nolvus gear import adds one."] = "尚無自訂權重。使用 /nolvus gear import 新增一個。"
 L["Custom scales"] = "自訂權重"
 
--- Gear/Tooltip.lua
 L["Nolvus Guides"] = "Nolvus Guides"
 L["not for your class"] = "不適合你的職業"
 L["armor you cannot wear"] = "你無法穿戴的護甲"
@@ -583,7 +520,6 @@ L["Item"] = "物品"
 L["Reward pick"] = "獎勵選擇"
 L["weapon skill not trained"] = "未學習武器技能"
 
--- Gear/Options.lua
 L["Automatic (talents)"] = "自動（天賦）"
 L["Rewards & gear"] = "獎勵與裝備"
 L["Gear advice"] = "裝備建議"
@@ -607,9 +543,7 @@ L["Manage custom weights"] = "管理自訂權重"
 L["Import a Pawn scale string, and use, rename, export or delete the scales you have."] = "匯入 Pawn 權重字串，並使用、重新命名、匯出或刪除你已有的權重。"
 L["Leave bag arrows to Pawn"] = "背包箭頭交給 Pawn"
 L["Pawn is installed and draws its own upgrade arrows in your bags. Turn this on to hide Nolvus Guides', so an item does not carry two."] = "已安裝 Pawn，它會在你的背包中顯示自己的升級箭頭。開啟此選項可隱藏 Nolvus Guides 的箭頭，避免同一物品出現兩個箭頭。"
--- L["Manage"] = ""
 
--- Maps/Maps.lua
 L["Rares & travel"] = "稀有與旅行"
 L["Dungeons and travel"] = "地城與旅行"
 L["Dungeon entrances"] = "地城入口"
@@ -655,14 +589,11 @@ L["Clear instance history"] = "清除副本記錄"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "忘記已記錄的進入與次數（不影響伺服器本身的限制）。"
 L["Minimap button"] = "小地圖按鈕"
 L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "小地圖邊緣的 Nolvus Guides 按鈕。左鍵點擊顯示或隱藏指南，右鍵點擊開啟設定，拖曳可移動。"
--- L["Forget"] = ""
 L["Minimap"] = "小地圖"
 
--- Maps/WorldMap.lua
 L["Player"] = "玩家"
 L["Cursor"] = "游標"
 
--- Maps/Dungeons.lua
 L["Raid"] = "團隊"
 L["Dungeon"] = "地城"
 L["Levels"] = "等級"
@@ -670,7 +601,6 @@ L["Click to open its page"] = "點擊開啟其頁面"
 L["Shift-click to set a waypoint"] = "Shift-點擊設定路徑點"
 L["Click to set a waypoint"] = "點擊設定路徑點"
 
--- Maps/TravelPins.lua
 L["Deeprun Tram to %s"] = "前往 %s 的礦道地鐵"
 L["Flight master, known"] = "飛行管理員，已知"
 L["Flight master, not discovered"] = "飛行管理員，未發現"
@@ -683,11 +613,9 @@ L["Departs about every"] = "發車間隔約"
 L["Inn"] = "旅店"
 L["Your Hearthstone is bound here"] = "你的爐石綁定於此"
 
--- Maps/FlightTimer.lua
 L["landing"] = "降落"
 L["In flight"] = "飛行中"
 
--- Maps/Instances.lua
 L["Instance history cleared."] = "已清除副本記錄。"
 L["%d/%d this hour"] = "本小時 %d/%d"
 L["next in %s"] = "%s後下一個"
@@ -706,20 +634,14 @@ L["resets in %s"] = "%s後重置"
 L["Classic limits; Forever may differ (set them under Quality of Life, Trackers)."] = "經典版限制；Forever 可能不同（在「便利功能」>「追蹤器」中設定）。"
 L["Instance limits, runs and lockouts (instances clear: forget them)"] = "副本限制、次數與鎖定（instances clear：忘記它們）"
 
--- QoL/QoL.lua
 L["%dh %02dm"] = "%d小時%02d分"
 L["%dm"] = "%d分"
 L["%ds"] = "%d秒"
 
--- QoL/Buttons.lua
 L["Target"] = "目標"
 L["Click again for the next name. Drag to move."] = "再點一次切換下一個名字。拖曳以移動。"
 L["Click again for the next name. Shift-drag to move."] = "再次點擊以切換下一個名稱。Shift-拖曳以移動。"
--- L["Press again to delete"] = ""
--- L["Bag space"] = ""
--- L["Press twice to delete it."] = ""
 
--- QoL/XP.lua
 L["Level %d"] = "等級 %d"
 L["Level %d %.1f%%"] = "等級 %d %.1f%%"
 L["%s XP/h"] = "%s 經驗/小時"
@@ -733,37 +655,29 @@ L["Level %d: %s, %d kills, %d quests%s"] = "等級 %d：%s，%d 次擊殺，%d �
 L[" (partial)"] = "（部分）"
 L["XP per hour, time to level and level splits"] = "每小時經驗、升級時間與各等級分段"
 
--- QoL/Vendor.lua
 L["Not enough money to repair (%s)."] = "金錢不足以修理（%s）。"
 L["Repaired for %s, guild bank first."] = "已修理，花費 %s，優先使用公會銀行。"
 L["Repaired for %s."] = "已修理，花費 %s。"
 L["Sold %d grey item for %s."] = "已賣出 %d 件灰色物品，得到 %s。"
 L["Sold %d grey items for %s."] = "已賣出 %d 件灰色物品，得到 %s。"
 
--- QoL/Buy.lua
 L["Left %d %s (%s) for you to buy."] = "留下 %d 個 %s（%s）讓你自己購買。"
 L["Not enough money to buy %d %s (%s)."] = "金錢不足以購買 %d 個 %s（%s）。"
 L["Bought %d %s for %s."] = "已購買 %d 個 %s，花費 %s。"
 
--- QoL/Trainer.lua
 L["Learned %d spell for %s."] = "已學習 %d 個法術，花費 %s。"
 L["Learned %d spells for %s."] = "已學習 %d 個法術，花費 %s。"
 L["Not enough money for %d more (%s)."] = "金錢不足以再學習 %d 個（%s）。"
 
--- QoL/Rewards.lua
 L["best vendor value"] = "最高售價"
 L["Took %s (%s)."] = "已選擇 %s（%s）。"
 L["Best reward: %s (%s)."] = "最佳獎勵：%s（%s）。"
 
--- QoL/Equip.lua
 L["Wearing %s (%s)."] = "已穿上 %s（%s）。"
 L["Wearing %s."] = "已穿上 %s。"
 
--- QoL/Flight.lua
 L["Route: fly to %s."] = "路線：飛往 %s。"
--- L["Not enough money to fly to %s: it costs %s."] = ""
 
--- QoL/Death.lua
 L["Run back to your corpse: %s (~%s). The Spirit Healer costs %s of resurrection sickness."] = "跑回你的屍體：%s（約 %s）。靈魂醫者會造成 %s 的復活虛弱。"
 L["Run back to your corpse: %s (~%s)."] = "跑回你的屍體：%s（約 %s）。"
 L["Resurrect at the Spirit Healer (%s): no resurrection sickness at your level."] = "在靈魂醫者處復活（%s）：你的等級不會有復活虛弱。"
@@ -771,11 +685,7 @@ L["Resurrect at the Spirit Healer (%s): your corpse is %s away, longer than %s o
 L["Resurrect at the Spirit Healer (%s)."] = "在靈魂醫者處復活（%s）。"
 L["Your corpse"] = "你的屍體"
 L["Spirit Healer"] = "靈魂醫者"
--- L["Run back to %s, your corpse is inside: %s (~%s)."] = ""
--- L["%s (your corpse is inside)"] = ""
--- L["the dungeon"] = ""
 
--- QoL/Social.lua
 L["Accepted a summon from %s to %s."] = "已接受 %s 的召喚，前往 %s。"
 L["Accepted a summon."] = "已接受召喚。"
 L["Accepted a resurrection from %s."] = "已接受 %s 的復活。"
@@ -785,7 +695,6 @@ L["Declined an invitation to %s."] = "已拒絕加入 %s 的邀請。"
 L["Declined a duel from %s."] = "已拒絕 %s 的決鬥。"
 L["Declined a duel."] = "已拒絕決鬥。"
 
--- QoL/Options.lua
 L["Off by default: %s does this too."] = "預設關閉：%s 也會這麼做。"
 L["Buttons"] = "按鈕"
 L["Action buttons"] = "動作按鈕"
@@ -879,37 +788,10 @@ L["When the step sets your home and you talk to its innkeeper, binds your Hearth
 L["Riding reminder"] = "騎術提醒"
 L["At level 40 and 60, if you have not learned riding yet, says the cost in chat (with any Honored discount) and points the arrow at your race's riding trainer when you can afford it. Warlocks and Alliance Paladins are sent to their free-mount quest NPC instead. Once per tier per character."] = "在等級 40 和 60 時，若你尚未學習騎術，會在聊天視窗顯示費用（含尊敬折扣），並在你負擔得起時將箭頭指向你種族的騎術訓練師。術士與聯盟聖騎士則會改為指向其免費坐騎任務的 NPC。每個角色每個階段提醒一次。"
 L["Hide the game's quest tracker"] = "隱藏遊戲的任務追蹤器"
-L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions, as Questie can. Not with the gamepad interface."] = "隱藏畫面右側的遊戲追蹤器，包括其中的任務、成就和專業，與 Questie 的功能相同。使用控制器介面時無效。"
--- L["Reset"] = ""
--- L["The item the current step uses, or a quest item it collects, glows in your bags (and in Baganator). An item a later step needs gets a lock, so you don't sell it."] = ""
--- L["Loot and merchants"] = ""
--- L["Offer gear upgrades"] = ""
--- L["When gear from a kill, a chest or a merchant is an upgrade for your spec (with Gear advice on), the guide window offers to put it on. Nothing goes on until you press Wear it; Not this one stops it asking about that item."] = ""
--- L["Sells Poor-quality items, and anything you marked as junk, when a merchant opens and prints the total. Never an item marked to keep or one a later step needs."] = ""
--- L["Restock button"] = ""
--- L["At a merchant that sells what you are short of, a Restock button under its window buys up to the amounts below (this character's). Nothing is bought until you press it. Other items, such as reagents: /polestar restock <item> <amount>."] = ""
--- L["Keeps this many drinks in your bags. The merchant's best one for your level is bought."] = ""
--- L["Keeps this much food in your bags. The merchant's best one for your level is bought."] = ""
--- L["Keeps this many arrows or shot for the bow, crossbow or gun you wear."] = ""
--- L["Bags"] = ""
--- L["When your bags are nearly full, a button shows the free slots and the cheapest junk in them, and while the step collects something the guide window says so too. Press twice to delete that junk: grey items, or common ones you marked as junk. Bindable."] = ""
--- L["Nearly full at"] = ""
--- L["%d slot"] = ""
--- L["%d slots"] = ""
--- L["How many free slots or fewer count as nearly full."] = ""
--- L["Junk and keep marks"] = ""
--- L["Ctrl+Alt-click an item in your bags to mark it as junk, again to keep it, and again to clear it. Junk is sold with the grey items; a kept item is never sold or deleted."] = ""
--- L["Step key talks and loots"] = ""
--- L["Once the step key has targeted the step's NPC, the next press talks to it; on the corpse of the step's mob, it loots; in the step's quest window, it accepts or completes. Only out of combat, and only on the step the guide is at."] = ""
--- L["Warn when out of breath"] = ""
--- L["Under water, a red edge round the screen, a sound and a taskbar flash with 10 seconds of breath left, and again at 4."] = ""
--- L["Pick what the step asks for"] = ""
--- L["At the step's NPC, picks the chat option the guide names, or opens the goods or training the step needs. Only on the step the guide is at. Hold Shift to choose yourself."] = ""
--- L["Picks the only option of NPCs without quests. Hold Shift to read it. Off, the game still skips some itself, Pick what the step asks for still picks the step's option, and flight masters follow Open the flight map."] = ""
+L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions. Not with the gamepad interface."] = "隱藏畫面右側的遊戲追蹤器，包括其中的任務、成就和專業。使用控制器介面時無效。"
 L["Click objectives to target"] = "點擊任務目標以選取"
 L["Clicking an objective row or NPC heading also targets its NPC outside combat, using the same marking settings as the Target button. This replaces your current target; a failed search clears it."] = "在戰鬥外點擊任務目標列或 NPC 標題時，也會選取該 NPC，並使用與目標按鈕相同的標記設定。這會取代你目前的目標；搜尋失敗時會清除目標。"
 
--- Lookup/Sources.lua
 L["Alliance only"] = "僅限聯盟"
 L["Horde only"] = "僅限部落"
 L["Requires level"] = "需要等級"
@@ -951,7 +833,6 @@ L["Cooking"] = "烹飪"
 L["Fishing"] = "釣魚"
 L["First Aid"] = "急救"
 
--- Lookup/Guide.lua
 L["Lookup is turned off (Options > Discovery > Lookup)."] = "查詢已關閉（「選項」>「探索」>「查詢」）。"
 L["NPC"] = "NPC"
 L["First do the quest"] = "先完成任務"
@@ -961,7 +842,6 @@ L["Enter"] = "進入"
 L["Choose this reward:"] = "選擇此獎勵："
 L["Lookup"] = "查詢"
 
--- Lookup/Spotter.lua
 L["From"] = "來自"
 L["Alt-click: guide me"] = "Alt-點擊：指引我"
 L["Mount"] = "坐騎"
@@ -970,7 +850,6 @@ L["No mount found on your target or mouseover."] = "你的目標或滑鼠指向�
 L["Look up your target's mount"] = "查詢目標的坐騎"
 L["Search guides, items, mounts, NPCs and quests"] = "搜尋指南、物品、坐騎、NPC 與任務"
 
--- Lookup/Options.lua
 L["Discovery"] = "探索"
 L["How to get anything"] = "如何取得任何東西"
 L["Search every item, mount, pet, NPC and quest, and see where it comes from (/nolvus lookup)."] = "搜尋所有物品、坐騎、寵物、NPC 與任務，並查看其來源（/nolvus lookup）。"
@@ -981,7 +860,6 @@ L["Alt-click an item link, bag item or loot to open a guide that gets it."] = "A
 L["Spot other players' mounts"] = "辨識其他玩家的坐騎"
 L["Name the mount of a player you target or point at, and where it comes from (/nolvus mount)."] = "顯示你選取或指向之玩家的坐騎名稱與來源（/nolvus mount）。"
 
--- Dungeons/Dungeons.lua
 L["Dungeons are turned off (Options > Discovery > Dungeons)."] = "地城已關閉（「選項」>「探索」>「地城」）。"
 L["Dungeon quests, bosses and entrances"] = "地城任務、首領與入口"
 L["Dungeons"] = "地城"
@@ -995,20 +873,12 @@ L["Dungeons in leveling guides"] = "升級指南中的地城"
 L["Off: the guide skips this group quest and keeps to the solo route. Until you choose, it asks when it gets there."] = "關閉：指南會跳過此小隊任務並維持單人路線。在你做出選擇前，指南會在進行到該處時詢問你。"
 L["Group quests"] = "小隊任務"
 L["Group quests in leveling guides"] = "練等指南中的小隊任務"
--- L["Tell me when a dungeon opens up"] = ""
--- L["When a level-up opens a dungeon's quests to this character, a card on the guide window says so, once per dungeon, with a button that picks up its quests in a new tab."] = ""
--- L["Entrance in Horde territory (outside the Undercity)"] = ""
--- L["Entrance in Alliance territory (in Ironforge)"] = ""
--- L["Entrance in Horde territory (in Orgrimmar)"] = ""
--- L["Entrance in Alliance territory (in Stormwind)"] = ""
 
--- Dungeons/Pickup.lua
 L["Quest giver"] = "任務給予者"
 L["In your log already: %s"] = "已在任務日誌中：%s"
 L["After the run: open this dungeon's page (/nolvus dungeons %s) and choose Hand in the quests."] = "打完後：開啟此地城的頁面（/nolvus dungeons %s）並選擇「繳交任務」。"
 L["%s: pick up the quests"] = "%s：接取任務"
 
--- Dungeons/Handin.lua
 L["Not finished yet: %s"] = "尚未完成：%s"
 L["Turned in inside the dungeon: %s"] = "在地城內繳交：%s"
 L["Where it is turned in is not known: %s"] = "不知道在哪裡繳交：%s"
@@ -1018,7 +888,6 @@ L["Not finished yet: %s."] = "尚未完成：%s。"
 L["Turned in inside the dungeon: %s."] = "在地城內繳交：%s。"
 L["Where it is turned in is not known: %s."] = "不知道在哪裡繳交：%s。"
 
--- Dungeons/Attune.lua
 L["%s drops it inside %s."] = "%s 在 %s 內掉落。"
 L["%s: %s"] = "%s：%s"
 L["Lets Lothos Riftwaker in Blackrock Mountain send you to the Molten Core; without it, walk in through Blackrock Depths."] = "讓黑石山的洛索斯·天痕把你送進熔火之心；沒有它就得從黑石深淵走進去。"
@@ -1033,9 +902,7 @@ L["Opens the Eastwall Gate into Stratholme's Scourge-held districts."] = "打開
 L["Opens the inner doors of Dire Maul's North and West wings."] = "打開厄運之槌北區和西區的內門。"
 L["Opens Gnomeregan's back door, the Workshop entrance."] = "打開諾姆瑞根的後門，即工作坊入口。"
 L["Opens the doors of the Armory and the Cathedral."] = "打開軍械庫和大教堂的門。"
--- L["Opens the gate of the Horde's way into the City of Dalaran; one key opens it for the group. The Alliance walks in through the sewer pipe in Cantrips & Crows."] = ""
 
--- UI/UI.lua
 L["Map %d"] = "地圖 %d"
 L["from %s (lvl %s)"] = "來自 %s（等級 %s）"
 L["Not offered"] = "不提供"
@@ -1081,23 +948,9 @@ L["Mage"] = "法師"
 L["Warlock"] = "術士"
 L["Druid"] = "德魯伊"
 L["Escort: if the NPC is not there, wait for it to respawn"] = "護送：如果 NPC 不在，請等待其重生"
--- L["%s XP to go"] = ""
--- L["%d:%02d left"] = ""
--- L["%s and %s"] = ""
 L["The object here"] = "這裡的物件"
 L["Use %s:"] = "使用%s："
--- L["%s (part %d of %d)"] = ""
--- L["%s, from %s"] = ""
--- L["+%d more"] = ""
--- L["Leads to"] = ""
--- L["Chain ends with"] = ""
--- L["%s (part %d)"] = ""
--- L["Final reward"] = ""
--- L["%s (%d parts)"] = ""
--- L["%s and %d more"] = ""
--- L["Skipping also skips: %s"] = ""
 
--- UI/GuideFrame.lua
 L["Location"] = "位置"
 L["Reward"] = "獎勵"
 L["Skill"] = "技能"
@@ -1240,30 +1093,6 @@ L["Open in a tab"] = "在分頁中開啟"
 L["Nolvus Guides' own guides are switched off on the Community guides page (/nolvus packs)."] = "Nolvus Guides 自己的指南已在社群指南頁面（/nolvus packs）中關閉。"
 L["Show Nolvus Guides' guides"] = "顯示 Nolvus Guides 的指南"
 L["Recorder window"] = "記錄器視窗"
--- L["Your bags are full."] = ""
--- L["Bags nearly full: %d slot left."] = ""
--- L["Bags nearly full: %d slots left."] = ""
--- L["Click again to delete it"] = ""
--- L["Delete it"] = ""
--- L["No junk to make room with. Ctrl+Alt-click an item to mark it as junk."] = ""
--- L["Upgrade: %s"] = ""
--- L["Wear it"] = ""
--- L["Not this one"] = ""
--- L["%s is no longer in your quest log."] = ""
--- L["The guide stays here until you choose."] = ""
--- L["Go back for it"] = ""
--- L["Skip it and what follows"] = ""
--- L["Quest log full: this step takes %d, and there is room for %d."] = ""
--- L["Room to make: %s"] = ""
--- L["Make room"] = ""
--- L["On pace for level %s by step %d"] = ""
--- L["Your class quest is done. Back to %s."] = ""
--- L["Close and return"] = ""
--- L["The guide has no class training ahead."] = ""
--- L["The guide trains you in %d steps"] = ""
--- L["Another race's starting zone"] = ""
--- L["This is the %s starting zone. Polestar won't guide you there: make your own way to %s, and the guide picks up when you arrive."] = ""
--- L["Your class trainer may be elsewhere (check your capital)."] = ""
 L["%s complete — continuing with %s"] = "%s 已完成——繼續 %s"
 L["You've reached the end of this guide."] = "你已到達本指南的結尾。"
 L["Choose where to go next"] = "選擇接下來去哪裡"
@@ -1288,35 +1117,11 @@ L["Later in this step"] = "本步驟稍後"
 L["Along the way, until step %d"] = "順路完成，直到步驟 %d"
 L["Share with your party"] = "與隊伍分享"
 L["Not on it: %s"] = "沒有此任務：%s"
--- L["Its objectives are still open."] = ""
 L["Share"] = "分享"
--- L["still open"] = ""
 L["Go on without them"] = "不等他們繼續"
 L["The step stops waiting for the party and moves on as usual."] = "步驟不再等待隊伍，照常繼續。"
 L["Click to show or hide the party panel."] = "點擊顯示或隱藏隊伍面板。"
--- L["Then out here"] = ""
--- L["Out here"] = ""
--- L["The guide window hides in dungeons and battlegrounds. Type /polestar to show it here, or change it in Options > Guide > Window."] = ""
--- L["Level %d quest: you're %s"] = ""
--- L["Behind: %s (%d) at step %d, you're %s; grind ~%s first"] = ""
--- L["Behind: %s (%d) at step %d, you're %s; reach %d first"] = ""
--- L["Behind: %s (%d) at step %d, you'll be %s; grind ~%s first"] = ""
--- L["Behind: %s (%d) at step %d, you'll be %s; reach %d first"] = ""
--- L["%s levels"] = ""
--- L["1 bar"] = ""
--- L["%d bars"] = ""
--- L["Behind by %s: step %d grinds to level %s (~%s)"] = ""
--- L["Behind by %s: step %d grinds to level %s"] = ""
--- L["Behind by %s for level %s by step %d: grind ~%s before then"] = ""
--- L["Behind by %s for level %s by step %d, and no grind step ahead"] = ""
--- L["While you're here:"] = ""
--- L["Not now (right-click)"] = ""
--- L["Step %d does this later; done now, that step is shorter or skipped when you get there."] = ""
--- L["Left out because you skipped %s"] = ""
--- L["Ticked by you, but the game still counts its objectives open: finish them first."] = ""
--- L["Right-click: not now, around here (twice: for the rest of this zone)."] = ""
 
--- UI/JourneyPanel.lua
 L["Lift to %s"] = "前往 %s 的升降梯"
 L["Portal to %s"] = "前往 %s 的傳送門"
 L["Teleport to %s"] = "傳送至 %s"
@@ -1336,11 +1141,9 @@ L["Show the journey"] = "顯示旅程"
 L["The route's steps in the guide window with a time for each, counting down: walks, lifts, boats and flights. Click the current step to skip it."] = "在指南視窗中列出路線步驟及各自倒數時間：步行、升降梯、船與飛行。點擊目前步驟可跳過。"
 L["average wait %s"] = "平均等待 %s"
 
--- UI/GearPick.lua
 L["new"] = "新"
 L["Take"] = "拿取"
 
--- UI/Picker.lua
 L["Home"] = "首頁"
 L["Browse"] = "瀏覽"
 L["Current"] = "目前"
@@ -1411,9 +1214,7 @@ L["Miscellaneous"] = "其他"
 L["If you finish this guide"] = "如果你完成此指南"
 L["You are level %d. Level %d is recommended for this guide; from there:"] = "你目前等級 %d。此指南建議等級為 %d；從該等級起："
 L["No guides shown: Nolvus Guides' own guides are switched off. Turn them on under Options, Community guides (/nolvus packs)."] = "未顯示任何指南：Nolvus Guides 自己的指南已關閉。請在選項的社群指南（/nolvus packs）中開啟。"
--- L["Other starting zones"] = ""
 
--- UI/Lookup.lua
 L["Companion"] = "小寵物"
 L["Recipe"] = "配方"
 L["Tabard"] = "外袍"
@@ -1506,9 +1307,7 @@ L["In the Codex"] = "在 Codex 中"
 L["Click to see where to get it."] = "點擊查看取得地點。"
 L["Look up everything for %s"] = "查詢 %s 的所有結果"
 L["Opens Lookup with this search."] = "以此搜尋開啟查詢。"
--- L["No guide to this mount yet: the sources above say where it comes from and what it takes. Guide on one leads you there."] = ""
 
--- UI/Dungeons.lua
 L["Ready to turn in"] = "可繳交"
 L["In your log"] = "在任務日誌中"
 L["Not known"] = "未知"
@@ -1630,7 +1429,6 @@ L["If you finish this quest and the chain before it"] = "如果你完成此任�
 L["You are level %d. Level %d is recommended for the first quest in this chain; from there:"] = "你目前等級 %d。此任務鏈的第一個任務建議等級為 %d；從該等級起："
 L["%s XP with its chain"] = "連同任務鏈共 %s 經驗值"
 
--- UI/RouteChoice.lua
 L["Right here"] = "就在這裡"
 L["A long trip from here"] = "距此路途遙遠"
 L["~%d min away"] = "約 %d 分鐘路程"
@@ -1648,7 +1446,6 @@ L["Both routes meet again in %s."] = "兩條路線會在 %s 再次會合。"
 L["Every route meets again in %s."] = "所有路線會在 %s 再次會合。"
 L["Pick where you want to level next."] = "選擇接下來想去哪裡升級。"
 
--- UI/Welcome.lua
 L["level %d %s"] = "等級 %d %s"
 L["level %d character"] = "等級 %d 角色"
 L["Your first guide, for your %s in %s"] = "你的第一份指南，為你在 %2$s 的%1$s"
@@ -1677,28 +1474,16 @@ L["Join us on Discord"] = "加入我們的 Discord"
 L["Choose your first guide"] = "選擇你的第一份指南"
 L["Nolvus Guides has no guide to suggest for where you are."] = "Nolvus Guides 沒有適合你所在位置的指南可推薦。"
 L["Beta"] = "測試版"
+L["Alpha - test"] = "Alpha - 測試"
 L["Back"] = "返回"
 L["Pages"] = "頁面"
 L["The shortest walk. Cuts across fields and goes straight over hills."] = "最短的路線。穿越田野，直接翻過山丘。"
 L["Takes roads when they aren't much longer, and goes round steep hills."] = "道路不會遠太多時走道路，並繞過陡峭的山丘。"
 L["Stays on roads, even when it's longer. Slower, but easy to follow."] = "始終沿著道路走，即使比較遠。較慢，但容易跟隨。"
 L["Every style keeps you out of the other faction's towns and away from zones far above your level."] = "所有風格都會避開敵對陣營的城鎮，以及遠高於你等級的地區。"
--- L["Supplies"] = ""
--- L["your next stop"] = ""
--- L["Points the way. The map marks each place."] = ""
--- L["The background of every Polestar window. It changes as you pick."] = ""
--- L["Skip keeps these as they are."] = ""
--- L["The first walk of %s"] = ""
--- L["How the arrow walks you. Change it any time in Options."] = ""
--- L["%s opens the guide window on the right. The arrow points at your first stop."] = ""
--- L["Played to the end in tests, but not yet by players. If a step is wrong, press %s in the guide window and tell us on Discord."] = ""
--- L["Feedback, bug reports and news."] = ""
--- L["Guides by other players, installed like any addon. They show under Community guides in the guide list."] = ""
 
--- UI/Copy.lua
 L["Selected for you: copy it with Ctrl+C (Cmd+C on a Mac), then press Escape."] = "已為你選取：用 Ctrl+C（Mac 為 Cmd+C）複製，然後按 Escape。"
 
--- UI/Report.lua
 L["Nolvus Guides %s"] = "Nolvus Guides %s"
 L["client %s (%s)"] = "客戶端 %s（%s）"
 L["level %d"] = "等級 %d"
@@ -1744,14 +1529,9 @@ L["Clear mark"] = "清除標記"
 L["Report it on Discord"] = "在 Discord 上回報"
 L["1. Press Copy report, then Ctrl+C (Cmd+C on a Mac).\n2. In the Nolvus Guides Discord, open #bugs and press New Post. Not in it yet? Get the invite.\n3. Paste the report, give it a short title and post it. A bot files it for the developers and tells you in your thread when it's fixed."] = "1. 按下「複製回報」，然後按 Ctrl+C（Mac 上為 Cmd+C）。\n2. 在 Nolvus Guides 的 Discord 中開啟 #bugs 並按下 New Post。還沒加入？取得邀請連結。\n3. 貼上回報內容，加上簡短標題後發布。機器人會替開發者建檔，並在修正後於你的討論串中通知你。"
 L["Have a GitHub account? Open the issue there with everything filled in."] = "有 GitHub 帳號嗎？在那裡開啟已填好所有內容的 issue。"
--- L["Quest log %d/%d: %s"] = ""
--- L["Settings: %s"] = ""
--- L["Log:"] = ""
 L["Step %d of %d (guide step %d): %s"] = "步驟 %d / %d（指南步驟 %d）：%s"
 L["Install: %s"] = "安裝：%s"
--- L["While here: %s"] = ""
 
--- UI/Packs.lua
 L["turned off in the AddOns list"] = "已在插件清單中關閉"
 L["not loaded: %s"] = "未載入：%s"
 L["not loaded"] = "未載入"
@@ -1785,7 +1565,6 @@ L["Installed"] = "已安裝"
 L["Read more:"] = "閱讀更多："
 L["Read more: docs/GUIDE_PACKS.md in Nolvus Guides' source"] = "閱讀更多：Nolvus Guides 原始碼中的 docs/GUIDE_PACKS.md"
 
--- UI/Options.lua
 L["Recorder"] = "記錄器"
 L["About"] = "關於"
 L["Appearance"] = "外觀"
@@ -2009,51 +1788,10 @@ L["Offer class quests"] = "提示職業任務"
 L["When one of your class's Class guides opens (your level, its first quest), the guide window offers to open it in a tab."] = "當你職業的某份職業指南開放時（達到等級、可接其第一個任務），指南視窗會提示你在分頁中開啟它。"
 L["Celebrating the supporters and contributors behind Nolvus Guides."] = "致敬支持與參與 Nolvus Guides 的每一個人。"
 L["Position trails, marks and the list of spots to walk, in a small window."] = "位置軌跡、標記和要走的地點清單，在一個小視窗中。"
--- L["Reset guide progress?"] = ""
--- L["Reset progress"] = ""
--- L["Your manual check-offs and skipped steps in %s are cleared. Quests you have done stay done."] = ""
--- L["Your manual check-offs and skipped steps in the current guide are cleared. Quests you have done stay done."] = ""
--- L["Reset all settings?"] = ""
--- L["Reset all"] = ""
--- L["Every Polestar setting goes back to its default. Your guides and progress are kept."] = ""
--- L["Preview"] = ""
--- L["Live"] = ""
--- L["Tirisfal Glades"] = ""
--- L["Garren's Haunt"] = ""
--- L["Collect Doom Weed"] = ""
--- L["Rot Hide Mongrel"] = ""
--- L["381 yd"] = ""
--- L["Brill"] = ""
--- L["Run"] = ""
--- L["Reset this page?"] = ""
--- L["Every setting on %s goes back to its default."] = ""
--- L["Waiting to upload"] = ""
--- L["Chunks the Polestar Uploader has not sent yet."] = ""
--- L["Stored"] = ""
--- L["Last uploaded chunk"] = ""
--- L["Recordings"] = ""
--- L["Chunks waiting, the last upload and the install id, in chat."] = ""
--- L["Characters"] = ""
--- L["Map icons"] = ""
--- L["Icon pack"] = ""
--- L["The medallion under every mark on the world map and the minimap. The skin's: Polestar's, Halo's, or Hearth's for Hearth and the game's own looks. Glyphs only: no medallion."] = ""
--- L["The skin's icons"] = ""
--- L["Glyphs only"] = ""
--- L["Use deathskips"] = ""
--- L["Where dying on purpose and taking the Spirit Healer's resurrection gets you there sooner, the guide shows a step for it. It costs durability and, from level 11, resurrection sickness. Always off on Hardcore characters."] = ""
--- L["Text size"] = ""
--- L["The size of Polestar's text, apart from the window scale. Changes at once. Right-click to reset."] = ""
--- L["Numbered pins for the steps ahead"] = ""
--- L["A small pin with its step number where each of the next steps takes you, fainter the further ahead. As many as Up next shows, else five."] = ""
--- L["Class quest chime"] = ""
--- L["A short chime the first time a class quest chain's card shows. Off while the game's sound effects are off."] = ""
 L["When a leveling guide ends"] = "升級指南結束時"
 L["Ask me: a window says the guide is done and offers the next one. Continue automatically: the next guide loads in the same tab."] = "詢問我：彈出視窗告知指南已完成，並提供下一份指南。自動繼續：在同一分頁載入下一份指南。"
 L["Ask me"] = "詢問我"
 L["Continue automatically"] = "自動繼續"
--- L["%d KiB"] = ""
--- L["%.1f MB"] = ""
--- L["%d KB"] = ""
 L["Show the whole step"] = "顯示整個步驟"
 L["Every goal of the step at once, finished ones kept, instead of one person at a time with the others on one line each."] = "一次顯示步驟的所有目標（保留已完成的），而不是一次只顯示一個人、其餘每人一行。"
 L["Maximum height"] = "最大高度"
@@ -2062,23 +1800,7 @@ L["Hide the arrow with the guide"] = "隨指南隱藏箭頭"
 L["When the guide window is hidden, hide the arrow too."] = "隱藏指南視窗時，也隱藏箭頭。"
 L["Small conveniences: questing, travel, invitations, merchants, bags, trackers and the map."] = "小小的便利：任務、旅行、邀請、商人、背包、追蹤器與地圖。"
 L["Did you mean:"] = "你是不是要找："
--- L["Minimap icon size"] = ""
--- L["Polestar's marks on the minimap; the world map keeps its own. A mark over your arrow fades so the arrow shows through it. Right-click to reset."] = ""
--- L["Dungeons and battlegrounds"] = ""
--- L["In dungeons and battlegrounds"] = ""
--- L["What the window, its buttons and alerts do in dungeons, raids, battlegrounds and arenas. /polestar or the key binding opens it there until you leave."] = ""
--- L["How close"] = ""
--- L["Include nearby hand-ins"] = ""
--- L["Also a quest ready to hand in whose NPC stands right here, when the guide hands it in later."] = ""
--- L["Wait for Spoken"] = ""
--- L["Waits 200 ms before each automatic quest accept, turn-in and reward pick, so Spoken has time to notice the window and read it."] = ""
--- L["Dynamic Questing"] = ""
--- L["How near its spawn area must be for a suggestion to show. It goes again a little further out."] = ""
--- L["Sound for a new suggestion"] = ""
--- L["Suggests objectives from later steps when you are near them, from your quest log and what is around you. They show under the step in a \"While you're here\" panel: click one to point the arrow there; right-click to dismiss it around here (dismissed twice, it stays away for the zone)."] = ""
--- L["A soft chime for each new suggestion (once when several come together), at the game's sound effects volume."] = ""
 
--- Rares/Rares.lua
 L["Raid warning"] = "團隊警告"
 L["Ready check"] = "準備確認"
 L["Boss whisper"] = "首領悄悄話"
@@ -2092,7 +1814,6 @@ L["Unknown rare"] = "未知的稀有生物"
 L["A rare"] = "一個稀有生物"
 L["rares [test]: open Rares, or show a sample alert"] = "rares [test]：開啟稀有，或顯示範例提醒"
 
--- Rares/Pins.lua
 L["Level %s"] = "等級 %s"
 L["Last seen %s"] = "上次見到：%s"
 L["1 item of loot"] = "1 件拾取物"
@@ -2100,14 +1821,12 @@ L["%d items of loot"] = "%d 件拾取物"
 L["Click: show it in Rares"] = "點擊：在稀有中顯示"
 L["Shift-click: set a waypoint"] = "Shift-點擊：設定路徑點"
 
--- Rares/Toast.lua
 L["in sight"] = "視線內"
 L["known spawn %s"] = "已知重生點 %s"
 L["Set waypoint"] = "設定路徑點"
 L["Show rare"] = "顯示稀有"
 L["Show treasure"] = "顯示寶藏"
 
--- Rares/Options.lua
 L["1 minute"] = "1 分鐘"
 L["%d minutes"] = "%d 分鐘"
 L["%d s"] = "%d 秒"
@@ -2146,7 +1865,6 @@ L["Rares too low to give experience leave the map."] = "等級太低、不給經
 L["Forget rares met on this realm"] = "忘記在此伺服器遇到的稀有"
 L["Clears the Seen list, alert cooldowns and the glow on recently seen pins."] = "清除「已見」清單、提醒冷卻與最近見到之標記的光暈。"
 
--- Rares/View.lua
 L["Seen"] = "已見"
 L["Click: every way to get it in Lookup"] = "點擊：在查詢中查看所有取得方式"
 L["Alt-click: a guide to get it"] = "Alt-點擊：取得它的指南"
@@ -2202,17 +1920,14 @@ L["Rares needs the Codex"] = "稀有需要 Codex"
 L["Search rares and treasures"] = "搜尋稀有與寶藏"
 L["Search rares"] = "搜尋稀有"
 
--- Talents/Talents.lua
 L["Talent point: %s (%s plan)."] = "天賦點：%s（%s 規劃）。"
 L["Open your talent plan"] = "開啟你的天賦規劃"
 
--- Talents/Overlay.lua
 L["Nolvus Guides: not in your %s plan"] = "Nolvus Guides：不在你的 %s 規劃中"
 L["Nolvus Guides: done for your %s plan"] = "Nolvus Guides：你的 %s 規劃已完成"
 L["Nolvus Guides: pick #%d, rank %d/%d (%s plan)"] = "Nolvus Guides：第 %d 選，等級 %d/%d（%s 規劃）"
 L["next"] = "下一個"
 
--- Talents/Options.lua
 L["Talent plans"] = "天賦規劃"
 L["Mark the talent frame"] = "標記天賦視窗"
 L["A ring on the next talent in your plan and a flag on points the plan does not spend."] = "在規劃中的下一個天賦加上光環，並在規劃外的點數上加上旗標。"
@@ -2224,7 +1939,6 @@ L["Remind me of unspent points"] = "提醒我未分配的點數"
 L["A chat line naming the plan's next talent when a point is waiting."] = "有點數待分配時，在聊天中顯示規劃的下一個天賦。"
 L["Follow a talent plan for your class and spec (/nolvus talents)."] = "依你的職業與專精跟隨天賦規劃（/nolvus talents）。"
 
--- Talents/View.lua
 L["Follow this plan"] = "跟隨此規劃"
 L["Follow my spec"] = "跟隨我的專精"
 L["Pick the plan for the spec Nolvus Guides' gear advice uses."] = "選擇 Nolvus Guides 裝備建議所用專精的規劃。"
@@ -2257,7 +1971,6 @@ L["Coming soon"] = "即將推出"
 L["Talent plans for every class are on their way. We're taking the time to get every pick right before Nolvus Guides suggests one."] = "各職業的天賦方案即將到來。在 Nolvus Guides 給出建議之前，我們會花時間確保每一個選擇都正確。"
 L["Gear advice still follows the talents you choose."] = "裝備建議仍會依據你選擇的天賦。"
 
--- Gear/Weights.lua
 L["Arms"] = "武器"
 L["Fury"] = "狂怒"
 L["Protection (tank)"] = "防護（坦克）"
@@ -2282,13 +1995,10 @@ L["Destruction"] = "毀滅"
 L["Balance"] = "平衡"
 L["Feral"] = "野性戰鬥"
 
--- Maps/MinimapButton.lua
 L["Click: show or hide the guide"] = "點擊：顯示或隱藏指南"
 L["Right-click: menu"] = "右鍵點擊：選單"
 L["Drag: move it around the minimap"] = "拖曳：沿小地圖移動"
--- L["Show window"] = ""
 
--- UI/Gamepad.lua
 L["D-pad up"] = "方向鍵上"
 L["D-pad down"] = "方向鍵下"
 L["D-pad left"] = "方向鍵左"
@@ -2320,7 +2030,6 @@ L["Adjust"] = "調整"
 L["Tabs"] = "分頁"
 L["Use the gamepad here"] = "在此使用控制器"
 
--- UI/GamepadGuide.lua
 L["Use the item"] = "使用物品"
 L["Point the arrow"] = "指向箭頭"
 L["Details"] = "詳情"
@@ -2355,7 +2064,6 @@ L["Browsing the guide needs the game's gamepad interface (Options, Gamepad, Enab
 L["Use with the keyboard and mouse"] = "搭配鍵盤和滑鼠使用"
 L["Off, Nolvus Guides uses the gamepad only with the game's gamepad interface (Options, Gamepad, Enable Gamepad UI). On, also with the keyboard and mouse interface, while the gamepad is turned on in the game's options and plugged in."] = "關閉：Nolvus Guides 只在遊戲的控制器介面（遊戲設定，控制器）中使用控制器。開啟：在遊戲設定中啟用控制器並已連接時，鍵盤和滑鼠介面下也使用。"
 
--- Core/RoutePlan.lua
 L["step %d"] = "步驟 %d"
 L["%s · %s"] = "%s · %s"
 L["Turn in at this step · %s"] = "在此步驟繳交 · %s"
@@ -2368,12 +2076,6 @@ L["No turn-in in this route"] = "此路線中沒有繳交"
 L["Select a guide to see its turn-in plan"] = "選擇一個指南以查看其繳交計畫"
 L["%s (optional)"] = "%s（可選）"
 
--- UI/QuestieTurnIns.lua
-L["Nolvus Guides: %s"] = "Nolvus Guides：%s"
-L["Show planned turn-ins in Questie"] = "在 Questie 中顯示計畫的繳交"
-L["Completed quests in Questie's tracker show their Nolvus Guides turn-in step. Earlier, skipped and unplanned hand-ins are flagged."] = "Questie 追蹤器中已完成的任務會顯示其 Nolvus Guides 繳交步驟。提前、跳過和計畫外的繳交會被標記。"
-
--- Talents/Builds.lua
 L["Holy"] = "神聖"
 L["Protection"] = "防護"
 L["Level as Retribution (quickest solo, with a two-hander and Seal of Command) or Protection (safe group pulls, dungeon-tank ready). Holy suits raids; it can level through its melee build, more slowly, if you want to heal dungeons on the way."] = "以懲戒（單練最快，使用雙手武器和命令聖印）或防護（安全地群拉，可勝任地城坦克）升級。神聖適合團隊副本；若想在路上治療地城，也可以用其近戰配點升級，只是更慢。"
@@ -2567,11 +2269,9 @@ L["Nolvus Guides, with ForeverDB's talent data"] = "Nolvus Guides，採用 Forev
 L["ForeverDB"] = "ForeverDB"
 L["ForeverDB's leveling builds, adapted to level 30"] = "ForeverDB 的練等配點，調整至等級 30"
 
--- Nav/Handoff.lua
 L["Hand guiding to Shortest Path Forever"] = "交由 Shortest Path Forever 導引"
 L["Shortest Path Forever's arrow, route and journey take you to each goal. Nolvus Guides' arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay. Off: Nolvus Guides guides, and steps aside only while a journey you started in Shortest Path Forever runs."] = "由 Shortest Path Forever 的箭頭、路線與旅程帶你前往每個目標。Nolvus Guides 的箭頭、路線線條、旅程步驟、旅行按鈕、交通提醒、地圖點擊與 /way 會讓開；指南視窗與地圖標記保留。關閉：由 Nolvus Guides 導引，僅在你於 Shortest Path Forever 中開始的旅程進行時讓開。"
 
--- Core/Import.lua
 L["Imported"] = "已匯入"
 L["This import string is damaged or incomplete. Copy the whole string again."] = "此匯入字串已損壞或不完整。請重新複製整個字串。"
 L["This import string needs a newer Nolvus Guides."] = "此匯入字串需要較新版本的 Nolvus Guides。"
@@ -2601,9 +2301,7 @@ L["Usage: /nolvus import delete <guide-id>"] = "用法：/nolvus import delete <
 L["Removed imported guide %s."] = "已移除匯入的指南 %s。"
 L["No imported guide with id %s."] = "沒有 ID 為 %s 的匯入指南。"
 L["Open the Import page; import clear / import delete <id>: remove imports"] = "開啟匯入頁面；import clear / import delete <id>：移除匯入的指南"
--- L["Its guide has %d entries in %s; an import string holds %d there at most."] = ""
 
--- UI/Import.lua
 L["by %s"] = "作者 %s"
 L["1 step"] = "1 步"
 L["%d steps"] = "%d 步"
@@ -2641,10 +2339,8 @@ L["Guides someone shared with you, as an import string or a community addon."] =
 L["The author differs from the stored guide's."] = "作者與已儲存指南的作者不同。"
 L["The licence differs from the stored guide's."] = "授權條款與已儲存指南的不同。"
 
--- Nav/Pins.lua
 L["Nolvus Guides trail dots"] = "Nolvus Guides 路徑圓點"
 
--- UI/LineStyle.lua
 L["How the route lines are drawn: Nolvus Guides' dots, or sparkles that drift along the way to the goal."] = "路線的繪製方式：Nolvus Guides 的圓點，或沿著前往目標的路上飄動的閃光。"
 L["Dots"] = "圓點"
 L["Sparkle"] = "閃光"
@@ -2673,17 +2369,12 @@ L["Subtle"] = "柔和"
 L["Dazzling"] = "炫目"
 L["Route line style"] = "路線樣式"
 
--- QoL/XPMark.lua
 L["Guide: %d"] = "指南：%d"
 L["Guide: %d (%d levels)"] = "指南：%d（還差 %d 級）"
--- L["Guide: %d%% of this level"] = ""
--- L["Guide: %d (%d%%)"] = ""
 
--- QoL/Bind.lua
 L["Bound your Hearthstone to %s."] = "爐石已綁定到%s。"
 L["Bound your Hearthstone."] = "爐石已綁定。"
 
--- UI/LevelTip.lua
 L["+%s levels"] = "+%s 級"
 L["+%d%% of a level"] = "+%d%% 個等級"
 L["1 quest for you, not done yet."] = "1 個適合你的任務，尚未完成。"
@@ -2702,7 +2393,6 @@ L["After: level %d"] = "之後：等級 %d"
 L["After: %d%% into level %d"] = "之後：%d%%（等級 %d）"
 L["Recommended: level %d"] = "建議：等級 %d"
 
--- Gear/Pawn.lua
 L["Pawn scale"] = "Pawn 權重"
 L["%s (copy)"] = "%s（複本）"
 L["Paste a Pawn scale string first."] = "請先貼上 Pawn 權重字串。"
@@ -2721,12 +2411,10 @@ L["Updated '%s': %d stats"] = "已更新「%s」：%d 項屬性"
 L["Imported '%s': %d stats"] = "已匯入「%s」：%d 項屬性"
 L[", %d ignored: %s"] = "，已忽略 %d 項：%s"
 
--- Maps/ServiceClusters.lua
 L["Previous"] = "上一個"
 L["NPC services"] = "NPC 服務"
 L["%d service points"] = "%d 個服務點"
 
--- Maps/Services.lua
 L["Mailboxes"] = "郵箱"
 L["Class trainers"] = "職業訓練師"
 L["Weapon masters"] = "武器大師"
@@ -2745,7 +2433,6 @@ L["Shows the enabled NPC service categories on the minimap as well."] = "同時�
 L["Shows trainers for your character's class."] = "顯示你角色職業的訓練師。"
 L["Shows this service category on the map."] = "在地圖上顯示此服務類別。"
 
--- UI/GearScales.lua
 L["Strength"] = "力量"
 L["Agility"] = "敏捷"
 L["Stamina"] = "耐力"
@@ -2800,7 +2487,6 @@ L["Copy a built-in spec"] = "複製內建專精"
 L["Copied %s. Change its weights below."] = "已複製 %s。請在下方修改其權重。"
 L["No custom scales yet. Paste a Pawn string above."] = "尚無自訂權重。請在上方貼上 Pawn 字串。"
 
--- UI/Thanks.lua
 L["Special thanks to:"] = "特別感謝："
 L["Guiding Stars"] = "引路之星"
 L["Everyone who supports Nolvus Guides and helps build it."] = "所有支持 Nolvus Guides 並參與建設的人。"
@@ -2818,116 +2504,12 @@ L["on GitHub"] = "GitHub"
 L["Thank you for making Nolvus Guides possible."] = "感謝你們讓 Nolvus Guides 成為可能。"
 L["No names here yet."] = "尚無名單。"
 
--- Alts/Snapshot.lua
--- L["Show your characters"] = ""
-
--- Alts/Options.lua
--- L["Keep a note of each character you play, for the Characters page (/pole alts)."] = ""
-
--- Alts/View.lua
--- L["Last played"] = ""
--- L["Most rested"] = ""
--- L["None yet"] = ""
--- L["Gold"] = ""
--- L["Fully rested (%s levels)"] = ""
--- L["+%d%% · not at an inn, slower"] = ""
--- L["+%s rested"] = ""
--- L["Playing"] = ""
--- L["Level %d %s %s"] = ""
--- L["Playing now"] = ""
--- L["Last played %s"] = ""
--- L["Max level"] = ""
--- L["%d%% to %d"] = ""
--- L["Rested, projected to now"] = ""
--- L["No characters yet."] = ""
--- L["Turned off: showing what was saved"] = ""
--- L["%d characters on %d realms · each as of their last logout"] = ""
--- L["1 character on %s"] = ""
--- L["1 character on %s · each as of their last logout"] = ""
--- L["%d characters on %s · each as of their last logout"] = ""
--- L["Characters is turned off. Turn it on under Options > Discovery > Characters."] = ""
--- L["Forget %s"] = ""
-
--- QoL/Keep.lua
--- L["Don't sell: the guide needs it at step %d"] = ""
--- L["Kept for the guide: step %d needs it"] = ""
--- L["Keep %s: a later step of the guide needs it."] = ""
--- L["Keep %s: later steps of the guide need them."] = ""
-
--- QoL/BagGlow.lua
--- L["Polestar: kept for the guide"] = ""
-
--- QoL/Marks.lua
--- L["%s is junk now: sold at merchants, and the first to go when your bags are full."] = ""
--- L["%s is kept now: Polestar never sells or deletes it."] = ""
--- L["%s: mark cleared."] = ""
--- L["Marked as junk"] = ""
--- L["Marked to keep"] = ""
-
--- QoL/Space.lua
--- L["Deleted %s."] = ""
--- L["Free slots: %d of %d"] = ""
--- L["Cheapest junk: %s (%s)"] = ""
--- L["Free bag slots and the cheapest junk"] = ""
-
--- QoL/Restock.lua
--- L["Restock"] = ""
--- L["Restock (%s)"] = ""
--- L["Drinks"] = ""
--- L["Food"] = ""
--- L["Ammunition"] = ""
--- L["Restock: %s to %d"] = ""
--- L["Nothing to restock. Set amounts on the options page, or: /polestar restock <item> <amount>."] = ""
--- L["Usage: /polestar restock [drink|food|ammo|<item>] <amount>"] = ""
--- L["Restock: %s forgotten"] = ""
--- L["Amounts to restock at merchants: drink, food, ammo or an item"] = ""
-
--- UI/QuestRoom.lua
--- L["The route passed its hand-in"] = ""
--- L["You skipped its hand-in"] = ""
--- L["Not handed in on this route"] = ""
--- L["Make room in your quest log"] = ""
--- L["Abandon it from your quest log."] = ""
--- L["The route ahead isn't settled yet (a guide to choose or load), so it can't say which quests it leaves behind."] = ""
--- L["The route hands in every quest in your log."] = ""
 L["Clean up quest log (%d)"] = "清理任務日誌 (%d)"
 L["Clean up quest log"] = "清理任務日誌"
 L["Grey: no XP any more"] = "灰色：不再給予經驗值"
 L["The route doesn't need these: it never hands them in, or they give no XP any more. Abandon asks in the game's own window first."] = "路線不需要這些任務：它從不交付，或已不再給予經驗值。放棄會先在遊戲自己的視窗中確認。"
 L["Lists the quests in your log the route doesn't need: those it never hands in, and grey ones that give no XP any more. Each has an Abandon button that asks first. The guide window's menu has it too while there are any."] = "列出任務日誌中路線不需要的任務：它從不交付的，以及不再給予經驗值的灰色任務。每個都有一個會先確認的放棄按鈕。只要有這樣的任務，指南視窗的選單裡也有此項。"
 
--- UI/ClassCard.lua
--- L["NEW ABILITY"] = ""
--- L["NEW PET"] = ""
--- L["NEW MOUNT"] = ""
--- L["NEW WEAPON"] = ""
--- L["NEW ARMOR"] = ""
--- L["Learn %s"] = ""
--- L["Earn the %s"] = ""
--- L["Earn %s"] = ""
--- L["Only you see this: it's your class's quest."] = ""
--- L["%s · LEVEL %d"] = ""
--- L["Accept from %s, %s"] = ""
--- L["Accept from %s"] = ""
--- L["Accept the quest"] = ""
--- L["Part of your route: just follow the guide."] = ""
--- L["%s quest taken: hand it in to %s, later in this guide"] = ""
--- L["%s quest taken: hand it in to %s"] = ""
--- L["%s quest taken"] = ""
-
--- UI/ClassToast.lua
--- L["LEVEL %d · %s"] = ""
--- L["Get it from %s, %s."] = ""
--- L["Get it from %s."] = ""
--- L["Your route takes you there at %s."] = ""
--- L["Open in a new tab"] = ""
--- L["No class quest is due for this character."] = ""
--- L["Show the class quest heads-up again (the next one due, or a quest id)"] = ""
--- L["Show me"] = ""
--- L["Summon %s"] = ""
--- L["%s ready"] = ""
-
--- UI/GuideEnd.lua
 L["You've completed %s"] = "你已完成 %s"
 L["You've reached the end of %s"] = "你已到達 %s 的結尾"
 L["1 step was left undone."] = "有 1 個步驟未完成。"
@@ -2936,23 +2518,18 @@ L["Next: %s"] = "下一份：%s"
 L["Pick a guide"] = "選擇指南"
 L["Not now"] = "稍後再說"
 
--- UI/NameTargets.lua
 L["Click to target and mark %s (out of combat)."] = "點擊選取並標記 %s（戰鬥外）。"
 L["Click to target %s (out of combat)."] = "點擊選取 %s（戰鬥外）。"
 L["%s not found nearby."] = "附近找不到 %s。"
 
--- Quests/BagMarks.lua
 L["Nolvus Guides quest items"] = "Nolvus Guides 任務物品"
 
--- Quests/DeleteWarning.lua
 L["Needed for:"] = "所需任務："
 
--- Quests/SellWarning.lua
 L["It is no longer in the vendor's buyback list."] = "它已不在商人的買回清單中。"
 L["Not enough money to buy it back."] = "金錢不足，無法買回。"
 L["You sold %s, which %s still needs. Buy it back for %s?"] = "你賣出了 %s，而 %s 仍需要它。花費 %s 買回嗎？"
 
--- UI/PartyPanel.lua
 L["Click to point the arrow at them."] = "點擊讓箭頭指向此成員。"
 L["The game doesn't say where they are (in an instance, or out of reach)."] = "遊戲沒有提供其位置（在副本中或超出範圍）。"
 L["%d%% XP"] = "%d%% 經驗值"
@@ -2962,82 +2539,10 @@ L["Dead"] = "死亡"
 L["Far away"] = "距離太遠"
 L["Still needs: %s"] = "還需要：%s"
 L["Show or hide the party panel"] = "顯示或隱藏隊伍面板"
--- L["Party sync is off: turn it on in Options > Questing > Quests > Group."] = ""
--- L["The party panel shows in a party (not a raid)."] = ""
--- L["The party panel shows with the guide window."] = ""
--- L["No one else in your party has been heard running Polestar yet. The panel opens by itself as soon as someone is."] = ""
--- L["The party panel comes back after combat."] = ""
 
--- UI/DungeonToast.lua
--- L["LEVEL %d · DUNGEON"] = ""
--- L["%s is open to you"] = ""
--- L["1 quest to pick up"] = ""
--- L["%d quests to pick up"] = ""
--- L["Open in Dungeons"] = ""
--- L["Turn these off"] = ""
--- L["Dungeon heads-ups are off. Turn them back on under Options > Discovery > Dungeons."] = ""
--- L["No dungeon has opened up for this character."] = ""
--- L["Show the dungeon heads-up again (the next one due, or a dungeon)"] = ""
-
--- UI/WhileHere.lua
--- L["While you're here"] = ""
-
--- Quests/PartyChat.lua
 L["{rt1} Nolvus Guides: "] = "{rt1} Nolvus Guides: "
 L["party chat: %s %s"] = "%s %s"
 L["party chat: , "] = "，"
 L["Nolvus Guides told your party about your quest progress in chat (Options > Questing > Quests > Group to change this)."] = "Nolvus Guides 已在聊天中告訴你的隊伍你的任務進度（在 選項 > 解任務 > 任務 > 小隊 中更改）。"
 L["%s is ready to turn in"] = "%s 可繳交"
 L["looted %s, which starts %s"] = "拾取了 %s，可開始任務 %s"
-
--- No longer in the code (its English changed or it went away): reuse or delete.
--- L["Shortest Path Forever is guiding. Turn off \"Guide with Shortest Path Forever when it's installed\" (Options, Arrow & routes) to use Polestar's arrow."] = "Shortest Path Forever 正在導引。關閉「已安裝時以 Shortest Path Forever 導引」（「選項」>「箭頭與路線」）即可使用 Polestar 的箭頭。"
--- L["Shortest Path Forever is guiding. Turn off \"Guide with Shortest Path Forever when it's installed\" (Options, Integrations) to use Polestar's arrow."] = "Shortest Path Forever 正在導引。若要使用 Polestar 的箭頭，請關閉\"已安裝時以 Shortest Path Forever 導引\"（選項，整合）。"
--- L["Guide with Shortest Path Forever when it's installed"] = "已安裝時以 Shortest Path Forever 導引"
--- L["Shortest Path Forever's arrow, route and journey take you to each goal. Polestar's arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay."] = "由 Shortest Path Forever 的箭頭、路線與旅程帶你前往每個目標。Polestar 的箭頭、路線線條、旅程步驟、旅行按鈕、交通提醒、地圖點擊與 /way 會讓開；指南視窗與地圖標記保留。"
--- L["Browsing the guide needs a gamepad: turn it on in the game's options and plug one in."] = "瀏覽指南需要控制器：請在遊戲選項中啟用並接上控制器。"
--- L["Follow a talent plan for your class and spec (/pole talents). Paladin only for now."] = "依你的職業與專精跟隨天賦規劃（/pole talents）。目前僅限聖騎士。"
--- L["Talent plans cover the Paladin for now. More classes will follow."] = "天賦規劃目前涵蓋聖騎士。之後會加入更多職業。"
--- L["The game's own font (the default), Inter, or EllesmereUI's."] = "遊戲本身的字型（預設）、Inter 或 EllesmereUI 的字型。"
--- L["Your report"] = "你的回報"
--- L["Select report"] = "選取回報"
--- L["Copy your report with Ctrl+C (Cmd+C on a Mac), switch to Discord and paste it in the Polestar server. Not in it yet? Get the invite once and open it in your browser."] = "用 Ctrl+C（Mac 為 Cmd+C）複製回報，切到 Discord 並貼到 Polestar 伺服器。還沒加入？取得一次邀請並在瀏覽器中開啟。"
--- L["Next boat in about %s"] = "下一班船：約 %s"
--- L["Next zeppelin in about %s"] = "下一班飛艇：約 %s"
--- L["Next tram in about %s"] = "下一班地鐵：約 %s"
--- L["Next lift in about %s"] = "下一趟升降梯：約 %s"
--- L["leaves in about %s"] = "約 %s後出發"
--- L["Scale of the quest item, Hearthstone and target buttons. Drag one to move them all."] = "任務物品、爐石與目標按鈕的縮放。拖曳其中一個即可一起移動。"
--- L["Route"] = "路線"
--- L["Open the Import page: guides shared as text"] = "開啟匯入頁面：以文字分享的指南"
--- L["Take %s"] = "搭乘 %s"
--- L["Take the lift"] = "搭乘升降梯"
--- L["The step you are on."] = "你目前所在的步驟。"
--- L["Points the way."] = "為你指路。"
--- L["The map marks each place."] = "地圖會標記每個地點。"
--- L["Planned in a simulator and played to the end in tests, but nobody has followed them through the live game yet. Skip a wrong step with %s and tell us on Discord."] = "已在模擬器中規劃並在測試中玩到結尾，但還沒人在正式遊戲中完整走過。用 %s 跳過錯誤的步驟，並在 Discord 告訴我們。"
--- L["Feedback, bug reports and news"] = "意見回饋、錯誤回報與最新消息"
--- L["Guides made by other players for Polestar, not our own routes: each community addon is installed like any other addon. Its guides appear in %s under Community guides, credited to their author, who supports them. More in Options > Community guides."] = "其他玩家為 Polestar 製作的指南，並非我們自己的路線：每個社群插件都像其他插件一樣安裝。其指南會出現在%s的「社群指南」下，並註明作者，由作者負責維護。詳情見「選項」>「社群指南」。"
--- L["How the arrow walks you. You can change it any time in Options."] = "箭頭為你帶路的方式。可隨時在選項中更改。"
--- L["Sessions stored"] = "已儲存的記錄"
--- L["Kept in SavedVariables until imported with the toolchain."] = "保存在 SavedVariables 中，直到用工具鏈匯入。"
--- L["Events this session"] = "本次記錄的事件"
--- L["Character"] = "角色"
--- L["Session"] = "本次記錄"
--- L["Counts and the current session in chat."] = "在聊天中顯示計數與目前記錄。"
--- L["Opens the gate of the Horde's way into the City of Dalaran; one key opens it for the group. The Alliance is sent in by the Image of Archmage Modera."] = "打開部落進入達拉然城之路上的大門；一把鑰匙即可為整個隊伍開門。聯盟由大法師莫德拉的影像送入。"
--- L["Accepted a resurrection."] = "已接受復活。"
--- L["The item the current step uses, or a quest item it collects, glows in your bags (and in Baganator)."] = "目前步驟要使用的物品，或要收集的任務物品，會在背包中發光（Baganator 中也是）。"
--- L["Sells Poor-quality items when a merchant opens and prints the total. Never sells anything else."] = "開啟商人時賣出粗糙品質物品並顯示總額。絕不賣出其他物品。"
--- L["Picks the only option of NPCs without quests. Hold Shift to read it."] = "自動選擇沒有任務之 NPC 的唯一選項。按住 Shift 可閱讀。"
--- L["Earlier quests of this chain are not listed."] = "未列出此任務鏈中較早的任務。"
--- L["Small conveniences: travel, invitations, merchants and trackers."] = "小小的便利：旅行、邀請、商人與追蹤器。"
--- L["Party members who run Polestar see your counts under their quest goals. Nothing goes to chat."] = "使用 Polestar 的隊友會在他們的任務目標下看到你的計數。不會發送到聊天頻道。"
--- L["Their counts under your quest goals, and who lacks a quest you took."] = "他們的計數會顯示在你的任務目標下，並顯示誰沒有你接的任務。"
--- L["Each Polestar member's level, step and what they still need of yours; click a name to point the arrow at them. /polestar party shows or hides it."] = "每位使用 Polestar 的成員的等級、步驟以及還需要你的步驟中的什麼；點擊名字讓箭頭指向他們。/polestar party 顯示或隱藏面板。"
--- L["In dungeons"] = "在地城中"
--- L["What the window does in dungeons and raids. /polestar or the key binding opens it there until you leave."] = "視窗在地城與團隊中的行為。在離開之前，可用 /polestar 或快捷鍵在其中開啟視窗。"
--- L["%s from another version"] = "%s 來自其他版本"
--- L["Polestar %s is installed incompletely: %s. Close the game, delete every Polestar folder in Interface/AddOns and unzip the latest Polestar zip there (CurseForge or GitHub Releases, not \"Source code\")."] = "Polestar %s 安裝不完整：%s。請關閉遊戲，刪除 Interface/AddOns 中所有 Polestar 資料夾，再把最新的 Polestar 壓縮檔解壓到那裡（CurseForge 或 GitHub Releases，不是「Source code」）。"
--- L["Objective areas"] = "目標區域"
--- L["Shade the area each group of mobs or objects spreads over on the world map."] = "在地圖上為每群怪物或物件的分布範圍塗上陰影。"

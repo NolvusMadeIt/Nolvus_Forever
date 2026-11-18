@@ -1,25 +1,3 @@
--- The guide's level on the game's XP bar (qol.xpTargetMark): a thin accent
--- tick and the level the guide expects you to reach before it moves on
--- (Engine.LevelTarget: its first `level N` goal for this character from the
--- step shown, N above your level, or a point inside your level not reached
--- yet). A whole level's tick sits at the right end of this level's bar:
--- "Guide: 12" when the target is the next level, "Guide: 14 (4 levels)"
--- when it lies further on. A point inside this level (`level 12.4`) puts the
--- tick at that share of the bar ("Guide: 40% of this level"); one inside a
--- later level stays at the end ("Guide: 14 (40%)").
---
---   Polestar.QoL.XPMark.Label(level, target[, frac]) -> text | nil   -- pure; nil: no mark
---   Polestar.QoL.XPMark.Refresh()                            -- show, move or hide the mark now
---   Polestar.QoL.XPMark.frame                                -- the mark, once made
---
--- The game's XP bar (Blizzard_StatusTrackingBar: the experience bar of
--- StatusTrackingBarManager's containers) is only read, never changed: the
--- mark is a frame of Polestar's made under the bar shown (CreateFrameUnder,
--- docs/ARCHITECTURE.md, "Frames under the game's UI"), so it fades, hides and
--- resizes with it, and takes no mouse (the bar's own tooltip stays). No XP
--- bar shown (another addon replaced or hid it, the maximum level), no guide
--- or no target: no mark.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -30,9 +8,9 @@ local type, max, format = type, math.max, string.format
 local Mark = {}
 QoL.XPMark = Mark
 
-local TICK = 2        -- tick width
-local OVERHANG = 2    -- the tick stands this far above and below the bar
-local GAP = 3         -- between the label and the tick
+local TICK = 2
+local OVERHANG = 2
+local GAP = 3
 
 function Mark.Label(level, target, frac)
 	if type(level) ~= "number" or type(target) ~= "number" or target < level then return nil end
@@ -43,7 +21,6 @@ function Mark.Label(level, target, frac)
 	return format(L["Guide: %d (%d levels)"], target, target - level)
 end
 
--- The experience bar the game shows, or nil.
 local function xpBar()
 	local info = StatusTrackingBarInfo
 	local exp = type(info) == "table" and type(info.BarsEnum) == "table" and info.BarsEnum.Experience
@@ -58,7 +35,6 @@ local function xpBar()
 	return nil
 end
 
--- PLAYER_LEVEL_UP's level: UnitLevel can lag the event.
 local levelSeen = 0
 
 local function playerLevel()
@@ -75,7 +51,6 @@ local function paint()
 	frame.Label:SetTextColor(r, g, b, 1)
 end
 
--- The tick at `share` of the bar from its left (nil: the right end).
 local function place(share)
 	local tick = frame.Tick
 	local x = share and -(1 - share) * (frame:GetWidth() or 0) or 0
@@ -97,14 +72,12 @@ local function build(bar)
 	label:SetPoint("RIGHT", tick, "LEFT", -GAP, 0)
 	frame.Tick, frame.Label = tick, label
 	place(nil)
-	-- The bar resized (a new layout, a scale change): the share's tick follows.
 	frame:SetScript("OnSizeChanged", function() place(frame.share) end)
 	Mark.frame = frame
 	paint()
 	return frame
 end
 
--- Over the bar's fill and frame art, as its own text is (OverlayFrame).
 local function attach(bar)
 	if not frame then build(bar) end
 	if frame.bar ~= bar then
@@ -144,7 +117,6 @@ function Mark.Refresh()
 	frame:Show()
 end
 
--- Next frame, after the game's bar and the engine took the same events.
 local schedule = QoL.Coalesce(Mark.Refresh)
 
 ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)

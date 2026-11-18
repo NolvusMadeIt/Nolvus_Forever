@@ -1,25 +1,3 @@
--- What a route is worth in levels, as a chip and its tooltip: the chip says
--- it ("+1.3 levels", "+25% of a level"; "Recommended: level 12" below where the
--- route starts); hovering it opens a panel of the house's own (not the game
--- tooltip: it draws a bar) with the XP, a bar of the levels it spans (one
--- cell a level: what is earned already, what the route adds), where the
--- character is now (or starts) and after, and what was counted: quests, the
--- kills estimated for a guide. Below the start level the panel says so first
--- and sums from there. The summary is Levels.Run's (Core/Levels.lua). Used by
--- the dungeon page (UI/Dungeons.lua) and the guide menu's details
--- (UI/Picker.lua).
---
---   LevelTip.Chip(parent, host) -> chip   -- host: the window the panel opens on
---   LevelTip.Set(chip, summary, texts) -> width | nil   -- nil (hidden): nothing to show
---       texts = { head = "If you finish this guide", need = "You are level %d. Level %d is recommended ...; from there:",
---         chip = words of its own for the chip (a quest chain's "1,640 XP with its chain"), else the levels }
---   LevelTip.Show(chip) ; LevelTip.Hide() ; LevelTip.Frame() -> the panel | nil
---   LevelTip.Text(levels) -> "+1.3 levels" | "+25% of a level"
---
--- Every text and colour is the theme's (W.Text roles, palette names): a
--- change of font, skin, scheme or accent repaints them, and the chips and an
--- open panel are laid out again for the new metrics.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -30,9 +8,9 @@ UI.LevelTip = LevelTip
 
 local TIP_W, TIP_PAD, BAR_H, BAR_GAP, BAR_CELLS = 300, 14, 10, 3, 6
 
-local chips = {} -- every chip made, to repaint on a theme change
-local tip -- the panel, built on first hover
-local owner -- the chip the panel is open for
+local chips = {}
+local tip
+local owner
 
 local function thousands(n)
 	local s = tostring(floor(n or 0))
@@ -55,7 +33,6 @@ local function build()
 	t:SetFrameStrata("TOOLTIP")
 	t:SetClampedToScreen(true)
 	t:SetWidth(TIP_W)
-	-- Opaque, unlike the window's ground: what it opens over stays under it.
 	local function solid(color, sub)
 		local tex = W.Tex(t, "BACKGROUND", nil, nil, sub)
 		W.Painter(tex, function(x)
@@ -71,7 +48,6 @@ local function build()
 	t.Ground:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -1, 1)
 	t.Head = W.Text(t, "small", "textMuted")
 	t.Head:SetPoint("TOPLEFT", t, "TOPLEFT", TIP_PAD, -TIP_PAD)
-	-- Below the start level: what to reach first (layout places it and the levels).
 	t.Need = W.Text(t, "note", "warning")
 	t.Need:SetWordWrap(true)
 	t.Need:SetJustifyV("TOP")
@@ -97,8 +73,6 @@ local function build()
 		t.Cells[i] = c
 	end
 	for i = 1, BAR_CELLS + 1 do t.Marks[i] = W.Text(t, "small", "textMuted") end
-	-- The legend: a swatch and a line for where you are, then where the quests leave you.
-	-- The swatch sits on its line's middle, whatever the font's height.
 	local function legend(color)
 		local fs = W.Text(t, "small", "textDim")
 		local sw = W.Tex(t, "ARTWORK", nil, color)
@@ -118,8 +92,6 @@ local function build()
 	return t
 end
 
--- The cells of the bar: one per level from where you are to where the
--- quests leave you (the last level before 60 at most, BAR_CELLS at most).
 local function paintBar(t, s, barW)
 	local first = s.from.level
 	local last = min(s.to.level, ns.Levels.MAX_LEVEL - 1, first + BAR_CELLS - 1)
@@ -147,7 +119,6 @@ local function paintBar(t, s, barW)
 			c:Show()
 		end
 	end
-	-- The level at each cell's start, and the next one at the bar's end.
 	for i = 1, BAR_CELLS + 1 do
 		local m = t.Marks[i]
 		if i > n + 1 then
@@ -188,8 +159,6 @@ local function notesOf(s)
 	return concat(notes, "\n")
 end
 
--- The panel for a chip, laid out for the theme's current metrics: as wide as
--- its widest line needs (TIP_W at least), as tall as its texts.
 local function layout(t, chip)
 	local s = chip.psXP
 	local texts = chip.psTexts or {}
@@ -213,7 +182,6 @@ local function layout(t, chip)
 	width = floor(width + 0.5)
 	local inner = width - TIP_PAD * 2
 	t:SetWidth(width)
-	-- The need line, when below the start level, between the head and the levels.
 	local needH = 0
 	t.Need:SetShown(s.below ~= nil)
 	t.Levels:ClearAllPoints()
@@ -229,7 +197,6 @@ local function layout(t, chip)
 	end
 	t.Bar:SetWidth(inner)
 	local markH = paintBar(t, s, inner)
-	-- The legend's lines under the marks, the swatches left of them.
 	local lineH = max(8, t.Now:GetStringHeight())
 	t.Now:ClearAllPoints()
 	t.Now:SetPoint("TOPLEFT", t.Bar, "BOTTOMLEFT", 14, -(5 + markH + 10))
@@ -242,16 +209,11 @@ local function layout(t, chip)
 	t.Notes:SetText(notesOf(s))
 	t.Notes:ClearAllPoints()
 	t.Notes:SetPoint("TOPLEFT", t.Rule, "BOTTOMLEFT", 0, -10)
-	-- Top to bottom: the head, the levels, the bar, its marks, the legend's
-	-- two lines, the rule, the notes.
 	local h = TIP_PAD + t.Head:GetStringHeight() + 6 + needH + t.Levels:GetStringHeight() + 12 + BAR_H
 		+ 5 + markH + 10 + lineH + 2 + lineH + 12 + 1 + 10 + t.Notes:GetStringHeight() + TIP_PAD
 	t:SetHeight(floor(h + 0.5))
 end
 
--- Where the panel starts, left of the chip's own left edge: the chip's
--- psTipX (its window's choice: the guide menu lines it up with the details'
--- text), then far enough left to end inside its window, 8 in from the edge.
 local function offset(chip)
 	local x = chip.psTipX or 0
 	local host = chip.psHost
@@ -260,7 +222,6 @@ local function offset(chip)
 	return x - max(0, floor(left + x + tip:GetWidth() - (right - 8) + 0.5))
 end
 
--- Laid out and placed under its chip.
 local function present(chip)
 	layout(tip, chip)
 	tip:ClearAllPoints()
@@ -271,7 +232,6 @@ function LevelTip.Show(chip)
 	if not (chip and chip.psXP) then return end
 	tip = tip or build()
 	owner = chip
-	-- On the chip's window, so it takes the window's scale; over everything.
 	tip:SetParent(chip.psHost or UIParent)
 	tip:SetFrameStrata("TOOLTIP")
 	present(chip)
@@ -296,8 +256,6 @@ function LevelTip.Chip(parent, host)
 	return c
 end
 
--- A chip's words and kind: the levels in the accent, or the recommended
--- level in the warning colour.
 local function paintChip(c)
 	local s = c.psXP
 	local own = c.psTexts and c.psTexts.chip
@@ -306,8 +264,6 @@ local function paintChip(c)
 	return W.SetChip(c, LevelTip.Text(s.levels), "accent")
 end
 
--- A chip for a summary: shown while there is XP to gain (not at 60),
--- hidden otherwise. -> its width | nil
 function LevelTip.Set(c, s, texts)
 	if not (s and not s.maxed and s.xp > 0) then
 		if owner == c then LevelTip.Hide() end
@@ -317,13 +273,10 @@ function LevelTip.Set(c, s, texts)
 	end
 	c.psXP, c.psTexts = s, texts
 	local w = paintChip(c)
-	-- Open for this chip (still hovered as its window renders again): the new numbers.
 	if owner == c and tip and tip:IsShown() then present(c) end
 	return w
 end
 
--- A new font, skin, scheme or accent: the chips take the new accent and
--- their new widths; an open panel is laid out again.
 Theme.OnChanged(function()
 	for _, c in ipairs(chips) do
 		if c.psXP and c:IsShown() then paintChip(c) end

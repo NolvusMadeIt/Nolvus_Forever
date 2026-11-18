@@ -1,50 +1,3 @@
--- Riding reminder: at levels 40 and 60, if the character has not yet learned
--- riding (or the higher tier at 60), fires a RIDING_DUE event once per tier
--- with trainer location, cost info, and optional class-mount routing.
--- GuideFrame handles display.  When the player cannot afford it yet the module
--- watches PLAYER_MONEY and fires RIDING_MONEY so the banner can refresh the
--- affordability button live, once per tier (its own per-character flag).
---
--- Class routes (tier 1 / level 40 only):
---   WARLOCK: Strahad Farsan, Ratchet (Summon Felsteed chain 3631/4489 or
---     4487/4488 → 4490).  Skip once quest 4490 is done.
---   PALADIN + Alliance: Lord Grayson Shadowbreaker, Stormwind (Tome of
---     Nobility chain 1661/4485/4486).  Skip once quest 4486 is done.
---   PALADIN + Horde/Undead: no chain data; falls back to the riding trainer.
---   Class routes are tier 1 only.  At tier 2 every character goes to the
---   riding trainer.
---
--- Quest 4490 (Warlock chain) and 4486 (Paladin chain) both show "skill: null"
--- in data/forever – whether they also grant the riding skill is not confirmed
--- from the data; the notice therefore says "your class mount comes from this
--- quest; riding trainer otherwise" and the arrow is set regardless of gold
--- so the player can investigate for themselves.
---
--- Riding detection:
---   IsSpellKnown(33388/33391) tried first; skill line 762 (Compat.SKILL_LINES'
---   "riding") is the authoritative fallback used throughout the addon.
---   Spell ids 33388/33391 are TBC-era; factcheck.py has no spell lookup and
---   neither id appears in data/forever – reported in commit message.
---
--- Costs (copper):
---   Apprentice (level 40): 100 g = 1,000,000 c; 10% off Honored → 900,000 c
---   Journeyman (level 60): 1,000 g = 10,000,000 c; 10% off → 9,000,000 c
---
--- Home faction ids verified from data/forever/factions.json:
---   Orc 76 · Troll 530 · Tauren 81 · Scourge/Undead 68
---   Human 72 · NightElf 69 · Dwarf 47 · Gnome 54
---   Skyborne Alliance (High Order) 2779 · Skyborne Horde (Windshapers) 2778
---
--- Per-character state in PolestarCharDB.flags:
---   ridingReminder40 / ridingReminder60 — RIDING_DUE fired for tier
---   ridingArrow40    / ridingArrow60    — resolved (OnResolve called) for tier
---
--- Public API:
---   Riding.Check(level)              called on PLAYER_LEVEL_UP / PLAYER_ENTERING_WORLD
---   Riding.HasRiding(tier)           pure predicate, for tests
---   Riding.EffectiveCost(tier, fID)  cost after Honored discount (copper)
---   Riding.OnResolve(tier)           called by GuideFrame on banner dismiss
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -61,12 +14,10 @@ ns.RegisterDefaults("qol", { ridingReminder = true })
 -- Riding detection
 ---------------------------------------------------------------------------
 
-local APPRENTICE_SPELL  = 33388  -- TBC-era spell ids; may not exist in this client
+local APPRENTICE_SPELL  = 33388
 local JOURNEYMAN_SPELL  = 33391
-local RIDING_SKILL_LINE = 762    -- Compat.SKILL_LINES' riding: authoritative fallback
+local RIDING_SKILL_LINE = 762
 
--- True when the character has learned riding at the given tier.
--- tier 1 = Apprentice (level 40), tier 2 = Journeyman (level 60).
 function Riding.HasRiding(tier)
 	local C = ns.Compat
 	local spellID = tier == 1 and APPRENTICE_SPELL or JOURNEYMAN_SPELL
@@ -124,8 +75,6 @@ local function effectiveCost(tier, factionID)
 	return base
 end
 
--- Public: effective cost after Honored discount (copper).  Used by GuideFrame
--- to compute affordability live without duplicating the discount logic.
 function Riding.EffectiveCost(tier, factionID)
 	return effectiveCost(tier, factionID)
 end
@@ -143,9 +92,6 @@ end
 local WARLOCK_FINAL = 4490
 local PALADIN_FINAL = 4486
 
--- Returns (npc, factionID, classKind) for class-mount routing at tier 1.
--- classKind ("WARLOCK" | "PALADIN") signals free-mount wording + no-gold gate.
--- Returns nil, nil, nil when no class route applies or the chain is done.
 local function classRoute(class, faction, tier)
 	if tier ~= 1 then return nil, nil, nil end
 	local C = ns.Compat
@@ -173,14 +119,10 @@ local function markArrow(tier) local s = ns.CharState(); s.flags[ARROW_FLAGS[tie
 local function noteSeen(tier)  return ns.CharState().flags[NOTE_FLAGS[tier]]  == true end
 local function arrowSeen(tier) return ns.CharState().flags[ARROW_FLAGS[tier]] == true end
 
----------------------------------------------------------------------------
--- PLAYER_MONEY watcher: fires RIDING_MONEY while any tier banner is pending
----------------------------------------------------------------------------
-
-local ridingMoneyWatch = {}   -- tier -> true while watching for that tier
+local ridingMoneyWatch = {}
 local moneyRegistered  = false
 
-local onMoney  -- forward declaration
+local onMoney
 
 local function unregisterMoney()
 	if moneyRegistered then
@@ -204,14 +146,12 @@ end
 
 onMoney = function()
 	if not next(ridingMoneyWatch) then unregisterMoney(); return end
-	-- Prune stale entries (tier resolved or riding learned since last check).
 	for tier in pairs(ridingMoneyWatch) do
 		if arrowSeen(tier) or Riding.HasRiding(tier) then
 			ridingMoneyWatch[tier] = nil
 		end
 	end
 	if not next(ridingMoneyWatch) then unregisterMoney(); return end
-	-- Let GuideFrame re-render the banner's affordability button.
 	ns.Fire("RIDING_MONEY")
 end
 
@@ -228,7 +168,6 @@ end
 -- Core logic
 ---------------------------------------------------------------------------
 
--- Derives which tier applies to `level`.  Returns nil for levels below 40.
 local function tierForLevel(level)
 	if level >= 60 then return 2
 	elseif level >= 40 then return 1
@@ -241,13 +180,11 @@ function Riding.Check(level)
 	local tier = tierForLevel(level)
 	if not tier then return end
 
-	-- Already resolved for this tier; ensure watcher is clean and bail.
 	if arrowSeen(tier) then
 		stopMoneyWatch(tier)
 		return
 	end
 
-	-- Already learned (may have been learned since last session).
 	if Riding.HasRiding(tier) then
 		stopMoneyWatch(tier)
 		return
@@ -262,10 +199,8 @@ function Riding.Check(level)
 	local trainer   = classNpc or trainerFor(race, faction)
 	local factionID = classNpc and classFaction or (trainer and trainer.faction)
 
-	-- Fire RIDING_DUE once per tier to bring up the banner.
 	if not noteSeen(tier) then
 		markNote(tier)
-		-- Build a trainer sub-table; copy fields so the notice is immutable.
 		local trainerNotice
 		if trainer then
 			trainerNotice = {
@@ -286,8 +221,6 @@ function Riding.Check(level)
 		ns.Fire("RIDING_DUE", notice)
 	end
 
-	-- Watch money for normal (non-class-mount) tiers so GuideFrame can toggle
-	-- the "Take me there" button as the player's balance changes.
 	if classKind == nil and not ridingMoneyWatch[tier] then
 		startMoneyWatch(tier)
 	end
@@ -301,7 +234,6 @@ ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
 	ns.SafeCall(Riding.Check, level)
 end)
 
--- Also check on login so existing characters (installed at 40+) get the note.
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	local C = ns.Compat
 	local info = C.GetPlayerInfo and C.GetPlayerInfo()

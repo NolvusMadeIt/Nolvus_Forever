@@ -13,6 +13,8 @@
 	<Script file="Data.lua"/>
 	<Script file="LuaChunks.lua"/>
 	<Script file="Credits.lua"/>
+	<Script file="..\Supporters.lua"/>
+	<Script file="..\Contributors.lua"/>
 	<Script file="Names.lua"/>
 	<Script file="Hooks.lua"/>
 	<Script file="GuideTexts.lua"/>
@@ -22,6 +24,8 @@
 	<Script file="Studio.lua"/>
 	<Script file="Search.lua"/>
 	<Script file="Engine.lua"/>
+	<Script file="Leveling.lua"/>
+	<Script file="LevelingGuides.lua"/>
 	<Script file="RoutePlan.lua"/>
 	<Script file="ClassTrainers.lua"/>
 	<Script file="Closes.lua"/>

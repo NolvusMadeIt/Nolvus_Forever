@@ -1,11 +1,9 @@
--- /psrec: status, on | off, ui, mark <text>, trail on [label] | off, clear.
-
 local ADDON, ns = ...
 local L = ns.L
 
 local tostring, GetTime, floor = tostring, GetTime, math.floor
 
-local CLEAR_WINDOW = 30 -- seconds to confirm /psrec clear
+local CLEAR_WINDOW = 30
 
 ---------------------------------------------------------------------------
 -- Status
@@ -62,9 +60,6 @@ commands.mark = function(rest)
 	end
 end
 
--- /psrec trail on [label] | off | toggle: a dense position trail
--- (Trail.lua). toggle (the key binding, the window's button) starts with the
--- window's label, else the next spot's.
 local function trailOn(label)
 	if not ns.IsEnabled() then
 		ns.Print(L["recording is off; /ngrec on first"])
@@ -103,12 +98,10 @@ commands.trail = function(rest)
 	if ns.RefreshPanel then ns.RefreshPanel() end
 end
 
--- /psrec ui: the Recorder window (Panel.lua).
 commands.ui = function()
 	if ns.TogglePanel then ns.TogglePanel() end
 end
 
--- /psrec clear: deletes every chunk not yet uploaded.
 commands.clear = function(rest)
 	local now = GetTime()
 	if rest == "confirm" and clearArmedAt and now - clearArmedAt <= CLEAR_WINDOW then
@@ -121,11 +114,6 @@ commands.clear = function(rest)
 	ns.Print(L["this deletes every recording not yet uploaded. Type |cffffd100/ngrec clear confirm|r within %d seconds to proceed."]:format(CLEAR_WINDOW))
 end
 
--- Polestar's Recorder page calls PolestarRecorder_Command. /psrec is not
--- registered with Forever's gamepad interface on: the chat box calls a
--- command and then closes itself in the command's taint, which blocks the
--- gamepad's actions until a reload (Polestar's Core/Init.lua, ns.GamepadUI).
--- The API is the answer; the CVar can stay "1" with the keyboard and mouse.
 local function gamepadUI()
 	local E = Enum and Enum.InputDeviceInterfaceType
 	if not (E and E.Gamepad) then return false end

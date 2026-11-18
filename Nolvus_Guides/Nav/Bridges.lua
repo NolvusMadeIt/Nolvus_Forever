@@ -1,37 +1,20 @@
--- Mirrors the target to other navigation systems:
---   TomTom (nav.tomtom): one waypoint, replaced whenever the target changes;
---     nav.useTomTomArrow hands the arrow over to TomTom's.
---   Blizzard's user waypoint (nav.blizzardWaypoint, off by default):
---     C_Map.SetUserWaypoint plus C_SuperTrack, cleared only if we set it.
---     With Waypoint UI loaded (its public WaypointUIAPI.Navigation), which
---     draws the game's tracked target in the world: a turn-in, or an objective
---     at one spot, whose quest is in the log tracks the quest itself, so
---     Waypoint UI shows its own quest marker (an objective over an area, a kill
---     or collect among spawns, is not: the game points nowhere while you are in
---     it, where Polestar's target is a spot); any other target is a pin named
---     after the target, set through Waypoint UI (flag "Polestar"), which sets
---     the game's pin and tracking itself. Only what Polestar set is cleared:
---     a pin flagged as ours, the quest we tracked while still tracked.
--- Both take live-frame map percent, so Era-frame targets are converted first.
--- Neither mirrors while the target is handed to Shortest Path Forever
--- (Nav/Handoff.lua): its TomTom stand-in would start a second journey, and
--- either would be a second arrow.
-
 local ADDON, ns = ...
 local Nav = ns.Nav
+
+local format = string.format
 
 local Bridges = {}
 Nav.bridges = Bridges
 
-local tomtomUid      -- TomTom waypoint we own
+local tomtomUid
 local blizzardSet = false
-local wuiSet = false   -- a Waypoint UI pin of ours
-local wuiLast         -- the pin last set: label, map, x, y (an unchanged target is not sent again)
-local questSet         -- the quest we super-tracked
+local blizzardPoint
+local wuiSet = false
+local wuiLast
+local questSet
 
 local FLAG = "Nolvus Guides"
 
--- Waypoint UI's public navigation API, when the addon is loaded.
 local function waypointUI()
 	local api = type(WaypointUIAPI) == "table" and WaypointUIAPI.Navigation
 	if type(api) == "table" and type(api.NewUserNavigation) == "function" and type(api.ClearUserNavigation) == "function"
@@ -46,16 +29,10 @@ local function inLog(q)
 	return C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(q) and true or false
 end
 
--- Real TomTom only: Nav/Journey.lua's stand-in answers other addons' calls
--- by setting our target, so mirroring into it would loop. Shortest Path
--- Forever's stand-in (TomTom not installed) would loop too: our waypoint
--- starts a journey of its own, Polestar steps aside for it, the mirror goes,
--- the journey ends and Polestar takes it back, every frame (#306).
 local function tomtom()
 	local T = TomTom
 	if T == Nav.tomtomShim then return nil end
 	local H, C = Nav.handoff, ns.Compat
-	-- Shortest Path present, TomTom absent: on purpose, this also skips a third addon's TomTom-compatible global.
 	if H and H.Available() and not (C and C.AddOnPresent and C.AddOnPresent("TomTom")) then return nil end
 	if type(T) == "table" and type(T.AddWaypoint) == "function" and type(T.RemoveWaypoint) == "function" then return T end
 end
@@ -71,7 +48,6 @@ local function syncTomTom(target)
 		tomtomUid = nil
 	end
 	if not (T and target and ns.Get("nav.tomtom")) or Nav.HandedOff() then return end
-	-- A waypoint followed from TomTom's arrow (Nav/Journey.lua) is in TomTom already.
 	local J = Nav.journey
 	if J and J.IsTomTomTarget(target) then return end
 	local map, x, y = Nav.LiveCoords(target)
@@ -81,7 +57,6 @@ local function syncTomTom(target)
 		from = "Nolvus Guides",
 		persistent = false,
 		silent = true,
-		-- TomTom draws its own pins only where Polestar's are switched off.
 		minimap = not ns.Get("nav.minimapPins"),
 		world = not ns.Get("nav.worldPins"),
 		crazy = ns.Get("nav.useTomTomArrow") and true or false,
@@ -97,25 +72,25 @@ local function makePoint(map, x, y)
 	if CreateVector2D then return { uiMapID = map, position = CreateVector2D(x, y) } end
 end
 
--- Clears what Polestar set through Waypoint UI or as a tracked quest, never the player's own.
-local function clearWaypointUI(W)
-	wuiLast = nil
-	if wuiSet then
-		wuiSet = false
-		if W and W.IsUserNavigationFlagged(FLAG) then W.ClearUserNavigation() end
-	end
-	if questSet then
-		local ST = C_SuperTrack
-		if ST and ST.GetSuperTrackedQuestID and ST.SetSuperTrackedQuestID and ST.GetSuperTrackedQuestID() == questSet then
-			ST.SetSuperTrackedQuestID(0)
-		end
-		questSet = nil
-	end
+local function stillOurs()
+	local P = blizzardPoint
+	if not P then return true end
+	if not (C_Map and C_Map.GetUserWaypoint) then return true end
+	if C_Map.HasUserWaypoint and not C_Map.HasUserWaypoint() then return false end
+	local w = C_Map.GetUserWaypoint()
+	if type(w) ~= "table" or w.uiMapID ~= P.map then return false end
+	local pos = w.position
+	local x, y = pos and pos.x, pos and pos.y
+	if type(x) ~= "number" or type(y) ~= "number" then return false end
+	return math.abs(x - P.x) < 0.0005 and math.abs(y - P.y) < 0.0005
 end
 
--- A quest goal the game's own quest tracking points at: a turn-in, or an
--- objective at one spot. Not an accept (not in the log yet), nor an objective
--- over an area or among spawns (the game has no point to show inside it).
+local function clearWaypointUI(W)
+	wuiLast = nil
+	wuiSet = false
+	questSet = nil
+end
+
 local function questTrackable(target)
 	local q = tonumber(target.quest)
 	if not q or target.kind == "accept" or not inLog(q) then return nil end
@@ -123,87 +98,98 @@ local function questTrackable(target)
 	return q
 end
 
--- With Waypoint UI: true when the target is shown through it.
-local function syncWaypointUI(W, target)
-	local ST = C_SuperTrack
-	local q = questTrackable(target)
-	if q and ST and ST.SetSuperTrackedQuestID then
-		if wuiSet then
-			wuiSet, wuiLast = false, nil
-			if W.IsUserNavigationFlagged(FLAG) then W.ClearUserNavigation() end
-		end
-		-- Already the tracked quest: nothing to tell the game (or Waypoint UI) again.
-		if not (questSet == q and ST.GetSuperTrackedQuestID and ST.GetSuperTrackedQuestID() == q) then
-			ST.SetSuperTrackedQuestID(q)
-		end
-		questSet = q
-		return true
-	end
-	local map, x, y = Nav.LiveCoords(target)
-	if not map or (C_Map and C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map)) then return false end
-	if questSet then clearWaypointUI(nil) end
-	-- The same pin again (the target re-announced, an area's spot unchanged):
-	-- Waypoint UI is not asked to redraw it while it still holds ours.
-	local L = wuiLast
-	if wuiSet and L and L.label == target.label and L.map == map and math.abs(L.x - x) < 0.05 and math.abs(L.y - y) < 0.05
-		and W.IsUserNavigationFlagged(FLAG) then
-		return true
-	end
-	W.NewUserNavigation({ name = target.label, mapID = map, x = x, y = y, flags = FLAG, suppressAudio = true })
-	wuiSet, wuiLast = true, { label = target.label, map = map, x = x, y = y }
-	return true
+local inCombatWait = false
+local stealKey
+
+local function savedPin()
+	local st = ns.CharState and ns.CharState()
+	return st and type(st.navPin) == "table" and st.navPin or nil
+end
+local function remember(P)
+	local st = ns.CharState and ns.CharState()
+	if st then st.navPin = P end
 end
 
-local retrying = false
+local function clearOurs()
+	if blizzardSet or savedPin() then
+		if not blizzardPoint then blizzardPoint = savedPin() end
+		if blizzardPoint and stillOurs() and C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+	end
+	blizzardSet, blizzardPoint = false, nil
+	stealKey = nil
+	remember(nil)
+end
 
 local function syncBlizzard(target)
-	local on = ns.Get("nav.blizzardWaypoint") and target and not Nav.HandedOff()
-	local W = waypointUI()
-	-- Waypoint UI loads after Polestar and fills its API late: look again once
-	-- (the first target after login is set before it is ready).
-	local C = ns.Compat
-	local present = type(WaypointUIAPI) == "table" or (C and C.AddOnPresent and C.AddOnPresent("WaypointUI"))
-	if on and not W and not retrying and present then
-		retrying = true
-		ns.After(2, function()
-			retrying = false
-			if waypointUI() then syncBlizzard(Nav.GetTarget()) end
-		end)
-	end
-	-- Waypoint UI loaded: the tracked quest or a named pin, through it.
-	if on and W and syncWaypointUI(W, target) then
-		blizzardSet = false -- Waypoint UI replaced any plain pin of ours
+	if wuiSet or questSet then clearWaypointUI(nil) end
+	if InCombatLockdown and InCombatLockdown() then inCombatWait = true return end
+	inCombatWait = false
+	local on = ns.Get("nav.blizzardWaypoint") and type(target) == "table" and not Nav.HandedOff()
+	local map, x, y
+	if on then map, x, y = Nav.LiveCoords(target) end
+	if not (map and C_Map and C_Map.SetUserWaypoint)
+		or (C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map)) then
+		clearOurs()
 		return
 	end
-	if wuiSet or questSet then clearWaypointUI(W) end
-	-- Without Waypoint UI: the game's own pin, unnamed.
-	if on and not W and C_Map and C_Map.SetUserWaypoint then
-		local map, x, y = Nav.LiveCoords(target)
-		if map and (not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(map)) then
-			local point = makePoint(map, x / 100, y / 100)
-			if point then
-				C_Map.SetUserWaypoint(point)
-				blizzardSet = true
-				if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
-					C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-				end
-				return
-			end
+	if not blizzardPoint then blizzardPoint = savedPin() end
+	local has = C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()
+	if has and not (blizzardPoint and stillOurs()) then
+		blizzardSet, blizzardPoint = false, nil
+		remember(nil)
+		return
+	end
+	local want = { map = map, x = x / 100, y = y / 100 }
+	local P = blizzardPoint
+	local same = has and P and P.wantMap == want.map and math.abs((P.wantX or -1) - want.x) < 0.0005 and math.abs((P.wantY or -1) - want.y) < 0.0005
+	if not same then
+		local point = makePoint(map, want.x, want.y)
+		if not point or not pcall(C_Map.SetUserWaypoint, point) then return end
+		P = { map = map, x = want.x, y = want.y, wantMap = map, wantX = want.x, wantY = want.y }
+		local w = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+		local wp = type(w) == "table" and w.position
+		if wp and type(wp.x) == "number" and type(wp.y) == "number" and w.uiMapID then
+			P.map, P.x, P.y = w.uiMapID, wp.x, wp.y
 		end
+		blizzardSet, blizzardPoint = true, P
+		remember(P)
 	end
-	if blizzardSet then
-		blizzardSet = false
-		if C_Map and C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end
+	local key = format("%d:%.4f:%.4f", want.map, want.x, want.y)
+	if key == stealKey then return end
+	local ST = C_SuperTrack
+	if ST and ST.SetSuperTrackedUserWaypoint and not (ST.IsSuperTrackingUserWaypoint and ST.IsSuperTrackingUserWaypoint()) then
+		pcall(ST.SetSuperTrackedUserWaypoint, true)
 	end
+	stealKey = key
+end
+
+ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	if inCombatWait then syncBlizzard(Nav.GuideTarget()) end
+end)
+
+local resyncQueued = false
+local function resync()
+	resyncQueued = false
+	local ST = C_SuperTrack
+	if ST and ST.IsSuperTrackingAnything and not ST.IsSuperTrackingAnything() then
+		stealKey = nil
+		syncBlizzard(Nav.GuideTarget())
+	end
+end
+for _, event in ipairs({ "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED" }) do
+	ns.RegisterEvent(event, function()
+		if resyncQueued then return end
+		resyncQueued = true
+		ns.After(0.2, resync)
+	end)
 end
 
 function Bridges:OnTarget(target)
+	if type(target) == "table" and target.kind == "tracked" then target = nil end
 	syncTomTom(target)
-	syncBlizzard(target)
+	syncBlizzard(Nav.GuideTarget and Nav.GuideTarget() or target)
 end
 
--- Only the settings these bridges read trigger a resync, so dragging the
--- arrow or changing its scale never churns TomTom's waypoint list.
 local tracked = { tomtom = true, useTomTomArrow = true, worldPins = true, minimapPins = true, blizzardWaypoint = true }
 local seen = {}
 
@@ -217,6 +203,10 @@ function Bridges:OnSettings()
 		end
 	end
 	if changed then self:OnTarget(Nav.GetTarget()) end
+end
+
+function Bridges.OwnsPin()
+	return blizzardSet and blizzardPoint ~= nil and stillOurs() or false
 end
 
 Nav.RegisterModule(Bridges)

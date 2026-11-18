@@ -1,47 +1,3 @@
--- Polestar.Lookup guides: open the curated guide that collects an item, or
--- build one on the spot from a ranked source, in the same guide table shape
--- the Engine runs for compiled guides (docs/ARCHITECTURE.md, "Guide data").
---
---   Lookup.CuratedGuide(kind, id) -> guideId | nil
---       a registered guide whose `collects` holds the item (kind "spell": the
---       spell's item, else a guide with the spell's name among its
---       `keywords`, as the class mount guides have); one that fits the
---       character first
---   Lookup.BuildGuide(kind, id, ranked) -> def | nil, reason
---       ranked: a row of Lookup.Sources(kind, id), its index, or nil (best)
---   Lookup.Guide(kind, id, index) -> guideId | nil, reason
---       curated when one collects it (index nil), else built from source
---       `index` (default: the best available guideable one), registered
---       unsaved (pack "lookup", category "Lookup", id "lookup/<kind>/<id>")
---       and opened in a tab. A mount (Lookup.IsMount) without a curated guide
---       is not built from its best source (index nil): nil, "mount"
---   Lookup.Show(query, kind, id)   -- fires SHOW_LOOKUP(query, kind, id) for the UI
---   Lookup.RegisterPlanner(kind, build)
---       another module's guide kind: build(id) -> def | nil, reason, where def
---       holds title and steps (the rest as above); Lookup.BuildGuide and
---       Lookup.Guide then build `kind` with it, whatever lookup.enabled says
---       (the module gates itself), and its saved tabs come back after /reload.
---       Dungeons' "pickup", "handin" and "attune" kinds are three (Dungeons/Pickup.lua, Handin.lua, Attune.lua).
---   Lookup.QuestChain(questId, player) -> { quest, ... }
---       the quest after all its open prerequisites, in the order they are done
---   Lookup.QuestStep(quest, from, opts) -> step   -- accept, objectives, turn-in
---       opts.inside(kind, id): where an NPC or object without a known spawn
---       is; with it the step is always whole (see questStep)
---   Lookup.SpawnZ(kind, id, point) -> z | nil
---       the height of NPC or object `id`'s Codex spawn at point { map, x, y, f }
---       (kind "npc" | "object"): its spawn on that map and frame nearest the
---       point, within SPAWN_Z_YARDS. A goal at an NPC or object carries its
---       spawn's height as `z`, so the arrow walks to its floor (#1024: Apothecary
---       Zamah in the Pools of Vision, under Spirit Rise)
---
--- Generated guides are not saved. A tab holding one survives /reload: at
--- ADDON_LOADED (before the Engine reopens saved tabs at login) every saved
--- "lookup/..." tab id is rebuilt from the Codex and registered again.
---
--- Alt-click on an item link, bag item or loot item (Hooks.ItemClick) opens
--- its guide, or the Lookup window when no source can be guided (a mount
--- without a curated guide among them).
-
 local ADDON, ns = ...
 
 local Lookup = ns.Lookup
@@ -50,11 +6,11 @@ local L = ns.L
 local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
 local lower, find, format, concat = string.lower, string.find, string.format, table.concat
 
-local planners = {} -- kind -> build(id): guide kinds other modules build
+local planners = {}
 
 local ITEM_KINDS = Lookup.ITEM_KINDS
 local PREFIX = "lookup/"
-local INSIDE_CHANCE = 10 -- percent: an inside source rarer than this is no place to send the player (itemSpot)
+local INSIDE_CHANCE = 10
 
 local function Codex() return ns.Codex end
 
@@ -68,7 +24,6 @@ function Lookup.RegisterPlanner(kind, build)
 	if type(kind) == "string" and kind:match("^%a+$") and type(build) == "function" then planners[kind] = build end
 end
 
--- "lookup/<kind>/<id>" -> kind, id (number when numeric) | nil
 function Lookup.ParseGuideId(guideId)
 	if type(guideId) ~= "string" then return nil end
 	local kind, id = guideId:match("^lookup/([%a]+)/(.+)$")
@@ -119,8 +74,6 @@ function Lookup.CuratedGuide(kind, id)
 		return nil
 	end
 	local player = ns.Compat.GetPlayerInfo()
-	-- The suggestion source's guides first, then ours: one for this character,
-	-- else one for anyone.
 	local source = ns.Guides.SuggestSource()
 	local from = source == "guides" and { "guides" } or { source, "guides" }
 	local list = ns.Guides.List()
@@ -141,14 +94,10 @@ end
 -- Building
 ---------------------------------------------------------------------------
 
--- A guide goal's frame: "e" (Era) or nothing (live). The Codex marks live
--- points "l" (#785: the Alliance Drakefire Amulet's guide failed to build).
 local function frame(f)
 	return f == "e" and "e" or nil
 end
 
--- A goal at point p: its map, x, y, f, and z, the height of the spawn p is
--- (Codex spawns carry it, #1024).
 local function at(goal, p)
 	if p and p.map and p.x and p.y then
 		goal.map, goal.x, goal.y, goal.f, goal.z = p.map, p.x, p.y, frame(p.f), p.z
@@ -195,11 +144,6 @@ local function percent(n)
 	return format("%.3g%%", n)
 end
 
--- Where to collect a quest item: the nearest spawn of its best drop or object
--- source; else, with `inside` (see questStep), where its best source without
--- a known spawn is, unless that source rarely gives it (under INSIDE_CHANCE
--- percent: Razorgore's 1.5% Nexus Crystal is no errand) -> point, its name
--- (an inside source only), the best source's spawns (a placed source only).
 local function itemSpot(itemId, from, inside)
 	local C = Codex()
 	local item = C.Item(itemId)
@@ -226,19 +170,6 @@ local function itemSpot(itemId, from, inside)
 	return placed, placedName
 end
 
--- Spawn areas (docs/GUIDE_FORMAT.md, "Spawn areas"), as compiled goals get
--- them (tools/lib/dsl/resolve.js, spawnSpots), for a kill, collect or interact
--- goal placed at one of its target's spawns: every Codex spawn of the target
--- on the goal's map and frame is a spot, so the arrow goes to the place
--- nearest the player, or searches them one after another, instead of only the
--- one nearest the giver (#610). The Codex keeps a target's spawns as a few
--- clusters per map (tools/lib/codex/build.js, SPAWN: CODEX_CLUSTER map percent
--- wide), each one place, its radius that width in yards. Places whose 90%
--- extent reaches past SPREAD_YARDS from their centre are an area objective
--- (`spread`): searched as a walk from the goal's point, each spot SPREAD_R
--- wide; closer ones are camps (CAMP_R), nearest to the goal's point first.
--- Past the caps the rest are alternatives (`alt`). Fewer than two places, or
--- a map without world bounds: none (the point stays).
 local SPOTS = { CODEX_CLUSTER = 3, SPREAD_YARDS = 250, CAMP_R = { 15, 70 }, SPREAD_R = { 40, 150 }, CAMP_CAP = 6, SPREAD_CAP = 12 }
 
 local function spawnSpots(goal, spawns)
@@ -259,17 +190,14 @@ local function spawnSpots(goal, spawns)
 	local n = #pts
 	if n < 2 then return goal end
 	local function yards(ax, ay, bx, by) return ((ax - bx) ^ 2 + (ay - by) ^ 2) ^ 0.5 end
-	-- 90% extent from the centre.
 	local _, cx, cy = toWorld(map, sx / n, sy / n, f)
 	local ds = {}
 	for i, p in ipairs(pts) do ds[i] = yards(p.wx, p.wy, cx, cy) end
 	table.sort(ds)
 	local spread = ds[math.min(n, math.floor(n * 0.9) + 1)] > SPOTS.SPREAD_YARDS
-	-- The Codex cluster's width in yards, clamped for camps or searched areas.
 	local _, ex, ey = toWorld(map, goal.x + SPOTS.CODEX_CLUSTER, goal.y + SPOTS.CODEX_CLUSTER, f)
 	local bounds = spread and SPOTS.SPREAD_R or SPOTS.CAMP_R
 	local r = math.floor(math.min(bounds[2], math.max(bounds[1], yards(ex, ey, gx, gy) / 2 ^ 0.5)) + 0.5)
-	-- Order: a walk from the goal's point (spread), else nearest to it first.
 	local order, at = {}, { wx = gx, wy = gy }
 	local function before(a, b, from)
 		local da, db = yards(a.wx, a.wy, from.wx, from.wy), yards(b.wx, b.wy, from.wx, from.wy)
@@ -302,14 +230,6 @@ local function spawnSpots(goal, spawns)
 	return goal
 end
 
--- Quests to do in order to get questId, prerequisites first: every one of
--- `pre`, and of `preAny` (unless one is done) the first this character can
--- take, else the first it can take once it has the level (Fury in the Depths
--- waits on The Dark Iron War, level 25: leaving that out sent a level 23 to
--- a giver who refused, #1076). Done prerequisites are left out. The chain is
--- whole however long (Alba Fairmoon's to The State of the Mines is ten
--- quests): a cut would drop the first quests to do. Each quest is visited
--- once, so the walk ends.
 local function questChain(questId, player)
 	local C = Codex()
 	local order, seen = {}, {}
@@ -354,8 +274,6 @@ local function endGoal(t, q, e)
 	return at(g, e.spawn)
 end
 
--- The first NPC or object of `ends` that inside(kind, id) places (see
--- questStep) -> { npc|object, name, spawn } | nil.
 local function insideEnd(ends, inside)
 	if not (inside and type(ends) == "table") then return nil end
 	local C = Codex()
@@ -370,7 +288,6 @@ local function insideEnd(ends, inside)
 	return nil
 end
 
--- The first NPC or object of `ends`, with no place -> { npc|object, name } | nil.
 local function bareEnd(ends)
 	if type(ends) ~= "table" then return nil end
 	local C = Codex()
@@ -381,13 +298,6 @@ local function bareEnd(ends)
 	return nil
 end
 
--- One step per quest: accept, objectives, turn-in. -> step | nil, reason
--- opts.inside(kind, id) -> point { map, x, y, f, name } | nil: where an NPC
--- or object without a known spawn is (Dungeons' attunement guides: the
--- entrance of the instance it is inside, `name` the instance's). With it the
--- step is always whole, its giver, targets and turn-in at those points (or
--- unplaced) and step.note saying what is inside where; without it a quest
--- whose giver or turn-in has no place is a "First do the quest" note.
 local function questStep(q, from, isTarget, opts)
 	local C = Codex()
 	local inside = opts and opts.inside
@@ -454,8 +364,6 @@ local function questStep(q, from, isTarget, opts)
 			goals[#goals + 1] = spawnSpots(at({ t = "collect", item = o.id, itemName = name,
 				quest = q.id, oi = oi, count = count, title = q.title }, s), spawns)
 		elseif o.type == "talk" and o.id then
-			-- Speak to an NPC (Hidden Enemies: Neeru Fireblade): the engine counts it by the
-			-- quest's objective line, so it holds the step until done.
 			local npc = C.Npc(o.id)
 			local who = (npc and npc.name) or o.text or npcName(o.id)
 			local s = npc and Lookup.Nearest(npc.spawns, here)
@@ -493,7 +401,6 @@ local function questStep(q, from, isTarget, opts)
 	return step
 end
 
--- Steps for a quest and its unfinished prerequisites. -> steps | nil, reason
 local function questSteps(questId, player, from)
 	local C = Codex()
 	if not C.Quest(questId) then return nil, "unknown" end
@@ -520,9 +427,6 @@ end
 
 local builders = {}
 
--- What the vendor asks before selling, or the NPC before handing it out
--- (Sources' purchase gates), comes first: the standing (Lookup.PurchaseRep,
--- the one at that npc), then, to buy it, the skill rank.
 local function purchaseSteps(item, npcId, purchase)
 	local steps = {}
 	if type(item) ~= "table" then return steps end
@@ -555,7 +459,6 @@ builders.vendor = function(ctx, row)
 	return steps
 end
 
--- An NPC hands it out: go, talk, have it.
 builders.gift = function(ctx, row)
 	local npc = Codex().Npc(row.src.npc)
 	if not (npc and located(row)) then return nil, "nolocation" end
@@ -676,7 +579,6 @@ builders.pvp = function(ctx, row)
 	return steps
 end
 
--- Rows of the non-item kinds.
 builders.spawn = function(ctx, row)
 	if not located(row) then return nil, "nolocation" end
 	local goals = { at({ t = "goto", text = ctx.name }, row) }
@@ -705,7 +607,6 @@ local function entityName(kind, entity)
 	return entity.name
 end
 
--- Where a guide opens on the map: the first goal that has a place.
 local function placeGuide(def)
 	for _, s in ipairs(def.steps) do
 		for _, g in ipairs(s.goals) do
@@ -718,7 +619,6 @@ local function placeGuide(def)
 	return def
 end
 
--- A planner kind's guide, in the shape the rest of Lookup's guides take.
 local function plannedGuide(kind, id)
 	local def, err = planners[kind](id)
 	if not def then return nil, err end
@@ -768,17 +668,12 @@ end
 -- Registering and opening
 ---------------------------------------------------------------------------
 
--- Polestar's own internal pack, held from the moment Polestar's files load:
--- packs load after Polestar (their Dependencies), so a later claim on
--- `lookup` is refused like any other and listed on the Community guides page.
 ns.RegisterPack({ id = "lookup", title = L["Lookup"], internal = true })
 
 local function register(def)
 	return ns.RegisterGuide(def)
 end
 
--- Opens guideId in a tab. A generated guide already open is reloaded in its
--- own tab (the tab holds the guide table it was opened with).
 local function openTab(guideId, rebuilt)
 	local E = ns.Engine
 	if not (E and ns.IsLoggedIn()) then return nil, "login" end
@@ -796,8 +691,6 @@ local function openTab(guideId, rebuilt)
 		end
 	end
 	if E.OpenTab(guideId, true) then return guideId end
-	-- Every tab is in use: replace the active tab's guide.
-	if E.SetGuide(guideId) then return guideId end
 	return nil, "tabs"
 end
 
@@ -811,8 +704,6 @@ function Lookup.Guide(kind, id, index)
 	if index == nil and not planned then
 		local curated = Lookup.CuratedGuide(kind, id)
 		if curated then return openTab(curated, false) end
-		-- A guide built from a mount's best source would leave out level 40,
-		-- riding and the gold: the Lookup page says what it takes instead.
 		local record = (kind == "spell" and C.Spell(id)) or (ITEM_KINDS[kind] and C.Item(id)) or nil
 		if Lookup.IsMount(record) then return nil, "mount" end
 	end
@@ -828,8 +719,6 @@ function Lookup.Guide(kind, id, index)
 	return openTab(def.id, true)
 end
 
--- Saved tabs of generated guides come back after /reload: rebuild them
--- before the Engine reopens the saved tabs at login.
 ns.OnInit(function()
 	local s = ns.CharState()
 	local ids = {}

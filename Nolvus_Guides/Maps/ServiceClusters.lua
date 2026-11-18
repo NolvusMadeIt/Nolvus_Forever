@@ -1,4 +1,3 @@
--- Detail-area service groups on region maps; other views keep exact pins.
 local ADDON, ns = ...
 local Maps, L = ns.Maps, ns.L
 local PAGE = 10
@@ -63,8 +62,6 @@ local function detailOf(map, region)
 	end
 end
 
--- A group: a 30 px medallion with up to three of its services' glyphs and a
--- badge with how many service points it holds.
 local GROUP_MEDAL = 30
 local function pile(members, detail)
 	local group = { members = members, categories = {}, count = #members, stack = {},
@@ -107,7 +104,6 @@ function Maps.LayoutServicePins(projected, view)
 	local info = C_Map.GetMapInfo(view.mapID)
 	local zone = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
 	if not info or info.mapType ~= zone then return projected end
-	-- Cities share UIMapType.Zone; the existing level-range catalog lists outdoor regions.
 	if not Maps.GetZoneLevels(view.mapID) then return projected end
 	local cities, groups, order, out = {}, {}, {}, {}
 	for _, d in ipairs(projected) do

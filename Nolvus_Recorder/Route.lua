@@ -1,26 +1,9 @@
--- Route telemetry (docs/RECORDING.md, "Guide", "Movement"): where the player
--- stands in Polestar's guide, so the data build can measure each step (time,
--- XP, combat vs travel), and with or without Polestar: combat start/end, AFK
--- on/off and revives.
---
--- `step` reasons: `next` (Engine.Next), `skip` (Engine.Skip, or the engine
--- stepping past a step whose quests are unavailable: STEP_SKIPPED), `back`
--- (Engine.Prev, or any move to an earlier step), `pick` (Engine.Goto, a
--- guide picked or switched), `done` (GUIDE_COMPLETED), `auto` (the engine
--- moving on by itself; also the step in force when a session starts). The
--- player's actions are hooked (hooksecurefunc: after the engine has moved),
--- so a step change is written a moment later, with the reason its action
--- left.
---
--- Polestar is optional: everything here reads it through the global, guarded
--- and pcall'd, and attaches whenever it shows up (it may load after us).
-
 local ADDON, ns = ...
 
 local type, pcall, GetTime = type, pcall, GetTime
 
-local DEDUP_WINDOW = 1 -- seconds: GUIDE_CHANGED then STEP_CHANGED for the same state
-local REASON_WINDOW = 1 -- seconds an action's reason waits for its step change
+local DEDUP_WINDOW = 1
+local REASON_WINDOW = 1
 
 local function engine()
 	local P = Nolvus
@@ -42,7 +25,6 @@ local function guideIdOf(v)
 	return nil
 end
 
--- The active tab's guide id and step index.
 local function active()
 	local E = engine()
 	local g = guideIdOf(call(E, "GetGuide"))
@@ -51,8 +33,8 @@ local function active()
 end
 
 local last = { guide = nil, step = nil, at = -math.huge }
-local hint = { reason = nil, at = -math.huge } -- the player's last guide action
-local queued -- { guide, step, reason, p } waiting for its action's reason
+local hint = { reason = nil, at = -math.huge }
+local queued
 
 local function write(guide, step, reason, p)
 	if not ns.Rec("step", guide, step, reason, p) then return end
@@ -134,7 +116,7 @@ ns.On("PLAYER_LOGIN", attach)
 -- Combat, AFK, revive
 ---------------------------------------------------------------------------
 
-local REVIVE_WINDOW = 30 -- seconds between the spirit healer's dialog and the revive
+local REVIVE_WINDOW = 30
 
 local combat, afk, dead = false, false, false
 local spiritHealerAt, resurrectAt = -math.huge, -math.huge
@@ -173,16 +155,12 @@ ns.On("PLAYER_DEAD", function()
 	dead, released = true, false
 end)
 
--- Released: a ghost now.
 ns.On("PLAYER_ALIVE", function()
 	if dead and UnitIsGhost and UnitIsGhost("player") then released = true end
 end)
 ns.On("CONFIRM_XP_LOSS", function() spiritHealerAt = GetTime() end)
 ns.On("RESURRECT_REQUEST", function() resurrectAt = GetTime() end)
 
--- PLAYER_ALIVE also fires on releasing the spirit (still a ghost); only a
--- living player counts as revived. How: the spirit healer (its dialog came
--- up), the corpse (a ghost back alive), else resurrected by someone.
 local function revived()
 	if not dead then return end
 	if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end

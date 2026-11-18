@@ -1,39 +1,3 @@
--- Polestar.Dungeons, attunements and keys: what lets a character into a raid
--- or opens a dungeon's doors (Dungeons.Attunements, from the Codex journal:
--- tools/lib/codex/attunements.js), this character's progress through it, and
--- a guide that walks the rest. The guide is a Lookup planner kind ("attune",
--- Lookup/Guide.lua): registered as "lookup/attune/<key>:<id>", opened in a new
--- tab, rebuilt after /reload.
---
---   Dungeons.AttunementState(a) -> st
---       st = { done, owned, count, goalDone, steps = { { step, state }, ... }, next, left }
---       state per step: "done" | "ready" (objectives done) | "log" (in the log) | "open"
---       (can be done now) | "locked" (waits on an earlier step) | "level" (level too
---       low) | "rep" (standing too low for the quest) | "na" (not for this
---       character: faction, race, class) | "skip" (another of its alternatives is done,
---       or an alternative this character does not take)
---       drops, chests and gifts are "done" once the item is owned; a standing once reached.
---       done: a key or item owned (bank included); an attunement's goals done (one of
---       them with `any`). goalDone: the goal quests done (a key since lost: goalDone
---       and not done). next: the first step to do; left: steps still to do.
---   Dungeons.AttuneGuide(key, id) -> def | nil, reason   -- "done", "nothing", "unknown"
---   Dungeons.Attune(key, id) -> guideId | nil, reason    -- builds, registers and opens it
---
--- Guide: one stop per quest still to do (Lookup.QuestStep, with the open
--- prerequisites Lookup.QuestChain finds that the list lacks), after the
--- steps it waits on, each whole: its accept, objectives and turn-in, also
--- when the giver, a target or the turn-in is inside an instance (the Codex's
--- NPC instance, else the attunement's cited `inside`): sent to that
--- instance's entrance, the step's note saying what is inside; a quest above
--- the character's level stays, its accept saying from which level (Engine).
--- A drop or chest as a collect step at its NPC or object (inside an
--- instance: at its entrance); a standing as a rep step; a gift as a talk
--- step. The quests are ordered as the cheapest path from where the
--- player stands (Dungeons.OrderStops, kept per character as
--- CharState().dungeonAttune["<key>:<id>"]); the item steps follow the quests
--- they come after. Of `any` alternatives the guide takes the one this
--- character's standing fits best. The other side's attunement builds none.
-
 local ADDON, ns = ...
 local L = ns.L
 local Dungeons = ns.Dungeons
@@ -69,7 +33,6 @@ local function find(key, id)
 	return nil
 end
 
--- One quest step's state before the alternatives are settled.
 local function questState(s, p)
 	if s.faction and p.code and s.faction ~= p.code then return "na" end
 	if done(s.id) then return "done" end
@@ -94,8 +57,6 @@ end
 
 local TODO = { open = true, log = true, ready = true, locked = true, level = true, rep = true }
 
--- Of `any` goals: the one this character takes (its standing fits, the
--- highest standing first), else the first that is theirs.
 local function chosenGoal(a, states)
 	local best, bestNeed
 	for i, s in ipairs(a.steps) do
@@ -117,7 +78,6 @@ function Dungeons.AttunementState(a)
 	local p = Lk and Lk.PlayerInfo and Lk.PlayerInfo() or { level = 1 }
 	local count = owned(a.item)
 	local states = {}
-	-- The quest an item starts: once taken, the item's own steps are behind.
 	local starts = {}
 	for _, s in ipairs(a.steps or {}) do
 		if s.kind == "quest" and s.startItem then starts[s.startItem.id] = s.id end
@@ -133,7 +93,6 @@ function Dungeons.AttunementState(a)
 			states[i] = (have > 0 or (q and (done(q) or inLog(q)))) and "done" or "open"
 		end
 	end
-	-- Alternatives: a done one settles the rest of its group.
 	local byId = {}
 	for i, s in ipairs(a.steps or {}) do
 		if s.kind == "quest" then byId[s.id] = i end
@@ -188,16 +147,12 @@ end
 -- The guide
 ---------------------------------------------------------------------------
 
--- Lookup.QuestEnd's { npc|object, name, spawn } -> a point.
 local function endPoint(e)
 	if not (e and e.spawn) then return nil end
 	local s = e.spawn
 	return { kind = e.npc and "npc" or "object", id = e.npc or e.object, name = e.name, map = s.map, x = s.x, y = s.y, f = s.f }
 end
 
--- inside(kind, id) for Lookup.QuestStep: where an NPC or object without a
--- spawn is, the entrance of its instance (the Codex's NPC instance, else the
--- attunement's `inside`) -> { map, x, y, f, name = instance name } | nil.
 local function insideOf(a)
 	local listed = {}
 	for _, e in ipairs(a.inside or {}) do listed[e.kind .. ":" .. tostring(e.id)] = e.instance end
@@ -215,7 +170,6 @@ local function insideOf(a)
 	end
 end
 
--- A quest's giver or turn-in as a point: its nearest spawn, else inside.
 local function questPoint(ends, from, inside)
 	local p = endPoint(LK().QuestEnd(ends, from))
 	if p or type(ends) ~= "table" then return p end
@@ -228,8 +182,6 @@ local function questPoint(ends, from, inside)
 	return nil
 end
 
--- Where an item step happens: its NPC's or object's spawn, else (inside an
--- instance) the instance's entrance -> point, the instance's name when inside.
 local function itemPoint(s, inside)
 	local who = s.npc or s.object
 	local inst = s.instance and Dungeons.Get(s.instance)
@@ -241,15 +193,12 @@ local function itemPoint(s, inside)
 	return nil
 end
 
--- A goal at point p; a talk goal at an NPC also gets the height of its spawn
--- there (Lookup.SpawnZ: the arrow walks to its floor, #1024).
 local function at(goal, p)
 	if located(p) then goal.map, goal.x, goal.y, goal.f = p.map, p.x, p.y, p.f == "e" and "e" or nil end
 	if goal.map and goal.npc then goal.z = LK().SpawnZ("npc", goal.npc, goal) end
 	return goal
 end
 
--- A drop or chest: one collect step at its source.
 local function itemStep(s, inside)
 	local where = s.npc or s.object
 	local p, instName = itemPoint(s, inside)
@@ -265,8 +214,6 @@ local function itemStep(s, inside)
 	return step
 end
 
--- The quest stops: every quest step still to do (and the open prerequisites
--- QuestChain adds), each after the quest steps it waits on.
 local function questStops(a, st, p, from, inside)
 	local Lk, C = LK(), ns.Codex
 	local stops, byId = {}, {}
@@ -284,7 +231,6 @@ local function questStops(a, st, p, from, inside)
 			local rec = C.Quest(s.id)
 			if rec then
 				local deps = {}
-				-- Prerequisites our list lacks come before it, in their order.
 				local chain = Lk.QuestChain(s.id, p)
 				for c = 1, #chain - 1 do
 					local r = chain[c]
@@ -322,7 +268,6 @@ function Dungeons.AttuneGuide(key, id)
 	local stops = questStops(a, st, p, from, inside)
 	local order = Dungeons.OrderStops(stops, from, nil, "dungeonAttune", key .. ":" .. id)
 	local steps = {}
-	-- Item, standing and gift steps follow the quest step before them in the list.
 	local placed = {}
 	local function extras(upTo)
 		for i = 1, upTo do
@@ -331,7 +276,6 @@ function Dungeons.AttuneGuide(key, id)
 			if not placed[i] and s.kind ~= "quest" and TODO[e.state] then
 				placed[i] = true
 				if s.kind == "drop" or s.kind == "object" then
-					-- One step per item: its best source; the rest of that item's sources are skipped.
 					local dup = false
 					for j = 1, i - 1 do
 						local o = a.steps[j]
@@ -373,7 +317,6 @@ function Dungeons.Attune(key, id)
 	return Lk.Guide(KIND, tostring(key) .. ":" .. tostring(id))
 end
 
--- The attune kind builds only while Dungeons is on; its id is "<key>:<id>".
 if ns.Lookup and ns.Lookup.RegisterPlanner then
 	ns.Lookup.RegisterPlanner(KIND, function(ref)
 		if not Dungeons.IsEnabled() then return nil, "off" end

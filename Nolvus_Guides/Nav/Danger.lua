@@ -1,59 +1,19 @@
--- Zone danger: how much dearer a walk through a zone far above the character
--- is (#195). A zone is dangerous for a character of level L when its lowest
--- level (Maps.GetZoneLevels, Maps/ZoneLevels.lua) is at least L + 4, and far
--- above when it is more than L + 10 (the Engine's rule for candidates). A
--- step into a dangerous zone costs 3 times, into a far-above one 20 times
--- (the strength of the other faction's towns: kept out of wherever there is
--- another way, never closed); a
--- zone without a level range (a city, an unknown one) never counts, nor do the
--- zones the walk starts and ends in (a quest inside Moonglade at level 15 is
--- still walked to). The router (Polestar_Nav's Routing/Path.lua) takes the
--- table as opts.danger; no zone is ever closed. The journey planner
--- (Nav/Travel.lua) prices its straight walks by the same table (Danger.Along).
--- The zone danger idea and its 4-level threshold come from Ding! by Yendi
--- (ding-travel 2bccf01, its dangerAbove).
---
---   Nav.danger.Level() -> level | nil
---     the player's: the client's (Compat.GetPlayerInfo), or the last
---     PLAYER_LEVEL_UP's when that is higher (the client's can lag the event);
---     nil when unread. Walk's searches and Travel's plans both read it.
---   Nav.danger.ZoneAt(map, x, y) -> uiMapID | nil
---     the zone of world point (x, y) on map (a continent) in the router's
---     maps (Path.ZoneAt); nil without the router, its maps or a zone there,
---     and on another continent whose maps have not loaded yet (they load
---     when the player gets there).
---   Nav.danger.Mult(level, uiMapID) -> 1 | 3 | 20
---   Nav.danger.Table(level, startZone, goalZone) -> { [uiMapID] = 3 | 20 } | nil, signature
---     every zone with levels whose multiplier is above 1 except startZone and
---     goalZone (nil when none); signature "uiMap=mult,..." by uiMapID ("" for
---     none). Built once per level and zone pair: the router keys its caches
---     by the table's entries, so the same pair always gets the same table.
---   Nav.danger.Along(danger, map, x1, y1, x2, y2) -> factor >= 1
---     what a straight walk's cost is multiplied by: the zone in the middle of
---     each 100 yd piece of the line (Path.ZoneAt), each piece x danger[zone]
---     (a Table), x1 in none; 1 without a table, the router's maps or a
---     length, and on another continent whose maps have not loaded yet
---     (Path.Resident: its part loads on arrival). The line's own ends count
---     like any other ground: the Table already leaves out the player's and
---     the target's zones, and a plan's walk between two zone crossings deep in
---     Western Plaguelands is a walk through it (#566).
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 
 local type, ipairs, sort, concat, pcall = type, ipairs, table.sort, table.concat, pcall
 local sqrt, ceil, floor = math.sqrt, math.ceil, math.floor
 
-local DANGEROUS = 4   -- a zone's lowest level at least this far above: x DANGEROUS_MULT
-local FAR_ABOVE = 10  -- more than this far above: x FAR_MULT
+local DANGEROUS = 4
+local FAR_ABOVE = 10
 local DANGEROUS_MULT = 3
-local FAR_MULT = 20   -- the other faction's towns' strength (Costs, hostile hubs)
-local STEP = 100      -- yards between the zones a straight walk looks at
+local FAR_MULT = 20
+local STEP = 100
 
 local Danger = {}
 Nav.danger = Danger
 
-local levelSeen = 0 -- PLAYER_LEVEL_UP's level: the client's can lag the event
+local levelSeen = 0
 
 function Danger.Level()
 	local C = ns.Compat
@@ -63,16 +23,10 @@ function Danger.Level()
 	return level
 end
 
--- Registered before Nav/Walk.lua's handler (Nav.xml loads this file first;
--- ns.RegisterEvent calls handlers in the order registered), so the walks
--- searched again on a level-up already read the new level.
 ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
 	if type(level) == "number" and level > levelSeen then levelSeen = level end
 end)
 
--- Are map's zones known without loading another continent's walking maps?
--- Its maps are in memory (Path.Resident), or it is the player's continent
--- (its part of Polestar_Nav loads with its first search anyway).
 local function known(P, map)
 	if not P.Resident or P.Resident(map) then return true end
 	local C = ns.Compat
@@ -96,7 +50,7 @@ function Danger.Mult(level, uiMapID)
 	return 1
 end
 
-local cache, cacheLevel = {}, nil -- [startZone:goalZone] = { table | false, signature } at cacheLevel
+local cache, cacheLevel = {}, nil
 
 function Danger.Table(level, startZone, goalZone)
 	local M = ns.Maps
@@ -120,12 +74,7 @@ function Danger.Table(level, startZone, goalZone)
 	return e[1] or nil, e[2]
 end
 
--- The zones the straight walks looked at, per map and chunk: the maps' zone
--- field holds one zone per chunk, 16 to a 533.33 yd tile and tile-aligned
--- (tools/lib/nav/pack.js HEADER), so a plan's lines between the same places
--- (flight masters, docks) ask the router once per chunk, not once per plan.
--- Kept for one Path.ZoneAt (another one, a new memo); dropped past MEMO_MAX.
-local CHUNKS = 16 / (1600 / 3) -- chunks per yard
+local CHUNKS = 16 / (1600 / 3)
 local MEMO_MAX = 32768
 local memo, memoFn, memoSize = {}, nil, 0
 
@@ -162,8 +111,6 @@ function Danger.Along(danger, map, x1, y1, x2, y2)
 	local P = Nav.Path
 	local zoneAt = P and P.ZoneAt
 	if not (danger and zoneAt and map and x1 and y1 and x2 and y2) then return 1 end
-	-- Another continent whose walking maps have not loaded (its part loads when the player gets there) has no zones
-	-- yet: none is remembered as none.
 	if not known(P, map) then return 1 end
 	if zoneAt ~= memoFn or memoSize > MEMO_MAX then memo, memoFn, memoSize = {}, zoneAt, 0 end
 	local ok, f = pcall(along, zoneAt, danger, map, x1, y1, x2, y2)

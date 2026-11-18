@@ -8,6 +8,8 @@
 	<Script file="Layers.lua"/>
 	<Script file="Upcoming.lua"/>
 	<Script file="Bridges.lua"/>
+	<Script file="WorldMarker.lua"/>
+	<Script file="PlatePin.lua"/>
 	<Script file="Transit.lua"/>
 	<Script file="Danger.lua"/>
 	<Script file="Travel.lua"/>
@@ -20,4 +22,5 @@
 	<Script file="Alerts.lua"/>
 	<Script file="Handoff.lua"/>
 	<Script file="Compass.lua"/>
+	<Script file="Tracked.lua"/>
 </Ui>

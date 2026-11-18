@@ -1,13 +1,3 @@
--- World records (docs/RECORDING.md, "Context", "Movement", "Services"):
--- breadcrumbs (`pos`), rides on boats, zeppelins, lifts and trams (`ride`),
--- zone changes, level-ups and the 5-minute `xp`, deaths with their killer,
--- flight masters and flights (`flightmaster`, `taxi`, `land`), hearth binds,
--- trainers' services and vendors' items, item and quest-spell casts
--- (`cast`), eating/drinking (`rest`), the party or raid played in (`group`:
--- GetNumSubgroupMembers, GetNumGroupMembers, IsInRaid, GROUP_ROSTER_UPDATE)
--- and what the game refused the player (`refuse`: UI_ERROR_MESSAGE's error
--- type named by GetGameMessageInfo, never the message text).
-
 local ADDON, ns = ...
 
 local type, GetTime, tonumber, ipairs, pairs, floor, concat = type, GetTime, tonumber, ipairs, pairs, math.floor, table.concat
@@ -20,24 +10,17 @@ local function call(fn, ...)
 	return nil
 end
 
----------------------------------------------------------------------------
--- Breadcrumbs and rides: a 1 s ticker reads the player's position. A point
--- is recorded while the player moves (or rides) far enough from the last.
----------------------------------------------------------------------------
+local POS_TICK = 1
+local POS_MIN_YARDS = 25
+local POS_MIN_GAP = 2
+local POS_SLOW_YARDS = 4
+local POS_SLOW_GAP = 20
+local RIDE_MIN_YARDS = 2
+local RIDE_STILL_YARDS = 0.5
+local RIDE_STILL_TICKS = 5
 
-local POS_TICK = 1 -- seconds between movement checks
-local POS_MIN_YARDS = 25 -- record after moving this far ...
-local POS_MIN_GAP = 2 -- ... but not more often than this (seconds)
-local POS_SLOW_YARDS = 4 -- or after moving this far ...
-local POS_SLOW_GAP = 20 -- ... once this long has passed since the last point
-local RIDE_MIN_YARDS = 2 -- moved this far in one tick with no speed of one's own: a ride
-local RIDE_STILL_YARDS = 0.5 -- a tick moving less than this is still ...
-local RIDE_STILL_TICKS = 5 -- ... and this many still ticks end the ride
-
--- pos flags
 ns.POS_MOUNTED, ns.POS_SWIMMING, ns.POS_INDOORS, ns.POS_FLYING, ns.POS_FALLING, ns.POS_DEAD, ns.POS_TRAIL = 1, 2, 4, 8, 16, 32, 64
 
--- The `pos` flags of the player now (without the trail bit).
 function ns.PosFlags()
 	local f = 0
 	if call(IsMounted) then f = f + 1 end
@@ -49,22 +32,18 @@ function ns.PosFlags()
 	return f
 end
 
--- The player's own speed (yards/s), nil when unreadable.
 local function ownSpeed()
 	local v = call(GetUnitSpeed, "player")
 	return type(v) == "number" and v or nil
 end
 
--- The `pos` speed field: yards/s x 10.
 function ns.SpeedField()
 	local v = ownSpeed()
 	return v and floor(v * 10 + 0.5) or nil
 end
 
--- The last `pos` written: { map, x, y, at }.
 ns.lastPos = { map = nil, x = nil, y = nil, at = -math.huge }
 
--- Writes a `pos` record for (map, x, y) with extra flag bits.
 function ns.RecPos(map, x, y, extra)
 	if not ns.Rec("pos", ns.PAt(map, x, y), ns.PosFlags() + (extra or 0), ns.SpeedField()) then return false end
 	local last = ns.lastPos
@@ -95,7 +74,7 @@ local function breadcrumb(map, x, y)
 	ns.RecPos(map, x, y)
 end
 
-local land -- forward: flight landing check
+local land
 
 local function tick()
 	if not ns.Recording() then return end
@@ -108,8 +87,6 @@ local function tick()
 		ride.map = nil
 		return
 	end
-	-- Rides: the position moves while the player's own speed is 0, two ticks
-	-- running (a teleport, a charge or a knockback moves once).
 	local moved
 	local pmap, px, py = ride.map, ride.x, ride.y
 	if pmap == map and px then moved = ns.Yards(map, x - px, y - py) end
@@ -144,7 +121,6 @@ end
 
 C_Timer.NewTicker(POS_TICK, tick)
 
--- The point where the player stops is worth keeping when it is far enough.
 ns.On("PLAYER_STOPPED_MOVING", function()
 	if ns.Recording() and not onTaxi() then breadcrumb() end
 end)
@@ -153,7 +129,7 @@ end)
 -- Zone, level, XP
 ---------------------------------------------------------------------------
 
-local XP_EVERY = 300 -- seconds between `xp` records
+local XP_EVERY = 300
 
 local lastZoneMap, lastZone
 
@@ -177,7 +153,7 @@ local function recordXP()
 end
 
 local xpTicker
-local played -- { total, at }: the last /played answer the client gave
+local played
 
 ns.On("TIME_PLAYED_MSG", function(_, total)
 	if Num(total) then played = { total = total, at = GetTime() } end
@@ -186,14 +162,8 @@ end)
 ns.On("PLAYER_LEVEL_UP", function(_, level)
 	local secs = played and floor(played.total + GetTime() - played.at) or nil
 	ns.Rec("level", Num(level), ns.P(), secs)
-	-- UnitXP still has the old level's value now; read it a moment later.
 	C_Timer.After(1, recordXP)
 end)
-
----------------------------------------------------------------------------
--- Deaths: the killer is the last hostile creature that targeted the player
--- within KILLER_WINDOW seconds (UNIT_TARGET of plates, target, mouseover).
----------------------------------------------------------------------------
 
 local KILLER_WINDOW = 10
 local hostile = { npc = nil, level = nil, at = -math.huge }
@@ -224,7 +194,6 @@ local FP_CURRENT = (Enum and Enum.FlightPathState and Enum.FlightPathState.Curre
 local FP_REACHABLE = (Enum and Enum.FlightPathState and Enum.FlightPathState.Reachable) or 1
 local MAP_CONTINENT = (Enum and Enum.UIMapType and Enum.UIMapType.Continent) or 2
 
--- The continent the player is on (the flight map's map), else the zone.
 local function taxiMap()
 	local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	if not Num(map) then return nil end
@@ -247,8 +216,8 @@ local function taxiNodes()
 	return nil
 end
 
-local taxiFrom -- node id where the taxi map was opened
-local fmSeen = {} -- node ids recorded this session
+local taxiFrom
+local fmSeen = {}
 
 ns.On("TAXIMAP_OPENED", function()
 	taxiFrom = nil
@@ -265,12 +234,9 @@ ns.On("TAXIMAP_OPENED", function()
 	if ns.Rec("flightmaster", npc, ns.P(), taxiFrom, ns.Ids(known)) then fmSeen[taxiFrom] = true end
 end)
 
--- TakeTaxiNode only requests the flight (the server may refuse it: not
--- enough money, in combat). The flight is recorded once the player is
--- actually on the taxi.
-local TAXI_CONFIRM = { 0.5, 1.5, 3, 6 } -- seconds after the request to check UnitOnTaxi
-local pendingTaxi -- { from, to, at }
-local flight -- { to, at }: on the taxi now
+local TAXI_CONFIRM = { 0.5, 1.5, 3, 6 }
+local pendingTaxi
+local flight
 
 local function confirmTaxi()
 	local p = pendingTaxi
@@ -295,7 +261,6 @@ end
 if type(TakeTaxiNode) == "function" then hooksecurefunc("TakeTaxiNode", onTakeTaxi) end
 ns.On("PLAYER_CONTROL_LOST", confirmTaxi)
 
--- Returns true while flying; writes `land` once the flight is over.
 land = function()
 	local f = flight
 	if not f then return false end
@@ -319,7 +284,6 @@ local trainersSeen, vendorsSeen = {}, {}
 local TRAINER_STATE = { available = "a", unavailable = "u", used = "k" }
 local TRAINER_FILTERS = { "available", "unavailable", "used" }
 
--- The trainer's spell for a service: the tooltip data's id.
 local function serviceSpell(i)
 	local T = C_TooltipInfo
 	if not (T and T.GetTrainerService) then return nil end
@@ -328,8 +292,6 @@ local function serviceSpell(i)
 	return nil
 end
 
--- `spellId:cost:reqLevel:state` per service (`0:...:name` without a spell
--- id), every filter shown while it reads, the player's filters put back.
 local function trainerServices()
 	if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
 	local restore
@@ -371,7 +333,6 @@ ns.On("TRAINER_SHOW", function()
 	if ns.Rec("trainer", npc, ns.P(), trainerServices()) and npc then trainersSeen[npc] = true end
 end)
 
--- `itemId:price:stack:qty` per item (qty -1 = unlimited).
 local function vendorItems()
 	if not (GetMerchantNumItems and GetMerchantItemID) then return nil, 0 end
 	local n = GetMerchantNumItems() or 0
@@ -393,7 +354,7 @@ local function vendorItems()
 	return #out > 0 and concat(out, ";") or nil, n
 end
 
-local vendorWaiting -- the npc whose items had not arrived at MERCHANT_SHOW
+local vendorWaiting
 
 local function recordVendor(npc)
 	local items, n = vendorItems()
@@ -416,13 +377,7 @@ ns.On("MERCHANT_UPDATE", function()
 end)
 ns.On("MERCHANT_CLOSED", function() vendorWaiting = nil end)
 
----------------------------------------------------------------------------
--- Casts: an item used (bags, action bars, the quest log's item button), or
--- a spell out of combat that is not in the spellbook (quest spells,
--- summons); never spellbook or mount spells, never crafts (Progress.lua).
----------------------------------------------------------------------------
-
-local ITEM_WINDOW = 1.5 -- seconds between an item use and its cast
+local ITEM_WINDOW = 1.5
 local usedItem, usedAt = nil, -math.huge
 
 local function useItem(id)
@@ -493,9 +448,9 @@ end)
 -- Eating and drinking: a Food / Drink aura, recorded when it ends
 ---------------------------------------------------------------------------
 
-local FOOD_SPELL, DRINK_SPELL = 433, 430 -- "Food" and "Drink" (their names in the client's language)
+local FOOD_SPELL, DRINK_SPELL = 433, 430
 local foodName, drinkName
-local resting = {} -- auraInstanceID -> { kind, at }
+local resting = {}
 
 local function restKind(name)
 	if not Str(name) then return nil end
@@ -519,11 +474,8 @@ end
 
 ns.On("UNIT_AURA", function(_, unit, info)
 	if unit ~= "player" or not ns.Recording() then return end
-	-- Restricted contexts pass secret values, which error on a boolean test:
-	-- wait for an update that can be read.
 	if type(info) == "table" and issecretvalue and issecretvalue(info.isFullUpdate) then return end
 	if type(info) ~= "table" or info.isFullUpdate then
-		-- a full update: rescan and end the auras no longer there
 		local present, unreadable = {}, false
 		if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
 			for i = 1, 40 do
@@ -561,13 +513,7 @@ ns.On("UNIT_AURA", function(_, unit, info)
 	end
 end)
 
----------------------------------------------------------------------------
--- Group: solo (0), a party (the other members, GetNumSubgroupMembers) or a
--- raid (its size with the player, GetNumGroupMembers). Written at session
--- start and whenever the size or the kind changes.
----------------------------------------------------------------------------
-
-local lastGroup -- "size:raid" of the last `group` this session
+local lastGroup
 
 local function recordGroup()
 	if not ns.Recording() then return end
@@ -582,14 +528,6 @@ end
 
 ns.On("GROUP_ROSTER_UPDATE", recordGroup)
 
----------------------------------------------------------------------------
--- Refusals: an error the game shows (UI_ERROR_MESSAGE) that says a quest,
--- lock, level, skill, reputation, reagent or money requirement stopped the
--- player, by its constant's name (GetGameMessageInfo), with the NPC or
--- object it was about. Never the message text. One per error and target
--- per REFUSE_AGAIN seconds, REFUSE_PER_MINUTE a minute.
----------------------------------------------------------------------------
-
 local REFUSE_AGAIN = 60
 local REFUSE_PER_MINUTE = 10
 local REFUSE_MAX_NAME = 64
@@ -597,10 +535,9 @@ local REFUSE_KEEP = {
 	"^ERR_QUEST_", "^ERR_USE_LOCKED", "^ERR_USE_CANT_OPEN", "LEVEL", "SKILL", "REQUIRE", "REPUTATION",
 	"^SPELL_FAILED_REAGENTS", "^ERR_NOT_ENOUGH_MONEY",
 }
-local refused = {} -- "error\tkind\tid" -> GetTime() of its last `refuse`
-local refuseTimes = {} -- GetTime() of the `refuse` records in the last minute
+local refused = {}
+local refuseTimes = {}
 
--- The error constant's name for an error type when it is one worth keeping.
 local function errorName(errorType)
 	errorType = Num(errorType)
 	if not errorType or type(GetGameMessageInfo) ~= "function" then return nil end
@@ -613,7 +550,6 @@ local function errorName(errorType)
 	return nil
 end
 
--- The NPC or object talked to, else the target, when a creature or object.
 local REFUSE_UNITS = { "npc", "target" }
 local function refuseTarget()
 	for _, unit in ipairs(REFUSE_UNITS) do

@@ -1,19 +1,3 @@
--- The reward pick under a turn-in goal in the guide window: which of the
--- quest's reward choices to take, from Polestar.Gear.
---
---   ^ Thornroot Club  +12%        an upgrade: the chevron and gain in success
---   Take Thornroot Club           no choice is an upgrade: the best of them, muted
---
--- The item name is in its quality colour. Hover shows the item's tooltip
--- (with Gear's comparison lines); a modified click links it (the client's
--- HandleModifiedItemClick: chat link, dressing room).
---
--- GuideFrame calls the two hooks for every goal row (agreed with the UI owner):
---   UI.GearPick.Paint(row, goal)                -- after the row's subline is set
---   UI.GearPick.Measure(row, width, h, above)   -- -> h, above (unchanged when hidden)
--- Shown for open turn-in goals whose quest has gear choices this character
--- can use (Gear.QuestPick); hidden otherwise or with gear advice off.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L

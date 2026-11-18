@@ -1,18 +1,3 @@
--- LuaChunks: records kept as text in long-string chunks, read on demand (forge-core
--- src/luachunks.rs writes them). Lua 5.1, no WoW API. Nothing is parsed at load: a chunk is a
--- string of lines "\n" .. id .. "\t" .. payload; a record is found by its chunk's id range and
--- one plain string.find, and decoded on first read into a weak cache.
---
---   local store = LuaChunks.New()
---   store:Add(kind, lo, hi, text)      -- data files, one call per chunk
---   store:Raw(kind, id) -> payload | nil
---   store:Get(kind, id, decode) -> decode(payload, id) cached weakly per kind | nil
---   store:Ids(kind) -> { id, ... } sorted (a fresh table)
---   store:Has(kind) -> bool
---   LuaChunks.Split(s, sep) -> { field, ... }, n (empty fields kept; sep one of ; , : |)
---   LuaChunks.Unesc(s) -> s with %XX turned back (nil for "")
---   LuaChunks.Fixed(s, at, width) -> the number in base-64 digits s[at .. at+width-1]
-
 local LuaChunks = {}
 
 local find, sub, byte, gmatch, gsub, char = string.find, string.sub, string.byte, string.gmatch, string.gsub, string.char
@@ -27,7 +12,6 @@ function LuaChunks.New()
 	return setmetatable({ chunks = {}, cache = {} }, Store)
 end
 
--- chunks[kind] = { { lo, hi, text }, ... } kept sorted by lo (files may come in any order)
 function Store:Add(kind, lo, hi, text)
 	local list = self.chunks[kind]
 	if not list then
@@ -125,7 +109,6 @@ function LuaChunks.Unesc(s)
 	return s
 end
 
--- The digits of luachunks.rs DIGITS: 0-9 A-Z a-z + /
 local B64 = {}
 do
 	local d = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
@@ -140,8 +123,6 @@ function LuaChunks.Fixed(s, at, width)
 	return n
 end
 
--- In an addon (a file's chunk gets the addon's name and namespace) it is ns.LuaChunks; loaded
--- with dofile or require it is the file's value.
 local _, ns = ...
 if type(ns) == "table" then ns.LuaChunks = LuaChunks end
 return LuaChunks

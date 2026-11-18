@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nolvus Launcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<template id="dc-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.840 19.840 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></template>
+<div class="app">
+  <header class="topbar" data-tauri-drag-region>
+    <div class="nav-bar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region><img src="logo.png" alt="" data-tauri-drag-region><span data-tauri-drag-region>Nolvus</span></div>
+      <nav class="tabs" aria-label="Main">
+        <button class="nav active" data-view="home">Home</button>
+        <button class="nav" data-view="addons">Addons</button>
+        <button class="nav" data-view="news">News <span class="dot hidden" id="news-dot"></span></button>
+        <button class="nav" data-view="updates">Updates</button>
+        <button class="nav" data-view="chars">Characters</button>
+        <button class="nav" data-view="settings">Settings</button>
+      </nav>
+      <div class="right" data-tauri-drag-region>
+        <div class="user" id="user"></div>
+        <div class="winbtns">
+          <button id="btn-min" title="Minimize">&#8212;</button>
+          <button id="btn-close" title="Close">&#10005;</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <main class="content">
+      <section class="view" id="view-home">
+        <div class="card pad tier" id="tier-card"></div>
+        <div class="games" id="game-cards"></div>
+      </section>
+
+      <section class="view hidden" id="view-addons">
+        <div class="card pad">
+          <p class="kick">Addons</p>
+          <h2>Nolvus Guides, plugins and modules</h2>
+          <p>Every build is checked against the Nolvus signature before anything is installed, and your current files are backed up first.</p>
+        </div>
+        <div id="addon-games"></div>
+      </section>
+
+      <section class="view hidden" id="view-news">
+        <div class="card pad"><p class="kick">News</p><h2>From the Nolvus team</h2><div id="news-full" class="mt"><p class="dim">Loading…</p></div></div>
+      </section>
+
+      <section class="view hidden" id="view-updates">
+        <div class="card pad"><p class="kick">Updates</p><h2>Update notes</h2><div id="updates-full" class="mt"><p class="dim">Loading…</p></div></div>
+      </section>
+
+      <section class="view hidden" id="view-chars">
+        <div class="card pad">
+          <p class="kick">Characters</p>
+          <h2>Your characters</h2>
+          <p id="f-hint">Your guide license covers the characters on your account. Spell the name and realm exactly as in game.</p>
+          <div id="char-list" class="clist"></div>
+          <div class="form">
+            <input id="f-name" placeholder="Character name" maxlength="40">
+            <input id="f-realm" placeholder="Realm" maxlength="40">
+            <select id="f-game"><option value="forever">WoW Forever</option><option value="retail">Retail</option></select>
+            <button class="btn btn-p" id="btn-add">Add character</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="view hidden" id="view-settings">
+        <div class="card pad">
+          <p class="kick">Settings</p>
+          <h2>Game folders</h2>
+          <div id="settings-rows" class="mt"></div>
+        </div>
+        <div class="card pad">
+          <h3>Launcher</h3>
+          <div class="opt mt">
+            <div class="grow"><b>Close button</b><p>Minimize to tray keeps updates, news and your daily license going in the background.</p></div>
+            <div class="seg" role="radiogroup">
+              <button data-set="closeToTray" data-val="true">Minimize to tray</button>
+              <button data-set="closeToTray" data-val="false">Close completely</button>
+            </div>
+          </div>
+          <div class="opt">
+            <div class="grow"><b>Install updates automatically</b><p>Signed updates install on their own, with a backup first. Never while WoW is running: the launcher waits until you close the game.</p></div>
+            <label class="sw"><input type="checkbox" data-toggle="autoUpdate"><span></span></label>
+          </div>
+          <div class="opt">
+            <div class="grow"><b>Start with Windows</b><p>Starts in the tray when you sign in to Windows.</p></div>
+            <label class="sw"><input type="checkbox" data-toggle="startWithWindows"><span></span></label>
+          </div>
+          <div class="row mt">
+            <button class="btn btn-s" id="btn-check">Check for updates now</button>
+            <button class="btn btn-s" id="btn-selfupdate">Check for launcher update</button>
+            <button class="btn btn-x" id="btn-logout">Sign out</button>
+          </div>
+        </div>
+        <div class="card pad">
+          <h3>Notifications</h3>
+          <div class="opt mt">
+            <div class="grow"><b>Update reminders</b><p>A Windows notification when an addon, plugin, module or launcher update is waiting, also from the tray. Click it to open the launcher.</p></div>
+            <label class="sw"><input type="checkbox" data-toggle="updateToasts"><span></span></label>
+          </div>
+          <div class="opt">
+            <div class="grow"><b>Remind me every</b><p>Repeats while the update is still not installed. A new update shows right away.</p></div>
+            <select class="sel" id="toast-minutes"></select>
+          </div>
+          <div class="row mt">
+            <button class="btn btn-s" id="btn-testtoast">Send a test notification</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <div class="card pad news">
+        <p class="kick">What's new</p>
+        <div id="news-list"><p class="dim">Loading…</p></div>
+        <button class="btn btn-dc" id="btn-discord"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.840 19.840 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>Join the Discord</button>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="status">
+    <span id="st-build"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span id="st-build-text">No build checked yet</span></span>
+    <span class="vsep"></span>
+    <span id="st-wow">WoW closed</span>
+    <span class="vsep"></span>
+    <span id="st-auth">Not signed in</span>
+    <span class="grow"></span>
+    <span id="st-ver" class="mono"></span>
+  </footer>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>

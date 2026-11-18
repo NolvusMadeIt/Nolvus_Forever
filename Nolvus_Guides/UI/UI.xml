@@ -5,6 +5,8 @@
 	<Script file="ZoneArtOverlays.lua"/>
 	<Script file="NameTargets.lua"/>
 	<Script file="GuideFrame.lua"/>
+	<Script file="TrackerSlot.lua"/>
+	<Script file="QuestTracker.lua"/>
 	<Script file="WhileHere.lua"/>
 	<Script file="PartyPanel.lua"/>
 	<Script file="PartyLoot.lua"/>
@@ -19,6 +21,8 @@
 	<Script file="Picker.lua"/>
 	<Script file="QuestLinks.lua"/>
 	<Script file="Lookup.lua"/>
+	<Script file="ArmourSets.lua"/>
+	<Script file="PetsMounts.lua"/>
 	<Script file="Dungeons.lua"/>
 	<Script file="Events.lua"/>
 	<Script file="RouteChoice.lua"/>
@@ -31,8 +35,10 @@
 	<Script file="Packs.lua"/>
 	<Script file="Import.lua"/>
 	<Script file="Studio.lua"/>
+	<Script file="StudioIcons.lua"/>
+	<Script file="StudioVisual.lua"/>
+	<Include file="..\StudioPlugins\Plugins.xml"/>
 	<Script file="Thanks.lua"/>
 	<Script file="Options.lua"/>
 	<Script file="LineStyle.lua"/>
-	<Script file="QuestieTurnIns.lua"/>
 </Ui>

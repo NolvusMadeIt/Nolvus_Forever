@@ -1,13 +1,3 @@
--- The route lines' style: a small window the gear beside Options > Guide >
--- Arrow & routes > "Route lines" opens. The style (nav.lineStyle: Polestar's
--- dots, or sparkles drifting toward the goal, Maps/RouteSparkle.lua) and the
--- sparkles' own settings, made by the options window's own controls
--- (Options.Control) in one column, with three presets. Every change shows
--- on the maps at once. The ✕ and Escape close it.
--- UI.ShowLineStyle(), or SHOW_LINE_STYLE.
---
--- Built on first use; colours are Theme tokens only.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -158,7 +148,6 @@ local function build()
 	if ns.Gamepad and ns.Gamepad.Register then ns.Gamepad.Register(F, {}) end
 end
 
--- Opens (or closes) the window; nothing without the route lines (no Nav).
 function UI.ShowLineStyle()
 	if ns.GetDefault("nav.lineStyle") == nil then return end
 	if not F then build() end
@@ -171,7 +160,6 @@ function UI.ShowLineStyle()
 	F:Raise()
 end
 
--- The window's widgets by settings key (tests): nil before it is built.
 function UI.LineStyleControls()
 	return F and F.controls
 end

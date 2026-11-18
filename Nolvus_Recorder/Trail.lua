@@ -1,27 +1,13 @@
--- Position trail: `/psrec trail on [label]` records where the player walks,
--- densely enough to rebuild the path (city ramps, lifts, rope bridges) for
--- Polestar's navigation. Off by default, and only while the Recorder itself
--- records; `/psrec trail off` ends it, and it stops by itself after
--- MAX_TIME, on /psrec off and on logout or /reload.
---
--- Records (docs/RECORDING.md): a `mark` "trail on: <label>" at the start
--- and "trail off: <label> (<points> points, <yards> yd, <reason>)" at the
--- end, and between them `pos` records with the trail flag (64). A 4 Hz
--- ticker writes a sample when the player moved MIN_YARDS (in world
--- coordinates, height included, when the client gives them), changed map
--- (a city floor is its own map), or MAX_GAP seconds passed.
-
 local ADDON, ns = ...
 
 local type, pcall, floor, GetTime = type, pcall, math.floor, GetTime
 
-local TICK = 0.25 -- seconds between samples (4 Hz)
-local MIN_YARDS = 1 -- write a sample after moving this far ...
-local MAX_GAP = 2 -- ... or after this long (seconds)
-local MAX_TIME = 30 * 60 -- the trail stops by itself after this long (seconds)
+local TICK = 0.25
+local MIN_YARDS = 1
+local MAX_GAP = 2
+local MAX_TIME = 30 * 60
 ns.TRAIL_MAX_MINUTES = MAX_TIME / 60
 
--- First return of fn(...), nil when fn is missing, fails or returns a secret.
 local function value(fn, ...)
 	if type(fn) ~= "function" then return nil end
 	local ok, v = pcall(fn, ...)
@@ -29,12 +15,6 @@ local function value(fn, ...)
 	return nil
 end
 
--- World coordinates (the Map frames convention of ARCHITECTURE: wx north,
--- wy west): UnitPosition when it answers (with the height), else the map
--- position converted, without a height. Forever's client has answered a
--- height of exactly 0 where the ground is at 12 yd (Polestar's
--- Compat.GetPlayerUnitPosition); a real height is never exactly 0, so that
--- one is left out. Only for spacing the samples: `pos` has no height.
 local function world(map, x, y)
 	if type(UnitPosition) == "function" then
 		local ok, wx, wy, wz = pcall(UnitPosition, "player")
@@ -50,15 +30,11 @@ local function world(map, x, y)
 	return nil
 end
 
--- The running trail: { label, started, n, yards, ticker, at, map, x, y, wx,
--- wy, wz } (the last written sample's position).
 local trail
 
--- This session's finished trails, oldest first: { label, n, secs, yards, reason }.
 local history = {}
 local stopHooks = {}
 
--- fn(summary) after every trail stop (Panel.lua ticks its spot).
 function ns.OnTrailStop(fn) stopHooks[#stopHooks + 1] = fn end
 
 function ns.TrailHistory() return history end
@@ -79,7 +55,6 @@ local function stop(reason)
 	return tr
 end
 
--- Yards walked from the last written sample (nil across a loading screen).
 local MAX_STEP = 200
 local function stepYards(tr, map, x, y, wx, wy, wz)
 	local d
@@ -127,7 +102,6 @@ local function sample()
 	tr.at, tr.map, tr.x, tr.y, tr.wx, tr.wy, tr.wz = now, map, x, y, wx, wy, wz
 end
 
--- Starts a trail; returns it, or nil and the running one.
 function ns.TrailStart(label)
 	if trail then return nil, trail end
 	if not label or label == "" then
@@ -141,13 +115,10 @@ function ns.TrailStart(label)
 	return trail
 end
 
--- Stops the running trail (recording why); returns it, or nil.
 ns.TrailStop = stop
 
 function ns.Trail() return trail end
 
--- A new session (a login, /psrec clear) starts an empty list; a /reload or
--- logout ends the Lua state, so the trail is closed while it can be.
 ns.OnSession(function()
 	history = {}
 	local tr = trail

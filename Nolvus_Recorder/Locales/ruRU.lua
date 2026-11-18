@@ -1,13 +1,7 @@
--- Russian (ruRU): Polestar Recorder's interface strings.
--- Keys are the English strings exactly as the code writes them; a key
--- missing here, or commented out, shows in English. Grouped by the file that
--- first uses each key. docs/TRANSLATING.md explains the rest.
-
 local _, ns = ...
 if not (GetLocale and GetLocale() == "ruRU") then return end
 local L = ns.L
 
--- Commands.lua
 L["recording %s"] = "запись %s"
 L["on"] = "вкл."
 L["off"] = "выкл."
@@ -29,10 +23,8 @@ L["mark not recorded (not in the world yet)"] = "метка не записан�
 L["every recording not yet uploaded was deleted"] = "все ещё не загруженные записи удалены"
 L["this deletes every recording not yet uploaded. Type |cffffd100/ngrec clear confirm|r within %d seconds to proceed."] = "будут удалены все ещё не загруженные записи. Чтобы продолжить, введите |cffffd100/ngrec clear confirm|r в течение %d с."
 
--- Trail.lua
 L["trail stopped after %d min: %s, %d points"] = "след остановлен через %d мин: %s, точек: %d"
 
--- Panel.lua
 L["spot done: %s"] = "место пройдено: %s"
 L["Close"] = "Закрыть"
 L["Nolvus Guides Recorder"] = "Nolvus Guides: запись"
@@ -62,35 +54,5 @@ L["None yet."] = "Пока нет."
 L["Recorder: start or stop the position trail"] = "Запись: начать или остановить след"
 L["Recorder: show or hide the window"] = "Запись: показать или скрыть окно"
 
--- Recorder.lua
 L["recordings from the previous Recorder (schema 1) were removed; recording now uses schema 2"] = "записи предыдущей версии Recorder (схема 1) удалены; теперь запись идёт по схеме 2"
 L["on, because sharing is on in Nolvus Guides Client. /ngrec off to stop."] = "вкл., так как в Nolvus Guides Client включён обмен данными. /ngrec off — остановить."
-
--- No longer in the code (its English changed or it went away): reuse or delete.
--- L["this client exposes no talent tree API"] = "этот клиент не предоставляет API дерева талантов"
--- L["no active talent configuration (too low level?)"] = "нет активной конфигурации талантов (слишком низкий уровень?)"
--- L["the talent configuration has no trees"] = "в конфигурации талантов нет деревьев"
--- L["the talent trees returned no nodes"] = "деревья талантов не вернули ни одного узла"
--- L["session %s: %d events (%d breadcrumbs), %d min"] = "сессия %s: %d событий (%d хлебных крошек), %d мин"
--- L["%d events dropped by the per-session caps"] = "%d событий отброшено из-за ограничений на сессию"
--- L["no session yet"] = "сессий пока нет"
--- L["%d sessions stored, %d maps dumped"] = "сохранено сессий: %d, выгружено карт: %d"
--- L[", talents dumped"] = ", таланты выгружены"
--- L["this session: %s"] = "эта сессия: %s"
--- L["mark not recorded (session cap reached)"] = "отметка не записана (достигнут лимит сессии)"
--- L["recorded %d maps"] = "записано карт: %d"
--- L["no maps found (C_Map unavailable)"] = "карты не найдены (C_Map недоступен)"
--- L["talents not recorded: %s"] = "таланты не записаны: %s"
--- L["recorded %d talent nodes in %d tree(s) for %s"] = "записано узлов талантов: %d в деревьях (%d) для %s"
--- L["recorded %d achievements in %d categories, %d major factions (Legacy renown %s), %d Legacy tree nodes"] = "записано достижений: %d в категориях (%d), основных фракций: %d (известность Legacy %s), узлов дерева Legacy: %d"
--- L["factions not recorded: this client exposes no C_Reputation list"] = "фракции не записаны: этот клиент не предоставляет список C_Reputation"
--- L["recorded %d factions"] = "записано фракций: %d"
--- L["skills not recorded: this client exposes no C_SkillInfo list"] = "навыки не записаны: этот клиент не предоставляет список C_SkillInfo"
--- L["recorded %d skill lines"] = "записано линеек навыков: %d"
--- L["all recordings cleared; new session %s"] = "все записи удалены; новая сессия %s"
--- L["this deletes every recorded session. Type |cffffd100/psrec clear confirm|r within %d seconds to proceed."] = "это удалит все записанные сессии. Введите |cffffd100/psrec clear confirm|r в течение %d с, чтобы продолжить."
--- L["factions"] = "фракции"
--- L["skills"] = "навыки"
--- L["legacy"] = "Legacy"
--- L["commands: /psrec on | off | ui | mark <text> | trail on [label] | trail off | maps | talents | legacy | factions | skills | clear"] = "команды: /psrec on | off | ui | mark <текст> | trail on [название] | trail off | maps | talents | legacy | factions | skills | clear"
--- L["trail stopped: the session's trail cap is reached (%s, %d points)"] = "след остановлен: достигнут предел следа для сессии (%s, точек: %d)"

@@ -1,34 +1,3 @@
--- Studio Writer (the logic; the page is UI/Studio.lua). Guides written in the
--- Polestar guide format (polestar.guide/docs/authors/cheatsheet), in the game:
--- by hand, or from what the Nolvus Recorder wrote down.
---
--- The text is compiled here into the guide table the Engine runs (the shape
--- Core/Import.lua's SCHEMA allows), checked by Guides.Validate and registered
--- in the `imported` pack, so it is in the guide menu at once (under Imported)
--- and comes back at every login (Studio.Load, from Guides.lua). What the text
--- leaves out comes from the Codex and the client: a quest's title, who gives
--- and takes it and where they stand, NPC, item and object names, the nearest
--- spawn of an NPC.
---
--- The Recorder is only read, never written: its records in
--- NolvusRecorderDB.chunks (schema 2: one tab-separated line per record, the
--- kind, tenths of a second since the chunk's epoch, then the kind's fields)
--- are grouped into play sessions and turned into guide lines.
---
---   Studio.Compile(text) -> def, nil, warnings | nil, errors
---   Studio.Drafts() -> { { key, title }, ... } newest first
---   Studio.Draft(key) -> text | nil ; Studio.SaveDraft(key, text)
---   Studio.NewDraft(text?) -> key ; Studio.DeleteDraft(key)
---   Studio.Play(text, key) -> ok, errors, id   -- compile, register, keep
---   Studio.Load()                              -- at login: register the kept guides
---   Studio.Sessions() -> { session, ... }      -- newest first
---   Studio.Events(session) -> { { kind, label, icon, item }, ... }
---   Studio.EventLine(item, zoneMap) -> line    -- one event as a goal line
---   Studio.FromSession(session, bodyOnly) -> text
---   Studio.ZoneAt(text, pos) -> uiMapID | nil  -- the zone in force at a place in the text
---   Studio.ShareString(text) -> string | nil, reason
---   Studio.Template() -> text
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -50,7 +19,6 @@ local function copy(v)
 	return out
 end
 
--- NolvusDB.studio = { drafts = { [key] = { text, n, published } }, next, published = { [id] = { format, license, guide } } }
 local function store()
 	local db = ns.DB()
 	local s = db.studio
@@ -77,19 +45,35 @@ local function codex()
 	return ok and loaded and C or nil
 end
 
-local recTitles = {} -- quest -> title, from the Recorder's `text` records
+local recTitles = {}
 
 local function questRecord(q)
 	local C = codex()
 	return C and C.Quest(q) or nil
 end
 
+local function dataName(kind, id)
+	local D = ns.StudioData
+	local blob = D and D[kind]
+	if type(blob) ~= "string" or not id then return nil end
+	local key = tostring(id) .. "\t"
+	local at
+	if blob:sub(1, #key) == key then at = 1 else
+		local s = blob:find("\n" .. key, 1, true)
+		at = s and s + 1
+	end
+	if not at then return nil end
+	local name = blob:match("^[^\t]*\t([^\t\n]*)", at)
+	return name ~= "" and name or nil
+end
+Studio.DataName = dataName
+
 local function questTitle(q)
 	local N = ns.Names
 	local t = (N and N.Quest(q)) or ns.Compat.GetQuestTitle(q)
 	if t then return t end
 	local r = questRecord(q)
-	return (r and r.title) or recTitles[q] or (L["Quest"] .. " " .. q)
+	return (r and r.title) or recTitles[q] or dataName("quests", q) or (L["Quest"] .. " " .. q)
 end
 
 local function codexName(kind, id)
@@ -98,7 +82,7 @@ local function codexName(kind, id)
 end
 
 local function npcName(id)
-	return codexName("npc", id) or (ns.Names and ns.Names.Npc(id)) or (L["NPC"] .. " " .. id)
+	return codexName("npc", id) or (ns.Names and ns.Names.Npc(id)) or dataName("npcs", id) or (L["NPC"] .. " " .. id)
 end
 
 local function itemName(id)
@@ -120,12 +104,10 @@ local function mapName(map)
 	return map and ns.Compat.GetMapName(map) or nil
 end
 
--- A zone's name -> its uiMapID (a zone over a city, dungeon or continent of
--- the same name), from one walk of the client's maps.
-local zoneIds
+local zoneIds, zoneList
 local function zoneByName(name)
 	if not zoneIds then
-		zoneIds = {}
+		zoneIds, zoneList = {}, {}
 		if C_Map and C_Map.GetMapInfo then
 			for id = 1, 3200 do
 				local info = C_Map.GetMapInfo(id)
@@ -133,6 +115,7 @@ local function zoneByName(name)
 					local k = info.name:lower()
 					local have = zoneIds[k]
 					if not have or (info.mapType == 3 and have.t ~= 3) then zoneIds[k] = { id = id, t = info.mapType } end
+					zoneList[#zoneList + 1] = { id = id, name = info.name, t = info.mapType }
 				end
 			end
 		end
@@ -141,7 +124,6 @@ local function zoneByName(name)
 	return z and z.id or nil
 end
 
--- "zone Elwynn Forest" when that name reads back as this map, else "zone map 1429".
 local function zoneLine(map)
 	local name = mapName(map)
 	if name and zoneByName(name) == map then return "zone " .. name end
@@ -170,7 +152,6 @@ local function xy(x, y)
 end
 Studio.XY = xy
 
--- The spawn of NPC or object `id` nearest `from`.
 local function spawnOf(kind, id, from)
 	local C = codex()
 	local rec = C and ((kind == "npc" and C.Npc(id)) or (kind == "object" and C.Object(id)))
@@ -183,8 +164,6 @@ local function spawnOf(kind, id, from)
 	return rec.spawns[1]
 end
 
--- Who gives (which "start") or takes ("end") quest q, nearest `from`:
--- { npc|object, name, spawn } | nil.
 local function questPoint(q, which, from)
 	local r, Lk = questRecord(q), ns.Lookup
 	if not (r and Lk and Lk.QuestEnd and type(r[which]) == "table") then return nil end
@@ -218,7 +197,6 @@ local CATEGORIES = { leveling = "Leveling", class = "Class", professions = "Prof
 	dungeons = "Dungeons" }
 local STANDINGS = { hated = 1, hostile = 2, unfriendly = 3, neutral = 4, friendly = 5, honored = 6, revered = 7, exalted = 8 }
 
--- A line -> tokens { v, q (quoted) }, its ` -- note` | nil, why.
 local function tokenize(s)
 	local out, i, n = {}, 1, #s
 	while i <= n do
@@ -269,7 +247,6 @@ local function coord(s)
 	return nil
 end
 
--- "1g50s" | "7s" | "25c" | copper -> copper
 local function money(s)
 	if type(s) ~= "string" then return nil end
 	if s:find("^%d+$") then return tonumber(s) end
@@ -290,7 +267,6 @@ local function condWord(w)
 	return w:find("[^,]") ~= nil
 end
 
--- Words like "Warrior,Paladin", "!Horde", "Human" -> an `only` table | nil, the bad word.
 local function conditions(words)
 	local want = { classes = {}, races = {}, factions = {} }
 	local neg = { classes = {}, races = {}, factions = {} }
@@ -365,7 +341,6 @@ local function zoneArg(cx, raw)
 	return map
 end
 
--- A `when` predicate from toks[i] on -> predicate | nil (error added).
 local QUEST_WHEN = { complete = true, turnedin = true, available = true, group = true }
 local NAME_WHEN = { zone = true, subzone = true, bound = true, dungeon = true }
 local function predicate(cx, toks, i)
@@ -433,10 +408,8 @@ local function predicate(cx, toks, i)
 	return p
 end
 
--- Modifiers taking one number, and the goal key each sets.
 local NUMBER_MODS = { map = "psMap", npc = "npc", object = "object", item = "item", lvl = "lvl", r = "r", gossip = "gossip", ["until"] = "untilSkill" }
 
--- Words that start a modifier, never a goal's own word.
 local MOD_WORDS = { quest = true, xp = true, money = true, choose = true, reward = true, optional = true, direct = true,
 	nearest = true, group = true, only = true }
 for k in pairs(NUMBER_MODS) do MOD_WORDS[k] = true end
@@ -455,7 +428,6 @@ local function itemList(cx, toks, j, into)
 	return j
 end
 
--- The modifiers after a goal's own words, from toks[i] -> true | nil.
 local function readMods(cx, goal, toks, i, verb)
 	while i <= #toks do
 		local tk = toks[i]
@@ -535,8 +507,6 @@ local function readMods(cx, goal, toks, i, verb)
 	return true
 end
 
--- The goal's typed place (@x,y in the zone in force or its `map`) -> true,
--- nil (none typed) or false (an error was added).
 local function placeTyped(cx, goal)
 	if not goal.psX then return nil end
 	local map = goal.psMap or cx.zone
@@ -581,7 +551,6 @@ local function factionId(name)
 	return found
 end
 
--- Names and places the line left out, per verb -> goal | nil.
 local function finishGoal(cx, goal, verb)
 	local name = goal.psName
 	local typed = placeTyped(cx, goal)
@@ -662,7 +631,6 @@ local function finishGoal(cx, goal, verb)
 	return goal
 end
 
--- One goal line -> goal | nil (error added).
 local function compileGoal(cx, verb, toks, line)
 	if not VERBS[verb] then return addError(cx, format(L["%s is not a step line or a goal."], toks[1].v)) end
 	local goal = { t = verb }
@@ -1020,7 +988,6 @@ function Studio.SaveDraft(key, text)
 	if type(d) == "table" then d.text = text or "" end
 end
 
--- The author part of a guide id: the character's name in a-z and 0-9.
 local function authorId()
 	local name = (UnitName and UnitName("player")) or ""
 	local id = name:lower():gsub("[^a-z0-9]", "")
@@ -1074,16 +1041,19 @@ end
 local function register(def)
 	local d = copy(def)
 	d.pack, d.license = PACK, LICENSE
-	return ns.RegisterGuide(d)
+	local ok, err = ns.RegisterGuide(d)
+	if ok and Studio.Markup then pcall(Studio.Markup, d) end
+	return ok, err
 end
 
-local problems = {} -- published id -> why it did not register at login
+local problems = {}
 function Studio.Problem(id) return problems[id] end
 
--- Takes a published guide out of the game (not out of the Import page's store).
 local function unpublish(id)
 	local s = store()
 	if not s.published[id] then return end
+	local held = ns.Guides and ns.Guides.Get and ns.Guides.Get(id)
+	if held and held.pack ~= PACK then s.published[id] = nil return end
 	s.published[id] = nil
 	problems[id] = nil
 	local imports = ns.DB().imports
@@ -1097,6 +1067,7 @@ function Studio.DeleteDraft(key)
 	local d = key and s.drafts[key]
 	if type(d) ~= "table" then return end
 	s.drafts[key] = nil
+	if d.published and type(s.copies) == "table" then s.copies[d.published] = nil end
 	if d.published then
 		local still = false
 		for _, o in pairs(s.drafts) do
@@ -1114,7 +1085,7 @@ function Studio.Play(text, key)
 	local id = def.id
 	local held = ns.Guides.Get(id)
 	if held and held.pack ~= PACK then
-		return false, { format(L["%s is the id of a guide from %s: give yours another id on its guide line."], id, tostring(held.pack)) }
+		return false, { format(L["%s is the id of a guide from %s: give yours another id on its guide line."], id, tostring(held.pack)) .. " " .. L["Built-in guide: copy it to edit."] }
 	end
 	local ok, err = register(def)
 	if not ok then return false, { format(L["The guide was refused: %s."], tostring(err)) } end
@@ -1131,7 +1102,6 @@ function Studio.Play(text, key)
 	return true, nil, id
 end
 
--- At login (Guides.lua, after Import.Load): every kept guide registers again.
 function Studio.Load()
 	local s = store()
 	for id, e in pairs(s.published) do
@@ -1144,10 +1114,6 @@ function Studio.Load()
 		end
 	end
 end
-
----------------------------------------------------------------------------
--- Sharing: an import string (Core/Import.lua's format) of a compiled guide
----------------------------------------------------------------------------
 
 local function jsonString(s)
 	return '"' .. s:gsub('[%c"\\]', function(c)
@@ -1247,10 +1213,8 @@ local function split(line)
 	end
 end
 
-local SESSION_GAP = 20 * 60 -- seconds without a record that end a session
+local SESSION_GAP = 20 * 60
 
--- The chunks grouped into play sessions (one character, no long gap),
--- newest first: { char, first, last, seqs, race, class, faction, minLevel, maxLevel, accepts, turnins }.
 function Studio.Sessions()
 	local db = recorderDB()
 	if not db then return {} end
@@ -1296,7 +1260,6 @@ function Studio.Sessions()
 	return out
 end
 
--- A session's records in order: { k, t, f } (f[3] on: the kind's fields).
 local function records(session)
 	local db = recorderDB()
 	local out = {}
@@ -1319,14 +1282,12 @@ local function records(session)
 	return out
 end
 
--- The P fields from f[i]: map, x, y in percent | nil.
 local function pos(f, i)
 	local map, x, y = tonumber(f[i]), tonumber(f[i + 1]), tonumber(f[i + 2])
 	if map and x and y then return map, x / 100, y / 100 end
 	return nil
 end
 
--- A flight point's name from the client's taxi data -> "Stormwind" | nil.
 local function taxiName(node, map)
 	local name = ns.Names and ns.Names.Taxi(node)
 	if not name and map and C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap then
@@ -1342,12 +1303,9 @@ end
 
 local HEARTH_SPELL, HEARTH_ITEM = 8690, 6948
 
--- The goals a session holds, in the order they happened: { kind, line, map,
--- x, y, label, title, newStep }. `line` is the goal without its place.
 local function walk(session)
 	local recs = records(session)
 	local objTypes, killNpc, objDone, seenObj, completed = {}, {}, {}, {}, {}
-	-- First pass: what is only known once the session is read through.
 	for _, r in ipairs(recs) do
 		local f = r.f
 		if r.k == "text" then
@@ -1543,8 +1501,6 @@ function Studio.Events(session)
 	return out
 end
 
--- One event as a line to put in a guide, its place written for the zone in
--- force there (`zoneMap`).
 function Studio.EventLine(it, zoneMap)
 	if it.kind == "mark" then return "step " .. (it.title or L["New step"]) end
 	local l = "  " .. it.line
@@ -1555,7 +1511,6 @@ function Studio.EventLine(it, zoneMap)
 	return l
 end
 
--- The zone in force at byte `pos` of text: the last zone line before it.
 function Studio.ZoneAt(text, at)
 	local before = (text or ""):sub(1, at or #(text or ""))
 	local map
@@ -1581,7 +1536,6 @@ local function far(a, b)
 	return (dx * dx + dy * dy) ^ 0.5 > SPLIT_YARDS
 end
 
--- A whole guide (or, bodyOnly, its steps) from a session.
 function Studio.FromSession(session, bodyOnly, zoneMap)
 	local items = walk(session)
 	local steps, cur = {}, nil
@@ -1635,4 +1589,820 @@ function Studio.FromSession(session, bodyOnly, zoneMap)
 		end
 	end
 	return concat(out, "\n") .. "\n"
+end
+
+Studio.QuestTitle, Studio.NpcName, Studio.ItemName, Studio.ObjName = questTitle, npcName, itemName, objName
+Studio.MapName, Studio.ZoneLine, Studio.Unquote = mapName, zoneLine, unquote
+Studio.AuthorId, Studio.Slug, Studio.IdOf = authorId, slug, idOf
+
+function Studio.LogQuests()
+	local C, out = ns.Compat, {}
+	if not (C and C.GetLogQuests) then return out end
+	for _, q in ipairs(C.GetLogQuests()) do
+		out[#out + 1] = { id = q, title = C.GetQuestTitle(q) or questTitle(q), objectives = C.GetQuestObjectives(q) or {} }
+	end
+	return out
+end
+
+function Studio.ObjectiveLine(q, oi, o)
+	local r = questRecord(q)
+	local co = r and type(r.objectives) == "table" and r.objectives[oi] or nil
+	local need = (o and tonumber(o.numRequired)) or (co and tonumber(co.count)) or 1
+	local count = need > 1 and (" x" .. need) or ""
+	if co and co.type == "kill" and co.id then return format("kill %d%s quest %d.%d", co.id, count, q, oi) end
+	if co and co.type == "item" and co.id then return format("collect %d x%d quest %d.%d", co.id, need, q, oi) end
+	if co and co.type == "object" and co.id then return format("interact %d quest %d.%d", co.id, q, oi) end
+	local kind = o and o.type
+	local label = o and ns.Compat.ObjectiveLabel and ns.Compat.ObjectiveLabel(o.text) or ""
+	if kind == "monster" then
+		local npc = ns.Compat.GetNpcID and ns.Compat.GetNpcID("target")
+		if npc and UnitCanAttack and UnitCanAttack("player", "target") then return format("kill %d%s quest %d.%d", npc, count, q, oi) end
+		if label ~= "" then return format('kill "%s"%s quest %d.%d', (label:gsub('"', "'")), count, q, oi) end
+	end
+	return format('complete %d "%s"', q, (questTitle(q):gsub('"', "'")))
+end
+
+Studio.EXAMPLE_KEY = "example:quest"
+Studio.EXAMPLE = table.concat({
+	"# EXAMPLE QUEST - read-only. It shows the Studio format, nothing more:",
+	"# the quest, NPC and item ids (90001...) are placeholders, not real game data.",
+	"guide example/example-quest",
+	"title Example Quest 1-2",
+	"author Nolvus Studio",
+	"version 1",
+	"levels 1-2",
+	"faction Alliance",
+	"category Leveling",
+	"zone map 1429",
+	"coords live",
+	"pitch A short [good]level 1-2[/good] run that shows how a whole guide reads.",
+	"why Every kind of line a starter guide uses, in the order you would write them.",
+	"pro One person per step, so the window always knows who is next",
+	"pro Travel tips that say where to walk, not only coordinates",
+	"con Example ids: it does not play as a real route",
+	"",
+	"step Wake up and meet the camp",
+	"  tip You start beside the campfire. Turn around: the [npc]Quartermaster[/npc] stands under the green awning behind you.",
+	"  accept 90001 \"Example: Supplies for the Camp\" npc 90101 -- He hands you a crate list; you bring it back at the end.",
+	"  accept 90002 \"Example: Wolves at the Fence\" npc 90101",
+	"",
+	"step Clear the fence line",
+	"  tip Walk out past the hay bales, follow the fence to the [place]broken gate[/place] and stay on the road side: the wolves come to you.",
+	"  goto 48.2,40.5 \"The broken gate\"",
+	"  kill 90201 x6 quest 90002.1 \"Example Wolf\" -- Pull one at a time; two at once hurts at level 1.",
+	"  collect 90301 x4 quest 90001.1 \"Example Supply Crate\" -- The crates lean on the fence posts, [b]not[/b] out in the field.",
+	"",
+	"step Take the shortcut back",
+	"  tip Skip the road. Cut across the field toward the windmill, hop the low stone wall, and the camp is straight ahead.",
+	"  goto 47.6,42.1 \"Over the low wall\"",
+	"  turnin 90002 npc 90101",
+	"  turnin 90001 npc 90101",
+	"",
+	"step Off to town",
+	"  tip Take the north path. At the [place]burned wagon[/place] turn right and keep the river on your left until you see the inn sign.",
+	"  accept 90003 \"Example: A Letter for the Innkeeper\" npc 90101",
+	"  goto 42.1,65.9 \"The inn\"",
+	"  turnin 90003 npc 90102",
+	"  sethome \"Example Town\" -- Talk to the innkeeper and make this inn your home.",
+	"  level 2",
+	"",
+}, "\n")
+
+local BB_TONES = { quest = "quest", npc = "npc", item = "item", place = "place", spell = "spell", skill = "skill",
+	warn = "danger", good = "success", accent = "accent" }
+local BB_NAMED = { white = "ffffff", gold = "ffd100", yellow = "ffff40", orange = "ff8020", red = "ff4040",
+	green = "40e060", blue = "4aa8ff", purple = "b060ff", pink = "ff70c0", grey = "a0a0a0", gray = "a0a0a0" }
+Studio.BB_NAMED, Studio.BB_TONES = BB_NAMED, BB_TONES
+
+local function toneHex(name)
+	local T = ns.Theme
+	if T and T.Hex then
+		local ok, h = pcall(T.Hex, name)
+		if ok and type(h) == "string" then return h end
+	end
+	return "ffffffff"
+end
+
+local function colorArg(arg)
+	arg = (arg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+	if BB_NAMED[arg] then return "ff" .. BB_NAMED[arg] end
+	if BB_TONES[arg] then return toneHex(BB_TONES[arg]) end
+	local h = arg:match("^#?(%x%x%x%x%x%x)$")
+	return h and ("ff" .. h) or nil
+end
+
+Studio.IconTips = Studio.IconTips or {}
+
+local BB_CLOSES = { b = true, color = true }
+function Studio.BB(s)
+	if type(s) ~= "string" or not s:find("[", 1, true) then return s end
+	local open = 0
+	s = s:gsub("%[(/?)(%a+)=?([^%]]*)%]", function(close, tag, arg)
+		tag = tag:lower()
+		if close == "/" then
+			if BB_CLOSES[tag] or BB_TONES[tag] or BB_NAMED[tag] then
+				if open > 0 then
+					open = open - 1
+					return "|r"
+				end
+				return ""
+			end
+			return nil
+		end
+		if tag == "b" then
+			open = open + 1
+			return "|cffffffff"
+		elseif tag == "color" then
+			local h = colorArg(arg)
+			if not h then return nil end
+			open = open + 1
+			return "|c" .. h
+		elseif BB_TONES[tag] then
+			open = open + 1
+			return "|c" .. toneHex(BB_TONES[tag])
+		elseif BB_NAMED[tag] then
+			open = open + 1
+			return "|cff" .. BB_NAMED[tag]
+		elseif tag == "icon" then
+			local spec, tip = (arg or ""):match("^([^:]*):?(.*)$")
+			local name = (spec or ""):gsub("[^%w_%-]", "")
+			if name == "" then return nil end
+			local tex = name:match("^%d+$") and name or ("Interface\\Icons\\" .. name)
+			local out = "|T" .. tex .. ":0|t"
+			tip = tip and tip:gsub("^%s+", ""):gsub("%s+$", "") or ""
+			if tip ~= "" then Studio.IconTips[out] = tip end
+			return out
+		end
+		return nil
+	end)
+	if open > 0 then s = s .. ("|r"):rep(open) end
+	return s
+end
+
+function Studio.BBStrip(s)
+	if type(s) ~= "string" then return s end
+	return (s:gsub("%[/?%a+=?[^%]]*%]", function(m)
+		local tag = m:match("^%[/?(%a+)"):lower()
+		if tag == "b" or tag == "color" or tag == "icon" or BB_TONES[tag] or BB_NAMED[tag] then return "" end
+		return nil
+	end))
+end
+
+local MARK_SKIP = { id = true, pack = true, next = true, nextChoices = true, license = true }
+local function markTree(t, seen)
+	seen[t] = true
+	for k, v in pairs(t) do
+		if not MARK_SKIP[k] then
+			if type(v) == "string" then
+				if v:find("[", 1, true) then t[k] = Studio.BB(v) end
+			elseif type(v) == "table" and not seen[v] then
+				markTree(v, seen)
+			end
+		end
+	end
+end
+
+function Studio.Markup(def)
+	if type(def) ~= "table" then return end
+	markTree(def, {})
+	local G = ns.Guides
+	if G and G.List and def.id then
+		for _, h in ipairs(G.List()) do
+			if h.id == def.id then
+				markTree(h, {})
+				break
+			end
+		end
+	end
+end
+
+local plugins = {}
+local loadedOnce = false
+
+local function registerPlugin(e)
+	if type(e.guide) ~= "table" or type(e.guide.id) ~= "string" then return end
+	local held = ns.Guides and ns.Guides.Get(e.guide.id)
+	if held and held.pack ~= PACK then return end
+	local ok, err = register(e.guide)
+	if not ok then ns.Debug(("studio plugin %s: %s"):format(e.guide.id, tostring(err))) end
+end
+
+function Studio.Plugin(entry)
+	if type(entry) ~= "table" or type(entry.source) ~= "string" then return false end
+	entry.title = titleOf(entry.source) or (type(entry.guide) == "table" and entry.guide.title) or L["Plugin guide"]
+	plugins[#plugins + 1] = entry
+	if loadedOnce then registerPlugin(entry) end
+	return true
+end
+
+function Studio.Plugins() return plugins end
+
+local baseLoad = Studio.Load
+function Studio.Load()
+	baseLoad()
+	loadedOnce = true
+	for _, e in ipairs(plugins) do registerPlugin(e) end
+end
+
+local function luaValue(v, out, indent)
+	local t = type(v)
+	if t == "string" then
+		out[#out + 1] = format("%q", v)
+	elseif t == "number" then
+		out[#out + 1] = (v == floor(v) and v > -1e15 and v < 1e15) and format("%d", v) or format("%.14g", v)
+	elseif t == "boolean" then
+		out[#out + 1] = v and "true" or "false"
+	elseif t == "table" then
+		local pad = indent .. "\t"
+		out[#out + 1] = "{\n"
+		local n = #v
+		for i = 1, n do
+			out[#out + 1] = pad
+			luaValue(v[i], out, pad)
+			out[#out + 1] = ",\n"
+		end
+		local keys = {}
+		for k in pairs(v) do
+			if not (type(k) == "number" and k >= 1 and k <= n and k == floor(k)) then keys[#keys + 1] = k end
+		end
+		sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		for _, k in ipairs(keys) do
+			out[#out + 1] = pad
+			if type(k) == "string" and k:find("^[%a_][%w_]*$") then
+				out[#out + 1] = k
+			else
+				out[#out + 1] = "["
+				luaValue(k, out, pad)
+				out[#out + 1] = "]"
+			end
+			out[#out + 1] = " = "
+			luaValue(v[k], out, pad)
+			out[#out + 1] = ",\n"
+		end
+		out[#out + 1] = indent .. "}"
+	else
+		out[#out + 1] = "nil"
+	end
+end
+
+function Studio.PluginFile(text)
+	local def, errors = Studio.Compile(text)
+	if not def then return nil, errors end
+	local level = 2
+	while (text or ""):find("]" .. ("="):rep(level) .. "]", 1, true) do level = level + 1 end
+	local eq = ("="):rep(level)
+	local file = slug(def.id:gsub("/", "-")) .. ".lua"
+	local out = {
+		"-- Nolvus Studio Writer plugin: " .. (Studio.BBStrip(def.title) or def.id):gsub("[\r\n]", " "),
+		"-- Save as Interface\\AddOns\\Nolvus_Guides\\StudioPlugins\\" .. file,
+		"-- then add  <Script file=\"" .. file .. "\"/>  to StudioPlugins\\Plugins.xml and /reload.",
+		"Nolvus.Studio.Plugin({",
+		"\tsource = [" .. eq .. "[\n" .. (text or "") .. "]" .. eq .. "],",
+		"\tguide = ",
+	}
+	local body = {}
+	luaValue(def, body, "\t")
+	out[#out] = out[#out] .. concat(body) .. ","
+	out[#out + 1] = "})"
+	return concat(out, "\n") .. "\n", file
+end
+
+function Studio.DraftInfo(key)
+	local d = key and store().drafts[key]
+	return type(d) == "table" and d or nil
+end
+
+local FORMAT_ORDER = { "guide", "title", "author", "version", "levels", "faction", "race", "class", "category",
+	"zone", "folder", "keywords", "collects", "coords", "next", "pitch", "why", "pro", "con", "reward" }
+local FORMAT_RANK = {}
+for i, k in ipairs(FORMAT_ORDER) do FORMAT_RANK[k] = i end
+local STEP_TEXT = { tip = true, note = true, label = true, along = true, zone = true, image = true, background = true, loop = true }
+local STEP_TOKENS = { only = true, when = true, skipto = true, gossip = true }
+
+local function rawWords(s)
+	local out, i, n = {}, 1, #s
+	while i <= n do
+		local c = s:sub(i, i)
+		if c:find("%s") then
+			i = i + 1
+		elseif c == '"' then
+			local j, closed = i + 1, false
+			while j <= n do
+				local d = s:sub(j, j)
+				if d == "\\" and j < n then
+					j = j + 2
+				elseif d == '"' then
+					closed = true
+					j = j + 1
+					break
+				else
+					j = j + 1
+				end
+			end
+			if not closed then return nil end
+			out[#out + 1] = s:sub(i, j - 1)
+			i = j
+		elseif s:sub(i, i + 1) == "--" then
+			return out, (s:sub(i + 2):match("^%s*(.-)%s*$"))
+		else
+			local j = s:find('[%s"]', i) or n + 1
+			out[#out + 1] = s:sub(i, j - 1)
+			i = j
+		end
+	end
+	return out, nil
+end
+
+local function formatWords(line)
+	local words, note = rawWords(line)
+	if not words or #words == 0 then return nil end
+	words[1] = words[1]:lower()
+	local s = concat(words, " ")
+	if note and note ~= "" then s = s .. " -- " .. note end
+	return s
+end
+
+local function keyed(trimmed)
+	local kw = trimmed:match("^(%S+)")
+	local rest = restOf(trimmed)
+	return kw:lower() .. (rest ~= "" and (" " .. rest) or "")
+end
+
+Studio.Grammar = {
+	VERBS = VERBS, QUEST_VERBS = QUEST_VERBS, ITEM_VERBS = ITEM_VERBS, PLACE_VERBS = PLACE_VERBS,
+	HEADER = HEADER, FORMAT_ORDER = FORMAT_ORDER, STEP_TEXT = STEP_TEXT, STEP_TOKENS = STEP_TOKENS,
+	MOD_WORDS = MOD_WORDS, NUMBER_MODS = NUMBER_MODS, CATEGORIES = CATEGORIES, FACTIONS = FACTIONS,
+	CLASSES = CLASSES, RACES = RACES, STANDINGS = STANDINGS,
+	condWord = condWord, coord = coord, money = money, rawWords = rawWords, unquote = unquote,
+}
+function Studio.MapList()
+	zoneByName(nil)
+	return zoneList or {}
+end
+Studio.ZoneByName = zoneByName
+
+function Studio.NameOf(kind, id)
+	id = tonumber(id)
+	if not id then return nil end
+	local t
+	if kind == "quest" then t = questTitle(id)
+	elseif kind == "npc" then t = npcName(id)
+	elseif kind == "item" then t = itemName(id)
+	elseif kind == "object" then t = objName(id)
+	elseif kind == "spell" then t = spellName(id) end
+	return t
+end
+
+function Studio.Format(text)
+	local lines = {}
+	for raw in ((text or "") .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = (raw:gsub("\r$", ""):gsub("%s+$", "")) end
+	while #lines > 0 and lines[#lines] == "" do lines[#lines] = nil end
+	local head, steps = {}, {}
+	local pending = {}
+	local cur
+	for _, line in ipairs(lines) do
+		local trimmed = line:match("^%s*(.-)$")
+		local kw = trimmed:match("^(%S+)")
+		local low = kw and kw:lower()
+		if low == "step" then
+			cur = { head = keyed(trimmed), body = {}, pre = pending }
+			pending = {}
+			steps[#steps + 1] = cur
+		elseif not cur then
+			if trimmed == "" then
+			elseif trimmed:sub(1, 1) == "#" then
+				pending[#pending + 1] = trimmed
+			else
+				local item = { lines = pending, rank = HEADER[low] and (FORMAT_RANK[low] or 900) or 1000 }
+				pending = {}
+				item.lines[#item.lines + 1] = HEADER[low] and keyed(trimmed) or line
+				item.order = #head + 1
+				head[#head + 1] = item
+			end
+		elseif trimmed ~= "" then
+			local out
+			if trimmed:sub(1, 1) == "#" then
+				out = "  " .. trimmed
+			elseif STEP_TEXT[low] then
+				out = "  " .. keyed(trimmed)
+			elseif STEP_TOKENS[low] or VERBS[low] then
+				local f = formatWords(trimmed)
+				out = f and ("  " .. f) or line
+			else
+				out = line
+			end
+			cur.body[#cur.body + 1] = out
+		end
+	end
+	for i, item in ipairs(head) do item.order = item.order or i end
+	sort(head, function(a, b)
+		if a.rank ~= b.rank then return a.rank < b.rank end
+		return a.order < b.order
+	end)
+	local out = {}
+	for _, item in ipairs(head) do
+		for _, l in ipairs(item.lines) do out[#out + 1] = l end
+	end
+	for _, c in ipairs(pending) do out[#out + 1] = c end
+	for _, st in ipairs(steps) do
+		if #out > 0 then out[#out + 1] = "" end
+		for _, c in ipairs(st.pre) do out[#out + 1] = c end
+		out[#out + 1] = st.head
+		for _, l in ipairs(st.body) do out[#out + 1] = l end
+	end
+	if #out == 0 then return "" end
+	return concat(out, "\n") .. "\n"
+end
+
+do
+	local function guideRaw(id)
+		local G = ns.Guides
+		return G and G.Get and G.Get(id) or nil
+	end
+
+	function Studio.IsBuiltIn(id)
+		if type(id) ~= "string" then return false end
+		local prefix = id:match("^([^/]+)/")
+		local reserved = ns.Guides and ns.Guides.RESERVED
+		if prefix and reserved and reserved[prefix] then return true end
+		local g = guideRaw(id)
+		if g == nil or g.pack == PACK then return false end
+		if g.pack == "guides" or g.pack == nil then return true end
+		local r = ns.Guides.Pack and ns.Guides.Pack(g.pack)
+		return r ~= nil and r.internal and true or false
+	end
+
+	function Studio.IsMine(id)
+		return type(id) == "string" and store().published[id] ~= nil or false
+	end
+
+	function Studio.IsCommunity(id)
+		if type(id) ~= "string" or Studio.IsMine(id) or Studio.IsBuiltIn(id) then return false end
+		local g = guideRaw(id)
+		if not g or g.pack == nil or g.pack == "guides" then return false end
+		local r = ns.Guides.Pack and ns.Guides.Pack(g.pack)
+		return not (r and r.internal)
+	end
+
+	function Studio.CanCopy(id)
+		return Studio.IsBuiltIn(id) or Studio.IsCommunity(id)
+	end
+
+	function Studio.CopyOf(id)
+		local c = type(id) == "string" and store().copies and store().copies[id]
+		return type(c) == "table" and c or nil
+	end
+
+	local function taken(id)
+		if guideRaw(id) then return true end
+		local s = store()
+		if s.published[id] then return true end
+		for _, d in pairs(s.drafts) do
+			if type(d) == "table" and idOf(d.text) == id then return true end
+		end
+		return false
+	end
+
+	function Studio.CopyId(orig)
+		local base = authorId() .. "/" .. slug((tostring(orig or "guide")):gsub("/", "-")) .. "-copy"
+		if not taken(base) then return base end
+		for n = 2, 999 do
+			local id = base .. "-" .. n
+			if not taken(id) then return id end
+		end
+		return base .. "-" .. tostring(time and time() or 0)
+	end
+
+	local function plain(s)
+		if type(s) ~= "string" then return nil end
+		s = s:gsub("||", "|"):gsub("\r", ""):gsub("\n+", " "):gsub("%s+$", ""):gsub("^%s+", "")
+		return s
+	end
+	local function q(s)
+		return '"' .. (plain(s) or ""):gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+	end
+	local function num(v)
+		local s = format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")
+		if tonumber(s) ~= v then s = tostring(v) end
+		return s
+	end
+	local function cap(w) return w:sub(1, 1):upper() .. w:sub(2):lower() end
+	local function onlyWords(only)
+		local out = {}
+		for _, key in ipairs({ "factions", "races", "classes" }) do
+			for _, v in ipairs(type(only) == "table" and only[key] or {}) do
+				local neg = v:sub(1, 1) == "!"
+				local w = neg and v:sub(2) or v
+				w = key == "classes" and cap(w) or w
+				out[#out + 1] = (neg and "!" or "") .. w
+			end
+		end
+		return concat(out, " ")
+	end
+
+	local QWORDS = { complete = true, turnedin = true, available = true, group = true }
+	local NWORDS = { zone = true, subzone = true, bound = true, dungeon = true }
+	local function predWords(p)
+		if type(p) ~= "table" then return nil end
+		local k, neg = p.k, p.neg and "!" or ""
+		if k == "level" and p.op and p.n then
+			return "level" .. p.op .. p.n .. (p.frac and tostring(p.frac):gsub("^0", "") or "")
+		elseif k == "money" and p.op and p.n then return "money" .. p.op .. p.n
+		elseif k == "onquest" and p.q then
+			local ids = type(p.q) == "table" and p.q or { p.q }
+			local s = {}
+			for _, x in ipairs(ids) do s[#s + 1] = tostring(x) end
+			return neg .. "onquest " .. concat(s, ",")
+		elseif QWORDS[k] and type(p.q) == "number" then return neg .. k .. " " .. p.q
+		elseif k == "has" and p.item then return neg .. "has " .. p.item .. ((p.n and p.n ~= 1) and (" x" .. p.n) or "")
+		elseif k == "upgrade" and p.item then return neg .. "upgrade " .. p.item
+		elseif NWORDS[k] and p.name then return neg .. k .. " " .. q(p.name)
+		elseif k == "done" and p.label then return neg .. "done " .. p.label
+		elseif k == "skill" and p.name and p.n then return neg .. "skill " .. q(p.name) .. " " .. p.n
+		elseif k == "cooldown" and (p.item or p.spell) then return neg .. "cooldown " .. (p.item and ("item " .. p.item) or ("spell " .. p.spell))
+		elseif k == "knows" and p.spell then return neg .. "knows " .. p.spell end
+		return nil
+	end
+
+	local DERIVED = { t = true, minLevel = true, z = true, f = true, npcName = true, objName = true }
+	local function keptOf(goal, used)
+		local out, keys = {}, {}
+		for k in pairs(goal) do
+			if not used[k] and not DERIVED[k] then keys[#keys + 1] = k end
+		end
+		sort(keys)
+		for _, k in ipairs(keys) do
+			local v = goal[k]
+			local s
+			if type(v) == "table" then
+				local n = 0
+				for _ in pairs(v) do n = n + 1 end
+				if k == "closedBy" or k == "pre" or k == "preAll" then
+					local ids = {}
+					for _, x in ipairs(v) do ids[#ids + 1] = tostring(x) end
+					s = k .. " " .. concat(ids, ",")
+				else
+					s = format("%s (%d)", k, n)
+				end
+			else
+				s = k .. " " .. tostring(plain(tostring(v)))
+			end
+			out[#out + 1] = s
+		end
+		return out, keys
+	end
+
+	local function goalLine(goal, zone, era, report)
+		local t, w, used = goal.t, {}, { t = true }
+		local function use(...) for i = 1, select("#", ...) do used[select(i, ...)] = true end end
+		local function add(s) w[#w + 1] = s end
+		if t == "note" then
+			use("text", "note")
+			return "note " .. (plain(goal.text) or ""), used
+		end
+		add(t)
+		if QUEST_VERBS[t] then
+			add(goal.quest); add(q(goal.title)); use("quest", "title")
+			if goal.npc then add("npc " .. goal.npc); use("npc")
+			elseif goal.object then add("object " .. goal.object); use("object")
+			elseif goal.item and t == "accept" then add("item " .. goal.item); use("item", "itemName") end
+			if t == "accept" and type(goal.qlvl) == "number" then add("lvl " .. goal.qlvl); use("qlvl") end
+		elseif t == "kill" then
+			if goal.npc then add(goal.npc); use("npc") end
+			if goal.target then add(q(goal.target)); use("target") end
+		elseif ITEM_VERBS[t] then
+			add(goal.item); add(q(goal.itemName)); use("item", "itemName")
+			if t == "buy" and goal.npc then add("npc " .. goal.npc); use("npc") end
+		elseif t == "interact" then
+			add(goal.object); add(q(goal.objName)); use("object", "objName")
+		elseif t == "talk" then
+			add(goal.npc); add(q(goal.npcName)); use("npc", "npcName")
+		elseif t == "goto" or t == "explore" then
+			if goal.text then add(q(goal.text)); use("text") end
+		elseif PLACE_VERBS[t] then
+			if goal.location then add(q(goal.location)); use("location") end
+		elseif t == "train" then
+			if goal.class then add("class"); use("class")
+			elseif goal.npc then add(goal.npc); use("npc"); if goal.npcName then add(q(goal.npcName)) end
+			elseif goal.profName then add(q(goal.profName)); use("profName"); if goal.rank then add(tostring(goal.rank)); use("rank") end end
+		elseif t == "vendor" then
+			if goal.npc then add(goal.npc); use("npc"); if goal.npcName then add(q(goal.npcName)) end end
+		elseif t == "money" then add(goal.money); use("money")
+		elseif t == "wait" then
+			add(goal.seconds); use("seconds")
+			if goal.text then add(q(goal.text)); use("text") end
+		elseif t == "task" then add(q(goal.text)); use("text")
+		elseif t == "skill" then
+			add((tostring(goal.skill)):find("%s") and q(goal.skill) or goal.skill); add(goal.level); use("skill", "level")
+		elseif t == "learn" or t == "cast" or t == "craft" then
+			add(goal.spell); add(q(goal.spellName)); use("spell", "spellName")
+		elseif t == "rep" then
+			add(goal.faction); add(goal.standing); use("faction", "factionName", "standing")
+		elseif t == "achieve" then
+			add(goal.achievement); add(q(goal.achievementName)); use("achievement", "achievementName")
+		elseif t == "level" then
+			add(goal.level .. (goal.frac and tostring(goal.frac):gsub("^0", "") or "")); use("level", "frac")
+		end
+		for _, k in ipairs({ "npc", "object", "item" }) do
+			if goal[k] and not used[k] then add(k .. " " .. goal[k]); use(k) end
+		end
+		if goal.count then add("x" .. goal.count); use("count") end
+		if goal.quest and not QUEST_VERBS[t] then
+			add("quest " .. goal.quest .. (goal.oi and ("." .. goal.oi) or "")); use("quest", "oi", "title")
+		end
+		if goal.x and goal.y and goal.map then
+			add("@" .. num(goal.x) .. "," .. num(goal.y)); use("x", "y", "map")
+			if goal.map ~= zone then add("map " .. goal.map) end
+			if (goal.f == "e") ~= (era and eraFrame(goal.map) or false) then report.frames = (report.frames or 0) + 1 end
+		end
+		if goal.lvl then add("lvl " .. goal.lvl); use("lvl") end
+		if goal.r then add("r " .. num(goal.r)); use("r") end
+		if goal.gossip then add("gossip " .. goal.gossip); use("gossip") end
+		if goal.untilSkill then add("until " .. goal.untilSkill); use("untilSkill") end
+		local rw = goal.rewards
+		if type(rw) == "table" then
+			local fine = true
+			if rw.xp then add("xp " .. rw.xp) end
+			if rw.money then add("money " .. rw.money) end
+			for _, key in ipairs({ "choices", "items" }) do
+				local ids = {}
+				for _, it in ipairs(rw[key] or {}) do
+					ids[#ids + 1] = tostring(it.item)
+					if it.quality then fine = false end
+				end
+				if #ids > 0 then add((key == "choices" and "choose " or "reward ") .. concat(ids, ",")) end
+			end
+			if fine then use("rewards") end
+		end
+		if goal.optional then add("optional"); use("optional") end
+		if goal.direct then add("direct"); use("direct") end
+		if type(goal.group) == "table" then
+			local g = goal.group
+			add(g.size and ("group " .. g.size) or "group")
+			if not (g.kind or g.rank or g.name or g.map) then use("group") end
+		end
+		if type(goal.only) == "table" then
+			local words = onlyWords(goal.only)
+			if words ~= "" then add("only " .. words); use("only") end
+		end
+		local line = concat(w, " ")
+		if goal.note then line = line .. " -- " .. plain(goal.note); use("note") end
+		return line, used
+	end
+
+	function Studio.FromGuide(def, opts)
+		opts = opts or {}
+		local report = { goals = 0, kept = {}, keptGoals = 0, notes = {}, steps = 0 }
+		local function note(s) report.notes[#report.notes + 1] = s end
+		local out = {}
+		local function line(s) out[#out + 1] = s end
+		local steps = (ns.Guides and ns.Guides.Steps and ns.Guides.Steps(def)) or def.steps or {}
+		local era, live = 0, 0
+		for _, st in ipairs(steps) do
+			for _, g in ipairs(st.goals or {}) do
+				if g.map and g.x then if g.f == "e" then era = era + 1 else live = live + 1 end end
+			end
+		end
+		local isEra = era >= live
+		local zone = def.zone
+		if not zone then
+			for _, st in ipairs(steps) do
+				for _, g in ipairs(st.goals or {}) do if g.map then zone = g.map break end end
+				if zone then break end
+			end
+		end
+		line("guide " .. opts.id)
+		line("title " .. (plain(opts.title) or plain(def.title) or def.id))
+		line("author " .. (opts.author or "me"))
+		if def.version then line("version " .. def.version) end
+		if def.minLevel then
+			line("levels " .. def.minLevel .. "-" .. (def.maxLevel or def.minLevel))
+		else
+			line("# The original has no level range: 1-60 is put in so it compiles.")
+			line("levels 1-60")
+			note(L["no level range in the original: levels 1-60 put in"])
+		end
+		if def.faction then line("faction " .. def.faction) end
+		if type(def.races) == "table" and #def.races > 0 then line("race " .. concat(def.races, " ")) end
+		if type(def.classes) == "table" and #def.classes > 0 then
+			local c = {}
+			for _, v in ipairs(def.classes) do c[#c + 1] = cap(v) end
+			line("class " .. concat(c, " "))
+		end
+		if def.category and CATEGORIES[def.category:lower()] then line("category " .. def.category)
+		elseif def.category then note(format(L["category %s is not one the Studio writes: left out"], def.category)) end
+		if zone then line("zone map " .. zone)
+		else line("zone map 1429"); note(L["no zone in the original: map 1429 put in"]) end
+		line("folder " .. (opts.folder or L["Copies"]))
+		if type(def.keywords) == "table" and #def.keywords > 0 then
+			local k = {}
+			for _, v in ipairs(def.keywords) do k[#k + 1] = (plain(v):gsub(",", " ")) end
+			line("keywords " .. concat(k, ", "))
+		end
+		if type(def.collects) == "table" and #def.collects > 0 then
+			local c = {}
+			for _, v in ipairs(def.collects) do c[#c + 1] = tostring(v) end
+			line("collects " .. concat(c, ","))
+		end
+		line("coords " .. (isEra and "era" or "live"))
+		if def.next then
+			local list = type(def.nextChoices) == "table" and def.nextChoices or { def.next }
+			local plainIds = {}
+			for _, id in ipairs(list) do
+				local w = type(def.nextWhen) == "table" and def.nextWhen[id]
+				local p = type(w) == "table" and predWords(w[1])
+				if p then line("next " .. id .. " when " .. p) else plainIds[#plainIds + 1] = id end
+				if type(w) == "table" and (#w > 1 or not p) then note(format(L["next %s: a condition with no words in the format left out"], id)) end
+			end
+			if #plainIds > 0 then line("next " .. concat(plainIds, ", ")) end
+		end
+		if def.pitch then line("pitch " .. plain(def.pitch)) end
+		if def.why then line("why " .. plain(def.why)) end
+		for _, v in ipairs(type(def.pros) == "table" and def.pros or {}) do line("pro " .. plain(v)) end
+		for _, v in ipairs(type(def.cons) == "table" and def.cons or {}) do line("con " .. plain(v)) end
+		local items = {}
+		for _, r in ipairs(type(def.reward) == "table" and def.reward or {}) do
+			if r.item then items[#items + 1] = tostring(r.item)
+			elseif r.spell then line("reward spell " .. r.spell .. (r.spellName and (" " .. q(r.spellName)) or ""))
+			elseif r.text then line("reward text " .. plain(r.text)) end
+		end
+		if #items > 0 then line("reward item " .. concat(items, ",")) end
+		line("# " .. format(L["A copy of %s (%s), made in the Studio Writer. The original is never changed."], plain(def.title) or def.id, def.id))
+		if def.group then note(L["the guide's group-content mark is worked out again from the copy"]) end
+		for si, st in ipairs(steps) do
+			report.steps = report.steps + 1
+			line("")
+			line("step" .. (st.title and (" " .. plain(st.title)) or ""))
+			if st.label then line("  label " .. st.label) end
+			if st.along == true then line("  along") elseif type(st.along) == "string" then line("  along until " .. st.along) end
+			if type(st.only) == "table" then
+				local w = onlyWords(st.only)
+				if w ~= "" then line("  only " .. w) end
+			end
+			for _, p in ipairs(type(st.when) == "table" and st.when or {}) do
+				local pw = predWords(p)
+				if pw then line("  when " .. pw) else line("  # kept: when " .. tostring(p.k)); report.kept["step when " .. tostring(p.k)] = (report.kept["step when " .. tostring(p.k)] or 0) + 1 end
+			end
+			for _, sk in ipairs(type(st.skipto) == "table" and st.skipto or {}) do
+				local pw = predWords(sk.when)
+				if pw and sk.to then line("  skipto " .. sk.to .. " when " .. pw) else line("  # kept: skipto " .. tostring(sk.to)); report.kept["skipto"] = (report.kept["skipto"] or 0) + 1 end
+			end
+			if type(st.image) == "table" then
+				line("  # kept: image " .. tostring(st.image.file))
+				report.kept["step image"] = (report.kept["step image"] or 0) + 1
+			end
+			if type(st.note) == "string" and st.note ~= "" then
+				if st.note:find("\n") then report.breaks = (report.breaks or 0) + 1 end
+				line("  tip " .. plain(st.note))
+			end
+			report.gi = 0
+			for gi, g in ipairs(st.goals or {}) do
+				report.goals = report.goals + 1
+				report.gi = gi - 1
+				local text, used = goalLine(g, zone, isEra, report)
+				local kept, keys = keptOf(g, used)
+				if #kept > 0 then
+					report.keptAt = report.keptAt or {}
+					report.keptAt[si] = report.keptAt[si] or {}
+					report.keptAt[si][#st.goals > 0 and (report.gi or 0) + 1 or 1] = keys
+					report.keptGoals = report.keptGoals + 1
+					for _, k in ipairs(keys) do report.kept[k] = (report.kept[k] or 0) + 1 end
+					line("  # kept: " .. concat(kept, "; "))
+				end
+				if type(g.note) == "string" and g.note:find("\n") then report.breaks = (report.breaks or 0) + 1 end
+				line("  " .. text)
+			end
+		end
+		report.gi = nil
+		if report.breaks then note(format(L["%d texts had line breaks: they read as one line now"], report.breaks)) end
+		if report.frames then note(format(L["%d places use the other map frame than their map's: they follow the coords line now"], report.frames)) end
+		return concat(out, "\n") .. "\n", report
+	end
+
+	function Studio.CopyGuide(id)
+		local g = guideRaw(id)
+		if not g then return nil, L["That guide is not loaded."] end
+		if not Studio.CanCopy(id) then return nil, L["Your own guide: edit it in the Studio."] end
+		local newId = Studio.CopyId(id)
+		local title = format(L["%s (copy)"], plain(g.title) or id)
+		local author = (UnitName and UnitName("player")) or "me"
+		local ok, text, report = pcall(Studio.FromGuide, g, { id = newId, title = title, author = author, folder = L["Copies"] })
+		if not ok then return nil, tostring(text) end
+		local key = Studio.NewDraft(text)
+		local d = store().drafts[key]
+		d.copyOf = id
+		local s = store()
+		s.copies = type(s.copies) == "table" and s.copies or {}
+		s.copies[newId] = { from = id, title = plain(g.title) or id }
+		local played, errors = Studio.Play(text, key)
+		report.compiled = played and true or false
+		report.errors = errors
+		report.id = newId
+		if played then
+			local c = guideRaw(newId)
+			local steps = c and ((ns.Guides.Steps and ns.Guides.Steps(c)) or c.steps)
+			report.copySteps = steps and #steps or nil
+		end
+		return key, report
+	end
 end

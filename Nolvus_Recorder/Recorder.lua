@@ -1,31 +1,5 @@
--- Polestar Recorder: writes what the player does while leveling into
--- PolestarRecorderDB as compact records, in schema 2 of docs/RECORDING.md
--- (the contract with the uploader, the ingest server and forge). Off until
--- the player turns it on (/psrec on, or Options > Recorder): while off
--- nothing is written.
---
--- This file: SavedVariables, the chunk writer, positions and maps, the
--- session record, and the lifecycle. Quests.lua, World.lua, Finds.lua,
--- Progress.lua, Route.lua and Trail.lua add the collectors, Commands.lua
--- the /psrec command, on the shared namespace.
---
--- A record is one line of tab-separated fields: kind, dt (tenths of a second
--- since the chunk's epoch), then the kind's fields in the contract's order.
--- ns.Rec(kind, ...) writes one; nil is an empty field, true/false are 1/0,
--- and the position fields are one argument (ns.P()).
--- Nothing here keeps a session table of events: records go straight into the
--- open chunk's line buffer.
---
--- Forever beta can restore SavedVariables as nil after a cold client restart.
--- Nothing here trusts a cached PolestarRecorderDB: DB() puts the live state
--- (install id, seq, the chunk table) back into whatever table the global
--- holds, so a lost table never loses what is being recorded.
-
 local ADDON, ns = ...
 
--- ns.L[key]: the key is the English text, a missing key returns itself.
--- Locales/<locale>.lua (after this file in the TOC) fill it on that client,
--- as Polestar's do (docs/TRANSLATING.md; `node tools/polestar.js i18n`).
 ns.L = setmetatable({}, { __index = function(_, key) return key end })
 local L = ns.L
 
@@ -35,12 +9,12 @@ local GetTime = GetTime
 
 ns.SCHEMA = 2
 
-local CHUNK_SECONDS = 300 -- a chunk closes after 5 minutes ...
-local CHUNK_BYTES = 16 * 1024 -- ... or 16 KiB
-local STORE_BYTES = 4 * 1024 * 1024 -- the oldest chunks go beyond 4 MiB
-local REFRESH_SECONDS = 60 -- the open chunk is written into chunks[seq] this often (out of combat)
-local MAINTAIN_TICK = 5 -- seconds between chunk age / refresh checks
-local MAX_TEXT = 4000 -- bytes per text field
+local CHUNK_SECONDS = 300
+local CHUNK_BYTES = 16 * 1024
+local STORE_BYTES = 4 * 1024 * 1024
+local REFRESH_SECONDS = 60
+local MAINTAIN_TICK = 5
+local MAX_TEXT = 4000
 ns.CHUNK_BYTES, ns.STORE_BYTES = CHUNK_BYTES, STORE_BYTES
 
 ---------------------------------------------------------------------------
@@ -61,10 +35,8 @@ end
 ---------------------------------------------------------------------------
 
 local eventFrame = CreateFrame("Frame")
-local handlers = {} -- event -> { fn, ... }
+local handlers = {}
 
--- Returns false for an event this client does not know (RegisterEvent
--- throws on unknown names).
 function ns.On(event, fn)
 	local list = handlers[event]
 	if not list then
@@ -90,8 +62,6 @@ end)
 -- Small helpers
 ---------------------------------------------------------------------------
 
--- Values the client marks secret (restricted contexts: combat, instances)
--- are unusable.
 local function usable(v)
 	if v == nil then return false end
 	if issecretvalue and issecretvalue(v) then return false end
@@ -99,26 +69,21 @@ local function usable(v)
 end
 ns.Usable = usable
 
--- v when usable, else nil.
 function ns.Value(v)
 	if usable(v) then return v end
 	return nil
 end
 
--- A usable number, else nil.
 function ns.Num(v)
 	if usable(v) and type(v) == "number" then return v end
 	return nil
 end
 
--- A usable non-empty string, else nil.
 function ns.Str(v)
 	if usable(v) and type(v) == "string" and v ~= "" then return v end
 	return nil
 end
 
--- "Creature-0-1465-0-2105-448-000043F59F" -> "Creature", 448. Forever
--- obfuscates the spawn parts of creature GUIDs; the id (6th part) is kept.
 function ns.ParseGUID(guid)
 	if not usable(guid) or type(guid) ~= "string" then return nil end
 	local kind, id = guid:match("^(%a+)%-[^-]*%-[^-]*%-[^-]*%-[^-]*%-(%d+)")
@@ -126,15 +91,9 @@ function ns.ParseGUID(guid)
 	return kind, tonumber(id)
 end
 
--- The record's npcKind letter of a GUID kind.
 local NPC_KIND = { Creature = "c", Vehicle = "c", GameObject = "o", Item = "i", Player = "p" }
 ns.NPC_KIND = NPC_KIND
 
--- npcKind, npcId of a unit token ("npc", "target", ...): c/o with the id, p
--- without one (players are never stored beyond the kind), nil when unknown.
--- Game objects (wanted posters, quest boxes) are not units, so
--- UnitExists("npc") is false for them while UnitGUID("npc") is their
--- GameObject GUID: go by the GUID.
 function ns.Ref(unit)
 	local kind, id = ns.ParseGUID(UnitGUID and UnitGUID(unit))
 	local k = kind and NPC_KIND[kind]
@@ -143,7 +102,6 @@ function ns.Ref(unit)
 	return k, id
 end
 
--- npcKind, npcId of a GUID.
 function ns.RefOfGUID(guid)
 	local kind, id = ns.ParseGUID(guid)
 	local k = kind and NPC_KIND[kind]
@@ -152,7 +110,6 @@ function ns.RefOfGUID(guid)
 	return k, id
 end
 
--- The record classification letter of UnitClassification.
 local CLS = { normal = "n", trivial = "n", minus = "n", elite = "e", rare = "r", rareelite = "R", worldboss = "b" }
 function ns.Cls(classification)
 	if not usable(classification) then return nil end
@@ -169,7 +126,6 @@ ns.SpellName = spellName
 -- Field encoding (docs/RECORDING.md "Field encoding")
 ---------------------------------------------------------------------------
 
--- At most MAX_TEXT bytes, cut at a UTF-8 character boundary.
 local function capText(s)
 	if #s <= MAX_TEXT then return s end
 	local i = MAX_TEXT
@@ -181,19 +137,16 @@ local function capText(s)
 	return sub(s, 1, i)
 end
 
--- A free text field: no tabs or newlines.
 function ns.Text(s)
 	if not (usable(s) and type(s) == "string") then return nil end
 	return capText((gsub(s, "[\t\r\n]", " ")))
 end
 
--- A text part of a list item: no tabs, newlines, `;` or `:`.
 function ns.ListText(s)
 	if not (usable(s) and type(s) == "string") then return "" end
 	return (gsub(s, "[\t\r\n;:]", " "))
 end
 
--- Quest ids (or any whole numbers) as a list field.
 function ns.Ids(list, n)
 	n = n or #list
 	if n == 0 then return nil end
@@ -205,7 +158,7 @@ end
 local function field(v)
 	local t = type(v)
 	if v == nil then return "" end
-	if t == "table" then return v[1] end -- ns.P(): three fields already encoded
+	if t == "table" then return v[1] end
 	if not usable(v) then return "" end
 	if t == "number" then
 		if v ~= v or v == math.huge or v == -math.huge then return "" end
@@ -224,20 +177,13 @@ end
 -- SavedVariables
 ---------------------------------------------------------------------------
 
--- Recording is opt-in: nothing is written until the player turns it on, with
--- /psrec on or by sharing in Polestar Client (PolestarRecorderShare in
--- Ack.lua). The choice lives in the DB and here, so a DB table lost
--- mid-session keeps recording on.
 local enabled = false
--- /psrec off was typed (and not undone by /psrec on): it wins over the
--- client's share flag.
 local optout = false
 
--- The live state, mirrored into PolestarRecorderDB by DB().
-local live -- the table PolestarRecorderDB was at the last DB()
+local live
 local state = { install = nil, seq = 0, acked = 0, chunks = {}, maps = {} }
-local schemaNote = false -- schema 1 data was found and removed at load
-local shareNote = false -- the client's share flag turned recording on at load
+local schemaNote = false
+local shareNote = false
 
 local BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
 local function randomId(n)
@@ -271,7 +217,6 @@ local function DB()
 end
 ns.DB = DB
 
--- PolestarRecorderCharDB: { id = <10 base-36 characters>, textSeen = { [q] = true } }.
 local charState = { id = nil, textSeen = {} }
 local charLive
 local function CharDB()
@@ -291,12 +236,6 @@ ns.CharDB = CharDB
 function ns.CharId() return charState.id end
 function ns.TextSeen() return CharDB().textSeen end
 
--- Adopts the SavedVariables at ADDON_LOADED: schema 1 data is removed (its
--- sessions carried names and nothing reads it now); only the opt-in and the
--- Recorder window's own settings (position, ticked spots) stay. Then the
--- client's share flag (Ack.lua, loaded before the SavedVariables): true turns
--- recording on unless the player typed /psrec off, false turns it off, nil
--- (no Polestar Client) leaves the player's own choice.
 local function adopt()
 	local db = NolvusRecorderDB
 	if type(db) ~= "table" then db = {} end
@@ -335,9 +274,6 @@ local function adopt()
 	CharDB()
 end
 
--- Deletes the chunks the uploader acknowledged (Ack.lua, loaded before the
--- SavedVariables): { ["<install>"] = upto }, one entry per WoW account, since
--- the accounts of one game share its AddOns folder.
 local function pruneAcked()
 	local ack = NolvusRecorderAck
 	if type(ack) ~= "table" then return end
@@ -357,9 +293,9 @@ function ns.IsEnabled() return enabled end
 -- The chunk writer
 ---------------------------------------------------------------------------
 
-local open -- { seq, epoch, t0, lines = {}, n, bytes, dirty }
-local storedBytes = 0 -- bytes of the closed chunks in chunks[]
-local pendingDropped = 0 -- chunks dropped for size, not yet recorded
+local open
+local storedBytes = 0
+local pendingDropped = 0
 local lastRefresh = 0
 local recordHooks = {}
 
@@ -371,10 +307,8 @@ local function countStored()
 	storedBytes = n
 end
 
--- The chunk's text: its lines joined by "\n".
 local function chunkText(c) return concat(c.lines, "\n", 1, c.n) end
 
--- Writes the open chunk into chunks[seq] (a refresh or its close).
 local function flush()
 	local c = open
 	if not c or not c.dirty then return end
@@ -383,7 +317,6 @@ local function flush()
 	lastRefresh = GetTime()
 end
 
--- Drops the oldest stored chunks while everything is over STORE_BYTES.
 local function enforceCap()
 	local openBytes = open and open.bytes or 0
 	local dropped = 0
@@ -401,9 +334,8 @@ local function enforceCap()
 	return dropped
 end
 
-local buf = {} -- one record's fields, reused
+local buf = {}
 
--- Appends one line to the open chunk.
 local function append(line)
 	local c = open
 	c.n = c.n + 1
@@ -412,10 +344,8 @@ local function append(line)
 	c.dirty = true
 end
 
-local roll -- forward
+local roll
 
--- Writes one record at GetTime() time `t` (nil: now). Returns true when it
--- was written (recording on and a chunk open).
 local function write(t, kind, ...)
 	local c = open
 	if not c or not enabled then return false end
@@ -437,21 +367,16 @@ end
 
 function ns.Rec(kind, ...) return write(nil, kind, ...) end
 
--- A record that happened at GetTime() time t (a kill written once its XP
--- and quest progress are known).
 function ns.RecAt(t, kind, ...) return write(t, kind, ...) end
 
--- fn(kind) after every record written.
 function ns.OnRecord(fn) recordHooks[#recordHooks + 1] = fn end
 
--- Whether records are being written now.
 function ns.Recording() return open ~= nil and enabled end
 
 ---------------------------------------------------------------------------
 -- Positions and maps
 ---------------------------------------------------------------------------
 
--- uiMapID, x, y (0-100, unrounded) | uiMapID | nil
 function ns.Position()
 	if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
 	local map = C_Map.GetBestMapForUnit("player")
@@ -470,12 +395,8 @@ local function coord(v)
 	return v
 end
 
-local noteMap -- forward
+local noteMap
 
--- The P fields (map, x, y in hundredths of a percent) of a position in
--- percent, as ONE argument for ns.Rec (a Lua call in the middle of an
--- argument list gives one value): { "map\tx\ty" }, or the three fields
--- empty without a position (instances). Also ns.PAt(nil) for "unknown".
 local NO_P = { "\t\t" }
 ns.NO_P = NO_P
 function ns.PAt(map, x, y)
@@ -484,7 +405,6 @@ function ns.PAt(map, x, y)
 	return { format("%d\t%d\t%d", map, coord(x), coord(y)) }
 end
 
--- The player's P fields.
 function ns.P()
 	return ns.PAt(ns.Position())
 end
@@ -494,10 +414,6 @@ local function worldPos(map, x, y)
 	if ok and c and pos and pos.x and pos.y then return c, pos.x, pos.y end
 end
 
--- A `map` record's fields after its id: type, parent, continent, top, left,
--- bottom, right. World bounds follow the Era-frame convention in
--- ARCHITECTURE "Map frames": wx = top + (bottom - top) * y/100,
--- wy = left + (right - left) * x/100; continent is the world instance.
 local function mapFields(map)
 	if not (C_Map and C_Map.GetMapInfo) then return nil end
 	local info = C_Map.GetMapInfo(map)
@@ -515,7 +431,6 @@ local function mapFields(map)
 	return concat(out, "\t")
 end
 
--- Records a map's bounds once per install (`map` record, kept in maps).
 noteMap = function(map)
 	if not open or state.maps[map] then return end
 	local fields = mapFields(map)
@@ -528,7 +443,6 @@ noteMap = function(map)
 end
 ns.NoteMap = noteMap
 
--- Yards per 100% of map width and height (nil when unknown).
 local sizeW, sizeH = {}, {}
 function ns.MapSize(map)
 	local w = sizeW[map]
@@ -544,8 +458,6 @@ function ns.MapSize(map)
 	return w, sizeH[map]
 end
 
--- Distance in yards between two points (0-100) on one map; percent units
--- scaled by 30 yd/% when the map size is unknown.
 function ns.Yards(map, dx, dy)
 	local w, h = ns.MapSize(map)
 	if w then
@@ -562,12 +474,6 @@ end
 
 local function plain(s) return (gsub(s, "[%%%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")) end
 
--- Quest and gossip text with the player's name, race and class put back as
--- the client's $N, $R, $C (lowercase $r, $c where the client wrote them
--- lowercase). On Forever names carry a surname: UnitName("player") gives
--- it complete ("Ana Smith") or split ("Ana", "Smith"), after the client's
--- surname separator, a space. The full name goes first, then the first name
--- alone, so no surname is left beside $N.
 function ns.Scrub(text)
 	if not (usable(text) and type(text) == "string") or text == "" then return text end
 	local name, surname
@@ -613,9 +519,6 @@ local function loaded(addon)
 	return f and f(addon) and true or false
 end
 
--- `id:version;...` of the Polestar guide packs that run, plus
--- `guide:<id>` of the active guide (Polestar's public API: Guides.Packs,
--- Engine.GetGuide), when Polestar is loaded.
 local function packs()
 	local P = Nolvus
 	if type(P) ~= "table" then return nil end
@@ -639,8 +542,6 @@ local function packs()
 	return #out > 0 and concat(out, ";") or nil
 end
 
--- h hardcore, p PvP (War Mode) joined. The client has no API for an RP
--- realm, so `r` is never written.
 local function ruleset()
 	local flags = ""
 	if C_GameRules and C_GameRules.IsHardcoreActive then
@@ -697,18 +598,14 @@ local function closeChunk()
 	enforceCap()
 end
 
--- Closes the open chunk and opens the next one (age, size).
 roll = function()
 	closeChunk()
 	if enabled then openChunk() end
 end
 
--- Age, refresh and size checks.
 local function maintain()
 	local c = open
 	if not c then return end
-	-- The checks run every MAINTAIN_TICK; half a tick of slack keeps a check
-	-- that lands a hair early from waiting for the next one.
 	local now = GetTime() + MAINTAIN_TICK / 2
 	if now - c.t0 >= CHUNK_SECONDS then
 		roll()
@@ -726,21 +623,13 @@ local function maintain()
 end
 C_Timer.NewTicker(MAINTAIN_TICK, maintain)
 
--- Writes the open chunk now (Save now, /reload).
 ns.Flush = flush
-
----------------------------------------------------------------------------
--- Sessions: a login, a reload, or recording turned on. Collectors reset
--- their per-session state (dedupe sets) through ns.OnSession.
----------------------------------------------------------------------------
 
 local sessionCallbacks, logoutCallbacks = {}, {}
 local inWorld = false
 
--- fn(isReload) at every session start.
 function ns.OnSession(fn) sessionCallbacks[#sessionCallbacks + 1] = fn end
 
--- fn() at logout or reload, before the chunk closes.
 function ns.OnLogout(fn) logoutCallbacks[#logoutCallbacks + 1] = fn end
 
 local function startSession(isReload)
@@ -753,10 +642,6 @@ local function startSession(isReload)
 end
 ns.StartSession = startSession
 
--- The player's own choice (/psrec on|off, the Recorder window): off is kept
--- as an opt-out that the client's share flag does not undo; on clears it.
--- Turning recording on in play starts a session at once; off closes the
--- chunk.
 function ns.SetEnabled(on)
 	if not on and ns.TrailStop then ns.TrailStop("recording off") end
 	if not on then closeChunk() end
@@ -767,8 +652,6 @@ function ns.SetEnabled(on)
 	if enabled and not open and inWorld then startSession(false) end
 end
 
--- Deletes every chunk and map (the seq keeps counting, so the server never
--- takes a new chunk for an old one), then starts a fresh session.
 function ns.ClearAll()
 	if ns.TrailStop then ns.TrailStop("cleared") end
 	open = nil
@@ -779,7 +662,6 @@ function ns.ClearAll()
 	if enabled and inWorld then startSession(false) end
 end
 
--- What /psrec status and the Options page show.
 function ns.Stats()
 	local n, bytes = 0, 0
 	for seq, text in pairs(state.chunks) do

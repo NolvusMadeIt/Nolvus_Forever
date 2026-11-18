@@ -1,32 +1,3 @@
--- The class quest heads-up (PolestarClassToast): a card that lives on the
--- guide window. When the character reaches the level of one of its class's
--- quest chains it slides up from behind the window's top edge and sits on
--- it, as wide as the window, in the window's own panel, fonts and buttons;
--- the class colour marks only its stripe, its icon ring and its small header
--- ("LEVEL 10 · WARLOCK"). It says what is ready ("Voidwalker ready", the
--- name in the NPC colour), who gives it for the character's
--- race ("Get it from Ophek, Durotar.") and, when the loaded guide has a step
--- for the chain ahead, "Your route takes you there at <step>.". It always
--- offers a way to act: "Open in a new tab" (the chain's Class guide, at the
--- chain's step) or, without one, "Show me" (the arrow to the giver); "Later"
--- and the close button dismiss it. It follows the window when moved, flips
--- below it when there is no room above, and hides while the window is
--- hidden. Under ui.reduceMotion it fades in instead of sliding.
---
--- When it shows (CT.Candidates): a chain of the character's class whose
--- start has a giver for its race and side (ClassRewards `starts`, `r`), not
--- a level-1 chain (learned at the start), opening at the new level
--- (PLAYER_LEVEL_UP) or within the last two levels (login), its reward not
--- known or owned (IsPlayerSpell / IsSpellKnown; GetItemCount with the bank),
--- no quest of its chain done or in the log, once per chain per character
--- (CharState().classToastSeen). The chime follows ui.classCardSound.
---
---   UI.ClassToast.Candidates(level, mode)  mode "levelup" | "login" | "any"
---   UI.ClassToast.Check(level, mode)       show the best candidate
---   UI.ClassToast.Show(quest), .Hide(), .Open(), .ShowMe(), .Place()
---   UI.ClassToast.frame, .current
---   /polestar classtoast [quest]           show it again (the best due one, or `quest`)
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -37,12 +8,10 @@ UI.ClassToast = CT
 
 local PAD = 14
 local RING = 40
--- In the ring: a picture (another heads-up's art) fills it inside a 2px rim,
--- an icon sits on the disc, a glyph sits small in its middle.
 local ART, ICON, GLYPH = RING - 4, RING - 8, 20
 local STRIPE = 4
 local SLIDE = 0.25
-local LOGIN_LEVELS = 2 -- on login, chains opened within this many levels
+local LOGIN_LEVELS = 2
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 local SIDE = { Alliance = "A", Horde = "H" }
 
@@ -70,7 +39,6 @@ local function questTaken(q)
 	return (ok1 and done) or (ok2 and inLog) or false
 end
 
--- The quests of each chain (ClassRewards `quests`), built once.
 local members
 local function chainQuests(chain)
 	if not members then
@@ -87,7 +55,6 @@ local function chainQuests(chain)
 	return members[chain] or {}
 end
 
--- Whether any quest of q's chain is done or in the log.
 function CT.ChainTaken(q)
 	local e = data().quests[q]
 	if questTaken(q) then return true end
@@ -110,8 +77,6 @@ local function itemOwned(id)
 	return (tonumber(n) or 0) > 0
 end
 
--- Whether the character already has the reward: the spell (a pet's summon
--- too) known, or one of the items in the bags, the bank or worn.
 function CT.RewardKnown(reward)
 	if not reward then return false end
 	if reward.spell and spellKnown(reward.spell) then return true end
@@ -121,15 +86,11 @@ function CT.RewardKnown(reward)
 	return false
 end
 
--- The start's giver for the character's race and side. -> { name, map, x, y } | nil
 local function giverFor(s, p)
 	local i = s and s.r and p and s.r[(p.race or "") .. ":" .. (SIDE[p.faction] or "")]
 	return i and s.g[i] or nil
 end
 
--- How far starter `rec` (a Codex NPC or object) stands from the giver's
--- point: its nearest spawn on the giver's map, squared; 0 for a giver with no
--- point. -> distance | nil (no spawn there)
 local function giverDistance(rec, giver)
 	if not giver[2] then return 0 end
 	local best
@@ -143,9 +104,6 @@ local function giverDistance(rec, giver)
 	return best
 end
 
--- The giver's name in the client's words: the start of quest q (Codex) that
--- stands nearest its point, named by Polestar.Names; else ClassRewards' own
--- (the data's English) name.
 local function giverName(q, giver)
 	local N, X = ns.Names, ns.Codex
 	local rec = N and N.Localised() and X and X.Quest and X.Quest(q)
@@ -166,15 +124,13 @@ local function giverName(q, giver)
 	return name or giver[1]
 end
 
-local routeStep -- below, before Model
+local routeStep
 
--- Whether goal `goal` of guide step `step` is of quest q's chain.
 local function ofChain(goal, q, chain)
 	local C = CC()
 	return goal.quest ~= nil and (goal.quest == q or (C.Entry(goal.quest) ~= nil and C.ChainOf(goal.quest) == chain))
 end
 
--- The loaded guide's step for the chain from the live step on. -> step index, title | nil
 function routeStep(q, chain, p)
 	local E, C = ns.Engine, CC()
 	local g = E and E.GetGuide and E.GetGuide()
@@ -195,8 +151,6 @@ function routeStep(q, chain, p)
 	return nil
 end
 
--- The chain's own Class guide for this character: one that takes quest q,
--- else one that takes another quest of its chain. -> guide id | nil
 function CT.ClassGuide(q)
 	local G, C = ns.Guides, CC()
 	local p = C and C.Player()
@@ -216,9 +170,6 @@ function CT.ClassGuide(q)
 	return other
 end
 
--- Where the class guide's tab lands for quest q: the first step that
--- accepts q while it is open, else the first with an open goal of its chain.
--- -> step index | nil
 function CT.LandingStep(id, q)
 	local G, C = ns.Guides, CC()
 	local g = G and G.Get and G.Get(id)
@@ -248,15 +199,11 @@ function CT.LandingStep(id, q)
 	return nil
 end
 
--- The card's short title: a summon spell by what it summons ("Summon
--- Voidwalker" -> "Voidwalker"), through the translated "Summon %s".
 function CT.ShortName(name)
 	local pat = L["Summon %s"]:gsub("([%^%$%(%)%.%[%]%*%+%-%?%%])", "%%%1"):gsub("%%%%s", "(.+)")
 	return name:match("^" .. pat .. "$") or name
 end
 
--- What the card says for quest q, or nil when it has nothing to offer (no
--- giver for the character's race, or neither a class guide nor a place).
 function CT.Model(q)
 	local d, C = data(), CC()
 	local s, e = d and d.starts and d.starts[q], d and d.quests and d.quests[q]
@@ -284,10 +231,6 @@ function CT.Model(q)
 	return m
 end
 
--- The chain starts to tell the character about now, best first: the highest
--- level, then one the loaded guide takes, then the lowest quest id. mode
--- "levelup": opening at `level`; "login": opened within the last
--- LOGIN_LEVELS levels; "any": any reached, seen ones too. -> { quest, ... }
 function CT.Candidates(level, mode)
 	local d, C = data(), CC()
 	local p = C and C.Player()
@@ -332,7 +275,6 @@ local function build()
 	f = CreateFrame("Frame", "NolvusClassToast", UIParent)
 	f:SetSize(340, 120)
 	f:EnableMouse(true)
-	-- The guide window's own panel, border and corners.
 	f.psGuide = true
 	Theme.Skin(f, "window")
 
@@ -353,14 +295,10 @@ local function build()
 	f.Icon = f:CreateTexture(nil, "ARTWORK", nil, 2)
 	f.Icon:SetSize(ICON, ICON)
 	f.Icon:SetPoint("CENTER", f.Ring, "CENTER", 0, 0)
-	-- A dark picture's lift: the same picture added over it at its art.lift
-	-- (colour + colour * lift), since a vertex colour can't go above 1.
 	f.Lift = f:CreateTexture(nil, "ARTWORK", nil, 3)
 	f.Lift:SetPoint("CENTER", f.Ring, "CENTER", 0, 0)
 	f.Lift:SetBlendMode("ADD")
 	f.Lift:Hide()
-	-- The round crop: as large as the icon or the picture, never smaller
-	-- than an icon, so a glyph keeps its corners.
 	if f.CreateMaskTexture and f.Icon.AddMaskTexture then
 		f.Mask = f:CreateMaskTexture()
 		f.Mask:SetTexture(Theme.Media("circle"), "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
@@ -370,13 +308,11 @@ local function build()
 		f.Lift:AddMaskTexture(f.Mask)
 	end
 
-	-- The window's type: the small header, the name in the NPC colour, muted lines.
 	f.Head = text(f, "small", "text")
 	f.Title = text(f, "name", "personName")
 	f.Giver = text(f, "small", "textDim")
 	f.Route = text(f, "small", "textMuted")
 
-	-- What it brings, in the window's accent chip.
 	f.Badge = CreateFrame("Frame", nil, f)
 	f.Badge.Fill = W.Fill(f.Badge, "chipAccent", "BACKGROUND")
 	f.Badge.Text = W.Text(f.Badge, "caption", "accent")
@@ -384,14 +320,10 @@ local function build()
 
 	f.Rule = W.Divider(f)
 
-	-- The window's icon button and its buttons: the gold primary ("Choose a
-	-- guide") and the quiet one beside it.
 	f.Close = W.IconButton(f, "close", 24, L["Dismiss"], function() CT.Hide() end)
 	f.Open = W.Button(f, L["Open in a new tab"], function() CT.Open() end, { primary = true })
 	f.ShowMe = W.Button(f, L["Show me"], function() CT.ShowMe() end, { primary = true })
 	f.Later = W.Button(f, L["Later"], function() CT.Hide() end, { ghost = true })
-	-- Another heads-up's own action, its second button and its "stop these"
-	-- (UI/DungeonToast.lua).
 	f.Act = W.Button(f, "", function() CT.Act() end, { primary = true })
 	f.More = W.Button(f, "", function() CT.More() end, { ghost = true })
 	f.Off = W.Button(f, "", function() CT.Off() end, { ghost = true })
@@ -406,8 +338,6 @@ local function build()
 	end
 end
 
--- class: the class colour's stripe, ring and header; nil (another heads-up)
--- the accent's.
 local function paint(class)
 	local r, g, b = Theme.ClassColor(class)
 	if not r then r, g, b = Theme.Accent() end
@@ -420,7 +350,6 @@ local function paint(class)
 	f.Stripe:SetVertexColor(r, g, b, 1)
 	f.Ring:SetVertexColor(r, g, b, 1)
 	f.Head:SetTextColor(tr, tg, tb, 1)
-	-- The icon buttons at the window's sizes (GuideFrame.ApplySkin).
 	local iw, ih, ig = Theme.Metric("guideIconBtnW", 24), Theme.Metric("guideIconBtnH", 24), Theme.Metric("guideIcon", 14)
 	f.Close:SetSize(iw, ih)
 	f.Close.Icon:SetSize(ig, ig)
@@ -435,8 +364,6 @@ function layout(width)
 	f.Ring:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + STRIPE, -PAD)
 	f.Close:ClearAllPoints()
 	f.Close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
-	-- The chip sits beside the header; on a window too narrow for both on
-	-- one line ("LEVEL 19 · DUNGEON" and "+1.1 LEVELS"), under it.
 	local headW = width - x - closeW - 4
 	local badgeW, beside = 0, true
 	if f.Badge:IsShown() then
@@ -477,10 +404,6 @@ function layout(width)
 	f.Rule:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + STRIPE, -y)
 	f.Rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -y)
 	y = y + 10
-	-- The buttons in one row: the action, another heads-up's second button
-	-- ("Open in Dungeons"), Later and its "stop these". When they don't all
-	-- fit in the card's width, Later and the rest start a row of their own,
-	-- and a button that still doesn't fit starts the next row.
 	local act = (f.Act:IsShown() and f.Act) or (f.Open:IsShown() and f.Open) or f.ShowMe
 	local row = { act }
 	local avail, total = width - 2 * PAD - STRIPE, act:GetWidth()
@@ -508,9 +431,6 @@ function layout(width)
 	f:SetHeight(floor(y + 0.5))
 end
 
--- Put the card on the window: above its top edge, or under its bottom one
--- when the screen has no room above. animate: slide out from behind it (a
--- fade under ui.reduceMotion).
 function CT.Place(animate)
 	local w = window()
 	if not (f and w and CT.current) then return end
@@ -520,15 +440,12 @@ function CT.Place(animate)
 	end
 	f:SetScale(w:GetScale() or 1)
 	f:SetFrameStrata(w:GetFrameStrata())
-	-- Behind the window, so it slides out from under its edge.
 	if w:GetFrameLevel() < 2 then w:SetFrameLevel(2) end
 	f:SetFrameLevel(w:GetFrameLevel() - 1)
 	layout(w:GetWidth())
 	local h = f:GetHeight()
 	local top, room = w:GetTop(), UIParent:GetTop()
 	local s, us = w:GetEffectiveScale() or 1, UIParent:GetEffectiveScale() or 1
-	-- Nolvus Guides: a game look's title bar stands above the window's top
-	-- edge (ButtonFrameTemplate's, 21 units); the card sits on it, not behind it.
 	local lift = 0
 	local kit = top and w.psSkin and w.psSkin.kit
 	if kit then
@@ -553,7 +470,6 @@ function CT.Place(animate)
 	end
 end
 
--- Show the card for quest q (marks its reward told). -> true when shown
 function CT.Show(q)
 	local m = CT.Model(q)
 	if not (m and window()) then return false end
@@ -561,12 +477,9 @@ function CT.Show(q)
 	local d = data()
 	local done, rw = seen(), d.quests[q][3]
 	done[q] = true
-	-- The same reward from another giver: told once.
 	for o in pairs(d.starts) do
 		if d.quests[o] and d.quests[o][3] == rw then done[o] = true end
 	end
-	-- The guide window's class guide banner (QoL/ClassQuests.lua) says no
-	-- more about the guide this offers.
 	if m.guideId then
 		local flags = ns.CharState().flags
 		if type(flags) == "table" then
@@ -578,15 +491,6 @@ function CT.Show(q)
 	return true
 end
 
--- Paint and place the card for model m: a class quest's (CT.Model) or
--- another heads-up's, which carries its own action instead of a quest:
--- { head, title, giver, route, badge, icon, class (nil: the accent),
--- titleColor, iconColor, art, act = { label, run }, more = { label, run },
--- off = { label, run } }. art = { file, l, r, t, b, lift }: a picture
--- cropped to those texture coordinates, filling the ring, lifted by lift
--- (0-1) when dark; without it an icon tinted iconColor is a glyph, drawn
--- small on the disc, and an untinted one a full-colour icon.
--- -> true when shown
 function CT.ShowCard(m)
 	if not (m and window()) then return false end
 	if not f then build() end
@@ -645,8 +549,6 @@ function CT.ShowCard(m)
 	return f:IsShown()
 end
 
--- Dismissing a card lets a heads-up that waited for it show
--- (HEADS_UP_HIDDEN, with the model dismissed).
 function CT.Hide()
 	local was = CT.current
 	CT.current = nil
@@ -654,8 +556,6 @@ function CT.Hide()
 	if was and ns.Fire then ns.Fire("HEADS_UP_HIDDEN", was) end
 end
 
--- Another heads-up's action, its second button and its "stop these": the
--- model's own.
 function CT.Act()
 	local m = CT.current
 	if m and m.act and m.act.run then return m.act.run(m) end
@@ -674,9 +574,6 @@ function CT.Off()
 	CT.Hide()
 end
 
--- "Open in a new tab": the chain's Class guide in a new tab (the guide
--- menu's path, UI/Picker.lua), at the chain's step; the tab it came from is
--- remembered so the finished guide offers to go back (GuideFrame).
 function CT.Open()
 	local m, E = CT.current, ns.Engine
 	if not (m and m.guideId and E and E.OpenTab) then return false end
@@ -697,7 +594,6 @@ function CT.Open()
 	return true
 end
 
--- "Show me": the arrow to the giver for the character's race.
 function CT.ShowMe()
 	local m, N = CT.current, ns.Nav
 	if not (m and m.map and m.x and m.y) then return false end
@@ -706,7 +602,6 @@ function CT.ShowMe()
 	return true
 end
 
--- Show the best candidate. -> true when shown
 function CT.Check(level, mode)
 	local q = CT.Candidates(level, mode or "levelup")[1]
 	return q ~= nil and CT.Show(q) or false
@@ -716,14 +611,11 @@ end
 -- Events and the command
 ---------------------------------------------------------------------------
 
--- The new level arrives with the event (UnitLevel may still read the old one).
 ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
 	local n = tonumber(level)
 	if n then ns.SafeCall(CT.Check, n, "levelup") end
 end)
 
--- On login, a chain opened in the last levels and not taken; before the
--- guide window's class guide banner (QoL/ClassQuests.lua, after 3 seconds).
 local loggedIn = false
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	if loggedIn then return end

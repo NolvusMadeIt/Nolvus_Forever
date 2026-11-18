@@ -1,15 +1,3 @@
--- How far a dungeon's quests take this character: every page quest for them
--- still to do, turned in in level order, from the lowest level they open at
--- when the character is below it (Core/Levels.lua does the sums; kills are
--- not counted here). The dungeon page's level chip and its tooltip read it
--- (UI/Dungeons.lua, UI/LevelTip.lua).
---
---   Dungeons.QuestXP(key[, p]) -> summary | nil (unknown dungeon)
---   Dungeons.ChainXP(key, id[, p]) -> summary | nil   -- a page quest with
---       the chain before it: the chain's quests oldest first, then the quest;
---       nil without a chain
---     p and summary: Levels.Run's
-
 local ADDON, ns = ...
 local Dungeons = ns.Dungeons
 

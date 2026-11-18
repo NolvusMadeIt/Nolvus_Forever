@@ -1,26 +1,13 @@
--- The Community guides page of the options window (Options.lua registers it at
--- order 70; `/polestar packs` opens it): one row per pack the core found
--- (Guides.Packs: ours first, then by title) with its credits, its website
--- (a link opening the copy window), its source and its state: a switch while
--- it can be shown or hidden, otherwise why it is not running, and its
--- problems with a report to copy for the author. Below: where suggestions
--- come from (behavior.suggestFrom), what guide packs are, and a link to
--- read more (guidePacksURL).
---
--- While any pack has problems the page's navigation entry carries a dot
--- (P.HasProblems); nothing goes to chat.
-
 local ADDON, ns = ...
 local UI, W = ns.UI, ns.Widgets
 local L = ns.L
 local floor, max, min, ipairs, tostring = math.floor, math.max, math.min, ipairs, tostring
 
 local SH = W.SHELL
-local PAD = 12 -- a row's inner inset, as a settings row's
+local PAD = 12
 local SEP = "  \194\183  "
-local LINE1 = 58 -- the title and credits lines
+local LINE1 = 58
 
--- An address as a link's text: without its scheme, cut to maxW.
 local function setLink(b, url, maxW)
 	b.Label:SetWidth(0)
 	W.SetLinkText(b, (url:gsub("^%a+://", "")))
@@ -40,14 +27,11 @@ local function packs()
 	return G and G.Packs and G.Packs() or {}
 end
 
--- Does any listed pack have problems? (the navigation dot)
 function P.HasProblems()
 	local G = registry()
 	return G and G.ProblemCount and G.ProblemCount() > 0 or false
 end
 
--- Is any installed pack switched off on this page? (the empty states then
--- point here rather than to the AddOns list)
 function P.AnySwitchedOff()
 	for _, r in ipairs(packs()) do
 		if r.status == "off" then return true end
@@ -55,9 +39,6 @@ function P.AnySwitchedOff()
 	return false
 end
 
--- Is our own pack (Polestar Guides) switched off on this page? The empty
--- states then say so and offer to turn it back on, not blame the community
--- addons.
 function P.OursSwitchedOff()
 	for _, r in ipairs(packs()) do
 		if r.official and r.status == "off" then return true end
@@ -69,15 +50,11 @@ local function count(n, one, many)
 	return n == 1 and one or many:format(n)
 end
 
--- docs/GUIDE_PACKS.md online (what packs are, for players and authors): the
--- address ns.DocsURL gives for the pack handbook, on the page beside it. nil
--- without the TOC's X-Website.
 local function guidePacksURL()
 	local url = ns.DocsURL and ns.DocsURL()
 	return url and (url:gsub("/PACKS%.md$", "/GUIDE_PACKS.md")) or nil
 end
 
--- "Author · version · licence", from what the pack gives.
 function P.Credits(r)
 	local parts = {}
 	for _, key in ipairs({ "author", "version", "license" }) do
@@ -86,7 +63,6 @@ function P.Credits(r)
 	return table.concat(parts, SEP)
 end
 
--- Why a pack that cannot be switched is not running; nil for one that can.
 function P.StatusText(r)
 	local s = r.status
 	if s == "disabled" then return L["turned off in the AddOns list"] end
@@ -103,9 +79,6 @@ end
 
 local function switchable(r) return r.status == "on" or r.status == "off" end
 
--- The report a player copies for the pack's author: the pack, its version,
--- Polestar's, the client build, then every problem, one per line. A refused
--- pack's id and addon are kept as given, so they are escaped here.
 function P.Report(r)
 	local version, build = "?", "?"
 	if GetBuildInfo then
@@ -128,8 +101,6 @@ function P.Report(r)
 	return table.concat(lines, "\n")
 end
 
--- Polestar, then every pack suggestions can come from (Guides.SuggestSources:
--- on, with leveling guides).
 function P.SourceChoices()
 	local G = registry()
 	local out = {}
@@ -148,8 +119,6 @@ end
 -- A pack's row
 ---------------------------------------------------------------------------
 
--- Open problem lists and reports, by pack (id and addon: two addons may
--- claim one id).
 local listed, reported = {}, {}
 local function keyOf(r) return tostring(r.id) .. "\0" .. tostring(r.addon) end
 
@@ -180,7 +149,6 @@ local function newRow(view)
 		C_AddOns.EnableAddOn(r.addon)
 		if ReloadUI then ReloadUI() end
 	end, { height = 24 })
-	-- The website: a link opening the copy window.
 	row.Website = W.Link(row, "", function()
 		local r = row.psRecord
 		if r and r.website then UI.ShowCopy((L["%s website"]):format(r.title or ns.EscapeText(r.id)), r.website) end
@@ -193,7 +161,6 @@ local function newRow(view)
 	row.Status:SetWordWrap(true)
 	row.Status:SetJustifyH("LEFT")
 	row.Problems = W.Chip(row)
-	-- Show opens the problem list; Hide closes the list and the report.
 	row.ShowList = W.Button(row, L["Show"], function()
 		local k = keyOf(row.psRecord)
 		if listed[k] or reported[k] then
@@ -203,7 +170,6 @@ local function newRow(view)
 		end
 		relayout(view)
 	end, { ghost = true, height = 24 })
-	-- Copy report opens the report (it stays open) and selects its text.
 	row.CopyReport = W.Button(row, L["Copy report"], function()
 		reported[keyOf(row.psRecord)] = true
 		relayout(view)
@@ -216,12 +182,10 @@ local function newRow(view)
 	row.List:SetJustifyH("LEFT")
 	row.List:SetJustifyV("TOP")
 	row.Report = W.CopyBox(row, { lines = 6 })
-	-- Measures the report wrapped at the box's text width (its insets are 10).
 	row.ReportMeasure = W.Text(row, "label", "text")
 	row.ReportMeasure:SetWordWrap(true)
 	row.ReportMeasure:SetJustifyH("LEFT")
 	row.ReportMeasure:Hide()
-	-- Escape closes it.
 	row.Report:HookScript("OnEscapePressed", function()
 		if not row.psRecord then return end
 		reported[keyOf(row.psRecord)] = nil
@@ -230,20 +194,15 @@ local function newRow(view)
 	return row
 end
 
--- Lay a row out for record r at `width`. -> its height
 local function layoutRow(row, r, width)
 	row.psRecord = r
 	row:SetWidth(width)
-	-- The title, its credits under it, and below them the rest at full width.
 	local col = PAD
 	local avail = width - 2 * PAD
-	-- A refused pack keeps its id as given: escaped for display.
 	row.Title:SetText(r.title or ns.EscapeText(r.id))
 	row.Title:ClearAllPoints()
 	row.Title:SetPoint("TOPLEFT", row, "TOPLEFT", PAD, -13)
 
-	-- Right of the title and credits: the switch and the guide count, or
-	-- Enable and reload.
 	local reserve = 0
 	row.Switch:Hide(); row.Enable:Hide(); row.Count:Hide()
 	if switchable(r) then
@@ -269,7 +228,6 @@ local function layoutRow(row, r, width)
 	row.Credits:SetWidth(avail - reserve)
 	local y = LINE1
 
-	-- The website link, then the source on its own line, wrapped.
 	local site = type(r.website) == "string" and r.website ~= "" and r.website or nil
 	local source = type(r.source) == "string" and r.source ~= "" and r.source or nil
 	row.Website:SetShown(site ~= nil)
@@ -288,7 +246,6 @@ local function layoutRow(row, r, width)
 		y = y + row.Source:GetStringHeight() + 10
 	end
 
-	-- Why it is not running.
 	local status = P.StatusText(r)
 	row.Status:SetShown(status ~= nil)
 	if status then
@@ -299,7 +256,6 @@ local function layoutRow(row, r, width)
 		y = y + row.Status:GetStringHeight() + 10
 	end
 
-	-- Problems: the count, Show (the list) and Copy report.
 	local n = #(r.problems or {})
 	local k = keyOf(r)
 	local shown = n > 0
@@ -355,7 +311,6 @@ local function bodyWidth()
 	return win and win.BodyWidth or 640
 end
 
--- Lay the page out again where it stands (a list opened, a pack switched).
 function relayout(view)
 	if not view.Refresh then return end
 	local h = view.Refresh()
@@ -364,7 +319,6 @@ function relayout(view)
 	if win and view:IsShown() then W.ShellBody(win, h) end
 end
 
--- Options.lua's custom page builder.
 function P.Build(view)
 	P.view = view
 	view.rows = {}
@@ -395,7 +349,6 @@ function P.Build(view)
 		L["Anyone can make a community addon with Nolvus Guides' own tools."],
 	}, "\n\n"))
 	local docsLabel = oneLine(W.Text(view, "note", "text"))
-	-- The page on guide packs: a link opening the copy window.
 	local docs = W.Link(view, "", function()
 		local url = guidePacksURL()
 		if url then UI.ShowCopy(L["Community guides, explained"], url) end
@@ -470,7 +423,6 @@ function P.Build(view)
 	end
 end
 
--- A pack switched, or the scan at login: the page and the dot follow.
 ns.On("PACKS_CHANGED", function()
 	local view = P.view
 	if view and view:IsVisible() then relayout(view) end

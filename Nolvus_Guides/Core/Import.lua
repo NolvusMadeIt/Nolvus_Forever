@@ -1,34 +1,3 @@
--- Import strings: a small guide shared as one line of text, pasted on the
--- Import page (UI/Import.lua, `/polestar import`) instead of installed as a
--- community addon. Contract: docs/PACK_FORMAT.md, "Import strings"; the
--- writer is tools/lib/pack/importstring.js (`polestar export`).
---
---   !PS1!<Adler-32 of the payload, 8 hex digits>!<base64 of zlib of the payload>
---
--- The payload is JSON: { format, license, guide, frames? }, the guide as the
--- compiler writes it into a community addon's Guides.lua. A string is data,
--- never code: the client's own decoders (C_EncodingUtil, as Polestar_Nav's
--- walking maps use them) unpack it, the JSON is read here by hand, and the
--- guide is built field by field from a fixed set of keys (SCHEMA below, the
--- compiler's own key lists: a test holds them equal) before the registry's
--- checks (Guides.Validate) see it. Nothing in a string is ever run.
---
--- Imported guides belong to the pack `imported` (Core/Guides.lua: reserved,
--- registered here as this file loads; its guides keep their authors' ids,
--- `yendi/cozy-sleeping-bag`) and are kept account-wide, as decoded, in
--- PolestarDB.imports[guideId] = { format, license, guide, frames }. They
--- register at login (Import.Load, from Guides.lua's login handler) through
--- the same checks as a pasted string, so a store edited by hand cannot carry
--- anything a string could not.
---
---   Import.Decode(text) -> entry | nil, reason
---   Import.Preview(text) -> info | nil, reason   -- info: what the page shows, state "new"|"update"|"same"|"older"
---   Import.Save(entry) -> ok, reason              -- import or update; fires PACKS_CHANGED("imported")
---   Import.Delete(id) -> bool                     -- fires PACKS_CHANGED("imported")
---   Import.List() -> { { id, title, author, version, license, steps, problem }, ... }  -- by title
---   Import.Load()                                 -- at login: register the store
---   Import.LIMITS, Import.KEYS                    -- the caps and the key lists, for the tests
-
 local ADDON, ns = ...
 local L = ns.L
 local Guides = ns.Guides
@@ -41,19 +10,6 @@ local Import = {}
 ns.Import = Import
 
 local PACK = "imported"
--- The caps tools/lib/pack/importstring.js applies (a test holds them equal):
--- characters in a string, steps in its guide, bytes of the payload, bytes in
--- any one text or key of it, bytes in any names/written value (a token's
--- English game name, capped at a game-name length), goals per step and
--- candidates per goal (limits from the largest our own compiler emits; large
--- enough that our own guides are never refused, tight enough to prevent
--- route-planner blow-up from imported strings). Then the entries of every
--- other list a string could pad to freeze the game (the most one of our own
--- guides has, in brackets): spawn spots per goal (438), `when` predicates per
--- step or next option (1), `skipto` jumps per step, reagents (6) and source
--- NPCs (5) per goal, quest ids in a `pre`/`preAll`/`closedBy`/`preTitles`
--- or a predicate's quest list (13), names/written tokens (213), and
--- `nextWhen` options.
 local LIMITS = {
 	length = 50000, steps = 60, payload = 262144, text = 4096, names = 128, goals = 100, candidates = 128,
 	spots = 1024, when = 16, skipto = 16, reagents = 32, fromNpcs = 32, pre = 64, tokens = 1024, nextWhen = 16,
@@ -62,15 +18,7 @@ Import.LIMITS = LIMITS
 
 ns.RegisterPack({ id = PACK, imported = true, title = L["Imported"] })
 
----------------------------------------------------------------------------
--- JSON, data only: objects, arrays, strings, numbers, true and false (no
--- null: the compiler never writes one). A failure raises { json = why }.
----------------------------------------------------------------------------
-
 local MAX_DEPTH = 12
--- Only the two control characters the compiler and guide authors write: newline
--- and tab. Backspace, form-feed and carriage-return (\b \f \r) are refused;
--- so are \u0000-\u001F other than \n (0x0A) and \t (0x09).
 local ESCAPES = { [34] = '"', [92] = "\\", [47] = "/", [110] = "\n", [116] = "\t" }
 
 local function utf8(cp)
@@ -104,7 +52,6 @@ local function parseJSON(s)
 				local h = sub(s, j + 2, j + 5)
 				if not find(h, "^%x%x%x%x$") then fail("bad escape") end
 				local cp, after = tonumber(h, 16), j + 6
-				-- Refuse NUL and non-printable control chars other than \n / \t.
 				if cp < 0x20 and cp ~= 0x09 and cp ~= 0x0A then fail("control character in a string") end
 				if cp >= 0xD800 and cp <= 0xDBFF then
 					local low = sub(s, j + 6, j + 11)
@@ -133,7 +80,6 @@ local function parseJSON(s)
 		pos = pos + 1
 		skip()
 	end
-	-- After a member: `,` goes on, `close` ends. -> true when ended.
 	local function after(close)
 		skip()
 		local d = byte(s, pos)
@@ -148,7 +94,7 @@ local function parseJSON(s)
 	function value()
 		skip()
 		local c = byte(s, pos)
-		if c == 123 then -- {
+		if c == 123 then
 			open()
 			local t = {}
 			if byte(s, pos) == 125 then
@@ -167,7 +113,7 @@ local function parseJSON(s)
 				t[k] = value()
 			until after(125)
 			return t
-		elseif c == 91 then -- [
+		elseif c == 91 then
 			open()
 			local t, n = {}, 0
 			if byte(s, pos) == 93 then
@@ -206,14 +152,7 @@ local function parseJSON(s)
 end
 Import.ParseJSON = parseJSON
 
----------------------------------------------------------------------------
--- The fixed shape a guide may have: every key the compiler writes
--- (tools/lib/dsl/emit.js GUIDE_KEYS, STEP_KEYS, GOAL_KEYS and the lists'
--- keys), with its type. A key outside it, or a value of another type,
--- refuses the string. Built fresh: nothing of the parsed tree is kept.
----------------------------------------------------------------------------
-
-local S, N, B, NS, NL, BS, SM = "s", "n", "b", "ns", "nl", "bs", "sm" -- string, number, boolean, number or string, number or list of numbers, boolean or string, short string (names cap)
+local S, N, B, NS, NL, BS, SM = "s", "n", "b", "ns", "nl", "bs", "sm"
 local function list(of) return { list = of } end
 local function rec(fields) return { rec = fields } end
 local LS, LN = list(S), list(N)
@@ -238,10 +177,7 @@ local GOAL = rec({
 	direct = B, escort = B, gossip = N, seconds = N,
 	objs = list(rec({ text = S, count = N })), startItem = N, startItemName = S,
 })
--- A step's `when` predicates and a `next` option's (format 4; Guides.Validate checks each kind's keys).
 local WHEN = rec({ k = S, neg = B, op = S, n = N, frac = N, q = NL, item = N, spell = N, name = S, label = S, area = N, map = N, skillLine = N, minLevel = N, pre = LN, preAll = LN, closedBy = LN })
--- A step's picture: read so a string carries the guide as its addon does, but
--- an imported guide has no addon folder holding the file, so it shows none.
 local IMAGE = rec({ file = S, w = N, h = N })
 local STEP = rec({ title = S, note = S, image = IMAGE, label = S, only = ONLY, when = list(WHEN), along = BS, skipto = list(rec({ to = S, when = WHEN })), goals = list(GOAL) })
 local GUIDE = rec({
@@ -252,7 +188,6 @@ local GUIDE = rec({
 })
 local PAYLOAD = rec({ format = N, license = S, guide = GUIDE, frames = { idmap = rec({ c = N, left = N, right = N, top = N, bottom = N }) } })
 
--- The key lists, for the test that holds them to the compiler's.
 local function keysOf(spec)
 	local out = {}
 	for k in pairs(spec.rec) do out[#out + 1] = k end
@@ -268,8 +203,6 @@ Import.KEYS = {
 
 local function finite(v) return type(v) == "number" and v == v and v ~= huge and v ~= -huge end
 
--- v shaped by spec -> a fresh copy; raises { field = where } at the first
--- key or value that does not fit.
 local function build(v, spec, where)
 	if type(v) == "string" and #v > LIMITS.text and (spec == S or spec == NS or spec == BS) then error({ field = where, long = true }, 0) end
 	if type(v) == "string" and #v > LIMITS.names and spec == SM then error({ field = where, long = true }, 0) end
@@ -311,7 +244,6 @@ local function build(v, spec, where)
 			end
 			return out
 		elseif spec.idmap then
-			-- Number keys: JSON writes them as strings ("1429"), the store as numbers.
 			for k, x in pairs(v) do
 				local id = type(k) == "number" and k or (type(k) == "string" and find(k, "^%d+$") and tonumber(k))
 				if not (id and id % 1 == 0) then error({ field = where }, 0) end
@@ -334,7 +266,6 @@ end
 -- The store
 ---------------------------------------------------------------------------
 
--- PolestarDB.imports, made on demand when `make`; else nil without one.
 local function store(make)
 	local db = ns.DB()
 	local t = db.imports
@@ -359,7 +290,6 @@ local escape = ns.EscapeText
 
 local function damaged() return L["This import string is damaged or incomplete. Copy the whole string again."] end
 
--- Adler-32 of s as 8 hex digits, in plain arithmetic (no bit library).
 local function adler32(s)
 	local a, b = 1, 0
 	for i = 1, #s, 4096 do
@@ -374,9 +304,6 @@ local function adler32(s)
 end
 Import.Adler32 = adler32
 
--- The first list or map of guide g holding more entries than its LIMITS cap
--- -> its place (as `guide.steps[2].goals[1].spots`), its count, its cap; or
--- nil. tools/lib/pack/importstring.js crowded() walks the same places.
 local QUEST_LISTS = { "pre", "preAll", "closedBy", "preTitles" }
 local function crowded(g)
 	local function over(t, cap, where)
@@ -432,15 +359,11 @@ local function crowded(g)
 	return nil
 end
 
--- Whether record c (a candidate or a spot) is placed in 0-100: both or
--- neither of x and y, numbers in range.
 local function placed(c)
 	if c.x == nil and c.y == nil then return true end
 	return type(c.x) == "number" and type(c.y) == "number" and c.x >= 0 and c.x <= 100 and c.y >= 0 and c.y <= 100
 end
 
--- Can entry be imported? -> nil, or why not. Every reason a pasted string
--- and a stored guide are refused for, after the shape (build).
 local function check(entry)
 	local g = entry.guide
 	if not Guides.FORMATS[entry.format] then return L["This import string needs a newer Nolvus Guides."] end
@@ -449,7 +372,6 @@ local function check(entry)
 	if type(id) ~= "string" or not Guides.OwnsId(PACK, id) then
 		return (L["Its guide id %s must start with its author's own id, as in yendi/cozy-sleeping-bag."]):format(escape(tostring(id)))
 	end
-	-- Require the full id to be pack-id/guide-slug, both segments safe pack ids.
 	if not id:match("^[a-z0-9][a-z0-9%-]*/[a-z0-9][a-z0-9%-]*$") then
 		return (L["Its guide id %s must start with its author's own id, as in yendi/cozy-sleeping-bag."]):format(escape(id))
 	end
@@ -472,9 +394,6 @@ local function check(entry)
 			return (L["It leads on to %s, which is neither one of Nolvus Guides' guides nor an imported one: import that guide first."]):format(escape(t))
 		end
 	end
-	-- Import-specific structural caps: goals per step, candidates per goal,
-	-- at most one direct turn-in per quest per step (finding 3), and frame
-	-- bounds sanity (finding 6).
 	for i, step in ipairs(g.steps or {}) do
 		if #(step.goals or {}) > LIMITS.goals then
 			return (L["Its guide has %d goals in step %d; an import string holds %d per step at most."]):format(#step.goals, i, LIMITS.goals)
@@ -484,14 +403,12 @@ local function check(entry)
 			if goal.candidates and #goal.candidates > LIMITS.candidates then
 				return (L["Its guide has %d candidates in a goal; an import string holds %d per goal at most."]):format(#goal.candidates, LIMITS.candidates)
 			end
-			-- Finding 3: at most one direct turn-in per quest per step.
 			if goal.t == "turnin" and goal.direct and goal.quest then
 				if directSeen[goal.quest] then
 					return (L["Its guide has more than one direct turn-in for quest %d in step %d."]):format(goal.quest, i)
 				end
 				directSeen[goal.quest] = true
 			end
-			-- Finding 6: candidate x/y in 0-100.
 			for _, c in ipairs(goal.candidates or {}) do
 				if not placed(c) then
 					return (L["Its guide has a candidate coordinate outside 0-100."]):format()
@@ -504,7 +421,6 @@ local function check(entry)
 			end
 		end
 	end
-	-- Finding 6: map frames must not be degenerate or huge.
 	for _, frame in pairs(entry.frames or {}) do
 		if type(frame) == "table" then
 			local l, r, t, b, c = frame.left, frame.right, frame.top, frame.bottom, frame.c
@@ -522,10 +438,8 @@ local function check(entry)
 	return nil
 end
 
--- A parsed payload (or a stored entry) -> entry | nil, reason.
 local function fromTree(tree)
 	if type(tree) ~= "table" then return nil, L["This import string holds no guide."] end
-	-- A newer format is expected to hold keys this Polestar does not know.
 	if finite(tree.format) and not Guides.FORMATS[tree.format] then return nil, L["This import string needs a newer Nolvus Guides."] end
 	local ok, entry = pcall(build, tree, PAYLOAD, "")
 	if not ok then
@@ -569,8 +483,6 @@ function Import.Decode(text)
 	return fromTree(tree)
 end
 
--- A copy of guide g with its texts in the client's language, for display
--- before (or without) registering it.
 local function shown(g)
 	local c = copy(g)
 	if ns.GuideTexts and ns.GuideTexts.Prepare then ns.GuideTexts.Prepare(c, true) end
@@ -589,8 +501,6 @@ function Import.Preview(text)
 	if have then
 		local v, h = versionOf(g), versionOf(have.guide)
 		state = v > h and "update" or v == h and "same" or "older"
-		-- Finding 7: warn when the incoming string changes who wrote or licensed
-		-- the guide; anyone can publish a higher version of someone else's import.
 		if state == "update" then
 			authorChanged = g.author ~= (type(have.guide) == "table" and have.guide.author)
 			licenseChanged = entry.license ~= (type(have) == "table" and have.license)
@@ -609,11 +519,8 @@ end
 -- Registering, saving, deleting
 ---------------------------------------------------------------------------
 
-local problems = {} -- guide id -> why its stored guide did not register (login)
+local problems = {}
 
--- The Era frames of entry for the maps its guide's goals and their smart
--- targets stand on, and only where no one has registered a frame: a string
--- never moves another pack's (or Polestar's) map. -> { [map] = frame } | nil
 local function newFrames(entry)
 	if type(entry.frames) ~= "table" then return nil end
 	local used = {}
@@ -648,8 +555,6 @@ end
 
 function Import.Save(entry)
 	if type(entry) ~= "table" or type(entry.guide) ~= "table" then return false, L["This import string holds no guide."] end
-	-- Through the checks again: the page may hold a preview from before a
-	-- guide it leads on to was deleted.
 	local checked, reason = fromTree(entry)
 	if not checked then return false, reason end
 	local id = checked.guide.id
@@ -676,10 +581,6 @@ function Import.List()
 	for id, e in pairs(store(false) or {}) do
 		if type(id) == "string" and type(e) == "table" and type(e.guide) == "table" then
 			local g = Guides.Get(id)
-			-- For a stored guide that registered successfully use its live title;
-			-- for one that did not, use the raw title without calling Prepare
-			-- (which can error on a malformed or downgraded entry and break the
-			-- layout so Delete never draws).
 			local title
 			if g and g.pack == PACK then
 				title = g.title
@@ -701,9 +602,6 @@ function Import.List()
 	return out
 end
 
--- At login (Guides.lua): every stored guide through the same checks as a
--- pasted string, then registered. One that fails stays stored, listed on the
--- Import page with why.
 function Import.Load()
 	local t = store(false)
 	if not t then return end

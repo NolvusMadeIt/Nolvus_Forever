@@ -1,17 +1,3 @@
--- The Talents section of the hub (the guide menu's shell): the talent plans
--- for the player's class, one per spec (Builds.lua), and where the player
--- stands on the one being followed (Talents.lua).
---
--- Tabs: one per spec (the sidebar index). Under them two panes on the guide
--- menu's grid, as Rares: the plan (left, its picks in order, numbered, in
--- bands of ten; learned picks muted, the next one marked) and the plan's
--- page (right, on the panel ground): where you stand, "Follow this plan" /
--- "Follow my spec", the plan's notes (at approximate levels: points can come
--- earlier than one a level), and its source. Talent names are the client's
--- on every tab, not only the followed plan's.
---
--- Registered with UI.RegisterSection; opened by SHOW_TALENTS.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local T = ns.Talents
@@ -30,12 +16,12 @@ local FOOT_PAD = 24
 local FOOT_H = 28 + FOOT_PAD * 2
 local DPAD = SH.side
 local DOT = "  \194\183  "
-local BAND = 10 -- picks per list heading
+local BAND = 10
 
 local TV = {}
 UI.TalentsSection = TV
 
-local tab -- the spec index shown; nil: the followed plan's
+local tab
 local root, shellRef, list, detail, soon
 local rows, bands, heads, notes = {}, {}, {}, {}
 local shown = {}
@@ -122,9 +108,6 @@ function TV.Build(parent, shell)
 	d.Title = W.Text(d.Body, "display", "text")
 	d.Sub = W.Text(d.Body, "small", "textDim")
 
-	-- Coming soon (T.SOON): the Polestar emblem in its soft glow (as on the
-	-- options' About page), the heading, why, and what still follows the
-	-- player's own talents, centred on the panel.
 	soon = CreateFrame("Frame", nil, root)
 	soon:SetAllPoints(root)
 	W.Fill(soon, "panel")
@@ -214,7 +197,6 @@ local function hideAll()
 	end
 end
 
--- Where the player stands on the plan they follow.
 local function statusText(c)
 	local s = c.state
 	local data, nxt = c.data, s.next
@@ -239,8 +221,6 @@ local REASONS = {
 	notree = L["The talent tree is not loaded yet. It will be once you are in the world."],
 }
 
--- c: the current state when this is the followed plan (progress marks);
--- valid: the live tree's names, for every plan.
 local function renderList(build, c, valid)
 	local s = c and c.state
 	local y, nr, nb = 0, 0, 0
@@ -302,7 +282,6 @@ function TV.Render()
 	shown.notes = {}
 	local data = T.Data()
 	local c, reason = T.Current()
-	-- Coming soon (T.SOON): one page over the whole section, no plan panes.
 	local paused = reason == "soon"
 	soon:SetShown(paused)
 	list:SetShown(not paused)
@@ -353,8 +332,6 @@ function TV.Render()
 	end
 	if data.summary and mine then w.note(data.summary) end
 	w.head(L["Notes"])
-	-- Keyed by the level the source plan reaches them at; shown as a rough
-	-- guide only, since points can come sooner.
 	local lvs = {}
 	for lv in pairs(build.notes) do lvs[#lvs + 1] = lv end
 	table.sort(lvs)
@@ -381,7 +358,6 @@ function TV.SetTab(key)
 	repaint()
 end
 
--- The sidebar index: one tab per spec plan.
 function TV.Nav()
 	local data = T.Data()
 	if not data or T.SOON then return {}, nil end

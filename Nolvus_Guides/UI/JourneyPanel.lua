@@ -1,37 +1,3 @@
--- The journey: the travel route's steps in the guide window, under the focus
--- they lead to (docs/DESIGN.md, "The Guide Window"; docs/ARCHITECTURE.md,
--- "Journey panel").
---
---   Journey                          36:48 · 8.0k yd   ^   header: click to collapse
---   To Silithus                                            destination
---   1  [lift]  Walk to The Great Lift, Top         11:10   current step: accent glyph
---   2  [lift]  Take The Great Lift                  0:25      and the 2px accent bar
---              average wait 0:15 · ride 0:10
---   3  [goto]  Walk to Silithus                    25:13
---
--- Shown while the route has more than one leg (Nav.travel.Active()): a lone
--- walk is the arrow's own distance and time, so a one-line journey would
--- only repeat it. Finished legs drop off; times count down once a second
--- while the panel is on screen and nothing runs while it is not. Each step's
--- time is whole seconds and the header adds up the steps, so the totals
--- always match what the rows say. Clicking the current step opens the skip
--- menu (Nav/Prompts.lua). Off with nav.journeySteps, collapsed with
--- nav.journeyOpen = false, never in compact mode.
---
--- Reads Nav.GetRoute() (legs, current index; leg.kind, label, seconds,
--- yards, step, lift, side, transport, to, hubs: a walk entering the other
--- faction's towns reads "Hostile town: <name>" under its step),
--- Nav.travel.Progress() for the
--- current leg and ns.Transit.NextDeparture for boats, zeppelins, the tram and
--- lifts. Wakes on ROUTE_CHANGED, ROUTE_ADVANCED, NAV_TRANSIT,
--- WAYPOINT_CHANGED and nav.* settings.
---
--- Adapted from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
--- used with permission): its journey tracker (UI/Tracker.lua) and step
--- wording and times (Journey/JourneySteps.lua: "Lift to %s", "leaves in
--- about %s", the header summing the steps' whole seconds).
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -43,16 +9,15 @@ local format = string.format
 local JP = {}
 UI.JourneyPanel = JP
 
--- Without Nav there is no route, and no nav.* setting to show.
 if ns.Nav then ns.RegisterDefaults("nav", { journeySteps = true, journeyOpen = true }) end
 
 local PAD = 14
-local TEXT_X = PAD + 15 + 10 -- the guide window's goal text edge
+local TEXT_X = PAD + 15 + 10
 local HEAD_H = 30
 local DEST_H = 22
 local ROW_H = 24
 local SUB_H = 14
-local TIME_W = 56            -- "1:02:03" with room; fixed so a tick never moves the label
+local TIME_W = 56
 local MAX_ROWS = 8
 local MORE_H = 20
 
@@ -64,7 +29,6 @@ local STEP_GLYPH = {
 	lift = "icon-lift", gate = "icon-gate", bridge = "icon-bridge", tunnel = "icon-cave", cave = "icon-cave",
 	pass = "icon-pass", building = "icon-goto",
 }
--- How a leg reads when the planner gave it no caption (never "Unknown").
 local STEP_TEXT = {
 	walk = L["Walk to %s"], fly = L["Fly to %s"], boat = L["Boat to %s"], zeppelin = L["Zeppelin to %s"],
 	tram = L["Tram to %s"], lift = L["Lift to %s"], portal = L["Portal to %s"], hearth = L["Hearth to %s"],
@@ -79,15 +43,12 @@ local function finite(v)
 	return type(v) == "number" and v == v and v > -huge and v < huge
 end
 
--- Whole seconds as a countdown shows them: up, so a step reads 0:00 only
--- once it is done; anything unreadable (nil, NaN, negative) is 0.
 local function whole(v)
 	if not finite(v) or v <= 0 then return 0 end
 	return ceil(v - 1e-6)
 end
 JP.Whole = whole
 
--- "0:15", "11:10", "1:02:03".
 function JP.FormatTime(secs)
 	secs = whole(secs)
 	if secs >= 3600 then
@@ -105,7 +66,6 @@ local function setTime(fs, secs)
 	end
 end
 
--- "8.0k yd", "420 yd", "7.3 km" (nav.distanceUnit).
 function JP.FormatDistance(yards)
 	if not finite(yards) or yards < 0 then yards = 0 end
 	return ns.FormatDistance(yards, { compact = true })
@@ -124,7 +84,6 @@ local function placeName(p)
 	return nil
 end
 
--- A step's line: the planner's caption, else the kind's words and where it ends.
 function JP.StepText(leg)
 	if nonEmpty(leg.label) then return leg.label end
 	return format(STEP_TEXT[leg.kind] or L["Go to %s"], placeName(leg.to) or L["the next stop"])
@@ -134,8 +93,6 @@ local function glyphOf(leg)
 	return (leg.kind == "walk" and STEP_GLYPH[leg.step]) or GLYPH[leg.kind] or "icon-note"
 end
 
--- "Hostile town: <names>" for a walk whose path enters the other faction's
--- towns (leg.hubs, Nav.travel.HubText), else nil.
 local function hubText(leg)
 	if leg.kind ~= "walk" then return nil end
 	local T = ns.Nav and ns.Nav.travel
@@ -149,11 +106,8 @@ end
 local view = { n = 0, total = 0, yards = 0, secs = {}, wait = {}, ride = {}, timed = {}, board = {}, dep = {} }
 JP.view = view
 
-local DOCK = 60 -- yards from where a ride leaves: at the dock (Travel's BOARD)
+local DOCK = 60
 
--- The current leg and when it became current, stamped on every route event
--- whether or not the panel is on screen, so reopening the window keeps the
--- countdown.
 local legStart, stampLegs, stampCi = 0, nil, nil
 
 local function now() return GetTime and GetTime() or 0 end
@@ -173,16 +127,12 @@ local function transitNow()
 	return GetServerTime and GetServerTime() or 0
 end
 
--- The transport a leg waits for: kind, id | nil.
 local function serviceOf(leg)
 	if leg.kind == "lift" then return leg.lift ~= nil and "lift" or nil, leg.lift end
 	if leg.transport and leg.kind ~= "portal" then return leg.kind, leg.transport.id end
 	return nil
 end
 
--- wait, ride, timed for a leg reached at server time `at`, or nil.
--- `docked`: the player stands at the dock now, so a visit leaving within the
--- service's boarding window still counts (Transit.NextArrival asks with none).
 local function departure(leg, at, docked)
 	local X = ns.Transit
 	local kind, id = serviceOf(leg)
@@ -206,10 +156,6 @@ local function atDock(leg)
 	return dx * dx + dy * dy <= DOCK * DOCK
 end
 
--- Seconds and yards left on the current leg. A walk asks Travel.Progress
--- (along the path from where the player stands); any other leg counts its
--- planned time down from when it became current, since Progress gives
--- those as planned.
 local function progress(leg)
 	if leg.kind == "walk" then
 		local T = ns.Nav and ns.Nav.travel
@@ -222,8 +168,6 @@ local function progress(leg)
 	return s, leg.yards
 end
 
--- Fill `view` from legs[ci..]: per step whole seconds (waits included), the
--- departure line's parts, and the totals.
 function JP.Compute(legs, ci)
 	local at = transitNow()
 	local n, total, yards = 0, 0, 0
@@ -259,8 +203,6 @@ function JP.Compute(legs, ci)
 	return view
 end
 
--- "leaves in 0:15 · ride 0:10" once timed; untimed, "average wait 0:15 ·
--- ride 0:10": the loop's average, which does not count down.
 function JP.DepartureText(i)
 	if view.board[i] then return format(L["on board \194\183 %s"], JP.FormatTime(view.ride[i])) end
 	local lead = view.timed[i] and L["leaves in %s"] or L["average wait %s"]
@@ -271,7 +213,6 @@ end
 -- What to show
 ---------------------------------------------------------------------------
 
--- legs, ci while there is a journey to show, else nil.
 function JP.Route()
 	if not ns.Get("nav.journeySteps") then return nil end
 	local Nav = ns.Nav
@@ -296,7 +237,7 @@ end
 local F, head, dest, more
 local rows = {}
 JP.rows = rows
-local shownLegs, shownCi, shownN -- the structure on screen
+local shownLegs, shownCi, shownN
 local ticker
 
 local function GF() return UI.GuideFrame end
@@ -412,7 +353,6 @@ local function build()
 	end)
 	JP.head = head
 
-	-- Everything under the header, hidden while collapsed.
 	F.List = CreateFrame("Frame", nil, F)
 	F.List:SetPoint("TOPLEFT", F, "TOPLEFT", 0, -HEAD_H)
 	F.List:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, -HEAD_H)
@@ -429,7 +369,6 @@ end
 -- Painting
 ---------------------------------------------------------------------------
 
--- Labels, glyphs and colours: only when the steps themselves change.
 local function fillStructure(legs, ci)
 	local n = #legs - ci + 1
 	local shown = n > MAX_ROWS and MAX_ROWS or n
@@ -447,7 +386,6 @@ local function fillStructure(legs, ci)
 		W.Color(r.Text, current and "text" or "textDim")
 		W.Color(r.Time, current and "text" or "textMuted")
 		W.Color(r.Num, current and "textDim" or "textMuted")
-		-- The line under the step: a ride's departure once known, a walk's hostile towns.
 		r.psHub = hubText(leg)
 		W.Color(r.Sub, r.psHub and "warning" or "textDim")
 		r.Sub:Hide()
@@ -464,7 +402,6 @@ local function fillStructure(legs, ci)
 	shownLegs, shownCi, shownN = legs, ci, n
 end
 
--- Times only: once a second and on transit news. Never changes a height.
 local function fillTimes()
 	setTime(head.Time, view.total)
 	local yd = view.yards
@@ -485,8 +422,6 @@ local function relayout()
 	if G and G.Layout then G.Layout() end
 end
 
--- Bring the panel up to date. force: repaint the structure too (settings,
--- theme). Lays the window out only when what is shown changes shape.
 function JP.Refresh(force)
 	if not F then build() end
 	if not F then return end
@@ -504,8 +439,6 @@ function JP.Refresh(force)
 	if changed then fillStructure(legs, ci) end
 	head.Icon:SetTexture(Theme.Media(open() and "chevron-up" or "chevron-down"))
 	JP.Compute(legs, ci)
-	-- The line under a step only where there is something to say: a known
-	-- departure, a walk's hostile towns (none: no empty line).
 	for i = 1, #rows do
 		local r = rows[i]
 		if r:IsShown() then
@@ -522,7 +455,6 @@ function JP.Refresh(force)
 	if F:IsVisible() then JP.StartTicker() end
 end
 
--- Height at `width`, rows placed (GuideFrame's Layout calls this).
 function JP.Layout(width)
 	if not F then return 0 end
 	local list = F.List
@@ -603,8 +535,6 @@ ns.OnInit(function()
 end)
 ns.OnLogin(function() JP.Refresh(true) end)
 
--- A new plan repaints the steps even when Travel reuses its legs table.
--- Either event stamps when the current leg began, on screen or not.
 local function routeEvent(force)
 	return function()
 		local Nav = ns.Nav

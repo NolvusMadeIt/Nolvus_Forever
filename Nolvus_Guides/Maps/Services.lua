@@ -1,17 +1,8 @@
--- Service NPCs and mailboxes, through the existing pin renderer. Off by
--- default, like the other map layers. Nothing is read at login: the Codex is
--- read the first time the world map opens with the layer on (or at once when
--- its minimap icons are on), in small batches outside combat.
--- Flight masters and inns are not categories here: the travel layers
--- (Maps/TravelPins.lua, maps.taxiPins and maps.innPins) own them, so an NPC
--- with either role is left to those layers rather than drawn twice.
 local ADDON, ns = ...
 local Maps, L = ns.Maps, ns.L
 local type, ipairs, pairs = type, ipairs, pairs
 local LAYER = "maps.services"
 
--- `on`: the lean set a player gets when turning the layer on; the rest are opt-in.
--- `glyph`: the map mark (Media/Map/icon-<glyph>); `icon` is its texture, for menus.
 local CATEGORIES = {
 	{ key = "repair", label = L["Repair"], glyph = "repair" },
 	{ key = "mailbox", label = L["Mailboxes"], glyph = "mailbox", on = true },
@@ -34,7 +25,6 @@ for _, category in ipairs(CATEGORIES) do
 	category.icon = MAP_MEDIA .. "icon-" .. category.glyph
 end
 
--- A category's glyph in a menu line, in the NPC colour (the map marks are white masks).
 function Maps.ServiceIcon(category, size)
 	local T = ns.Theme
 	local r, g, b = 0.58, 0.79, 1
@@ -77,8 +67,6 @@ Maps.ServiceColor = function()
 	return { r, g, b, 1 }
 end
 
--- One icon per NPC and location, using the first enabled service it offers.
--- Its tooltip keeps the other roles, so a repair vendor needs only one pin.
 function Maps.BuildServicePins(records)
 	local pins, seen = {}, {}
 	local observations = {}
@@ -88,12 +76,10 @@ function Maps.BuildServicePins(records)
 		local points = observations[key] or {}
 		local radius2 = mailbox and 100 or 225
 		for _, point in ipairs(points) do
-			-- Codex uses a 3% map radius for places; exact service observations still need that display grouping.
 			if not mailbox and point.spawn.map == spawn.map and (point.spawn.f or "l") == (spawn.f or "l")
 				and (point.spawn.x - spawn.x) ^ 2 + (point.spawn.y - spawn.y) ^ 2 <= 9 then return true end
 			if c and point.c == c and (point.wx - wx) ^ 2 + (point.wy - wy) ^ 2 <= radius2 then return true end
 		end
-		-- Retain original locations; world distance also matches overlapping maps (mailboxes keep 10 yards).
 		points[#points + 1] = { spawn = spawn, c = c, wx = wx, wy = wy }
 		observations[key] = points
 		return false
@@ -104,7 +90,6 @@ function Maps.BuildServicePins(records)
 	for _, record in ipairs(records or {}) do
 		if record.faction == nil or record.faction == "AH" or (faction and record.faction == faction) then
 			local roles, selected, labels = rolesOf(record), nil, {}
-			-- Inns and flight masters are the travel layers' (see the top).
 			if not (roles.innkeeper or roles.flightmaster) then
 				for _, category in ipairs(CATEGORIES) do
 					if roles[category.key] then
@@ -199,7 +184,6 @@ refresh = function()
 	if not ns.IsLoggedIn() or loading then return end
 	if not ns.Get("maps.servicePins") then publish(); return end
 	if records then publish(); return end
-	-- Not before the world map has opened, unless minimap icons are on.
 	if not (wanted or ns.Get("maps.serviceMinimap")) then return end
 	if inCombat() then return end
 	if job then schedule(); return end
@@ -222,8 +206,6 @@ refresh = function()
 end
 Maps.RefreshServicePins = refresh
 
--- The world map opened (Maps/ServiceClusters.lua's watcher): from now on the
--- layer may read the Codex.
 function Maps.ServiceMapShown()
 	if wanted then return end
 	wanted = true

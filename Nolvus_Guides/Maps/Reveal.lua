@@ -1,27 +1,3 @@
--- The world map without fog of war:
--- the overlays this character has not explored yet are laid over the map,
--- as they are or tinted with the theme's mapUnexplored colour (setting
--- maps.reveal: "off" | "on" | "tint").
---
--- Every overlay comes from UI.ZoneArt's table (UI/ZoneArtOverlays.lua, the
--- client's WorldMapOverlay rows), used only when it was built for the art the
--- client shows (ZoneArt.FullOverlays: art ID and tile size). The client lists
--- what is explored (C_MapExplorationInfo.GetExploredMapTextures) without
--- overlay IDs, so the two are matched on offset and size. An explored overlay
--- is the client's own to draw: shown, or, when it isShownByMouseOver, only
--- while the cursor is over its area; it is never painted here, so a hover-only
--- overlay stays hover-only.
---
--- The tiles are Polestar's own: textures on one frame of its own on each map
--- frame's canvas (the world map, and the battlefield map once Blizzard loads
--- it), at the exploration frame level, laid out in canvas units (the canvas
--- is the art layer's size, as MapExplorationDataProvider assumes), faded
--- with the map's global alpha (the battlefield map's opacity). The map's
--- view (Core/MapCanvas.lua) says when the map, its size or its alpha
--- changes; the map itself is only read, and no Blizzard function is
--- replaced. Nothing is made while the setting is off: a map is watched the
--- first time it is on.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 
@@ -35,10 +11,6 @@ local function rectKey(w, h, x, y)
 	return x .. ":" .. y .. ":" .. w .. ":" .. h
 end
 
--- art: a ZoneArt.FullOverlays table ({ tileW, tileH, { w, h, x, y, file, ... }, ... });
--- explored: the client's explored list ({ textureWidth, textureHeight, offsetX,
--- offsetY, isShownByMouseOver, ... }, ...) or nil. -> the overlays of art no
--- explored entry covers, in table order (out is reused when given).
 function Maps.UnexploredOverlays(art, explored, out)
 	out = out or {}
 	for i = #out, 1, -1 do out[i] = nil end
@@ -63,7 +35,7 @@ end
 -- The tiles on each map
 ---------------------------------------------------------------------------
 
-local maps = {} -- map frame -> { view, host = frame, tex = { texture, ... }, n, r, g, b }
+local maps = {}
 local scratch = {}
 
 local function mode()
@@ -72,7 +44,6 @@ local function mode()
 	return "off"
 end
 
--- The art layer the canvas is sized to, or nil.
 local function layerOf(mapID)
 	local M = C_Map
 	if not (mapID and M and M.GetMapArtLayers) then return nil end
@@ -100,9 +71,6 @@ local function host(rec)
 	return f
 end
 
--- ZoneArt.EachOverlayTile callback: one tile, canvas units = layer pixels.
--- Neither map frame masks its canvas (only the hybrid minimap's canvas has
--- a mask texture), so the tiles need none.
 local function placeTile(rec, file, x, y, w, h, right, bottom)
 	local n = rec.n + 1
 	rec.n = n
@@ -178,8 +146,6 @@ local function watch(map)
 	return true
 end
 
--- Watches every map frame that exists (only once the setting is on), then
--- repaints the shown ones.
 local function sync()
 	if mode() ~= "off" then
 		watch(WorldMapFrame)

@@ -1,8 +1,3 @@
--- Lookup settings, on the Discovery options page's Lookup tab
--- (docs/ARCHITECTURE.md, "Options registry"). lookup.enabled switches the
--- whole module off: search entities, tooltip lines, Alt-click guides, the
--- mount spotter and commands.
-
 local ADDON, ns = ...
 local L = ns.L
 

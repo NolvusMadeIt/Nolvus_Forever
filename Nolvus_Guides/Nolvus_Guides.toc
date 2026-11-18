@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Nolvus Guides
-## Notes: Leveling guides for World of Warcraft: Forever. A fork of Polestar 0.3.5 by The Polestar authors (GPL-3.0).
-## Author: Nolvus Guides; a fork of Polestar by The Polestar authors
+## Notes: Leveling guides for World of Warcraft: Forever.
+## Author: Nolvus Guides
 ## X-License: GPL-3.0-only
 ## Version: 2.0.1
 ## Category: Nolvus Guides

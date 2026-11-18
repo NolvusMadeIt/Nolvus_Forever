@@ -1,42 +1,26 @@
--- The options window, in the Polestar shell (Polestar.Widgets.Shell): pages
--- in the sidebar, tabs under the header band, sections of setting rows in
--- one column (each row with its description, each section in a panel), a
--- settings search, and a footer with Reset page, Reload UI and Close.
--- Consequential actions ask in the shared dialog (W.Modal).
---
--- Built-in pages come first; other modules add theirs with
--- Polestar.RegisterOptions (docs/ARCHITECTURE.md, UI -> "Options
--- registry"), which may run before this file loads: the registry replays
--- every registration to us. A control whose settings key has no registered
--- default is left out rather than shown dead.
---
--- A Blizzard Settings category ("Polestar") opens this window.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
 local floor, max, min, ipairs, pairs, type = math.floor, math.max, math.min, ipairs, pairs, type
 
 local SH = W.SHELL
-local GAP = 24 -- between the two columns of the Recorder's and About's tiles
+local GAP = 24
 
 local O = {}
 UI.Options = O
 
 local win
-local pages, pageList = {}, {} -- name -> page; ordered list
+local pages, pageList = {}, {}
 local current, currentTab
 local query = ""
 local seq = 0
 
 local function percent(v) return floor(v * 100 + 0.5) .. "%" end
--- "+20%" / "0%" / "-35%"
 function O.Signed(v)
 	local p = v < 0 and math.ceil(v * 100 - 0.5) or floor(v * 100 + 0.5)
 	return (p > 0 and "+" or "") .. p .. "%"
 end
 
--- The name of the colour scheme in use.
 function O.SchemeLabel()
 	local key = Theme.SchemeKey()
 	for _, c in ipairs(Theme.SchemeChoices()) do
@@ -45,7 +29,6 @@ function O.SchemeLabel()
 	return key
 end
 
--- A Hardcore character (C_GameRules): deathskips are off for good.
 function O.Hardcore()
 	local rules = C_GameRules
 	return rules and rules.IsHardcoreActive and rules.IsHardcoreActive() and true or false
@@ -57,13 +40,8 @@ local function keyOf(name) return (name:lower():gsub("[^%w]+", "")) end
 -- The page model: page -> tabs -> sections -> controls
 ---------------------------------------------------------------------------
 
--- Pages that close the list whatever registers after them: the author's
--- Recorder, then About.
 local TAIL = { [L["Recorder"]] = 1, [L["About"]] = 2 }
 
--- key: the page's stable key (`/polestar options <key>`, O.Select), the
--- spec's own or else made from the name. Built-in pages give theirs, so a
--- translated title does not move them.
 local function pageOf(name, icon, order, builtin, key)
 	local p = pages[name]
 	if not p then
@@ -71,7 +49,6 @@ local function pageOf(name, icon, order, builtin, key)
 		p = { name = name, key = keyOf(key or name), icon = icon or "gear", order = order or 100, builtin = builtin, seq = seq, tabs = {} }
 		pages[name] = p
 		pageList[#pageList + 1] = p
-		-- By order (built-in pages first on a tie), Recorder and About last.
 		table.sort(pageList, function(a, b)
 			local ta, tb = TAIL[a.name] or 0, TAIL[b.name] or 0
 			if ta ~= tb then return ta < tb end
@@ -108,15 +85,12 @@ local function add(spec, builtin)
 	if spec.dot then p.dot = spec.dot end
 	if spec.empty then p.empty = spec.empty end
 	local tab = tabOf(p, spec.tab)
-	-- preview(view) -> frame with :Layout(width) -> height: drawn over the
-	-- tab's sections (Appearance's live preview).
 	if spec.preview then tab.preview = spec.preview end
 	local s = sectionOf(tab, spec.section)
 	for _, c in ipairs(spec.controls or {}) do
 		c.page, c.tab, c.section = p, spec.tab, spec.section
 		s.controls[#s.controls + 1] = c
 	end
-	-- A page or tab already on screen picks up late registrations.
 	if win and win:IsShown() then
 		if current == p then
 			if p.views then for _, v in pairs(p.views) do v:Hide() end end
@@ -128,26 +102,11 @@ local function add(spec, builtin)
 	end
 end
 
----------------------------------------------------------------------------
--- Built-in pages
---
--- The pages follow what the player came to do, not which module owns a
--- setting: follow the guide (Guide), make Polestar look their way
--- (Appearance), choose what the maps show (Map), quest (Questing), find
--- things (Discovery: Lookup, the dungeon journal, rares, your characters), small
--- conveniences (Quality of Life), other addons Polestar works with
--- (Integrations); the author's Recorder and About close the
--- list. Modules still register their own controls; the pages they fill are
--- declared here with their tabs and sections in order, and the modules
--- register into them by name (docs/ARCHITECTURE.md, "Options registry").
----------------------------------------------------------------------------
-
 local GUIDE, LOOK, MAP, QUESTING, DISCOVERY, QOL, REC, ABOUT =
 	L["Guide"], L["Appearance"], L["Map"], L["Questing"], L["Discovery"], L["Quality of Life"], L["Recorder"], L["About"]
 
 local function resetPositions()
 	ns.Set("ui.pos", nil)
-	-- The party panel re-places itself on the change (UI/PartyPanel.lua).
 	ns.Set("party.panelPos", nil)
 	if ns.Nav and ns.Nav.ResetArrowPosition then ns.Nav.ResetArrowPosition() end
 	if win then
@@ -162,17 +121,13 @@ end
 O.ResetPositions = resetPositions
 
 local function borderOff() return not ns.Get("ui.border") end
--- Settings of the house style alone: every other skin brings its own grounds,
--- no starlit band and no drop shadow (Theme.lua, "Skins").
 local function houseOnly() return Theme.SkinKey() ~= "nolvus" end
 local function px(v) return string.format(L["%d px"], floor(v + 0.5)) end
--- Guidance options with no effect while Shortest Path Forever guides (Nav/Handoff.lua).
 local function H(c)
 	local N = ns.Nav
 	return N and N.HandoffOption and N.HandoffOption(c) or c
 end
 
--- A page's tabs and sections in their order, for modules to fill.
 local function declare(page, key, icon, order, subtitle, tabs)
 	local out = {}
 	for _, t in ipairs(tabs) do
@@ -183,9 +138,6 @@ local function declare(page, key, icon, order, subtitle, tabs)
 	return out
 end
 
--- Guide > Automation's trainer reminders, also on Quality of Life > Vendors >
--- Trainers: one setting, a fresh control per page (the registry keeps
--- per-control state).
 local function trainReminder()
 	return { kind = "dropdown", key = "behavior.trainReminder", label = L["Trainer reminders"], help = L["A note in the guide window, with the nearest trainer of your class, when new skills are waiting."],
 		search = "train, trainer, new spells, skills, abilities, level up, class trainer",
@@ -193,7 +145,6 @@ local function trainReminder()
 end
 
 local BUILTIN = {
-	-- Following the guide: the window, the arrow and routes, automation.
 	{ page = GUIDE, key = "guide", icon = "window", order = 10, tab = L["Window"], section = L["What it shows"],
 		subtitle = L["The guide window, the arrow and its routes, and what Nolvus Guides does for you."], controls = {
 		{ kind = "toggle", key = "ui.shown", label = L["Show the window"], help = L["Also /nolvus, or the key binding."], search = "show guide, hide guide, toggle window, open window" },
@@ -208,8 +159,6 @@ local BUILTIN = {
 		{ kind = "slider", key = "ui.upcoming", label = L["Upcoming steps"], min = 0, max = 6, step = 1, format = "%d", help = L["How many steps the Up next list holds; 0 turns it off."] },
 		{ kind = "toggle", key = "ui.upcomingOpen", label = L["Expand Up next"], help = L["Start with the upcoming steps listed instead of collapsed."] },
 	} },
-	-- Core/Engine.lua, Dynamic Questing (Own.hereBuild): quick objectives of later steps close by, in the guide
-	-- window's "While you're here" panel. The setting keys keep their behavior.whileHere* names.
 	{ page = GUIDE, tab = L["Window"], section = L["Dynamic Questing"], controls = {
 		{ kind = "toggle", key = "behavior.whileHere", label = L["Dynamic Questing"],
 			help = L["Suggests objectives from later steps when you are near them, from your quest log and what is around you. They show under the step in a \"While you're here\" panel: click one to point the arrow there; right-click to dismiss it around here (dismissed twice, it stays away for the zone)."],
@@ -273,12 +222,21 @@ local BUILTIN = {
 			search = "boat, zeppelin, tram, ship, transport, schedule" },
 	} },
 	{ page = GUIDE, tab = L["Arrow & routes"], section = L["Other waypoints"], controls = {
-		H({ kind = "toggle", key = "nav.blizzardWaypoint", label = L["Blizzard waypoint"], help = L["Also set the game's own map pin and tracking."], search = "map pin, waypoint, user waypoint, supertrack" }),
+		H({ kind = "toggle", key = "nav.blizzardWaypoint", label = L["Game map pin and waypoint"], help = L["Also puts the game's own map pin on the current goal and tracks it, so the game's on-screen waypoint marker and distance show. The game keeps one map pin, so a new goal replaces it; a pin you put down yourself after that is left in place."], search = "map pin, waypoint, user waypoint, supertrack, blizzard waypoint, navigation" }),
+		H({ kind = "toggle", key = "nav.goalPin", label = L["Gold pin on the spot"], help = L["A gold pin stands on the spot the game's yellow marker points at, with the distance under it, in place of the game's diamond. Off screen, on another continent or with this off, the game's own marker shows as before."],
+			search = "world pin, teardrop, diamond, marker, waypoint marker, objective marker, gps pin, map pin in the world" }),
+		H({ kind = "toggle", key = "nav.goalPinBounce", label = L["Bounce"], help = L["The pin hops over the spot, like the arrow does when you arrive."],
+			child = true, disabled = function() return not ns.Get("nav.goalPin") end, search = "bounce, hop, animate pin" }),
+		H({ kind = "slider", key = "nav.goalPinScale", label = L["Pin size"], min = 0.6, max = 2, step = 0.05, format = percent,
+			child = true, disabled = function() return not ns.Get("nav.goalPin") end, search = "pin size, bigger pin, smaller pin" }),
+		H({ kind = "toggle", key = "nav.platePinMobs", label = L["Pin over quest mobs"], help = L["In the quest's area, the pin hops over a mob or creature the step still needs (to kill, collect from or rescue), on its nameplate. With no nameplate on screen it stays on the map spot. Needs the game's nameplates shown."],
+			child = true, disabled = function() return not ns.Get("nav.goalPin") end, search = "nameplate pin, mob pin, collect mode, kill pin, quest mob marker" }),
+		H({ kind = "toggle", key = "nav.platePinNpc", label = L["Pin over quest NPC"], help = L["The pin hops over the head of the NPC to accept from or hand in to, on its nameplate. Friendly NPCs have a nameplate only with the game's own setting on: Options > Gameplay > Nameplates, Show Friendly NPCs. Without it, or in dungeons where the game locks nameplates, the pin stays on the map spot."],
+			child = true, disabled = function() return not ns.Get("nav.goalPin") end, search = "npc pin, talk pin, quest giver marker, turn in marker, friendly nameplate" }),
 		H({ kind = "toggle", key = "nav.tomtom", label = L["Mirror to TomTom"], help = L["Adds the target as a TomTom waypoint when TomTom is loaded."], search = "waypoints, tomtom" }),
 		H({ kind = "toggle", key = "nav.useTomTomArrow", label = L["Use TomTom's arrow"], help = L["Hides Nolvus Guides' arrow in favour of TomTom's."],
 			child = true, disabled = function() return not ns.Get("nav.tomtom") end }),
 	} },
-	-- Nolvus Guides: the compass strip across the top of the screen (Nav/Compass.lua).
 	{ page = GUIDE, tab = L["Arrow & routes"], section = L["Compass"], controls = {
 		{ kind = "toggle", key = "compass.on", label = L["Show the compass"],
 			help = L["A strip across the top of the screen: N, E, S and W, the guide's waypoint, and the map's icons around you by direction, each with its distance."],
@@ -305,8 +263,6 @@ local BUILTIN = {
 			search = "missable, exclusive quests, breadcrumb, warning" },
 		{ kind = "toggle", key = "behavior.skipGrey", label = L["Skip grey quests"], help = L["Leaves out grey quests and their turn-ins, unless a later quest needs them first."],
 			search = "gray quests, low level quests, trivial, skip easy quests" },
-		-- The answer at a group quest (`when group`) not answered one by one
-		-- (Discovery > Group quests): ask at each, or do or skip them all.
 		{ kind = "dropdown", key = "behavior.groupQuests", label = L["Group quests"],
 			help = L["Elite and escort quests the guides mark for a group. Ask at each, or answer them all: with a group (a party levelling together) or skip them (solo). Discovery, Group quests changes one."],
 			choices = { { value = "ask", label = L["Ask me at each"] }, { value = "do", label = L["Do them with a group"] }, { value = "skip", label = L["Skip them"] } },
@@ -318,7 +274,6 @@ local BUILTIN = {
 			choices = { { value = "ask", label = L["Ask me"] }, { value = "continue", label = L["Continue automatically"] } } },
 		{ kind = "dropdown", key = "behavior.routeChoice", label = L["Where to level next"], help = L["Where a guide offers more than one zone to continue in (/nolvus path)."],
 			choices = { { value = "ask", label = L["Let me choose"] }, { value = "recommended", label = L["Take the recommended zone"] } } },
-		-- `die` steps (Core/Engine.lua, Own.deathskips): the player's choice, never in Hardcore.
 		{ kind = "toggle", key = "behavior.deathskips", label = L["Use deathskips"], search = "death skip, die on purpose, corpse run, spirit healer",
 			help = L["Where dying on purpose and taking the Spirit Healer's resurrection gets you there sooner, the guide shows a step for it. It costs durability and, from level 11, resurrection sickness. Always off on Hardcore characters."],
 			get = function() return ns.Get("behavior.deathskips") and not O.Hardcore() end,
@@ -338,10 +293,6 @@ local BUILTIN = {
 			needs = function() return ns.Engine and ns.Engine.ResetProgress end },
 	} },
 
-	-- How everything looks: colour and type, the windows' frames and the
-	-- guide window's own look, the arrow. Every change repaints live, the
-	-- preview over Colour & type with it. The accent's sources sit together
-	-- in their own section.
 	{ page = LOOK, key = "appearance", icon = "palette", order = 20, tab = L["Colour & type"], section = L["Accent"],
 		preview = function(view) return O.LookPreview(view) end,
 		subtitle = L["Colours, type, window frames and the arrow. Everything repaints as you change it; right-click a setting to reset it."], controls = {
@@ -450,9 +401,6 @@ local BUILTIN = {
 			help = L["Nolvus Guides' marks on the minimap; the world map keeps its own. A mark over your arrow fades so the arrow shows through it. Right-click to reset."] },
 	} },
 
-	-- Everything Polestar draws on the world map and the minimap, in one
-	-- place. The sections are declared here, in this order; the Quests,
-	-- Rares and Maps modules register their controls into them by name.
 	{ page = MAP, key = "map", icon = "icon-explore", order = 30, tab = L["Guide & quests"], section = L["Guide"],
 		subtitle = L["What Nolvus Guides draws on the world map and the minimap. Quest, rare and travel icons start off."], controls = {
 		{ kind = "toggle", key = "nav.worldPins", label = L["Guide pins on the world map"], search = "map pins, icons, markers, waypoint, world map",
@@ -472,13 +420,10 @@ local BUILTIN = {
 	{ page = MAP, tab = L["Zones"], section = L["Coordinates"], controls = {} },
 }
 
--- Pages filled by modules alone: Quests, QoL, Gear and Talents on Questing; Lookup,
--- Dungeons, Rares and Characters on Discovery; QoL and Maps on Quality of Life.
 for _, list in ipairs({
 	declare(QUESTING, "questing", "icon-accept", 40, L["Quest information, rewards and gear advice, and the quest buttons."], {
 		{ L["Quests"], { L["Quest database"], L["Tooltips and quest log"], L["Faster questing"] } },
 		{ L["Rewards & gear"], { L["Quest rewards"], L["Loot and merchants"], L["Gear advice"], L["Comparison"] } },
-		-- Talents: { L["Talents"], { L["Talent plan"] } } here once the plans are back (Talents.lua, T.SOON).
 		{ L["Buttons"], { L["Action buttons"] } },
 	}),
 	declare(DISCOVERY, "discovery", "search", 50, L["Lookup, the dungeon journal and rares: finding things in the world."], {
@@ -488,7 +433,6 @@ for _, list in ipairs({
 		{ L["Characters"], { L["Characters"] } },
 	}),
 	declare(QOL, "qualityoflife", "qol-toggles", 60, L["Small conveniences: questing, travel, invitations, merchants, bags, trackers and the map."], {
-		-- Conveniences that also live on their home pages (Questing, Guide, Map): players look for them here (Fitz, 2026-11-05).
 		{ L["Quests"], { L["Faster questing"], L["Quest rewards"], L["Action buttons"], L["Tooltips and quest log"] } },
 		{ L["Travel"], { L["Flight masters"], L["Hearthstone"], L["Flight timer"], L["Along the route"], L["Nearby services"], L["Death"] } },
 		{ L["Social"], { L["Requests"], L["Blocking"] } },
@@ -503,10 +447,6 @@ end
 for _, spec in ipairs(BUILTIN) do add(spec, true) end
 add({ page = QOL, tab = L["Vendors"], section = L["Trainers"], controls = { trainReminder() } }, true)
 
--- Integrations: a section per supported addon, each registered by its
--- module with needs = the addon is present (Compat.AddOnPresent), so only
--- installed addons show. The page stays in the list with none (`empty`:
--- the line it shows then).
 add({ page = L["Integrations"], key = "integrations", icon = "plug", order = 65,
 	subtitle = L["Settings for other addons Nolvus Guides works with, shown when they are installed."],
 	empty = L["None of the addons Nolvus Guides works with is installed."] }, true)
@@ -529,15 +469,13 @@ add({ page = L["Integrations"], section = "Spoken", controls = {
 -- Custom pages: Recorder status and About
 ---------------------------------------------------------------------------
 
--- The Recorder's state from its SavedVariables (schema 2, docs/RECORDING.md):
--- the chunks waiting for the uploader, their size, the last one it confirmed.
 local function recorderState()
 	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Nolvus_Recorder")
 	local db = NolvusRecorderDB
 	if not loaded then return { installed = false } end
 	local out = { installed = true, enabled = false, chunks = 0, bytes = 0, acked = 0 }
 	if type(db) == "table" then
-		out.enabled = db.enabled == true -- opt-in: off until the player starts it
+		out.enabled = db.enabled == true
 		if type(db.chunks) == "table" then
 			for _, text in pairs(db.chunks) do
 				out.chunks = out.chunks + 1
@@ -554,8 +492,6 @@ local function recorderCommand(arg)
 	if NolvusRecorder_Command then NolvusRecorder_Command(arg) end
 end
 
--- Two widgets side by side in the body's columns at y, sized by
--- layout(widget, width) -> height and both as tall as the taller. -> height
 local function placePair(view, pair, y, cw, layout)
 	local h = 0
 	for col, w in ipairs(pair) do
@@ -630,10 +566,6 @@ local function buildRecorder(view)
 	end
 end
 
--- The About hero: the sidebar's lockup at full size. The emblem (64, its ink
--- on the 32 edge, in its glow), then the wordmark (Media/UI/wordmark.tga,
--- 1:1, its ink 3px into the box and on rows 4-27), the tagline under it, and
--- the version with the release stage's chip.
 local HERO_H = 96
 local function buildAbout(view)
 	local hero = CreateFrame("Frame", nil, view)
@@ -645,12 +577,12 @@ local function buildAbout(view)
 	glow:SetSize(150, 150)
 	glow:SetPoint("CENTER", emblem, "CENTER", 0, 0)
 	W.Painter(glow, function(t) local r, g, b = Theme.Accent(); t:SetVertexColor(r, g, b, 0.12) end)
-	local TEXT_X = 66 -- 20px after the emblem's ink
+	local TEXT_X = 66
 	local word = W.Tex(hero, "ARTWORK", "wordmark", "text")
 	word:SetSize(256, 32)
 	word:SetPoint("TOPLEFT", hero, "TOPLEFT", TEXT_X - 3, -10)
 	local tag = W.Text(hero, "note", "textDim")
-	tag:SetText(L["A community project"] .. "  \194\183  " .. L["Leveling guides for World of Warcraft: Forever."])
+	tag:SetText(L["Quest and leveling guides for World of Warcraft: Forever."])
 	tag:SetPoint("TOPLEFT", hero, "TOPLEFT", TEXT_X, -45)
 	local ver = W.Text(hero, "small", "textMuted")
 	local function versionLine()
@@ -665,8 +597,6 @@ local function buildAbout(view)
 	local stage = W.Chip(hero)
 	stage:SetPoint("LEFT", ver, "RIGHT", 8, 0)
 	view.Stage = stage
-	-- On a client reading an AI-made translation (ns.AITranslation), a line
-	-- under the hero says so, with the Discord invite where players help fix it.
 	local aiNote = W.Text(view, "note", "textDim")
 	aiNote:SetWordWrap(true)
 	aiNote:SetJustifyH("LEFT")
@@ -684,19 +614,14 @@ local function buildAbout(view)
 		return h, fs
 	end
 	local hex = "|c" .. Theme.Hex("text")
-	-- Why Polestar: the manifesto, right under the hero. Body type so it reads
-	-- as the page's lead; what Polestar does not claim stands out in text
-	-- colour; the closing line apart in Title and text. The beta paragraph
-	-- goes with the release stage.
 	local whyH = W.SectionHeader(view)
-	W.SetSection(whyH, L["Why Nolvus Guides"])
+	W.SetSection(whyH, L["About Nolvus Guides"])
 	local paras = {
-		L["Leveling guides have become a business: the best routes sit behind subscriptions and paywalls. Nolvus Guides goes the other way. It is free, open source under the GPL-3.0, and built by the community that plays it."],
-		hex .. L["Nolvus Guides doesn't claim to be the fastest guide, or the smoothest. It is a free alternative, and it gets better with time."] .. "|r",
-		L["Anyone can read the code, fix a step, sharpen a route or write a new guide, and contributions are welcome. The GPL keeps it that way: every copy and every fork stays open."],
+		L["Nolvus Guides is a free in-game guide for World of Warcraft: Forever. It walks you through leveling and quests with a tracker, map markers, and travel directions while you play."],
+		L["The addon is open source software, released under the GNU General Public License, version 3. You may use it, study how it works, and share improvements."],
 	}
 	if ns.stage then
-		paras[#paras + 1] = L["It is young and still in beta, so expect the odd wrong step, waypoint or quest. Every report and every fix tunes it, and together we'll get it where it should be."]
+		paras[#paras + 1] = L["This version is an Alpha - test release. A step, waypoint, or quest may be wrong from time to time. If you find a problem, please report it so it can be corrected."]
 	end
 	local whyText = W.Text(view, "body", "textDim")
 	whyText:SetWordWrap(true)
@@ -704,8 +629,6 @@ local function buildAbout(view)
 	whyText:SetJustifyH("LEFT")
 	whyText:SetJustifyV("TOP")
 	whyText:SetText(table.concat(paras, "\n\n"))
-	local whyClose = W.Text(view, "title", "text")
-	whyClose:SetText(L["Open source and free is the future."])
 	local cmdH, cmdText = block(L["Commands"], hex .. "/nolvus|r   " .. L["show or hide the guide window"] .. "\n"
 		.. hex .. "/nolvus guides|r   " .. L["choose a guide"] .. "\n"
 		.. hex .. "/nolvus next, prev, skip|r   " .. L["move through steps"] .. "\n"
@@ -718,6 +641,7 @@ local function buildAbout(view)
 		.. L["Quest and map data includes pfQuest by shagu (MIT License)."] .. "\n"
 		.. L["Discord and its logo are trademarks of Discord Inc.; the logo marks the link to the Nolvus Guides Discord."] .. "\n"
 		.. L["With EllesmereUI installed, Nolvus Guides can follow its accent, font and panel colour through its public skinning API."])
+	local licH, licText = block(L["License"], L["Nolvus Guides is based on Polestar 0.3.5 by The Polestar authors (https://github.com/fitzforge/polestar), and is used and distributed under the GNU General Public License, version 3. The full license is included with the addon as LICENSE."])
 	local maintH = W.SectionHeader(view)
 	W.SetSection(maintH, L["Maintenance"])
 	local resetAll = W.ActionTile(view, "reset", L["Reset all settings"], L["Every Nolvus Guides setting back to default. Progress is kept."],
@@ -758,10 +682,7 @@ local function buildAbout(view)
 		whyText:ClearAllPoints()
 		whyText:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		y = y + whyText:GetStringHeight() + 22
-		whyClose:ClearAllPoints()
-		whyClose:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
-		y = y + whyClose:GetStringHeight() + 8
-		for _, pair in ipairs({ { cmdH, cmdText }, { credH, credText } }) do
+		for _, pair in ipairs({ { cmdH, cmdText }, { credH, credText }, { licH, licText } }) do
 			pair[1]:ClearAllPoints()
 			pair[1]:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 			pair[1]:SetWidth(width)
@@ -770,7 +691,6 @@ local function buildAbout(view)
 			pair[2]:ClearAllPoints()
 			pair[2]:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 			y = y + pair[2]:GetStringHeight() + 8
-			-- The welcome again, under the commands that it introduces.
 			if pair[1] == cmdH then
 				y = y + 4
 				welcome:ClearAllPoints()
@@ -788,13 +708,11 @@ end
 
 add({ page = L["Community guides"], key = "guidepacks", icon = "layers", order = 70, subtitle = L["Guides made by other players: switch them on or off, and choose where suggestions come from."],
 	custom = UI.Packs.Build, dot = UI.Packs.HasProblems }, true)
-add({ page = L["Guiding Stars"], key = "thanks", icon = "star", order = 80, subtitle = L["Celebrating the supporters and contributors behind Nolvus Guides."],
+add({ page = L["Contributors"], key = "thanks", icon = "star", order = 80, subtitle = L["Celebrating the supporters and contributors behind Nolvus Guides."],
 	custom = UI.Thanks.Build }, true)
 add({ page = REC, key = "recorder", icon = "record", order = 90, subtitle = L["The data recorder for guide authors."], custom = buildRecorder }, true)
-add({ page = ABOUT, key = "about", icon = "info", order = 100, subtitle = L["Why Nolvus Guides exists, its commands and its credits."], custom = buildAbout }, true)
+add({ page = ABOUT, key = "about", icon = "info", order = 100, subtitle = L["About this addon, its commands, and credits."], custom = buildAbout }, true)
 
--- Page keys from before the pages were regrouped (and older section names)
--- reach the page, and the tab, that holds those settings now.
 local ALIASES = {
 	guidewindow = { "guide", L["Window"] }, general = { "guide", L["Window"] }, window = { "guide", L["Window"] },
 	navigation = { "guide", L["Arrow & routes"] }, nav = { "guide", L["Arrow & routes"] }, arrow = { "guide", L["Arrow & routes"] },
@@ -805,22 +723,12 @@ local ALIASES = {
 	look = { "appearance" }, qol = { "qualityoflife" },
 }
 
----------------------------------------------------------------------------
--- Appearance's live preview: a small guide window (its band, a tab, the
--- step's title, a goal done, the current goal on its accent bar, the
--- progress line) and the arrow with its distance, over the night sky. All
--- of it is painted from the theme, so the accent, scheme, skin, ground
--- opacity, band and font show in it as they change.
----------------------------------------------------------------------------
-
 local PREVIEW_H, MINI_W, MINI_PAD = 168, 270, 10
 
 function O.LookPreview(view)
 	local f = CreateFrame("Frame", nil, view)
 	f:SetHeight(PREVIEW_H)
 	if f.SetClipsChildren then f:SetClipsChildren(true) end
-	-- The sky: the deepest ground, the starlit band (gone with ui.band off),
-	-- a soft lift of the sky colour behind the window, the inner hairline.
 	W.Fill(f, "scrim", "BACKGROUND", -8)
 	f.Lift = W.Tex(f, "BACKGROUND", "glow", nil, -7)
 	W.Painter(f.Lift, function(t)
@@ -843,7 +751,6 @@ function O.LookPreview(view)
 	dot:SetSize(6, 6)
 	dot:SetPoint("RIGHT", live, "LEFT", -6, 0)
 
-	-- The guide window, in the window paint of the skin in use.
 	local gw = CreateFrame("Frame", nil, f)
 	gw:SetWidth(MINI_W)
 	Theme.Skin(gw, "window")
@@ -899,7 +806,6 @@ function O.LookPreview(view)
 	W.SetProgress(progress, 0.38, MINI_W - 2 * MINI_PAD)
 	gw:SetHeight(112 + 3 + 9)
 
-	-- The arrow toward the goal, its distance and where it goes.
 	local arrow = W.Tex(f, "ARTWORK", "dart", "arrow")
 	arrow:SetSize(56, 56)
 	if arrow.SetRotation then arrow:SetRotation(-0.35) end
@@ -912,7 +818,6 @@ function O.LookPreview(view)
 		fs:SetText(string.format(L["Go to %s"], "|c" .. Theme.Hex("place") .. L["Brill"] .. "|r"))
 	end)
 
-	-- -> the preview's height, its parts placed across `width`.
 	function f:Layout(width)
 		self:SetWidth(width)
 		local x = max(110, floor(width * 0.255))
@@ -938,13 +843,10 @@ local function available(c)
 	if c.needs and not c.needs() then return false end
 	if c.kind == "button" then return true end
 	if c.kind == "binding" then return ns.Gamepad ~= nil and ns.Gamepad.BindingRow ~= nil end
-	-- A toggle or slider with get/set and no key holds state that is no setting (per character).
 	if (c.kind == "toggle" or c.kind == "slider") and not c.key and c.get and c.set then return true end
 	return ns.GetDefault and ns.GetDefault(c.key) ~= nil
 end
 
--- A control's label: a string, or a function that names it when it is drawn
--- (a name in the client's language that is not loaded at registration).
 local function labelOf(c)
 	if type(c.label) == "function" then return c.label() or "" end
 	return c.label
@@ -972,8 +874,6 @@ local function makeControl(parent, c)
 	elseif c.kind == "color" then
 		w = W.Swatch(parent, c.label, c.key, c.help, { shown = c.shown, source = c.source, linked = c.linked })
 	elseif c.kind == "button" then
-		-- A row with its button at the right; a consequential one (confirm)
-		-- asks first, in the shared dialog.
 		w = W.ActionRow(parent, labelOf(c), c.help, c.button or L["Run"], function()
 			if not c.confirm then return c.onClick() end
 			local text = c.confirmText
@@ -990,16 +890,8 @@ local function makeControl(parent, c)
 	w.psControl = c
 	return w
 end
--- A control from its spec, as the pages make them (UI/LineStyle.lua).
 O.Control = makeControl
 
--- A section's controls in one column from y, each row showing its
--- description under its label and marking a setting off its default. In the
--- house style they sit in one panel (its ground and inner hairline, a
--- hairline between rows). A child (c.child: a setting that depends on the
--- one above it) is indented on a connector, dimmed while that one is off.
--- `cache` maps control spec -> widget; `panel` is the section's (W.RowPanel)
--- or nil. -> new y
 local ROW_INSET, CHILD_INSET, SECTION_GAP = 16, 40, 22
 function O.Rows(view, controls, y, cache, panel)
 	local width = win.BodyWidth
@@ -1027,7 +919,6 @@ function O.Rows(view, controls, y, cache, panel)
 	return y
 end
 
--- The visible controls of a section.
 local function visible(section)
 	local out = {}
 	for _, c in ipairs(section.controls) do
@@ -1036,10 +927,6 @@ local function visible(section)
 	return out
 end
 
--- Sections top down from y: each its plain heading over its panel of rows.
--- groups: { { name, controls }, ... }; the view keeps its headers and
--- panels (view.headers, view.panels). Controls not placed are hidden.
--- -> new y
 local function layoutSections(view, groups, y)
 	for _, w in pairs(view.cache) do w:Hide() end
 	local n = 0
@@ -1073,7 +960,6 @@ local function layoutSections(view, groups, y)
 	return y
 end
 
--- A view = one page tab rendered into its own frame (built once).
 local function buildView(p, t)
 	local view = CreateFrame("Frame", nil, win.Body)
 	view:SetPoint("TOPLEFT", win.Body, "TOPLEFT", 0, 0)
@@ -1108,7 +994,6 @@ local function buildView(p, t)
 			end
 			view.empty = false
 			if rawget(view, "Empty") then view.Empty:Hide() end
-			-- The tab's preview over its sections.
 			if t.preview then
 				if not rawget(view, "Preview") then view.Preview = t.preview(view) end
 				view.Preview:ClearAllPoints()
@@ -1123,28 +1008,9 @@ local function buildView(p, t)
 	return view
 end
 
----------------------------------------------------------------------------
--- Search: every searchable control across pages, as one page of results.
---
--- Forgiving, so a vague or misspelled hint still finds the setting
--- (docs/ARCHITECTURE.md, "Options registry"). A control's words are worked
--- out once (searchTokens): its label; its `search` terms (English synonyms)
--- and its key's words ("autoAccept": auto, accept), with the English label
--- on a translated client; its section, tab and page; its help. They are
--- folded (lower case, accents off) and each two neighbours are also joined
--- ("auto loot" gives "autoloot"). Every query word must match one of them, as
--- the whole word, its start, a typo off (one letter for 4-7 letters, two for
--- 8 or more) or inside it (4 bytes for ASCII: "lag" is not in "flag"; a
--- query word still holding non-ASCII text after folding, such as one Chinese
--- character, has no floor); filler words ("the", "turn", "off") only add to a
--- match. The label counts most, then the search terms and key, then the
--- section, tab and page, then the help; typos and inside-a-word matches least.
----------------------------------------------------------------------------
-
 local searchView
 local byte, find = string.byte, string.find
 
--- Folding: ASCII lower case, Latin accents dropped (é -> e, ß -> ss), Cyrillic capitals lowered.
 local FOLD = {}
 do
 	local function span(from, to, out)
@@ -1157,32 +1023,25 @@ do
 	span(176, 176, "d"); span(177, 177, "n"); span(178, 182, "o"); span(184, 184, "o"); span(185, 188, "u")
 	span(189, 189, "y"); span(190, 190, "th"); span(191, 191, "y")
 	FOLD["\197\146"], FOLD["\197\147"] = "oe", "oe"
-	for b = 144, 159 do FOLD[string.char(208, b)] = string.char(208, b + 32) end -- А-П
-	for b = 160, 175 do FOLD[string.char(208, b)] = string.char(209, b - 32) end -- Р-Я
-	FOLD["\208\129"] = "\209\145" -- Ё
+	for b = 144, 159 do FOLD[string.char(208, b)] = string.char(208, b + 32) end
+	for b = 160, 175 do FOLD[string.char(208, b)] = string.char(209, b - 32) end
+	FOLD["\208\129"] = "\209\145"
 end
 
 local function fold(s)
 	return (s:lower():gsub("[\195\197\208][\128-\191]", FOLD))
 end
 
--- American spellings and short forms, read as the words the labels use.
 local SPELLING = { color = "colour", colors = "colours", gray = "grey", meter = "metre", meters = "metres",
 	center = "centre", behavior = "behaviour", favorite = "favourite", coords = "coordinates" }
 
--- Words a question carries ("how do I turn off the tracker"): they add to a
--- control's score when one of its words is the same, and are not required.
 local FILLER = {}
 for w in ("a an the of to in on at and or for my me i is it how do can turn off enable disable toggle set setting settings option options where want"):gmatch("%S+") do FILLER[w] = true end
 
 local LABEL, KEY, TERMS, PLACE, HELP = 1, 2, 3, 4, 5
--- By field, the score of a match inside a word, a typo off, the word's start, the whole word.
 local SCORE = { { 12, 30, 80, 100 }, { 10, 25, 65, 75 }, { 10, 25, 60, 70 }, { 8, 20, 45, 50 }, { 5, 0, 35, 40 } }
--- Two query words that are one of the control's joined pairs ("minimap
--- icon" for a "minimap icon" term) add this, by kind of match.
 local PHRASE = { 0, 10, 20, 40 }
 
--- Translated text -> its English (the keys of L), built at the first search.
 local english
 local function englishOf(s)
 	if not english then
@@ -1205,8 +1064,6 @@ local function addWords(words, fields, text, field, join)
 	end
 end
 
--- A control's searchable words and the field of each, kept on the control
--- until its label changes (a label function's name for the client).
 local function searchTokens(c)
 	local label = labelOf(c) or ""
 	local s = c.psFind
@@ -1225,8 +1082,6 @@ local function searchTokens(c)
 	return s
 end
 
--- Optimal string alignment distance (a swap of two neighbours is one edit)
--- between the bytes qb[1..lq] and the word t; cap + 1 once it is over cap.
 local rowA, rowB, rowC, tb = {}, {}, {}, {}
 local function distance(qb, lq, t, cap)
 	local lt = #t
@@ -1252,8 +1107,6 @@ local function distance(qb, lq, t, cap)
 	return r1[lt]
 end
 
--- A query word and what it made of each word met so far (kinds), kept
--- across keystrokes: typing on changes only the last word.
 local memo, memoCount = {}, 0
 local function wordMemo(q)
 	local m = memo[q]
@@ -1266,7 +1119,6 @@ local function wordMemo(q)
 	return m
 end
 
--- 4 the whole word, 3 its start, 2 a typo off, 1 inside it, 0 no match.
 local function kindOf(m, t)
 	local k = m.kinds[t]
 	if k then return k end
@@ -1288,8 +1140,6 @@ end
 
 local qwords, qfiller, qpairs, seen = {}, {}, {}, {}
 
--- The query's words into qwords (memos) and qfiller, each word joined to
--- the one before into qpairs. -> count
 local function parseQuery(q)
 	local n, needed, prev = 0, 0, nil
 	for word in fold(q or ""):gmatch("[%w\128-\255]+") do
@@ -1306,7 +1156,6 @@ local function parseQuery(q)
 	return n
 end
 
--- A control's score for the query, 0 when a word it needs matches nothing.
 local function scoreOf(c, nw)
 	local s = searchTokens(c)
 	local tw, tf = s.words, s.fields
@@ -1341,9 +1190,6 @@ local function byBest(a, b)
 	return a.order < b.order
 end
 
--- Up to three labels nearest a query nothing matched: each word scores as
--- in a search, and a word further off than a typo by how close it comes to
--- one of the control's words (help aside).
 local function suggest(nw)
 	local list = {}
 	for _, p in ipairs(pageList) do
@@ -1393,10 +1239,6 @@ local function suggest(nw)
 	return out
 end
 
--- -> { { title = "Page · Tab", controls = { ... } }, ... }, count, suggestions
--- Each control once (a setting shown on two pages, under the first), the
--- best first in its group, the group with the best match first. With no
--- match, suggestions: up to three labels near the query.
 function O.Search(q)
 	local groups, count = {}, 0
 	local nw = parseQuery(q)
@@ -1460,7 +1302,6 @@ local function renderSearch()
 		if shown > 0 then
 			searchView.Hint:ClearAllPoints()
 			searchView.Hint:SetPoint("TOPLEFT", searchView, "TOPLEFT", SH.pad, -56)
-			-- Each suggestion a link that searches for it.
 			for i = 1, shown do
 				local link = links[i]
 				if not link then
@@ -1493,9 +1334,6 @@ end
 -- Selection and rendering
 ---------------------------------------------------------------------------
 
--- A tab with nothing to show (its module is not loaded, or every control
--- needs something missing) is left out of the tab row, and a page with no
--- such tab out of the sidebar; declared pages fill as modules register.
 local function tabHasControls(t)
 	for _, s in ipairs(t.sections) do
 		for _, c in ipairs(s.controls) do
@@ -1523,9 +1361,6 @@ local function pageShown(p)
 	return false
 end
 
--- The sidebar in three groups, a hairline between them: the pages of
--- playing (Guide to Quality of Life), those of other addons, guides and
--- tools (Integrations on), and About.
 local function navGroup(p)
 	if p.key == "about" then return 3 end
 	return p.order >= 65 and 2 or 1
@@ -1548,8 +1383,6 @@ function O.RefreshNav()
 	if win then W.ShellNav(win, navItems(), query == "" and current and current.key or nil, function(k) O.Select(k) end) end
 end
 
--- -> page, the tab an old page key points at (nil: the page's first). A
--- page's own key wins over an alias of the same name.
 local function pageByKey(key)
 	key = key and keyOf(key)
 	for _, p in ipairs(pageList) do
@@ -1596,7 +1429,6 @@ end
 
 function O.ResetPage(p)
 	for _, key in ipairs(pageKeys(p)) do ns.Set(key, nil) end
-	-- Toggles and sliders of state that is no setting go back to their default too.
 	for _, t in ipairs(p.tabs) do
 		for _, s in ipairs(t.sections) do
 			for _, c in ipairs(s.controls) do
@@ -1611,7 +1443,6 @@ function O.ResetPage(p)
 	end
 end
 
--- Show page `key` (and tab name), or the search results when searching.
 function O.Select(key, tabName)
 	if not win then return end
 	local p, aliasTab = pageByKey(key)
@@ -1649,7 +1480,6 @@ function O.Select(key, tabName)
 	W.ScrollTo(win.Scroll, 0)
 	W.ShellBody(win, h)
 	renderFooter(p)
-	-- Switching pages is frequent: a short fade, no movement.
 	Anim.To(view, "alpha", 0, 1, Anim.FAST, "out")
 	O.page, O.view = p, view
 end
@@ -1667,8 +1497,6 @@ function O.SetQuery(text)
 	renderFooter(nil)
 end
 
--- The next (delta 1) or previous tab, running on into the next page's
--- first tab or the previous page's last (LB / RB on a gamepad).
 function O.StepTab(delta)
 	if not win then return end
 	local list, at = {}, nil
@@ -1684,8 +1512,6 @@ function O.StepTab(delta)
 	if to then O.Select(to[1], to[2]) end
 end
 
--- The settings are the hub's Options section in their own shell: the same
--- rail, Options marked, so any section is one click back.
 local function build()
 	win = W.Shell("NolvusOptions", {
 		rail = true, title = GUIDE, scalePath = "ui.menuScale", searchPlaceholder = L["Search settings"],
@@ -1697,7 +1523,6 @@ local function build()
 	O.frame = win
 	UI.Report.SidebarLink(win)
 	UI.Thanks.HeaderLink(win)
-	-- A gamepad moves through the page (UI/Gamepad.lua); LB / RB step the tabs.
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(win, {
 			initial = function(rows)
@@ -1730,9 +1555,6 @@ function UI.ShowOptions(section)
 	O.Select(section or (current and current.key) or pageList[1].key)
 end
 
--- A new font measures every label, value and description anew: the rail,
--- the sidebar and the page on screen are laid out again where they are
--- (other tabs lay out when selected).
 W.OnFontChanged(function()
 	if not (win and win:IsShown()) then return end
 	renderRail()
@@ -1750,7 +1572,6 @@ W.OnFontChanged(function()
 	end
 end)
 
--- The widgets on a page tab (tests and preview): key -> widget.
 function O.Controls(key, tabName)
 	local p = pageByKey(key)
 	local out = {}
@@ -1765,7 +1586,6 @@ function O.Controls(key, tabName)
 	return out
 end
 
--- The pages and tabs the sidebar and tab row show, in order.
 function O.Pages()
 	local out = {}
 	for _, p in ipairs(pageList) do
@@ -1778,19 +1598,12 @@ function O.Pages()
 	return out
 end
 
--- Every module's registrations, now and later.
 W.OnOptionsRegistered(function(spec) add(spec, false) end)
-
----------------------------------------------------------------------------
--- Blizzard Settings: a "Polestar" entry under AddOns that opens our window.
----------------------------------------------------------------------------
 
 local function registerSettingsCategory()
 	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
 	local canvas = CreateFrame("Frame")
 	canvas:Hide()
-	-- The About lockup at 48: the emblem's ink on the canvas's 16 edge, the
-	-- wordmark (1:1) and the tagline centred on it, then the pitch.
 	local emblem = W.Tex(canvas, "ARTWORK", "emblem", "accent")
 	emblem:SetSize(48, 48)
 	emblem:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16 - 7, -16)
@@ -1807,10 +1620,6 @@ local function registerSettingsCategory()
 	sub:SetText(L["Leveling guides for World of Warcraft: Forever."])
 	sub:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16, -80)
 	local open = W.Button(canvas, L["Open Nolvus Guides settings"], function()
-		-- Closing the game's Settings panel is protected in combat: from addon
-		-- code it would fail and blame Polestar. Leave it open then, and with
-		-- the gamepad interface, whose focus a panel closed from addon code
-		-- leaves blocked (ns.GamepadUI): B closes it.
 		local panel = SettingsPanel
 		if panel and panel.IsShown and panel:IsShown() and HideUIPanel then
 			if ns.GamepadUI() then

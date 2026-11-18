@@ -1,20 +1,3 @@
--- Class quests: when one of the character's Class guides opens (its level
--- reached and its first quest offered: Engine.StartGate has nothing to wait
--- on) and nothing of it is under way, fires CLASS_QUEST_READY so the guide
--- window's banner offers to open it in a tab. One guide at a time; taking or
--- dismissing it lets the next through. Off with Options, Guide, Automation,
--- Route extras, "Offer class quests" (behavior.offerClassQuests).
---
--- Per-character state in CharState().flags.classOffered (guide id ->):
---   true    offered and taken, or dismissed: never again
---   <level> "Later" at that level: again at a higher level
---
--- Public API:
---   ClassQuests.Ready()        the guides that can be offered now, in list order
---   ClassQuests.Check()        offer the first of them (PLAYER_LEVEL_UP,
---                              QUEST_TURNED_IN, login)
---   ClassQuests.Resolve(id, later)  called by GuideFrame on take, Later or dismiss
-
 local ADDON, ns = ...
 local QoL = ns.QoL
 
@@ -27,7 +10,6 @@ local function offered()
 	return flags.classOffered
 end
 
--- Whether a quest of guide g is in the log or turned in: the guide is under way.
 local function underWay(g)
 	local C = ns.Compat
 	for _, step in ipairs(g.steps or {}) do
@@ -39,7 +21,6 @@ local function underWay(g)
 	return false
 end
 
--- The pending notice: its guide id, so a level-up does not offer it twice.
 local pending
 
 function ClassQuests.Ready()
@@ -69,8 +50,6 @@ function ClassQuests.Check()
 	ns.Fire("CLASS_QUEST_READY", { guideId = g.id, title = g.title or g.id, why = g.why })
 end
 
--- take: opened in a tab; later: "Later" (again at a higher level); neither:
--- dismissed for good. Then the next ready guide, if any.
 function ClassQuests.Resolve(id, later)
 	if id then
 		local level = 1
@@ -86,12 +65,10 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
--- After the level-up has reached the player info and the engine's gates.
 ns.RegisterEvent("PLAYER_LEVEL_UP", function()
 	ns.After(1, function() ns.SafeCall(ClassQuests.Check) end)
 end)
 
--- A prerequisite turned in may open a guide.
 ns.RegisterEvent("QUEST_TURNED_IN", function()
 	ns.After(1, function() ns.SafeCall(ClassQuests.Check) end)
 end)

@@ -1,19 +1,3 @@
--- Quests that taking another one closes for good: a breadcrumb once the quest
--- it leads to is taken, the rest of an exclusive group once one is taken.
--- Contract: docs/ARCHITECTURE.md, "Engine" (Missable quests).
---
--- Setting behavior.warnClosing (off by default): when a quest giver offers
--- such a quest, a chat line names what it closes, and Automation leaves its
--- accept to the player.
---
--- Sources: `closedBy` on the accepts of every shown guide (breadcrumbs and
--- exclusive groups, from the compiler), and the quest database's `excl` when
--- it is loaded, for quests no guide takes. Left out: quests the character has
--- done, has in the log or can never take (the guide's faction, race and
--- class, the accept's `only`, the database's faction, race and class), quests
--- something else already closed, and other
--- versions of the offered quest (the same title).
-
 local ADDON, ns = ...
 
 local L = ns.L
@@ -21,9 +5,6 @@ local L = ns.L
 local Closes = {}
 ns.Closes = Closes
 
--- Closing quest id -> { { goal, step, guide }, ... }: the guide accepts it
--- closes, with the guide each comes from (its faction, race and class decide
--- whether the character can ever take it).
 local index
 
 local function guideIndex()
@@ -64,9 +45,6 @@ local function anyTaken(C, ids, except)
 	return false
 end
 
--- { { id, title }, ... }: what taking quest q closes for good for this
--- character, in guide order, then the database's; nil when nothing. `title`
--- is q's own title when the caller has it (the quest window's).
 function Closes.For(q, title)
 	if type(q) ~= "number" or q <= 0 then return nil end
 	local C, Guides = ns.Compat, ns.Guides
@@ -120,7 +98,6 @@ function Closes.For(q, title)
 	return #out > 0 and out or nil, title
 end
 
--- The quest the quest window offers, and its title as shown.
 local function offered()
 	local readable = ns.Compat.Readable
 	local q = readable(GetQuestID and GetQuestID())
@@ -128,13 +105,10 @@ local function offered()
 	return q, type(title) == "string" and title ~= "" and title or nil
 end
 
--- Whether a choice is still open: the setting is on and the game has not
--- taken the offered quest itself (that one is only acknowledged).
 local function choosing()
 	return ns.Get("behavior.warnClosing") and not (QuestGetAutoAccept and QuestGetAutoAccept())
 end
 
--- Whether the setting leaves the offered quest's accept to the player.
 function Closes.HoldsOffer()
 	return choosing() and Closes.For(offered()) ~= nil or false
 end

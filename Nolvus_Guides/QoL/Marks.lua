@@ -1,17 +1,3 @@
--- Junk and keep marks (qol.itemMarks, on by default): Ctrl+Alt-click an item
--- in the bags, a loot slot or a chat link to mark it as junk; again to keep
--- it; again to clear the mark. Marks are per character, by item ID, and the
--- item's tooltip shows the one it has.
---   junk: sold at a merchant along with the grey items (QoL/Vendor.lua), and
---     one of the items the bag button can delete (QoL/Space.lua) when it is
---     of common quality or below.
---   keep: never sold or deleted by Polestar, grey or not.
--- An item a later step still needs (QoL.Kept, QoL/Keep.lua) is
--- kept whatever its mark says.
---
--- Client: HandleModifiedItemClick, through Polestar.Hooks.ItemClick
--- (Core/Hooks.lua); IsControlKeyDown, IsAltKeyDown, IsShiftKeyDown.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -34,13 +20,11 @@ local function saved(create)
 	return m
 end
 
--- "junk", "keep" or nil: the player's own mark.
 function Marks.Get(id)
 	local m = saved(false)
 	return m and m[id] or nil
 end
 
--- mark: "junk", "keep" or nil to clear.
 function Marks.Set(id, mark)
 	if type(id) ~= "number" then return end
 	local m = saved(true)
@@ -50,14 +34,12 @@ function Marks.Set(id, mark)
 	ns.Fire("ITEM_MARKS", id, mark)
 end
 
--- Never sold or deleted: marked to keep, or still needed by a later step.
 function Marks.Protected(id)
 	if Marks.Get(id) == "keep" then return true end
 	local kept = QoL.Kept
 	return kept ~= nil and kept(id) ~= nil
 end
 
--- Marked junk and nothing says to keep it.
 function Marks.Junk(id)
 	return Marks.Get(id) == "junk" and not Marks.Protected(id)
 end
@@ -68,7 +50,6 @@ local function ctrlAltOnly()
 	return not (IsShiftKeyDown and IsShiftKeyDown())
 end
 
--- The next mark in the cycle, said in chat.
 function Marks.OnItemClick(link, id)
 	if not (QoL.On("itemMarks") and ctrlAltOnly()) then return end
 	local mark = NEXT[Marks.Get(id) or false] or nil

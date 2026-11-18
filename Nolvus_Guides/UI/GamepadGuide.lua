@@ -1,22 +1,3 @@
--- Adapted from Ding! by Yendi (@moust4ki), GPL-3.0: https://github.com/moust4ki/DingGuideWoWForever
---
--- The gamepad on the guide window and in the options (docs/ARCHITECTURE.md,
--- "Gamepad"):
--- * Focus mode ("Browse the guide with the gamepad", POLESTAR_FOCUS): the
---   guide window never takes a button from the game while it is merely
---   shown; this binding gives it the gamepad until B. The D-pad picks a line
---   (up from the goals: the navigator's buttons and the tabs), A points the
---   arrow there or uses the quest item on its line, X shows the line's
---   details, LB / RB look at the previous / next step, Y minimizes the window
---   to compact mode, B gives the gamepad back. Out of combat only; a fight
---   ends it. A window that showed on its own (a route choice, the welcome)
---   waits for the same binding before it takes the gamepad.
--- * The Gamepad options page: button names, window navigation, hints, and a
---   binding row per Polestar action (a key, a button, or a chord). No action
---   gets a button or a chord unasked: every combination of LB or RB is the
---   game's own with its gamepad interface on, and the minimap button opens
---   the options there.
-
 local ADDON, ns = ...
 local G = ns.Gamepad
 local UI = ns.UI
@@ -29,9 +10,9 @@ local function combat() return InCombatLockdown and InCombatLockdown() and true 
 -- Focus mode
 ---------------------------------------------------------------------------
 
-local F -- the guide window
+local F
 local focusing = false
-local tipped -- the line whose details X opened
+local tipped
 
 local function itemButton()
 	local Q = ns.QoL
@@ -39,10 +20,6 @@ local function itemButton()
 	return B and B.item or nil
 end
 
--- A goal line the quest item button serves: A uses the item there (the
--- button's secure click, through an override binding: never from
--- Polestar's code). Not with the gamepad interface, which keeps its
--- buttons' bindings (G.Redirect): A clicks that line as on any other.
 local function itemRow(w)
 	if ns.GamepadUI() then return false end
 	local goal = w and w.psGoal
@@ -52,8 +29,6 @@ local function itemRow(w)
 	return goal.item == b.itemID or goal.t == "use"
 end
 
--- A line marked the default answer (the banner's Skip it at a group quest),
--- else the first open goal, else the first goal, else the first line.
 local function firstOpen(rows)
 	for i, w in ipairs(rows) do
 		if w.psDefault then return i end
@@ -73,7 +48,6 @@ local function leave(w)
 	if tipped == w then tipped = nil end
 end
 
--- X: the line's details, as the mouse's hover shows them; again: gone.
 local function details(w)
 	if not w then return end
 	if tipped == w then return leave(w) end
@@ -118,7 +92,6 @@ local spec = {
 
 function G.IsFocusing() return focusing end
 
--- -> true when the guide window now holds the gamepad.
 function G.StartFocus()
 	if focusing then return true end
 	F = rawget(_G, "NolvusGuideFrame")
@@ -147,8 +120,6 @@ function G.StopFocus()
 	G.Close(F)
 end
 
--- The focus binding: a window that showed on its own and waits takes the
--- gamepad first; else focus mode starts or ends.
 function G.ToggleFocus()
 	if focusing then
 		G.StopFocus()
@@ -159,17 +130,9 @@ end
 
 ns.On("TOGGLE_FOCUS", G.ToggleFocus)
 ns.On("GAMEPAD_COMBAT", function() G.StopFocus() end)
--- The item button follows the step: A on its line follows it.
 ns.On("STEP_UPDATED", function()
 	if focusing and G.entry and G.entry.frame == F then spec.onFocus(G.Focused(F)) end
 end)
-
----------------------------------------------------------------------------
--- Binding rows (the options registry's `binding` control): label left, the
--- bound key or buttons as chips right. A (a click) waits for a key, a button
--- or two buttons; Y (a right-click) unbinds what the row shows. A key someone
--- else has asks first: the row says who, and binding again replaces it.
----------------------------------------------------------------------------
 
 local bindingRows = setmetatable({}, { __mode = "k" })
 local ARM_SECONDS = 5
@@ -270,7 +233,6 @@ local function bindingClick(row, button)
 	})
 end
 
--- c = { kind = "binding", action, label, help }
 function G.BindingRow(parent, c)
 	local row = W.InfoRow(parent, c.label, c.help)
 	row.psBinding = c.action

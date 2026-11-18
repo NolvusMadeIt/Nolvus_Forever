@@ -1,35 +1,3 @@
--- Polestar.Lookup.Sources: where an item, mount or pet comes from (and where
--- an NPC, quest, dungeon or treasure is), ranked for this character.
--- Contract: docs/ARCHITECTURE.md, "Lookup".
---
---   Lookup.Sources(kind, id[, direct]) -> list, entity
---     direct: true = straight-line travel only, never the route planner (tooltips)
---     kind: "item" | "mount" | "pet" | "recipe" | "tabard" (item IDs), "npc" | "rare",
---           "quest", "instance" (key), "object" | "treasure", "zone" (no rows)
---     list[i] = { type, src, label, detail, zone, map, x, y, f, travel, effort, cost,
---                 available, why, whyText, chance, price, standing, guideable }
---   Lookup.IsMount(record) -> bool   -- a Codex item or spell record is a mount
---
--- Ranking: available rows first (faction, race, class, level, professions,
--- reputation), then cost = travel + effort in seconds. Travel is
--- ns.TravelCost from the player (Nav's planner when present) to the nearest
--- spawn of the source's NPC, object or quest giver, or the dungeon entrance.
--- Effort is a rough estimate of the time the source itself takes:
---   vendor   ~0 (a limited supply waits for the restock); an item the vendor
---            sells only at a standing (item.repFaction/repStanding) or skill
---            rank (item.reqSkill/reqSkillRank) adds that grind and is
---            unavailable ("reputation" / "profession") until it is reached
---   drop     expected kills (100 / chance) x seconds per kill (mob level vs
---            player, as the Engine's farm spots), elites x3; a rare waits for
---            its respawn; an instance boss costs one run per kill
---   object   expected loots x the time to find the next spawn
---   quest    a fixed amount + its objectives + unfinished prerequisites
---   craft    reagents, plus learning the recipe, the missing skill points
---            and the profession itself when needed
---   rep/pvp  large: hours of reputation or honour
--- A missing profession only blocks a craft when both primary professions
--- are taken by others (or it is not a profession the client knows).
-
 local ADDON, ns = ...
 
 local Lookup = ns.Lookup or {}
@@ -42,19 +10,13 @@ local floor = math.floor
 local ITEM_KINDS = { item = true, mount = true, pet = true, recipe = true, tabard = true }
 Lookup.ITEM_KINDS = ITEM_KINDS
 
--- The one test of "is this a mount" for Lookup: the Codex lists the item (or
--- spell) under its "mount" kind (items that teach a spell of the client's Mount
--- table; `forge data codex`). Lookup.Guide builds no guide to a mount from its
--- best source (level 40, riding and the gold would be left out): only a
--- curated mount guide (Lookup.CuratedGuide) is offered for one.
 function Lookup.IsMount(record)
 	return type(record) == "table" and record.kind == "mount"
 end
 
-local SEP = " \194\183 " -- " · "
+local SEP = " \194\183 "
 
--- Effort constants, in seconds.
-local DEFAULT_DROP_CHANCE = 10 -- percent, when the source gives none
+local DEFAULT_DROP_CHANCE = 10
 local DEFAULT_OBJECT_CHANCE = 50
 local RARE_RESPAWN = 1800
 local DUNGEON_RUN, RAID_RUN = 2400, 7200
@@ -67,10 +29,9 @@ local REP_STANDING = 14400
 local PVP_EFFORT = 72000
 local CONTAINER_EFFORT = 1800
 local WORLD_DROP_EFFORT = 36000
-local MOB_LEVEL_GAP = 5 -- mobs more than this many levels above are out of reach
+local MOB_LEVEL_GAP = 5
 local CACHE_SECONDS = 5
 
--- Profession skill lines (SkillLine.db2; same IDs as Compat.SKILL_LINES).
 local PROFESSIONS = {
 	[171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting", [202] = "Engineering",
 	[182] = "Herbalism", [165] = "Leatherworking", [186] = "Mining", [393] = "Skinning",
@@ -79,7 +40,6 @@ local PROFESSIONS = {
 local SECONDARY = { [185] = true, [356] = true, [129] = true }
 Lookup.PROFESSIONS = PROFESSIONS
 
--- A skill line's profession name: Classic's own, else the Codex's skill table.
 function Lookup.ProfessionName(line)
 	if not line then return nil end
 	if PROFESSIONS[line] then return PROFESSIONS[line] end
@@ -87,8 +47,6 @@ function Lookup.ProfessionName(line)
 	return C and C.IsLoaded() and C.Name("skill", line) or nil
 end
 
--- Era quest masks (ChrRaces / ChrClasses bits). A race or class missing
--- here (a race Forever adds) is never excluded by a mask.
 local RACE_BIT = { Human = 1, Orc = 2, Dwarf = 4, NightElf = 8, Scourge = 16, Undead = 16, Tauren = 32, Gnome = 64, Troll = 128 }
 local CLASS_BIT = {
 	WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16,
@@ -105,7 +63,6 @@ local function Codex() return ns.Codex end
 -- The character
 ---------------------------------------------------------------------------
 
--- Compat.GetPlayerInfo() plus `code` ("A" | "H" | nil) for faction codes.
 local function playerInfo()
 	local p = ns.Compat.GetPlayerInfo()
 	p.code = p.faction == "Alliance" and "A" or p.faction == "Horde" and "H" or nil
@@ -125,7 +82,6 @@ local function sideText(code)
 	return nil
 end
 
--- Era masks; nil/0 = anyone.
 local function maskBlocks(mask, bits, key)
 	if type(mask) ~= "number" or mask <= 0 or not key then return false end
 	local b = bits[key]
@@ -139,8 +95,6 @@ end
 
 local zoneName = ns.Compat.MapName
 
--- Travel seconds between two points, nil when either cannot be placed (or
--- the core's travel estimate is absent).
 local function travel(from, to, direct)
 	if not (from and to) then return nil end
 	if direct then
@@ -152,8 +106,6 @@ local function travel(from, to, direct)
 end
 Lookup.Travel = travel
 
--- The spawn the player reaches soonest -> spawn, travel | nil. Without a
--- player position (instances, loading) the first spawn, travel nil.
 local function nearest(spawns, from, direct)
 	if type(spawns) ~= "table" or #spawns == 0 then return nil end
 	if not from then return spawns[1], nil end
@@ -186,11 +138,6 @@ local function objectSpawn(objectId, from, direct)
 	return obj, s, t
 end
 
--- The quest giver (or turn-in) nearest to the player, of the character's side
--- (an NPC of the other faction only when no other is known, then marked
--- `hostile` with its `faction`: Tabetha's Task is given by the mage trainers
--- of both sides): -> { npc|object, name, spawn, travel, hostile, faction }
--- | nil. p: Lookup.PlayerInfo() (default: read now).
 local function closer(best, c)
 	if not best or (c.travel and (not best.travel or c.travel < best.travel)) then return c end
 	return best
@@ -222,8 +169,6 @@ Lookup.SideOK = sideOK
 -- Effort
 ---------------------------------------------------------------------------
 
--- Seconds per kill from the mob's level against the player's, as the
--- Engine's farm spots count kills per minute.
 local function killSeconds(npcLevel, level, elite)
 	local kpm
 	local diff = (npcLevel or level) - level
@@ -268,8 +213,6 @@ end
 
 local function levelText(n) return L["Requires level"] .. " " .. n end
 
--- A standing the row needs (a vendor's or a quest's): unmet, the row is
--- unavailable and costs the grind.
 local function repGate(r, faction, need)
 	local have = tonumber((ns.Compat.GetFactionStanding(faction))) or 4
 	if have >= need then return end
@@ -279,11 +222,6 @@ local function repGate(r, faction, need)
 	block(r, "reputation", L["Requires"] .. " " .. (ns.StandingName(need) or "") .. " (" .. name .. ")")
 end
 
--- A quest's side: "A" | "H" | "AH" | nil (either). The Codex's faction,
--- else the quest database's when it is loaded (its side comes from the
--- corrected race mask, else the givers): a Codex built before a correction
--- ships without the side (0.3.2's In Search of Thaelrid, #1026). Race masks
--- that name both sides' races are left to maskBlocks.
 local QDB_SIDE = { "A", "H" }
 local function questSide(q)
 	if q.faction then return q.faction end
@@ -293,7 +231,6 @@ local function questSide(q)
 end
 Lookup.QuestSide = questSide
 
--- Quest availability for this character: why, text | nil
 local function questBlock(q, p)
 	local side = questSide(q)
 	if side and not sideOK(side, p) then return "faction", sideText(side) end
@@ -305,7 +242,6 @@ local function questBlock(q, p)
 end
 Lookup.QuestBlock = questBlock
 
--- Unfinished prerequisites: all of `pre` plus one of `preAny` unless one is done.
 local function openPrereqs(q)
 	local C = Codex()
 	local n = 0
@@ -357,7 +293,6 @@ builders.vendor = function(src, p, from, direct)
 	return r
 end
 
--- An NPC hands it out (casts the spell that creates it: Duke Hydraxis's Aqual Quintessence).
 builders.gift = function(src, p, from, direct)
 	local r = newRow(src, "gift")
 	local npc, s, t = npcSpawn(src.npc, from, direct)
@@ -446,7 +381,6 @@ builders.quest = function(src, p, from, direct)
 	return r
 end
 
--- Primary professions the character has, by skill line.
 local function primaryCount()
 	local n = 0
 	for line in pairs(PROFESSIONS) do
@@ -476,7 +410,6 @@ builders.craft = function(src, p, from, direct)
 		block(r, "profession", L["Requires"] .. " " .. L[name])
 	end
 	r.effort = effort
-	-- The nearest trainer of the profession, when the Codex lists them.
 	local C = Codex()
 	if line and C.WithRole then
 		local best, bestT, bestNpc
@@ -574,10 +507,6 @@ end
 -- Entities
 ---------------------------------------------------------------------------
 
--- What a vendor asks before selling the item, or an NPC before handing it
--- out: a standing with a faction (purchaseRep) and, to buy it, a skill rank
--- (item.reqSkill / reqSkillRank). Unmet: the row is unavailable and costs
--- the grind.
 local PURCHASE = { vendor = true, pvp = true }
 
 local function factionSide(id)
@@ -585,11 +514,6 @@ local function factionSide(id)
 	return f and (f.side == "Alliance" and "A" or f.side == "Horde" and "H") or nil
 end
 
--- The standing a row at npcId asks -> faction, standing | nil: a reputation
--- source standing at that npc (the Codex's cited gate table, a guide's
--- gate), else, to buy it, the item's own (item.repFaction / repStanding)
--- unless that is the other side's faction and a gate of the npc's side
--- exists (Alterac Valley wares both sides' supply officers sell).
 local function purchaseRep(item, npcId, purchase)
 	if type(item) ~= "table" then return nil end
 	local npc = npcId and Codex().Npc(npcId)
@@ -635,7 +559,6 @@ local function itemSources(id, p, from, direct)
 			if r then list[#list + 1] = r end
 		end
 	end
-	-- Item-wide gates: class mounts, required level, what a vendor asks.
 	local spell = item.spell and C.Spell(item.spell)
 	local class = spell and spell.class
 	for _, r in ipairs(list) do
@@ -645,8 +568,6 @@ local function itemSources(id, p, from, direct)
 			block(r, "level", levelText(item.reqLevel))
 		end
 		if PURCHASE[r.type] or r.type == "gift" then purchaseGates(item, r) end
-		-- Retired stock (item.status, from codex build): listed by the Era
-		-- databases, no longer handed out. Shown for the record, never guided.
 		if item.status == "retired" then
 			r.available, r.why, r.whyText, r.guideable = false, "retired", L["No longer obtainable"], false
 		end
@@ -695,7 +616,6 @@ local function questRows(q, p, from, direct)
 		r.detail = detail(L["Ends the quest"], r.zone)
 		r.effort = questEffort(q, p)
 		if why then block(r, why, text) end
-		-- Ranked after the giver: the turn-in only helps once the quest is taken.
 		r.effort = r.effort + QUEST_BASE
 		r.guideable = giver ~= nil or (q.start and q.start.item and #q.start.item > 0) or false
 		list[#list + 1] = r
@@ -703,7 +623,7 @@ local function questRows(q, p, from, direct)
 	return list
 end
 
-local cache = {} -- "kind:id:direct|route" -> { at, level, list, entity }
+local cache = {}
 
 local function now() return GetTime and GetTime() or 0 end
 
@@ -748,9 +668,6 @@ function Lookup.Sources(kind, id, direct)
 	return list, entity
 end
 
--- A short line under a search result, from the record alone (no ranking):
--- items their first source ("Vendor · Darnassus"), quests "Level 12 ·
--- Westfall", NPCs and treasures their zone, dungeons "Dungeon · 45-60".
 local function firstZone(spawns)
 	return type(spawns) == "table" and spawns[1] and zoneName(spawns[1].map) or nil
 end
@@ -822,7 +739,6 @@ function Lookup.Subtitle(kind, id)
 	return nil
 end
 
--- Forget cached rankings (a quest turned in, a profession learned...).
 function Lookup.ResetSources()
 	cache = {}
 end
@@ -833,15 +749,11 @@ if ns.RegisterEvent then
 	ns.RegisterEvent("ZONE_CHANGED_NEW_AREA", Lookup.ResetSources)
 end
 
--- Rows carry NPC, object, quest and zone names as read: drop them when the
--- names pack lands late or a learned name changes.
 if ns.On then
 	ns.On("NAMES_LOADED", Lookup.ResetSources)
 	ns.On("NAME_LEARNED", Lookup.ResetSources)
 end
 
--- The best row for a guide: index given, else the first available guideable
--- row, else the first guideable one.
 function Lookup.BestSource(list, index)
 	if index then return list[index] end
 	for _, r in ipairs(list) do

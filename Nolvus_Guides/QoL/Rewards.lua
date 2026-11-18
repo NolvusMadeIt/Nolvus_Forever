@@ -1,37 +1,3 @@
--- luacheck: read globals GetQuestID
--- Quest rewards: the marks on the reward choices, and, when qol.rewardAutoPick
--- is on (default off; Shift suppresses), taking the best one.
---
--- Best = the largest upgrade by Polestar.Gear (IsUpgrade's delta) when any
--- choice is an upgrade; otherwise the highest vendor value (sell price times
--- the stack). Gear verdicts are used only while Polestar.Gear is enabled.
--- Item data can be uncached when the panel opens; the ranking for auto-pick
--- is retried a few times before it settles, and the marks redraw as item data
--- arrives.
---
--- Marks (qol.rewardHighlight), on the item icon of each reward choice button,
--- wherever the client shows quest rewards (QuestInfo_Display: the quest
--- giver's detail and reward panels and the quest log), nothing over the name:
---   * an upgrade: a green up arrow (qol-upgrade, success) in the icon's
---     top-left corner, the corner the client's own bag upgrade arrow uses;
---   * the best of two or more choices (the one auto-pick takes): a 2px accent
---     frame around the icon, on a 1px shade keyline so it holds on the
---     parchment and on dark skins, clear of the client's quality border;
---   * the most valuable of two or more choices (sell price times the stack,
---     every price known): the coin (qol-coin, accent) in the icon's top-right
---     corner, whether or not some choice is an upgrade, so the best seller
---     shows beside the upgrade arrows; ties all get it, no price no coin.
--- Hovering a choice shows Gear's comparison line ("+12% upgrade · Head")
--- through Polestar.Hooks (the client's SetQuestItem / SetQuestLogItem run the
--- item tooltip post-calls).
---
--- Client: GetNumQuestChoices, GetQuestItemInfo("choice", i), GetQuestItemLink,
--- GetNumQuestLogChoices, GetQuestLogChoiceInfo(i), GetQuestLogItemLink,
--- GetQuestMoneyToGet, GetQuestReward (Mainline QuestFrame.lua / QuestInfo.lua);
--- reward buttons are QuestInfoFrame.rewardsFrame.RewardButtons with type
--- "choice", objectType "item", ID = choice index, and their 39px Icon at the
--- button's TOPLEFT (LargeItemButtonTemplate).
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -43,9 +9,9 @@ local Rewards = {}
 QoL.Rewards = Rewards
 
 local RETRIES, RETRY_DELAY = 3, 0.3
-local BADGE = 20 -- the badge texture's size; its glyph sits 2px in from the edge
-local RING = 2   -- the best's frame: its width, outside the icon
-local ICON = 39  -- LargeItemButtonTemplate's icon, for buttons without .Icon
+local BADGE = 20
+local RING = 2
+local ICON = 39
 
 local function gear()
 	local G = ns.Gear
@@ -58,8 +24,6 @@ local function isUpgrade(c)
 	return c.upgrade and (c.delta or 0) > 0 or false
 end
 
--- choices = { { index, link, count, value, upgrade, delta }, ... }
--- -> ordered list of choice indices, best first, and the reason ("upgrade" | "value").
 function Rewards.Rank(choices)
 	local anyUpgrade = false
 	for i = 1, #choices do
@@ -107,9 +71,6 @@ local function choiceInfo(i, fromLog)
 	return link, count, itemID
 end
 
--- Gear intentionally returns no comparison for consumables and inventory
--- types it does not score (bags, shirts, tabards...). A known unscored type
--- is a settled non-upgrade; missing facts about a scored type are not.
 local function unscored(G, probe, id)
 	local slots = G.SLOTS_OF
 	if not slots then return false end
@@ -124,9 +85,6 @@ local function unscored(G, probe, id)
 	return inv ~= nil and slots[inv] == nil
 end
 
--- Read the shown choices (the quest giver's panel, or the quest log's when
--- fromLog). complete = every link, price and enabled gear verdict known;
--- priced = every link and price known (the coin needs no gear verdict).
 function Rewards.ReadChoices(fromLog)
 	local n = numChoices(fromLog)
 	local list, complete, priced = {}, true, true
@@ -137,13 +95,10 @@ function Rewards.ReadChoices(fromLog)
 		if not link or price == nil then complete, priced = false, false end
 		local stack = (count and count > 0) and count or 1
 		local c = { index = i, link = link, itemID = itemID, count = count or 1, value = (price or 0) * stack }
-		-- Gear can judge an uncached choice from its ID (ItemDB stats).
 		local probe = link or (type(itemID) == "number" and itemID > 0 and "item:" .. itemID) or nil
 		if G and probe then
 			local up, delta = G.IsUpgrade(probe)
 			c.upgrade, c.delta = up and true or false, delta
-			-- false,nil means both "not usable" and "not loaded yet" in
-			-- IsUpgrade. Only a settled comparison distinguishes the two.
 			local verdict = G.CompareToEquipped and G.CompareToEquipped(probe)
 			if (not verdict and not unscored(G, probe, itemID)) or (verdict and verdict.usable and delta == nil) then
 				complete = false
@@ -160,7 +115,7 @@ end
 -- The marks
 ---------------------------------------------------------------------------
 
-local marks = {} -- reward button -> mark frame
+local marks = {}
 
 local function color(name)
 	local T = ns.Theme
@@ -168,7 +123,6 @@ local function color(name)
 	return T.Color(name)
 end
 
--- Four edge textures: top, bottom, left, right.
 local function edges(m, sub)
 	local T = ns.Theme
 	local e = {}
@@ -180,7 +134,6 @@ local function edges(m, sub)
 	return e
 end
 
--- Lay edges along m's sides, `out` outside it, `w` thick.
 local function place(e, m, out, w)
 	local top, bottom, left, right = e[1], e[2], e[3], e[4]
 	top:ClearAllPoints()
@@ -211,7 +164,6 @@ local function paint(m)
 	for k = 1, 4 do m.Ring[k]:SetVertexColor(r, g, b, 1) end
 	r, g, b = color("shade")
 	for k = 1, 4 do m.Key[k]:SetVertexColor(r, g, b, 0.85) end
-	-- The keyline is one physical pixel at any UI scale.
 	local px = T.Pixel and T.Pixel(m) or 1
 	place(m.Key, m, px, px)
 end
@@ -221,7 +173,6 @@ local function markFor(button)
 	if m then return m end
 	m = ns.CreateFrameUnder("Frame", nil, button)
 	m:SetFrameLevel((button:GetFrameLevel() or 1) + 3)
-	-- m spans the icon plus the frame around it.
 	local icon = button.Icon
 	if icon then
 		m:SetPoint("TOPLEFT", icon, "TOPLEFT", -RING, RING)
@@ -230,17 +181,13 @@ local function markFor(button)
 		m:SetPoint("TOPLEFT", button, "TOPLEFT", -RING, RING)
 		m:SetSize(ICON + 2 * RING, ICON + 2 * RING)
 	end
-	-- The best's frame: accent around the icon, clear of the client's quality
-	-- border, on a shade keyline so it holds on parchment and on dark skins.
 	m.Key = edges(m, 0)
 	m.Ring = edges(m, 1)
 	place(m.Ring, m, 0, RING)
-	-- The badge's glyph tip lands on the icon's top-left corner.
 	m.Badge = m:CreateTexture(nil, "OVERLAY", nil, 2)
 	m.Badge:SetSize(BADGE, BADGE)
 	m.Badge:SetPoint("TOPLEFT", m, "TOPLEFT", 0, 0)
 	m.Badge:SetTexture(ns.Theme and ns.Theme.Media and ns.Theme.Media("qol-upgrade") or nil)
-	-- The coin takes the opposite corner, so it sits beside an upgrade arrow.
 	m.Coin = m:CreateTexture(nil, "OVERLAY", nil, 2)
 	m.Coin:SetSize(BADGE, BADGE)
 	m.Coin:SetPoint("TOPRIGHT", m, "TOPRIGHT", 0, 0)
@@ -249,7 +196,6 @@ local function markFor(button)
 	return m
 end
 
--- up: the upgrade arrow; coin: the most valuable; best: the frame.
 local function show(button, up, coin, best)
 	local m = markFor(button)
 	m.up, m.coin, m.best = up, coin, best
@@ -287,8 +233,6 @@ end
 local generation = 0
 Rewards.best, Rewards.reason = nil, nil
 
--- Draw the marks on the shown reward panel. -> whether the best choice is
--- marked, or nil when there is no best to mark.
 function Rewards.Mark()
 	Rewards.HideMarks()
 	if not QoL.On("rewardHighlight") then return nil end
@@ -297,7 +241,6 @@ function Rewards.Mark()
 	local fromLog = QuestInfoFrame and QuestInfoFrame.questLog and true or false
 	local choices, complete, priced = Rewards.ReadChoices(fromLog)
 	if #choices == 0 then return nil end
-	-- The best waits for complete item data, or for auto-pick's settled answer.
 	local best, reason
 	if #choices >= 2 then
 		if complete then
@@ -308,7 +251,6 @@ function Rewards.Mark()
 			best, reason = Rewards.best, Rewards.reason
 		end
 	end
-	-- The coin: the highest vendor value, once every price is known.
 	local top = 0
 	if #choices >= 2 and priced then
 		for _, c in pairs(choices) do
@@ -353,7 +295,6 @@ local function questID()
 	return type(q) == "number" and q > 0 and q or nil
 end
 
--- Whether auto-pick may take a reward from the panel of `quest` now.
 local function mayTake(gen, quest)
 	return gen == generation and quest and questID() == quest and QoL.On("rewardAutoPick") and not QoL.Shift()
 end
@@ -367,13 +308,10 @@ local function evaluate(gen, tries, quest)
 		return
 	end
 	if not complete and tries < RETRIES and C_Timer and C_Timer.After then
-		-- Meanwhile: the upgrades known so far, without a best.
 		if tries == 0 then Rewards.Mark() end
 		ns.After(RETRY_DELAY, function() evaluate(gen, tries + 1, quest) end)
 		return
 	end
-	-- A retry deadline is not evidence that the missing choice is worse.
-	-- Leave an incomplete ranking to the player instead of committing it.
 	if not complete then Rewards.Mark(); return end
 	local order, reason = Rewards.Rank(choices)
 	local best = order[1]
@@ -386,7 +324,6 @@ local function evaluate(gen, tries, quest)
 				GetQuestReward(best)
 				ns.Print(format(L["Took %s (%s)."], choices[best].link or ("#" .. best), why))
 			end
-			-- Automation's wait for Spoken: the marks show until it ends, and stay if Shift stops it.
 			local delay = ns.Automation and ns.Automation.Delay()
 			if not delay then return take() end
 			Rewards.Mark()
@@ -409,7 +346,6 @@ function Rewards.OnQuestComplete()
 	reset()
 	if not (QoL.On("rewardHighlight") or QoL.On("rewardAutoPick")) then return end
 	local gen, quest = generation, questID()
-	-- The panel lays its buttons out in the same event; mark them after it.
 	if C_Timer and C_Timer.After then
 		ns.After(0, function() evaluate(gen, 0, quest) end)
 	else
@@ -434,8 +370,6 @@ ns.RegisterEvent("QUEST_DETAIL", function()
 	schedule()
 end)
 ns.RegisterEvent("QUEST_FINISHED", reset)
--- Late item data (links, prices) and new gear verdicts (equipment, spec,
--- level, gear settings) redraw an open panel.
 ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function() if shown() then schedule() end end)
 ns.On("GEAR_UPDATED", function() if shown() then schedule() end end)
 ns.On("SETTING_CHANGED", function(path)

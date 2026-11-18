@@ -1,37 +1,3 @@
--- Party chat: in a party, plain chat lines about your quests that everyone in
--- the party sees, Polestar or not, each starting with a star marker:
---   "{rt1} Polestar: [Plagued Lands] Plagued Hide 5/5, Rabid Wolves 8/8"
---   "{rt1} Polestar: [Plagued Lands] is ready to turn in"
---   "{rt1} Polestar: looted [Mysterious Letter], which starts [The Dark Iron War]"
--- with the client's quest and item links. `{rt1}` is the chat token every
--- client draws as the Star raid icon (ruRU sends its own star name,
--- `{звезда}`); the marker is L["{rt1} Polestar: "]. Square brackets go out
--- only inside real links: the server rewrites plain ones. Group play's hidden
--- addon messages (Quests/Party.lua) are separate and never reach chat.
---
--- Rules: settings party.chat (objectives and ready quests) and party.chatLoot
--- (a looted item that starts a quest), both on unless the player turned them
--- off; a party or an instance group only, never solo or in a raid; only the
--- QUEST_LOG_UPDATE, PLAYER_ENTERING_WORLD and CHAT_MSG_LOOT listeners while
--- in one. Objectives of one quest finished within BATCH seconds go out as one
--- line; the read in which the quest becomes ready gives the ready line alone,
--- and drops the objectives still waiting. Each objective and each quest is
--- said at most once while the quest stays in the log: a count that drops and
--- comes back says nothing. For SETTLE seconds after login, a reload, joining a
--- party, the setting turned on or a loading screen, reads only learn the log
--- (the client fills counts in late), so nothing already done is said. Lines
--- go out GAP seconds apart, each under MAX_BYTES (the objective list is cut,
--- never a link); while the client locks chat (InChatMessagingLockdown: boss
--- encounters and the like) they wait, and one held over MAX_AGE is dropped.
--- With party.chatOnlyNeeded on, nothing goes out while every member online
--- runs Polestar (Party.AllRunPolestar). The first line sent says once per
--- account where to turn it off.
---
--- A chat filter on the party and instance channels draws Polestar's star
--- (the addon's logo) in place of the marker's token for Polestar users, drops
--- your own lines unless party.chatEcho is on, and drops other players' lines
--- with party.chatHideOthers on.
-
 local ADDON, ns = ...
 local L, LC = ns.L, ns.LC
 
@@ -41,23 +7,23 @@ local concat = table.concat
 local PartyChat = {}
 ns.PartyChat = PartyChat
 
-local READ_DELAY = 0.5 -- seconds after QUEST_LOG_UPDATE: one read per burst
-local SETTLE = 5 -- seconds in which reads only learn the log
-local BATCH = 3 -- seconds a quest's finished objectives wait for more of it
-local GAP = 1.5 -- seconds between two lines
-local LOCK_RETRY = 2 -- seconds between looks while chat is locked
-local MAX_AGE = 120 -- seconds a line may wait
+local READ_DELAY = 0.5
+local SETTLE = 5
+local BATCH = 3
+local GAP = 1.5
+local LOCK_RETRY = 2
+local MAX_AGE = 120
 local MAX_QUEUE = 5
-local MAX_BYTES = 255 -- the most a chat message carries
+local MAX_BYTES = 255
 local ELLIPSIS = "\226\128\166"
 PartyChat.MAX_BYTES = MAX_BYTES
 
-local live = false -- in a party with party.chat or party.chatLoot on
-local logLive, lootLive = false, false -- the log and loot listeners registered
-local state = {} -- quest id -> { done = { [objective index] = true }, ready = bool }
-local batches = {} -- quest id -> { objective text, ... } waiting BATCH seconds
-local queue = {} -- { text, at } lines waiting to go out
-local lootSaid = {} -- quest id -> true: its starting item was said this session
+local live = false
+local logLive, lootLive = false, false
+local state = {}
+local batches = {}
+local queue = {}
+local lootSaid = {}
 local settleUntil = 0
 local readPending, pumpPending = false, false
 local lastSentAt
@@ -76,14 +42,10 @@ local function locked()
 	return C and C.InChatMessagingLockdown and C.InChatMessagingLockdown() and true or false
 end
 
--- Text that goes out as it is: square brackets dropped, which the server
--- would turn into parentheses (only links may carry them).
 local function plain(s)
 	return (s:gsub("[%[%]]", ""))
 end
 
--- The client's link (what a shift-click on the quest puts in chat), else its
--- title as plain text; nil when neither can be read.
 local function questLink(q)
 	local C = ns.Compat
 	local link = GetQuestLink and GetQuestLink(q)
@@ -94,7 +56,6 @@ local function questLink(q)
 	return nil
 end
 
--- s cut to at most n bytes, never inside a UTF-8 character.
 local function cut(s, n)
 	if #s <= n then return s end
 	local i = n
@@ -106,12 +67,8 @@ local function cut(s, n)
 	return s:sub(1, i)
 end
 
--- The marker every line starts with.
 local function marker() return L["{rt1} Nolvus Guides: "] end
 
--- "[Plagued Lands] Plagued Hide 5/5, Rabid Wolves 8/8": the objectives as
--- many as fit under MAX_BYTES, the rest cut to an ellipsis; nil when not even
--- the link fits.
 function PartyChat.ObjectivesLine(link, texts)
 	local frame = LC("party chat", "%s %s")
 	local room = MAX_BYTES - #marker() - #frame:format(link, "")
@@ -125,7 +82,6 @@ function PartyChat.ObjectivesLine(link, texts)
 	return frame:format(link, cut(texts[1], room - #ELLIPSIS) .. ELLIPSIS)
 end
 
--- Once per account, with the first line: where to turn it off.
 local function tellOnce()
 	local db = ns.DB()
 	if db.partyChatTold then return end
@@ -133,7 +89,6 @@ local function tellOnce()
 	ns.Print(L["Nolvus Guides told your party about your quest progress in chat (Options > Questing > Quests > Group to change this)."])
 end
 
--- Every member online runs Polestar, and the player asked to stay quiet then.
 local function allHaveNolvus()
 	local P = ns.Party
 	return ns.Get("party.chatOnlyNeeded") and P and P.AllRunNolvus and P.AllRunNolvus() or false
@@ -175,7 +130,6 @@ local function say(text)
 	if not pumpPending then pump() end
 end
 
--- "Plagued Hide 5/5": the objective's name as the log words it, and its counts.
 local function objectiveText(o)
 	if ns.Compat.IsSecret(o.text) then return nil end
 	local label = plain(ns.Compat.ObjectiveLabel(o.text))
@@ -192,8 +146,6 @@ local function flushBatch(q, b)
 	if link then say(PartyChat.ObjectivesLine(link, b)) end
 end
 
--- A quest first seen is learned, never said. `finished` is the client's
--- verdict on an objective: Forever can report 1/1 on one not done yet.
 local function check(q, objs, quiet)
 	local C = ns.Compat
 	local ready = C.IsQuestReadyForTurnIn(q)
@@ -217,7 +169,6 @@ local function check(q, objs, quiet)
 	if nowReady then s.ready = true end
 	if quiet or (not nowReady and #newly == 0) then return end
 	if nowReady then
-		-- The ready line says it all: objectives still waiting are dropped.
 		batches[q] = nil
 		local link = questLink(q)
 		if link then say(L["%s is ready to turn in"]:format(link)) end
@@ -251,7 +202,6 @@ local function read()
 			if objs then check(q, objs, quiet) end
 		end
 	end
-	-- Gone from the log (turned in, abandoned): taken again, it starts over.
 	for q in pairs(state) do
 		if not seen[q] and not C.IsOnQuest(q) then
 			state[q] = nil
@@ -275,10 +225,6 @@ end
 -- Loot that starts a quest
 ---------------------------------------------------------------------------
 
--- The client's own lines for your loot (GlobalStrings LOOT_ITEM_SELF_MULTIPLE
--- "You receive loot: %sx%d.", LOOT_ITEM_SELF "You receive loot: %s.", in the
--- client's language) as patterns capturing the item link; the multiple one
--- first, as the single one would match it too.
 local lootPatterns
 local function patterns()
 	if lootPatterns then return lootPatterns end
@@ -293,8 +239,6 @@ local function patterns()
 	return lootPatterns
 end
 
--- The first quest item `id` starts that you have neither done nor taken,
--- from the quest database (as the item tooltip's "Starts a quest" line).
 local function startedBy(id)
 	local Q, C = ns.QuestDB, ns.Compat
 	local list = Q and Q.StartedBy and Q.StartedBy(id)
@@ -316,7 +260,6 @@ local function onLoot(_, msg)
 	local q = id and startedBy(id)
 	if not q then return end
 	lootSaid[q] = true
-	-- A quest not taken yet: its link needs the client to know it.
 	C.RequestQuest(q)
 	ns.After(READ_DELAY, function()
 		if not lootLive then return end
@@ -329,8 +272,6 @@ end
 -- Listening
 ---------------------------------------------------------------------------
 
--- Listens while a setting is on and you are in a party; solo, only the
--- roster events (with a setting on).
 local function apply()
 	local chat, loot = ns.Get("party.chat") and true or false, ns.Get("party.chatLoot") and true or false
 	local enabled = chat or loot
@@ -367,17 +308,9 @@ local function apply()
 	end
 end
 
----------------------------------------------------------------------------
--- The chat filter: Polestar's star for Polestar users
----------------------------------------------------------------------------
-
--- The tokens the marker starts with in every language (the locales'
--- L["{rt1} Polestar: "]: "{rt1} Polestar: ", frFR "{rt1} Polestar : ",
--- ruRU "{звезда} Polestar: ").
 local TOKENS = { "{rt1}", "{звезда}" }
 PartyChat.ICON = "|TInterface\\AddOns\\" .. ADDON .. "\\Media\\UI\\logo:0|t"
 
--- A line's marker token length, nil when it is no Polestar line.
 function PartyChat.MarkerToken(msg)
 	if type(msg) ~= "string" or ns.Compat.IsSecret(msg) then return nil end
 	for _, t in ipairs(TOKENS) do
@@ -386,8 +319,6 @@ function PartyChat.MarkerToken(msg)
 	return nil
 end
 
--- ChatFrameUtil.AddMessageEventFilter's callback: true drops the line;
--- false and the arguments shows it with them.
 local function filter(_, _, msg, author, ...)
 	local n = PartyChat.MarkerToken(msg)
 	if not n then return false end

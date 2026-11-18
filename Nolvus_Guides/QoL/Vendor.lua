@@ -1,25 +1,3 @@
--- Merchant: sell grey items and repair, when a merchant opens, then buy
--- what the step needs (QoL/Buy.lua). Holding Shift skips all three. Selling
--- reads every bag, the reagent bag too, and goes a few slots per tick (the
--- server throttles bursts)
--- and re-reads every slot right before selling it, so an item moved or
--- swapped in the meantime is never sold: only Poor-quality items with a
--- vendor price ever are, and the items the player marked as junk
--- (QoL/Marks.lua), of any quality; never one marked to keep, one the
--- guide keeps for a later step (QoL.Kept, QoL/Keep.lua) or one a quest
--- still needs (QuestDB.IsItemNeeded). Repair runs after
--- the selling (the sale pays for it);
--- with qol.repairGuild and a rank that may (CanGuildBankRepair), it repairs the
--- way the merchant's guild repair button does: RepairAllItems(true), the
--- server paying from the guild bank what the allowance covers and the rest
--- from your money. The client cannot tell beforehand how much the bank will
--- pay (its balance reads 0 until the guild bank is opened), so there is no
--- affordability check on that path, as on Blizzard's button.
---
--- Client: C_Container.GetContainerItemInfo / UseContainerItem (Forever API
--- docs); CanMerchantRepair, GetRepairAllCost, RepairAllItems, GetMoney,
--- CanGuildBankRepair (Mainline MerchantFrame.lua / .xml, GameDialogDefs.lua).
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -34,14 +12,11 @@ local PER_TICK = 6
 local INTERVAL = 0.2
 
 local open = false
-local queue = {}          -- { bag, slot, itemID, ... } flattened triples
+local queue = {}
 local qi, qn = 1, 0
 local sold, earned = 0, 0
 local ticker
 
--- A slot holding a grey item, or one marked as junk, worth money that no
--- keep mark or later step protects (Marks.Protected covers QoL.Kept): itemID,
--- stack count, price per item.
 local function junkAt(bag, slot)
 	local info = Client.SlotInfo(bag, slot)
 	if not info or info.isLocked or info.hasNoValue then return nil end
@@ -50,7 +25,7 @@ local function junkAt(bag, slot)
 	local Marks = QoL.Marks
 	if Marks.Protected(id) then return nil end
 	local Q = ns.QuestDB
-	if Q and Q.IsItemNeeded and Q.IsItemNeeded(id) then return nil end -- a quest still needs it
+	if Q and Q.IsItemNeeded and Q.IsItemNeeded(id) then return nil end
 	if info.quality ~= Client.QUALITY_POOR and not Marks.Junk(id) then return nil end
 	local price = Client.SellPrice(id)
 	if not price or price <= 0 then return nil end
@@ -65,8 +40,6 @@ local function stop()
 	end
 end
 
--- How to pay `cost`: "guild" (guild bank first, then your money), "own", or
--- nil when your money does not cover it. guild: the guild bank may be used.
 function Vendor.RepairPlan(cost, money, guild)
 	if guild then return "guild" end
 	if money >= cost then return "own" end

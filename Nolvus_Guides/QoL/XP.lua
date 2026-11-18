@@ -1,20 +1,3 @@
--- XP and pace: XP per hour (this session and the last 15 minutes), time to
--- level, kills and quests to level, rested XP, and per-level splits kept in
--- CharState().qol.xp.splits[level] = { seconds, xp, kills, quests, at, partial }.
---
---   Polestar.QoL.GetXPStats() -> stats | nil (nil while qol.xpTracker is off)
---     stats = { level, xp, xpMax, remaining, percent, rested, restedPercent, maxed,
---               sessionXP, sessionSeconds, sessionRate, rollingRate, rate, timeToLevel,
---               sessionKills, sessionQuests, avgKillXP, avgQuestXP, killsToLevel, questsToLevel,
---               levelSeconds, splits }
---     rates are XP per hour; seconds are play time; one reused table (read it, do not keep it).
---   message QOL_XP_UPDATED(stats) after every XP change
---
--- Where XP came from: QUEST_TURNED_IN carries the quest's XP; the rest of a
--- gain is a kill when CHAT_MSG_COMBAT_XP_GAIN arrives within a second of it
--- (either order), otherwise other XP (exploration). The chat text is never
--- parsed: it can be a secret value in combat.
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -26,12 +9,12 @@ local format = string.format
 local XP = {}
 QoL.XP = XP
 
-local ROLLING = 900     -- seconds of the rolling rate
-local MIN_SPAN = 60     -- rates never divide by less than a minute
-local RING = 256        -- recent gains kept for the rolling rate
-local KILL_KEEP = 20    -- kills averaged for kills-to-level
-local QUEST_KEEP = 10   -- quests averaged for quests-to-level
-local MATCH = 1         -- seconds between an XP gain and the event explaining it
+local ROLLING = 900
+local MIN_SPAN = 60
+local RING = 256
+local KILL_KEEP = 20
+local QUEST_KEEP = 10
+local MATCH = 1
 XP.ROLLING = ROLLING
 
 ---------------------------------------------------------------------------
@@ -97,10 +80,10 @@ end
 local session = { start = nil, xp = 0, kills = 0, quests = 0 }
 local last = { level = nil, xp = 0, xpMax = 0 }
 local lastTick
-local pendingQuest, pendingAt = 0, 0      -- quest XP announced, not yet seen as a gain
-local unclaimed, unclaimedAt = 0, 0       -- a gain waiting for its kill message
-local killMsgAt                           -- kill message waiting for its gain
-local lastKill, lastKillAt                -- last kill sample (undone if it was a quest)
+local pendingQuest, pendingAt = 0, 0
+local unclaimed, unclaimedAt = 0, 0
+local killMsgAt
+local lastKill, lastKillAt
 
 local function now() return GetTime() end
 
@@ -121,7 +104,6 @@ local function freshLevel(s, level, partial)
 	s.partial = partial and true or nil
 end
 
--- Play time at this level, persisted.
 local function tick()
 	local t = now()
 	if lastTick then
@@ -167,7 +149,6 @@ local function fireUpdate()
 	if enabled() then ns.Fire("QOL_XP_UPDATED", XP.GetStats()) end
 end
 
--- Split one gain into quest XP already announced and the rest.
 local function classify(d)
 	local t = now()
 	if pendingQuest > 0 and t - pendingAt > MATCH * 2 then pendingQuest = 0 end
@@ -191,7 +172,6 @@ local function onXP()
 	local d = 0
 	if last.level then
 		if level > last.level or xp < last.xp then
-			-- Levelled (UnitLevel can lag one event behind; XP never drops otherwise).
 			local newLevel = max(level, last.level + 1)
 			local carry = max(0, last.xpMax - last.xp)
 			s.levelXP = (s.levelXP or 0) + carry
@@ -234,12 +214,10 @@ local function onTurnedIn(_, questID, xpReward)
 	pushQuest(xpReward)
 	local t = now()
 	if unclaimed > 0 and t - unclaimedAt <= MATCH then
-		-- The gain came first: it was (partly) this quest.
 		local a = min(unclaimed, xpReward)
 		unclaimed = unclaimed - a
 		xpReward = xpReward - a
 	elseif lastKill and lastKillAt and t - lastKillAt <= MATCH and lastKill == xpReward then
-		-- A kill message and the quest's gain coincided: that "kill" was the quest.
 		popKill()
 		session.kills = session.kills - 1
 		s.levelKills = max(0, (s.levelKills or 0) - 1)
@@ -327,14 +305,12 @@ function XP.ResetSession()
 	fireUpdate()
 end
 
--- "12.3k" for large numbers.
 local function short(n)
 	if n >= 10000 then return format("%.1fk", n / 1000) end
 	return format("%d", floor(n + 0.5))
 end
 XP.Short = short
 
--- One line for chat or a compact footer.
 function XP.Summary(st)
 	st = st or XP.GetStats()
 	if st.maxed then return format(L["Level %d"], st.level) end

@@ -1,14 +1,3 @@
--- Make room in the quest log: a small window listing the quests in the log
--- that the selected route doesn't need (RoutePlan.Unneeded: never handed in,
--- or grey), each with its reason and its own Abandon button. A press asks
--- through the game's own confirmation (Compat.AskAbandonQuest); nothing is
--- ever abandoned without it. Opened by the guide window's full-log notice
--- and menu ("Clean up quest log (N)"), the Options button and
--- /polestar questlog.
--- UI.ShowQuestRoom(), or SHOW_QUEST_ROOM from Core.
---
--- Built on first use; colours are Theme tokens only.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -20,7 +9,6 @@ local ROW_H = 36
 
 local F
 
--- What a quest's hand-in status means for the player.
 local WHY = {
 	missed = L["The route passed its hand-in"],
 	skipped = L["You skipped its hand-in"],
@@ -93,7 +81,6 @@ local function row(i)
 	return r
 end
 
--- Fill the list from the quest log as it is now.
 function UI.LayoutQuestRoom()
 	if not (F and F:IsShown()) then return end
 	local list = ns.RoutePlan.Unneeded()

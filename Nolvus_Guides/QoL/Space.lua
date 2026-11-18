@@ -1,30 +1,3 @@
--- Bag space (qol.bagSpace, on by default): how many bag slots are free, and
--- a way to make room. Only bags that take any item count, not quivers, ammo
--- pouches, soul or profession bags, or the reagent bag. At qol.bagsLow free
--- slots or fewer:
---   * the bag button (QoL/Buttons.lua, bindable) comes up, showing the free
---     slots and the cheapest junk in all the bags, the reagent bag too: a
---     grey item, or one marked as junk (QoL/Marks.lua) of common quality or
---     below; never one marked to keep or one a later step needs. Its worth
---     is the vendor price of the stack (an item without one is worth
---     nothing; one whose price the client
---     has not loaded yet goes last).
---   * while the live step has an open collect goal, the guide window's
---     banner says so and offers the same delete (Space.Banner).
--- Deleting takes two presses of the button, its binding or the banner's
--- link: the first arms that item for ARM seconds, the second deletes it
--- once the slot is read again and still holds it (an item moved or swapped
--- in between is left alone, and the next press arms afresh). Nothing is
--- ever deleted any other way.
---
--- Fires BAG_SPACE when the free count, the cheapest junk or the armed item
--- changes.
---
--- Client: C_Container.GetContainerNumFreeSlots (bagFamily 0: any item),
--- GetContainerItemInfo, PickupContainerItem; CursorHasItem, DeleteCursorItem
--- (ContainerDocumentation, GameCursorDocumentation; the client's DELETE_ITEM
--- dialog in GameDialogDefs.lua calls it from its button).
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -35,15 +8,14 @@ local format, huge, tonumber = string.format, math.huge, tonumber
 local Space = {}
 QoL.Space = Space
 
-local ARM = 5 -- seconds the first press keeps an item armed
+local ARM = 5
 
 local free, total = 0, 0
-local junk         -- { bag, slot, id, count, value, link }: the cheapest junk, or nil
-local armed        -- { bag, slot, id, at }
+local junk
+local armed
 local dismissed = false
 local sig
 
--- Free and total slots of the bags that take any item (not the reagent bag).
 function Space.Count()
 	local f, t = 0, 0
 	for bag = 0, Client.NumBags() do
@@ -64,7 +36,6 @@ local function candidate(info)
 	return Marks.Junk(info.itemID) and info.quality ~= nil and info.quality <= Client.QUALITY_COMMON
 end
 
--- The cheapest junk in the bags: { bag, slot, id, count, value, link } or nil.
 function Space.Cheapest()
 	local best, bestValue
 	for bag = 0, Client.NumBags() do
@@ -93,7 +64,6 @@ function Space.Threshold()
 	return tonumber(ns.Get("qol.bagsLow")) or 0
 end
 
--- At or under the threshold, with the feature on.
 function Space.Low()
 	return QoL.On("bagSpace") and free <= Space.Threshold()
 end
@@ -101,7 +71,6 @@ end
 function Space.Free() return free, total end
 function Space.Junk() return junk end
 
--- The armed item is the cheapest junk still.
 function Space.Armed()
 	return armed ~= nil and junk ~= nil and armed.bag == junk.bag and armed.slot == junk.slot and armed.id == junk.id
 end
@@ -112,7 +81,6 @@ local function signature()
 		.. ":" .. (Space.Armed() and "armed" or "") .. ":" .. (Space.Low() and "low" or "") .. ":" .. (dismissed and "d" or "")
 end
 
--- Reads the bags again; fires BAG_SPACE when something shown changed.
 function Space.Refresh()
 	free, total = Space.Count()
 	junk = Space.Low() and Space.Cheapest() or nil
@@ -132,9 +100,6 @@ local function itemText(j)
 end
 Space.ItemText = itemText
 
--- The one press: arm the cheapest junk, or delete it when it is armed
--- already. -> "armed", "deleted", "none" (nothing to delete), "busy" (the
--- cursor holds something) or "off".
 function Space.Press()
 	if not QoL.On("bagSpace") then return "off" end
 	Space.Refresh()
@@ -179,9 +144,6 @@ local function collecting()
 	return false
 end
 
--- The guide window's banner: { free, junk, armed } while the bags are low and
--- the live step collects something; nil otherwise or once dismissed (until
--- the bags have room again).
 function Space.Banner()
 	if dismissed or not Space.Low() or not collecting() then return nil end
 	return { free = free, junk = junk, armed = Space.Armed() }
@@ -199,7 +161,6 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "qol" or path == "qol.bagSpace" or path == "qol.bagsLow" then refreshSoon() end
 end)
 
--- /polestar bags: the free slots and the cheapest junk, in chat.
 if ns.RegisterCommand then
 	ns.RegisterCommand("bags", function()
 		local f, t = Space.Count()

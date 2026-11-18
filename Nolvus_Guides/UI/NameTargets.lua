@@ -1,7 +1,3 @@
--- Clickable guide objectives and NPC headers. Secure buttons live outside the guide's frame
--- tree, so quest progress can still move and repaint the guide in combat.
--- The client hides their holder in combat; attributes and geometry are
--- prepared only outside lockdown. No target or mark is set without a click.
 local ADDON, ns = ...
 local UI, L = ns.UI, ns.L
 local NameTargets = { buttons = {} }
@@ -60,17 +56,10 @@ local function createButton(i)
 	b:SetScript("OnEnter", enter)
 	b:SetScript("OnLeave", leave)
 	b:SetScript("OnHide", leave)
-	-- OnClick belongs to SecureActionButtonTemplate. Keep the ordinary row
-	-- navigation and right-click actions, once, after the secure action.
 	b:HookScript("PostClick", function(self, mouse, down)
 		if down or locked() then return end
 		local kind = self.psKind
-		-- "type1" answers only an unmodified left click: with Shift, Ctrl or
-		-- Alt held no macro ran, so nothing was targeted or marked and the
-		-- click is only the ordinary row click.
 		local ran = mouse == "LeftButton" and not (IsModifierKeyDown and IsModifierKeyDown())
-		-- The secure macro clears absent or dead targets. Report that result
-		-- before navigation can repaint the row and reuse this button.
 		if ran and UnitExists and not UnitExists("target") then
 			local message = string.format(L["%s not found nearby."], self.psName or "")
 			if UIErrorsFrame and UIErrorsFrame.AddMessage then
@@ -80,8 +69,6 @@ local function createButton(i)
 			end
 		end
 		if mouse == "LeftButton" or (mouse == "RightButton" and self.psRight) then ownerScript(self, "OnClick", mouse) end
-		-- Navigation can change the step and reuse this overlay. Advance the
-		-- kind whose macro just ran, after the ordinary click has finished.
 		if ran then ns.QoL.Buttons.AdvanceMark(kind) end
 	end)
 	NameTargets.buttons[i] = b
@@ -106,8 +93,6 @@ local function place(b)
 	width, height = width * scale, height * scale
 	if width <= 0 or height <= 0 then b:Hide(); return end
 	left, top = left * scale, top * scale
-	-- Absolute UIParent coordinates: no protected anchor points at a guide
-	-- frame. All guide layouts, including animation and dragging, stay free.
 	if b.psLeft ~= left or b.psTop ~= top or b.psWidth ~= width or b.psHeight ~= height then
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
@@ -117,9 +102,6 @@ local function place(b)
 	local strata, level = owner:GetFrameStrata(), owner:GetFrameLevel() + 1
 	if b:GetFrameStrata() ~= strata then b:SetFrameStrata(strata) end
 	if b:GetFrameLevel() ~= level then b:SetFrameLevel(level) end
-	-- The row overlay covers icon, text and whitespace, but its ordinary
-	-- buttons must win hit testing. Reserve a distinct level above it rather
-	-- than depending on creation order between frames at the same level.
 	for _, control in ipairs(b.psControls or {}) do
 		if control:GetFrameLevel() ~= level + 1 then control:SetFrameLevel(level + 1) end
 	end
@@ -153,8 +135,6 @@ function NameTargets.Refresh()
 				b.psMacro = macro
 			end
 			place(b)
-			-- A shared mark cycle changes the macro under a stationary cursor.
-			-- Keep its wash and refresh its hint without waiting for OnEnter.
 			if changed and b.psHover then enter(b) end
 		end
 	end
@@ -169,8 +149,6 @@ function NameTargets.Refresh()
 	if watcher then watcher:SetShown(active > 0) end
 end
 
--- The provider describes displayed objectives and NPC headers. The short position
--- watch follows animation and dragging without querying game data again.
 function NameTargets.Bind(frame, getNames)
 	guide, provider = frame, getNames
 	watcher = CreateFrame("Frame", nil, frame)
@@ -189,7 +167,6 @@ function NameTargets.Bind(frame, getNames)
 end
 
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
-	-- Visibility is the secure driver's job; the ordinary watch can stop.
 	if watcher then watcher:Hide() end
 	for _, b in ipairs(NameTargets.buttons) do leave(b) end
 end)

@@ -1,19 +1,3 @@
--- Rares on the world map and the minimap, through Polestar.Pins (Nav): one
--- layer per kind ("rares.rare", "rares.treasure"), each on the world map
--- and/or the minimap by its own setting (rares.worldRares, worldTreasures,
--- minimapRares, minimapTreasures).
---
--- Spawns come from the Codex pack, which loads on demand: the first time the
--- world map opens with a world-map kind on, at login (out of combat) when a
--- minimap kind is on, or whenever something else loaded it (CODEX_LOADED).
--- With every kind off nothing loads and both layers are cleared.
---
---   Rares.BuildPins(o) -> pins       pure: the pin selection
---     o = { kind = "rare"|"treasure", list = { Rares.Info records }, level = player level,
---           hideGrey, history = { [key] = entry }, now = epoch,
---           onClick = fn(rec, spawn, button) }
---   Rares.RefreshPins()
-
 local ADDON, ns = ...
 local Rares = ns.Rares
 local serverTime = ns.Compat.Now
@@ -26,10 +10,9 @@ local SETTINGS = {
 	rare = { world = "worldRares", minimap = "minimapRares" },
 	treasure = { world = "worldTreasures", minimap = "minimapTreasures" },
 }
-local RECENT = 2 * 3600 -- a sighting this fresh lights its pins
-local NEAR = 1.5 -- spawns of one rare closer than this (map percent) share a pin
+local RECENT = 2 * 3600
+local NEAR = 1.5
 
--- The highest level that gives no experience (grey) for a player level.
 function Rares.GreyLevel(level)
 	if not level then return 0 end
 	if level <= 5 then return 0 end
@@ -90,7 +73,6 @@ function Rares.BuildPins(o)
 						pins[#pins + 1] = {
 							map = s.map, x = s.x, y = s.y, f = s.f,
 							icon = icon, size = kind == "treasure" and 13 or 15, minimapSize = kind == "treasure" and 11 or 13,
-							-- Elite: circled; seen within RECENT: a dashed ring further out.
 							color = color,
 							ring = rec.elite and color or nil,
 							ring2 = recent and color or nil,
@@ -111,14 +93,9 @@ end
 -- Applying the layers
 ---------------------------------------------------------------------------
 
--- kind -> { Rares.Info, ... }, built once per Codex load. Decoding every rare
--- and treasure costs tens of milliseconds on the real pack, so the pins build
--- their lists a batch per frame (BATCH records), and only once pins are due:
--- a minimap kind is on, or a world kind is on and the world map has been
--- opened. The Rares section builds a list at once when it shows one.
 local lists = {}
 local BATCH = 40
-local building = {} -- kind -> { ids, i, list } while a batch build runs
+local building = {}
 local mapSeen = false
 
 local function finish(kind, list)
@@ -143,7 +120,6 @@ local function decode(kind, ids, from, to, list)
 	end
 end
 
--- The whole list now (the section, a sample alert).
 local function listOf(kind)
 	if lists[kind] then return lists[kind] end
 	local b = building[kind]
@@ -175,8 +151,6 @@ local function wanted(kind)
 	return Rares.Get(s.world) and true or false, Rares.Get(s.minimap) and true or false
 end
 
--- A kind's layer is due when it is on for the minimap, or on for the world
--- map once the world map has been opened this session.
 local function due(kind)
 	local world, minimap = wanted(kind)
 	return minimap or (world and mapSeen)
@@ -202,7 +176,6 @@ local function apply(kind)
 	end
 end
 
--- One batch of a kind's list per frame, then its layer.
 local function step(kind)
 	local b = building[kind]
 	if not b then return end
@@ -221,8 +194,6 @@ local function step(kind)
 	end
 end
 
--- Layers from the lists at hand; a due kind without its list starts a batch
--- build (from the next frame) and gets its layer when that ends.
 function Rares.RefreshPins()
 	local Pins = ns.Pins
 	if not (Pins and Pins.SetLayer) then return end
@@ -251,17 +222,13 @@ local function anyMinimap()
 	return r or t
 end
 
--- The world map opened: from now on world pins are due; load the Codex the
--- first time they are wanted.
 local function onMapShown()
 	if not anyWorld() then return end
 	local first = not mapSeen
 	mapSeen = true
-	if Rares.Codex(true) and first then Rares.RefreshPins() end -- a fresh load fires CODEX_LOADED
+	if Rares.Codex(true) and first then Rares.RefreshPins() end
 end
 
--- The world map's view (Core/MapCanvas.lua) says when it opens; the map is
--- only read.
 local hooked = false
 local function hookMap()
 	if hooked then return end
@@ -276,7 +243,6 @@ local function minimapLoad()
 	if anyMinimap() then Rares.Codex(true) end
 end
 
--- A new sighting lights its pins; at most one rebuild per half minute.
 local dirty = false
 local function onHistory()
 	if dirty or not (lists.rare or lists.treasure) then return end
@@ -288,8 +254,6 @@ local function onHistory()
 	if C_Timer and C_Timer.After then ns.After(30, run) else run() end
 end
 
--- Never inside Codex.Load: the first search or tooltip that loads it must
--- not pay for the pins. Nothing is decoded unless a layer is due.
 ns.On("CODEX_LOADED", function()
 	lists, building = {}, {}
 	later(Rares.RefreshPins)
@@ -314,7 +278,6 @@ ns.RegisterEvent("PLAYER_LEVEL_UP", function()
 	if Rares.Get("hideGrey") then Rares.RefreshPins() end
 end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
-	-- A minimap kind wanted the Codex while the player was fighting.
 	if anyMinimap() and not Rares.Codex(false) then minimapLoad() end
 end)
 

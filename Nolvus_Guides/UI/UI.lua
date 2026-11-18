@@ -1,12 +1,3 @@
--- Polestar.UI: the guide window, the guide picker and the options window.
--- This file holds what they share: the ui.* defaults, the goal text
--- formatting, and the routing of commands (TOGGLE_FRAME, SHOW_PICKER, ...).
---
--- The UI never re-derives guide state: it renders the Engine's step views
--- (docs/ARCHITECTURE.md, "Engine") and calls Engine/Nav for actions. Both are
--- looked up on the namespace at call time, never cached, so a missing module
--- degrades to an empty state instead of an error.
-
 local ADDON, ns = ...
 local UI = {}
 ns.UI = UI
@@ -18,50 +9,48 @@ local format, type = string.format, type
 ns.RegisterDefaults("ui", {
 	shown = true,
 	locked = false,
-	lockHud = false, -- the arrow, the action buttons and the timers move only on a Shift-drag (ns.DragLocked)
-	growUp = false, -- pin the guide window by its bottom edge, so it grows upward
-	barsBottom = false, -- with growUp: tabs and navigator at the bottom, by the pinned edge
+	lockHud = false,
+	growUp = false,
+	barsBottom = false,
 	compact = false,
-	style = "standard", -- "standard" | "transparent"
+	style = "standard",
 	scale = 1,
 	opacity = 1,
-	bgOpacity = 0.94, -- the ground of every Polestar window
+	bgOpacity = 0.94,
 	width = 340,
-	maxHeight = 0.5, -- the guide window's tallest, as a share of the screen's height; a longer step scrolls (#843)
-	wholeStep = false, -- the card lists every goal of the step, finished ones kept, instead of one person at a time (#843)
-	upcoming = 0, -- Up next is off by default (the reading flow names the next person instead)
-	upcomingOpen = false, -- when on, upcoming steps start listed instead of collapsed
+	height = 0,
+	maxHeight = 0.5,
+	wholeStep = false,
+	upcoming = 0,
+	upcomingOpen = false,
 	showNotes = true,
-	notesOpen = false, -- a step's tip starts on one line until clicked; on, it starts in full (Fitz, 2026-11-07: the full tip was a wall of text)
-	combat = "show", -- "show" | "fade" | "hide"; steady by default, a fade on every pull distracts
-	instance = "hide", -- "show" | "hide": in dungeons, raids, battlegrounds and arenas, until the player opens it there; hidden by default, a healer asked for it out of the way
+	notesOpen = false,
+	combat = "show",
+	instance = "hide",
 	reduceMotion = false,
-	classCardSound = true, -- the class-quest card's and the class quest heads-up's chime (UI/ClassCard.lua, UI/ClassToast.lua)
-	skin = "forever", -- Nolvus Guides: the game's own windows (WoW Forever) by default | "nolvus" (the house style) | "halo" | "hearth" | "forever" | "blizzard" | "classic" (Polestar.Theme, "Skins")
-	font = "skin", -- "skin" (the game's in Polestar) | "opensans" | "game" | "inter" | "fira"
-	textSize = 1, -- 0.8..1.4: every text role's size against its own (Theme.FontSpec), apart from the window scale
-	scheme = "dusk", -- "dusk" | "night" | "graphite" | "ellesmere" (Polestar.Theme.SCHEMES)
-	accent = false, -- false: the scheme's (or EllesmereUI's) accent; { r, g, b }: your own
-	bgColor = false, -- false: the scheme's ground; { r, g, b }: your own
-	brightness = 0, -- -1..1: lifts or lowers every ground together
-	matchAccent = true, -- with EllesmereUI: follow its accent
-	classAccent = false, -- the accent follows the player's class colour
-	matchFont = false, -- with EllesmereUI: follow its font
-	menuScale = 1, -- options and picker windows
-	-- Every window's frame (Theme.WindowBorder, the "windowBorder" token):
-	border = true, -- the window border
-	borderColor = false, -- false: the scheme's hairline (or the accent); { r, g, b }: your own
-	borderAccent = false, -- the border takes the accent
-	borderSize = 1, -- 1..4 physical pixels, growing outward
-	band = true, -- the starlit header band
-	shadow = true, -- the window drop shadow
-	pickerFaction = "auto", -- "auto" | "Alliance" | "Horde" | "All"
-	-- pos = { left, top } once the window has been moved
+	classCardSound = true,
+	skin = "forever",
+	font = "skin",
+	textSize = 1,
+	scheme = "dusk",
+	accent = false,
+	bgColor = false,
+	brightness = 0,
+	matchAccent = true,
+	classAccent = false,
+	matchFont = false,
+	menuScale = 1,
+	border = true,
+	borderColor = false,
+	borderAccent = false,
+	borderSize = 1,
+	band = true,
+	shadow = true,
+	pickerFaction = "auto",
 })
 
 UI.MIN_WIDTH, UI.MAX_WIDTH = 260, 560
 
--- The player's faction through Compat, when Compat is there.
 function UI.PlayerFaction()
 	local C = ns.Compat
 	if C and C.GetPlayerInfo then
@@ -71,7 +60,6 @@ function UI.PlayerFaction()
 	return nil
 end
 
--- A map's name, or "Map <id>" when nothing knows it.
 local mapName = ns.Compat.MapName
 function UI.MapName(map)
 	return mapName(map) or (map and format(L["Map %d"], map)) or nil
@@ -86,7 +74,6 @@ function UI.QuestTitle(quest)
 	return nil
 end
 
--- "1–6" / "12" / nil
 function UI.LevelRange(lo, hi)
 	if not lo and not hi then return nil end
 	lo, hi = lo or hi, hi or lo
@@ -94,11 +81,6 @@ function UI.LevelRange(lo, hi)
 	return lo .. "\226\128\147" .. hi
 end
 
--- Player-facing race names for the client's race files: the client's own
--- name (ChrRaces, through C_CreatureInfo.GetRaceInfo) for the Era races, by
--- their ChrRaces ID (the file alone is ambiguous: 23, Gilnean, is "Human" too).
--- Skyborne has a name per side ("High Order Skyborne", "Windshaper Skyborne")
--- and none for the race, so it and races the client lacks read L[name].
 local RACE_ID = { Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Tauren = 6, Gnome = 7, Troll = 8 }
 local RACE_NAMES = {
 	Scourge = "Undead", NightElf = "Night Elf", BloodElf = "Blood Elf", HighmountainTauren = "Highmountain Tauren",
@@ -122,7 +104,6 @@ function UI.ClassName(file)
 	return L[file:sub(1, 1) .. file:sub(2):lower()]
 end
 
--- "Human", "Dwarf and Gnome", "Orc, Troll, Tauren"; nil for none.
 function UI.RaceList(list)
 	if type(list) ~= "table" or #list == 0 then return nil end
 	local out = {}
@@ -138,7 +119,6 @@ function UI.ClassList(list)
 	return #out > 0 and table.concat(out, ", ") or nil
 end
 
--- The player's class, as the client names it ("Warrior").
 function UI.PlayerClass()
 	local C = ns.Compat
 	if C and C.GetPlayerInfo then
@@ -154,11 +134,6 @@ function UI.Category(guide)
 	return c
 end
 
--- Where a guide happens, as the player should read it: a leveling guide's
--- zone (the client's name of its map, else the guide's English); for other
--- categories (professions, reputation, ...) the guide's zone is only a
--- meaningful place when the guide belongs to one faction (its capital); a
--- both-faction guide's zone is an authoring detail and reads as nothing here.
 function UI.GuidePlace(guide)
 	if not guide then return nil end
 	local z = type(guide.zone) == "number" and mapName(guide.zone) or guide.zoneName
@@ -167,8 +142,6 @@ function UI.GuidePlace(guide)
 	return nil
 end
 
--- The window's meta line: "Durotar · Levels 1–10" for leveling,
--- "Professions · Levels 5–30" (plus the faction's city when it has one).
 function UI.GuideMeta(guide)
 	local parts = {}
 	local cat = UI.Category(guide)
@@ -189,13 +162,6 @@ local KIND_COLOR = {
 	skill = "skill", spell = "spell", faction = "faction", area = "area", achievement = "achievement",
 }
 
--- A `complete` goal reads as its quest's objectives (#942: "Complete Plagued
--- Lands" said nothing; the Engine's `objectiveLines`): one line each in the
--- game's words, with `counters` its count after it as other goals show one
--- ("Rabid Thistle Bear Captured  0/1"), else the lines joined by commas;
--- "Use Tharnariun's Hope:" first while the item the quest hands over is in
--- the bags (`useItem`). nil for any other goal, or one with no objective
--- text (it keeps "Complete <quest>").
 local function objectiveText(goal, counters)
 	local lines = goal.t == "complete" and goal.objectiveLines
 	if type(lines) ~= "table" or #lines == 0 then return nil end
@@ -214,12 +180,6 @@ local function objectiveText(goal, counters)
 	return text
 end
 
--- The goal's main line. The Engine's `text` is the truth (it carries author
--- overrides and counts such as "Kill 5 Young Wolf"); the subject is coloured
--- by its kind wherever it appears in that text (a quest's in `questHex`, an
--- "ffrrggbb", when given: the class-quest card's class colour). Done goals
--- render plain (the row colours them muted). A `complete` goal: its
--- objectives (objectiveText).
 function UI.GoalText(goal, questHex)
 	local objectives = objectiveText(goal, false)
 	if objectives then return objectives end
@@ -241,7 +201,6 @@ function UI.GoalText(goal, questHex)
 	return text:sub(1, a - 1) .. "|c" .. hex .. subject .. "|r" .. text:sub(b + 1)
 end
 
--- The goal's main line without colour codes (skipped goals).
 function UI.PlainGoalText(goal)
 	local objectives = objectiveText(goal, false)
 	if objectives then return objectives end
@@ -257,8 +216,6 @@ function UI.PlainGoalText(goal)
 	return text
 end
 
--- "from Kobold Vermin (lvl 5–7)" for a farm spot (a collect goal whose
--- chosen candidate names its mobs and their levels).
 local function farmSpot(goal)
 	if goal.t ~= "collect" or type(goal.lvl) ~= "table" or type(goal.npcName) ~= "string" then return nil end
 	local lo, hi = goal.lvl[1] or goal.lvl.min, goal.lvl[2] or goal.lvl.max
@@ -267,10 +224,6 @@ local function farmSpot(goal)
 	return string.format(L["from %s"], goal.npcName)
 end
 
--- Secondary line. An unavailable quest says why ("Needs level 14"); a farm
--- spot names its mobs; a chosen candidate (trainer, vendor, inn, farm spot)
--- adds its zone; then the Engine's detail, the quest a kept grey accept
--- opens and the goal's own note.
 function UI.GoalDetail(goal)
 	if goal.unavailable then
 		local why = goal.unavailableText
@@ -294,20 +247,16 @@ function UI.GoalDetail(goal)
 	return table.concat(parts, "  \194\183  ")
 end
 
--- "1,050" for XP amounts.
 local function thousands(n)
 	local s = tostring(math.floor(n + 0.5))
 	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return (out:gsub("^,", ""))
 end
 
--- "1g 50s" from copper.
 local function money(copper)
 	return ns.MoneyText(copper)
 end
 
--- An item name in its quality colour: the client's quality when the item is
--- cached, else the compiled one; the item token without either.
 local function rewardItem(it)
 	local C = ns.Compat
 	local q = (C and C.GetItemQuality and C.GetItemQuality(it.item)) or it.quality
@@ -322,8 +271,6 @@ local function itemList(list, joiner)
 	return table.concat(names, ", ", 1, #names - 1) .. " " .. joiner .. " " .. names[#names]
 end
 
--- A turn-in's rewards on one line, already escaped: "Choose: Catacomb Cloak or
--- Deepgrave Trousers  ·  1,050 XP  ·  7s", item names in quality colours.
 function UI.GoalRewards(goal)
 	local r = goal.rewards
 	if type(r) ~= "table" then return nil end
@@ -340,11 +287,6 @@ function UI.GoalRewards(goal)
 	return table.concat(parts, "  \194\183  ")
 end
 
--- What doing a quest opens up (Unlocks.For), as tooltip lines appended to
--- `lines`: "Leads to" with up to UNLOCKS_SHOWN follow-ups ("The Defias
--- Brotherhood (part 2 of 7)", "Solomon's Law, from Magistrate Solomon"),
--- "+N more", then the chain's last quest and its reward. Nothing when the
--- quest opens nothing known.
 local UNLOCKS_SHOWN = 4
 local function unlockLabel(e)
 	local label = e.title
@@ -372,9 +314,6 @@ function UI.UnlockLines(quest, lines)
 	return lines
 end
 
--- Engine.SkipLoses' list as one line: "Skipping also skips: A, B, C, D and 2
--- more", the parts of a series under one title ("The People's Militia (2
--- parts)"); nil for none.
 function UI.SkipLosesText(list)
 	if type(list) ~= "table" or #list == 0 then return nil end
 	local titles, count = {}, {}
@@ -392,9 +331,6 @@ function UI.SkipLosesText(list)
 	return format(L["Skipping also skips: %s"], text)
 end
 
--- An area objective (mobs spread over a wide area, `spread` with its spot
--- count): "Bristleback Geomancers all over this area: 12 spots". Kill goals
--- name their mobs; collect goals say what is found there.
 function UI.AreaLine(goal)
 	if not (goal.spread and type(goal.spots) == "number" and goal.spots > 0) then return nil end
 	if goal.status == "done" or goal.status == "skipped" then return nil end
@@ -404,20 +340,13 @@ function UI.AreaLine(goal)
 	return format(L["Found all over this area: %d spots"], goal.spots)
 end
 
--- Creature ranks as the client names them.
 local RANK = { [1] = L["elite"], [2] = L["rare elite"], [3] = L["boss"], [4] = L["rare"] }
 
--- "Aean Swiftriver (rare elite)": a source's name with its rank.
 local function sourceName(src)
 	local rank = RANK[src.rank]
 	return rank and (src.name .. " (" .. rank .. ")") or src.name
 end
 
--- Where a collected item comes from, when one source has it (the goal's
--- `source`): "Kill Aean Swiftriver (rare elite)" for an enemy, "From <name>"
--- for a friend or an object. An object named as the item is the item lying
--- there: nothing to add. Nil when the goal's text already names the source
--- ("Kill Grell or Grellkin for Fel Moss"); this line serves author text.
 function UI.SourceLine(goal)
 	local src = goal.source
 	if goal.t ~= "collect" or type(src) ~= "table" or type(src.name) ~= "string" or src.inText then return nil end
@@ -428,10 +357,6 @@ function UI.SourceLine(goal)
 	return format(src.enemy and L["Kill %s"] or L["From %s"], who)
 end
 
--- Group content (the goal's `party`, the compiled `group`): "Elite: group
--- advised", "Rare elite: group advised", "Boss: group advised", "Dungeon:
--- Dire Maul", "Raid: Molten Core", "Group of 3 advised" or "Group advised",
--- in the dungeon colour. Nil once the goal is done or skipped.
 local ELITE_LINE = { [1] = L["Elite: group advised"], [2] = L["Rare elite: group advised"], [3] = L["Boss: group advised"] }
 function UI.GroupLine(goal)
 	local p = goal.party
@@ -447,20 +372,11 @@ function UI.GroupLine(goal)
 	return text and ("|c" .. Theme.Hex("dungeon") .. text .. "|r") or nil
 end
 
--- An escort quest (the goal's compiled `escort`): its NPC walks off with
--- whoever took it last and is gone until it respawns, so a player who finds
--- the spot empty knows to wait. In the dungeon colour, as the group line.
--- Nil once the goal is done or skipped.
 function UI.EscortLine(goal)
 	if goal.escort ~= true or goal.status == "done" or goal.status == "skipped" then return nil end
 	return "|c" .. Theme.Hex("dungeon") .. L["Escort: if the NPC is not there, wait for it to respawn"] .. "|r"
 end
 
--- How to get the item a quest starts from, on the quest's one line (the
--- goal's `starter`): "Runed Scroll: kill Aean Swiftriver (rare elite)", then
--- "Runed Scroll: in your bags, right-click it". An item lying there as an
--- object of its own name: "Dirt-stained Map: pick it up". Without a known
--- source, the item's own note ("Runed Scroll: Aean Swiftriver").
 function UI.StarterLine(goal)
 	local s = goal.starter
 	if type(s) ~= "table" or goal.status == "done" or goal.status == "skipped" then return nil end
@@ -479,10 +395,6 @@ function UI.StarterLine(goal)
 	return format(L["Starts from %s"], item)
 end
 
--- The goal a row paints. The collect that stands for a quest started by its
--- item (`starterOf`, docs/ARCHITECTURE.md "Tabs", the step view) is worded as that
--- quest's accept: its verb, title and note, no counter; everything else
--- (status, index, waypoint, spots) stays the collect's.
 function UI.ReadingGoal(view, goal)
 	local a = goal.starterOf and view.goals[goal.starterOf]
 	if not a then return goal end
@@ -494,24 +406,9 @@ function UI.ReadingGoal(view, goal)
 	}, { __index = goal })
 end
 
--- The one line under a goal in the reading flow, only when it changes what
--- the player does: why a quest is unavailable, that the goal needs a group,
--- that it is an escort, how to get the item a quest starts from, which later
--- quest a grey accept "Skip grey quests" keeps opens, whom an item is got
--- from, that an area objective's mobs are all over its area, which mobs a
--- farm spot is, where a chosen trainer/vendor is, the goal's own note (a
--- `complete` goal's objectives are its main line), and an open turn-in's
--- rewards. The rest of the detail ("for Kobold Camp Cleanup")
--- lives in the tooltip.
--- `shownMap`: a zone the window already names above (the person's), not repeated.
--- `noParty`: the group line already shows on a goal above (said once per card).
--- `noMissing`: so do the party members who lack this goal's quest.
--- `noEscort`: the escort line already shows on a goal above (once per card).
 function UI.GoalSubline(goal, shownMap, noParty, noMissing, noEscort)
 	if goal.unavailable then return UI.GoalDetail(goal) end
 	local parts = {}
-	-- An accept the game does not confirm says so first (not in the quest
-	-- log; not offered by its giver: report it).
 	if goal.noticeText then parts[#parts + 1] = goal.noticeText end
 	local party = not noParty and UI.GroupLine(goal)
 	if party then parts[#parts + 1] = party end
@@ -519,12 +416,8 @@ function UI.GoalSubline(goal, shownMap, noParty, noMissing, noEscort)
 	if escort then parts[#parts + 1] = escort end
 	local starter = UI.StarterLine(goal)
 	if starter then parts[#parts + 1] = starter end
-	-- A hearth goal while the Hearthstone waits, or while travelling there
-	-- is about as fast: what to do (#576).
 	if goal.hearthText then parts[#parts + 1] = goal.hearthText end
-	-- A level goal: the XP still to earn.
 	if goal.xpLeft then parts[#parts + 1] = format(L["%s XP to go"], thousands(goal.xpLeft)) end
-	-- A grey accept "Skip grey quests" keeps, and the quest it opens.
 	if goal.keptGreyText and goal.status ~= "skipped" then parts[#parts + 1] = goal.keptGreyText end
 	local source = UI.SourceLine(goal)
 	if source then parts[#parts + 1] = source end
@@ -537,11 +430,9 @@ function UI.GoalSubline(goal, shownMap, noParty, noMissing, noEscort)
 		local zone = UI.MapName(goal.map)
 		if zone then parts[#parts + 1] = zone end
 	end
-	-- A note that only names the source or the item says nothing new.
 	local note = goal.note
 	if note and source and (note == goal.source.name or note == goal.subject) then note = nil end
 	if note then parts[#parts + 1] = note end
-	-- Party members' counts on this quest (Quests/Party.lua).
 	local together = ns.Party and ns.Party.Line(goal, noMissing)
 	if together then parts[#parts + 1] = together end
 	local rewards = goal.t == "turnin" and goal.status ~= "done" and goal.status ~= "skipped" and UI.GoalRewards(goal) or nil
@@ -550,17 +441,6 @@ function UI.GoalSubline(goal, shownMap, noParty, noMissing, noEscort)
 	return rewards and (line .. "  \194\183  " .. rewards) or line
 end
 
--- A goal's line in the reading flow: the text with its counter right after it
--- ("Kill Zhevra Chargers 3/8"). The counter reads in the text colour while
--- open and in success once complete (done, or every count in); the accent is
--- kept for what you act on. Done goals' text renders plain (the row mutes
--- it); skipped goals drop the counter. Ranks and reputation carry their
--- numbers on their bar instead. (A counter cannot switch weight inside one
--- font string; it keeps the line's role.) An open optional goal ends in
--- "optional" in warning, so an extra is unmistakable and never reads as the
--- route; one the player skipped ends in "skipped" in textMuted. questHex:
--- the quest name's colour instead of the theme's (UI.GoalText). A `complete`
--- goal: a line per objective, each with its own counter (objectiveText).
 function UI.GoalLine(goal, questHex)
 	local plain = goal.status == "done" or goal.status == "skipped"
 	local text = objectiveText(goal, goal.status ~= "skipped")
@@ -581,9 +461,6 @@ function UI.GoalLine(goal, questHex)
 	return text
 end
 
--- Step i of the active guide as the player counts it: steps that do not
--- exist for the character (another class's or race's, Engine.StepNumber)
--- left out (#942); whether it is such a step; how many the player sees.
 function UI.StepNo(i)
 	local E = ns.Engine
 	if E and E.StepNumber and type(i) == "number" then return (E.StepNumber(i)) end
@@ -601,20 +478,11 @@ function UI.StepTotal()
 	return E and E.GetStepCount and E.GetStepCount() or 0
 end
 
--- The groups of a step view (docs/ARCHITECTURE.md, "Focus: one person at a
--- time"). A step without goals is one empty group.
--- -> groups, focusIndex
 function UI.StepGroups(view)
 	if #view.groups > 0 then return view.groups, view.focus end
 	return { { kind = "here", goals = {} } }, 1
 end
 
--- An object named after one of the quests it starts while it starts another
--- too (Auberdine's poster, which Forever names "WANTED: Murkdeep!", gives
--- WANTED: Jai'vhanel as well, #942) would head the other quest with a title
--- not its own: the first of its goals' notes that names the object (shares
--- a word of four letters or more with its name: "The WANTED poster outside
--- the inn") stands for it, else a neutral label. -> name
 local function objectName(view, group)
 	local name, titled, quests = group.name, nil, {}
 	for _, gi in ipairs(group.goals or {}) do
@@ -641,8 +509,6 @@ local function objectName(view, group)
 	return L["The object here"]
 end
 
--- How a group is named: a person or object by name (objectName); a field
--- group by the step title, else its first open goal.
 function UI.GroupName(view, group)
 	if group.kind ~= "here" and type(group.name) == "string" and group.name ~= "" then
 		return group.kind == "object" and objectName(view, group) or group.name
@@ -663,8 +529,6 @@ local function barKind(goal)
 	return nil
 end
 
--- "7/10" at the row's right edge, or nil. A lone 0/1 says nothing a
--- checkmark does not; ranks and reputation carry their numbers on the bar.
 function UI.GoalProgress(goal)
 	local p = goal.progress
 	if type(p) == "table" and type(p.max) == "number" and p.max > 1 then
@@ -675,10 +539,6 @@ function UI.GoalProgress(goal)
 	return nil
 end
 
--- Ranks, reputation and achievement criteria read better as a slim bar.
--- -> fraction 0..1, label | nil. Labels: "Alchemy 87/110" (the skill name
--- is dropped when the goal's text already says it), "Friendly 2150/6000";
--- criteria keep their count at the right edge and need no label.
 function UI.GoalBar(goal)
 	local kind = barKind(goal)
 	if not kind then return nil end
@@ -686,7 +546,6 @@ function UI.GoalBar(goal)
 	local frac = (p.cur or 0) / p.max
 	if frac < 0 then frac = 0 elseif frac > 1 then frac = 1 end
 	if kind == "count" then return frac, nil end
-	-- A `wait`: the time left, draining from full.
 	if kind == "wait" then
 		local left = math.max(0, p.cur or 0)
 		return frac, format(L["%d:%02d left"], math.floor(left / 60), left % 60)
@@ -697,7 +556,6 @@ function UI.GoalBar(goal)
 	return frac, name and (name .. "  " .. numbers) or numbers
 end
 
--- One-line summary for an upcoming step.
 function UI.StepSummary(view)
 	if view.title and view.title ~= "" then return view.title end
 	for i = 1, #view.goals do
@@ -729,7 +587,6 @@ ns.On("SHOW_FRAME", function() ns.Set("ui.shown", true) end)
 ns.On("HIDE_FRAME", function() ns.Set("ui.shown", false) end)
 ns.On("SHOW_PICKER", function() if UI.ShowPicker then UI.ShowPicker() end end)
 ns.On("SHOW_OPTIONS", function(section) if UI.ShowOptions then UI.ShowOptions(section) end end)
--- The guide menu and the options from a key binding or a gamepad chord: open, or close when open.
 ns.On("TOGGLE_PICKER", function()
 	local P = UI.Picker
 	if P and P.frame and P.frame:IsShown() then P.frame:Hide() elseif UI.ShowPicker then UI.ShowPicker() end

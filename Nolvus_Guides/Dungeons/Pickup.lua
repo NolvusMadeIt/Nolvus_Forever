@@ -1,66 +1,3 @@
--- Polestar.Dungeons, picking up a dungeon's quests: which of a page's quests
--- this character can take before the run, what comes before each one, and a
--- guide that collects them on a travel route and ends at the entrance. The
--- guide is a Lookup planner kind ("pickup", Lookup/Guide.lua): registered as
--- "lookup/pickup/<key>", opened in a new tab, rebuilt after /reload.
---
---   Dungeons.PickupPlan(key) -> plan | nil, reason
---       plan = { dungeon, take = { { quest, rec, giver, pre = { rec, ... } } }, carried = { quest, ... },
---         done = n, later = n, closedBy = { [questId] = { questId } } }
---       take: quests that apply (faction, race, class), not done, not in the log,
---       not closed for good (one of the page's `closedBy` done or in the log:
---       a breadcrumb whose quest is taken, as Klockmort's Essentials once
---       Essential Artificials is; counted in `done`),
---       open now or by the dungeon's lowest level (its prerequisites too:
---       one above that level puts it off as `later`, #1076),
---       picked up outside from a
---       giver (not from an item, not inside), not a follow-up of another quest
---       of this page -- unless the quests before it here are errands (no
---       objectives, any standing they name held, given (not by an item) and
---       turned in outside by an NPC or object this character may use: Hamuul
---       Runetotem and Nara Wildmane before Leaders of the Fang), which are
---       then done on the way as its prerequisites; pre: the open
---       prerequisites, in the order they are done
---       (all of `pre`, one of `preAny`: Lookup.QuestChain), with the open
---       breadcrumbs of the page's chain each before the quest it leads to
---       (an errand turned in at that quest's giver, which nothing requires:
---       The Greenwarden before Tramping Paws, #1226; closedBy: the quest
---       that closes each). A quest done on the way to another is neither a
---       take of its own nor carried.
---       carried: the page's quests already in the log. giver: a point
---       { kind, id, name, map, x, y, f }. Each accept carries the page's
---       `closedBy`, so the Engine passes it once taken on the way.
---   Dungeons.PickupGuide(key) -> def | nil, reason   -- "nothing" when there is nothing to take
---   Dungeons.PickUp(key) -> guideId | nil, reason    -- builds, registers and opens it in a new tab
---   Dungeons.GiverTarget(key, questId) -> point, label, firstTitle, turnIn | nil
---       where to go for the quest: the giver of its first open prerequisite
---       (its turn-in, turnIn true, when that one is in the log), firstTitle
---       its title; else the quest's own giver
---   Dungeons.Giver(pq, from, rec?) -> point | nil
---       a page quest's giver for this character: nil when an item starts it
---       or it starts inside. The page keeps one giver; a quest several NPCs
---       give (Tabetha's Task: the mage trainers of both sides) goes to the
---       one of the character's side nearest `from` (Lookup.QuestEnd), never
---       to one of the other side; the page's place when it is the only one.
---       rec: the Codex quest (default: read now)
---
--- Route: the cheapest path from where the player stands, through the
--- prerequisite quests (each after the one before it in its chain; after one,
--- the player stands at its turn-in) and the givers (one stop per giver with
--- every quest whose prerequisites are behind; a giver comes up again for a
--- quest still waiting), to the entrance (Dungeons.PlanStops: exact up to 12
--- stops, else nearest-next improved by moving stops). The carried quests are
--- listed as notes at the entrance, with a note on the hand-in guide for
--- after the run (Dungeons/Handin.lua). Travel: ns.TravelCost. The order is
--- kept per character, so a guide rebuilt without a position (after /reload)
--- keeps its route.
---
---   Dungeons.PlanStops(stops, from, finish, travel) -> order, cost
---       stops = { { inP, outP, deps = { index, ... } }, ... }
---   Dungeons.OrderStops(stops, from, finish, field, key) -> order
---       PlanStops from where the player stands, the stop keys kept as
---       CharState()[field][key]; without a position the kept order
-
 local ADDON, ns = ...
 local L = ns.L
 local Dungeons = ns.Dungeons
@@ -76,8 +13,6 @@ local function LK() return ns.Lookup end
 local function done(id) return ns.Compat.IsQuestCompleted(id) and true or false end
 local function inLog(id) return ns.Compat.IsOnQuest(id) and true or false end
 
--- Whether a page quest is closed for good: a quest its `closedBy` names (the
--- one a breadcrumb leads to, one of its exclusive group) is done or in the log.
 local function closed(pq)
 	for _, by in ipairs(type(pq.closedBy) == "table" and pq.closedBy or {}) do
 		if done(by) or inLog(by) then return true end
@@ -89,15 +24,12 @@ local function located(p)
 	return type(p) == "table" and p.map ~= nil and p.x ~= nil and p.y ~= nil
 end
 
--- Lookup.QuestEnd's { npc|object, name, spawn } -> a point.
 local function endPoint(e)
 	if not (e and e.spawn) then return nil end
 	local s = e.spawn
 	return { kind = e.npc and "npc" or "object", id = e.npc or e.object, name = e.name, map = s.map, x = s.x, y = s.y, f = s.f }
 end
 
--- Whether an NPC point is one the character may talk to (Lookup.SideOK on
--- the Codex NPC's faction; objects and unknown NPCs are).
 local function sideOK(pt, p)
 	if pt.kind ~= "npc" then return true end
 	local npc = ns.Codex and ns.Codex.Npc(pt.id)
@@ -134,13 +66,6 @@ end
 
 local NOT_YOURS = { faction = true, race = true, class = true }
 
--- Whether a chain quest is an errand: nothing to do but talk (no
--- objectives, and any standing it names already held), given (not by an
--- item) and turned in outside by an NPC or object this character may use
--- (Wailing Caverns' Hamuul Runetotem and Nara Wildmane, Thunder Bluff before
--- Leaders of the Fang). Such a quest does not block the one after it even
--- when it is also on this page; it is done on the way instead. One an item
--- starts (Nefarian's head, a note that drops inside) is not one.
 local function errand(r, from, p)
 	if #(r.objectives or {}) > 0 then return false end
 	if r.repFaction and r.repStanding
@@ -156,10 +81,6 @@ local function errand(r, from, p)
 	return (e and e.spawn and not e.hostile) and true or false
 end
 
--- A page quest's side when neither the Codex nor the quest database knows
--- it: that of the quests of this page it leads to (its `closedBy`, the page
--- quests whose chain names it) when they are all one side's. In Search of
--- Thaelrid leads only to the Alliance's Blackfathom Villainy (#1026).
 local function ledSide(key, pq)
 	local Lk, C = LK(), ns.Codex
 	local side
@@ -179,8 +100,6 @@ local function ledSide(key, pq)
 	return side or nil
 end
 
--- Why a page quest is not for this character (faction, race, class) | nil.
--- The character's own faction decides, never the page's filter.
 local function notYours(key, pq, rec, p)
 	local Lk = LK()
 	if rec then
@@ -193,8 +112,6 @@ local function notYours(key, pq, rec, p)
 	return nil
 end
 
--- Whether quest record r starts at an NPC or object of `ends` (a record's
--- start/end lists).
 local function startsAt(r, ends)
 	local st = r.start
 	if not (st and type(ends) == "table") then return false end
@@ -208,8 +125,6 @@ local function startsAt(r, ends)
 	return false
 end
 
--- Whether every prerequisite of record r is done (all of `pre`, one of
--- `preAny`).
 local function preDone(r)
 	for _, id in ipairs(r.pre or {}) do
 		if not done(id) then return false end
@@ -222,15 +137,6 @@ local function preDone(r)
 	return false
 end
 
--- pre (a page quest's open prerequisites, in order) with the open
--- breadcrumbs of its chain spliced in (#1226: Wetlands' The Greenwarden from
--- Menethil Harbor before Tramping Paws, on the way to Rethiel). A breadcrumb
--- is a quest the page's chain lists that no quest of the chain names as a
--- prerequisite (the game does not require it), an errand this character can
--- take now that is turned in at the giver of one of the open prerequisites
--- still to take: it goes right before that one, and `closedBy[id]` names
--- the quest that closes it, so the Engine passes it once that is taken.
--- -> pre (a new list when one is spliced in)
 local function withBreadcrumbs(pq, rec, pre, onPage, from, p, closedBy)
 	local ids = type(pq.chain) == "table" and pq.chain or nil
 	if not ids or #pre == 0 then return pre end
@@ -274,8 +180,6 @@ function Dungeons.PickupPlan(key)
 	if not d then return nil, "unknown" end
 	local Lk, C = LK(), ns.Codex
 	if not (Lk and Lk.QuestChain and C) then return nil, "missing" end
-	-- The quest database knows the sides a Codex built before a correction
-	-- lacks (Lookup.QuestSide); it loads only while a quest feature wants it.
 	local Q = ns.QuestDB
 	if Q and Q.Load and not Q.IsLoaded() then Q.Load() end
 	local p = Lk.PlayerInfo()
@@ -303,13 +207,7 @@ function Dungeons.PickupPlan(key)
 					local chain = Lk.QuestChain(pq.id, p)
 					for i = 1, #chain - 1 do
 						local r = chain[i]
-						-- A follow-up of another quest here is taken after the
-						-- run, unless it is an errand done on the way; a
-						-- prerequisite this character can never take blocks it.
 						if (onPage[r.id] and not errand(r, from, p)) or NOT_YOURS[Lk.QuestBlock(r, p)] then ok = false end
-						-- One it is too low for, now and by the dungeon's
-						-- lowest level, puts it off as its own level would: Fury
-						-- in the Depths (22) waits on The Dark Iron War (25), #1076.
 						if (r.minLevel or 1) > reach then wait = true end
 						pre[#pre + 1] = r
 					end
@@ -323,8 +221,6 @@ function Dungeons.PickupPlan(key)
 			end
 		end
 	end
-	-- A quest done on the way to a later one (its prerequisite, an errand
-	-- of this page) is neither a take of its own nor carried.
 	local onTheWay = {}
 	for _, t in ipairs(plan.take) do
 		for _, r in ipairs(t.pre) do onTheWay[r.id] = true end
@@ -348,7 +244,6 @@ end
 -- The route
 ---------------------------------------------------------------------------
 
--- The stop keys of the order kept for the character: CharState()[field][key].
 local function savedOrder(field, key)
 	local s = ns.CharState()
 	local all = type(s[field]) == "table" and s[field] or nil
@@ -361,8 +256,6 @@ local function saveOrder(field, key, order)
 	s[field][key] = order
 end
 
--- An accept goal at giver point g, with the height of the giver's spawn
--- there (Lookup.SpawnZ: the arrow walks to its floor, #1024).
 local function acceptGoal(pq, rec, g)
 	local goal = { t = "accept", quest = pq.id, title = pq.title or (rec and rec.title),
 		map = g.map, x = g.x, y = g.y, f = g.f == "e" and "e" or nil, minLevel = (rec and rec.minLevel) or pq.minLevel,
@@ -376,20 +269,8 @@ local function acceptGoal(pq, rec, g)
 	return goal
 end
 
----------------------------------------------------------------------------
--- Stop order: the cheapest path from where the player stands through every
--- stop to the entrance, a path with a fixed end (a greedy nearest-next walk
--- that only appends the entrance would leave a city and come back to it).
----------------------------------------------------------------------------
+local EXACT = 12
 
-local EXACT = 12 -- stops searched exactly; more: nearest-next, then improved
-
--- stops = { { inP, outP, deps = { stopIndex, ... } }, ... }: inP where the
--- stop starts, outP where the player stands after it, deps the stops that
--- must come before it. from: the player's point; finish: the entrance (nil:
--- the path ends at its last stop). travel(a, b) -> seconds | nil (nil and
--- unknown points cost FAR). -> order (stop indices), cost. Ties keep the
--- authored order.
 function Dungeons.PlanStops(stops, from, finish, travel)
 	local n = #stops
 	local memoT = {}
@@ -410,7 +291,6 @@ function Dungeons.PlanStops(stops, from, finish, travel)
 	end
 	local function outOf(i) return i == 0 and from or stops[i].outP end
 	local function tail(i) return finish and T(outOf(i), finish) or 0 end
-	-- Bits as powers of two (Lua 5.1 has no bit operators).
 	local pow = {}
 	for i = 1, n do pow[i] = 2 ^ (i - 1) end
 	local function has(mask, i) return math.floor(mask / pow[i]) % 2 == 1 end
@@ -424,7 +304,6 @@ function Dungeons.PlanStops(stops, from, finish, travel)
 	local order = {}
 	if n == 0 then return order, tail(0) end
 	if n <= EXACT then
-		-- Best cost to finish from (mask of stops done, last stop), memoised.
 		local full, memo, nextOf = 2 ^ n - 1, {}, {}
 		local function best(mask, last)
 			if mask == full then return tail(last) end
@@ -446,14 +325,13 @@ function Dungeons.PlanStops(stops, from, finish, travel)
 		local mask, last = 0, 0
 		while mask ~= full do
 			local i = nextOf[mask * (n + 1) + last]
-			if not i then break end -- a dependency cycle: the rest cannot be placed
+			if not i then break end
 			order[#order + 1] = i
 			mask, last = mask + pow[i], i
 		end
 		if #order == n then return order, total end
 		order = {}
 	end
-	-- Many stops: nearest-next first...
 	local mask, last = 0, 0
 	for _ = 1, n do
 		local bc, bi = math.huge, nil
@@ -467,8 +345,6 @@ function Dungeons.PlanStops(stops, from, finish, travel)
 		order[#order + 1] = bi
 		mask, last = mask + pow[bi], bi
 	end
-	-- ...then moved one stop at a time while that shortens the path and keeps
-	-- every stop after its dependencies.
 	local function cost(o)
 		local c, prev = 0, 0
 		for _, i in ipairs(o) do
@@ -509,10 +385,6 @@ function Dungeons.PlanStops(stops, from, finish, travel)
 	return order, c
 end
 
--- plan -> stops: each open prerequisite quest once (after the one before it
--- in its chain; it starts at its giver nearest the player and leaves the
--- player at its turn-in) and each giver once per set of prerequisites its
--- quests wait on (a giver comes up again for a quest still waiting).
 local function stopsOf(plan, from)
 	local Lk = LK()
 	local stops, byKey = {}, {}
@@ -555,11 +427,6 @@ local function stopsOf(plan, from)
 	return stops
 end
 
--- stops (each with a unique `key`) -> order. With the player's position
--- (`from`) the cheapest path (PlanStops, ending at `finish` when given),
--- kept for the character as CharState()[field][key]; without one (a rebuild
--- after /reload) the kept order, then the authored one, each stop after its
--- dependencies.
 function Dungeons.OrderStops(stops, from, finish, field, key)
 	local order
 	if from then
@@ -588,8 +455,6 @@ function Dungeons.OrderStops(stops, from, finish, field, key)
 	return order
 end
 
--- plan -> steps (the givers and prerequisites in route order): the
--- cheapest path to the entrance, or the order kept for the character.
 local function route(key, plan)
 	local Lk = LK()
 	local from = ns.PlayerPoint()
@@ -601,7 +466,6 @@ local function route(key, plan)
 	for _, i in ipairs(order) do
 		local s = stops[i]
 		if s.giver then
-			-- Stops at the same giver in a row are one step.
 			local step = lastGiver == s.giverKey and steps[#steps] or nil
 			if not step then
 				step = { title = s.giver.name or L["Quest giver"], goals = {} }
@@ -611,7 +475,6 @@ local function route(key, plan)
 			lastGiver = s.giverKey
 		else
 			local step = Lk.QuestStep(s.rec, s.inP or pos)
-			-- A breadcrumb's accept knows the quest that closes it.
 			local by = plan.closedBy and plan.closedBy[s.rec.id]
 			if by and step then
 				for _, g in ipairs(step.goals or {}) do
@@ -639,13 +502,10 @@ function Dungeons.PickupGuide(key)
 	end
 	local e = d.entrance
 	if located(e) then
-		-- A way in through the other faction's land says so on the step.
 		local enemy = Dungeons.EnemyEntrance and Dungeons.EnemyEntrance(key)
 		if enemy then last.note = enemy end
 		last.goals[#last.goals + 1] = { t = "goto", text = L["Enter"] .. " " .. d.name, map = e.map, x = e.x, y = e.y, f = e.f == "e" and "e" or nil }
 	end
-	-- The hand-in half (Dungeons/Handin.lua) is built after the run, from the
-	-- quests then finished; this guide's own end offers it too (UI/GuideFrame).
 	last.goals[#last.goals + 1] = { t = "note", text = format(L["After the run: open this dungeon's page (/nolvus dungeons %s) and choose Hand in the quests."], d.name) }
 	steps[#steps + 1] = last
 	return { title = format(L["%s: pick up the quests"], d.name), steps = steps, dungeon = key }
@@ -658,7 +518,6 @@ function Dungeons.PickUp(key)
 	return Lk.Guide(KIND, key)
 end
 
--- The pickup kind builds only while Dungeons is on.
 if ns.Lookup and ns.Lookup.RegisterPlanner then
 	ns.Lookup.RegisterPlanner(KIND, function(key)
 		if not Dungeons.IsEnabled() then return nil, "off" end
@@ -672,9 +531,6 @@ end
 -- One quest's giver
 ---------------------------------------------------------------------------
 
--- A quest of the chain -> where to go for it, turnIn: its turn-in when it is
--- in the log, else its giver (Dungeons.Giver for a page quest; an item that
--- starts it where the page places one).
 local function chainPoint(key, id, rec, from)
 	local Lk = LK()
 	local cq = Dungeons.Quest(key, id)

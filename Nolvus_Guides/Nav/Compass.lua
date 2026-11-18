@@ -1,30 +1,4 @@
---[[
-    Nolvus Guides - Compass (plugin) v1.5.1-forever - Compass.lua (Forever Year-1; Zygor-style chrome; no delves/WQ): a compass strip across the top of the screen.
-    v1.4.9: moved out of Nolvus_Guides into its own addon (Nolvus_Guides). Settings and learned
-    NPC spots live in this plugin's NolvusCompassDB (Init.lua); the settings page is registered into
-    Nolvus Guides' Options through the old plugin API:RegisterSettings (Register.lua).
-    A line with arrow ends, N / E / S / W, a centre marker, and the world-map icons around you placed by bearing,
-    each with its distance above it. Quest objectives are always shown; every other icon type has its own checkbox
-    (Options > Compass). Verified against wow-ui-source live 12.1.5 (70448):
-      APIs  Blizzard_APIDocumentationGenerated/*Documentation.lua (names, args, returns, SecretArguments)
-      icons Blizzard_UIPanels_Game/Mainline/MapLegendFrame.lua (the world map legend: one atlas per pin type),
-            the map data providers in Blizzard_SharedMapDataProviders (which API feeds which pin, and how its
-            texture is set: atlasName, "%s-%s" textureKit prefix, or Interface/Minimap/POIIcons + GetPOITextureCoords)
-      arrow talents-arrow-head-yellow (Blizzard_SharedTalentUI/Blizzard_SharedTalentEdgeTemplates.lua L142). v1.4.8a:
-            the image itself (wago.tools file 4556093, 953-981 x 148-172) points down, so -pi/2 / +pi/2 = left / right
-    Restrictions: every map API here takes "SecretArguments = AllowedWhenUntainted" (we only pass plain numbers);
-    anything that comes back secret (issecretvalue, FrameScriptDocumentation) is skipped. In instances
-    C_Map.GetPlayerMapPosition and GetPlayerFacing return nil: the strip then shows "No position here" and no icons.
-    NPC services (v1.4.8b): no API returns their positions (MinimapDocumentation.lua has tracking on/off only), so they
-    are LEARNED: when you open one (PLAYER_INTERACTION_MANAGER_FRAME_SHOW, PlayerInteractionManagerDocumentation.lua
-    L109, type = Enum.PlayerInteractionType) your own map position is saved per account (v1.4.9: NolvusCompassDB.spots),
-    keyed by the NPC's npcID + map. Icons: the minimap tracking icon for that filter (C_Minimap.GetTrackingInfo
-    texture, matched by C_Minimap.GetTrackingFilter filterID = Enum.MinimapTrackingFilter), else the minimap atlas.
-]]
 local ADDON, ns = ...
--- Nolvus Guides: the compass strip lives in the addon now. Its settings are in
--- Options > Guide > Arrow & routes > Compass (the compass.* settings); the NPC
--- spots it learns are kept per account in NolvusCompassDB.spots.
 local NS = {}
 ns.Compass = NS
 ns.RegisterDefaults("compass", { on = true, width = 600, y = 30, scale = 1, fov = 180, hide = "never", range = 1000, focus = true, focusName = true })
@@ -51,11 +25,10 @@ do
 	end)
 end
 local function DB() return NS.GetDB and NS.GetDB() or nil end
--- v1.6.0: 9 settings; every other compass option is fixed at its default (a value saved before is ignored and removed)
 local KEEP9 = {compassOn = true, compassWidth = true, compassY = true, compassScale = true, compassFov = true,
     compassHideInstance = true, compassHideCombat = true, compassRange = true, compassFocus = true, compassFocusName = true}
 local function Opt(k, def)
-    if k == "compassUnits" then   -- follows Nolvus Guides's Navigation > Distance unit
+    if k == "compassUnits" then
         local ok, m = pcall(ns.Get, "nav.distanceUnit")
         return (ok and m == "metres") and "m" or "yd"
     end
@@ -67,7 +40,6 @@ local function Try(f, ...) if type(f) ~= "function" then return nil end local r 
 local function Secret(v) return issecretvalue and v ~= nil and issecretvalue(v) or false end
 local PI, TWO = math.pi, 2 * math.pi
 
--- icon types (key, label, default, tip). Quest objectives are not here: always on.
 local TYPES = {
     {"cpOffers", "Quest givers", true, "Quests you can pick up (the map's '!'): C_QuestLine.GetAvailableQuestLines."},
     {"cpWorldQuests", "World quests", false, "C_TaskQuest.GetQuestsOnMap, world quests (C_QuestLog.IsWorldQuest)."},
@@ -89,16 +61,11 @@ local TYPES = {
 }
 NS.COMPASS_TYPES = TYPES
 
--- Forever Year-1: no world quests / delves / pet tamers / dig sites content.
 local FOREVER_SKIP_TYPES = {cpWorldQuests=true, cpBonus=true, cpDelves=true, cpHubs=true, cpPetTamers=true, cpDigSites=true}
 local function ForeverSkip(key)
     return FOREVER_SKIP_TYPES[key] and true or false
 end
 
-
--- ---------------------------------------------------------------- geometry
--- the player's map, map position and world axes (east / north unit vectors in world space, found from the map itself,
--- so no guess about the world axis convention is needed)
 local here = {}
 local f, pool, letters, items
 local function W(map, x, y)
@@ -133,7 +100,6 @@ local function UpdateHere()
     here.eX, here.eY, here.nX, here.nY = eX / el, eY / el, nX / nl, nY / nl
     here.ok = true
 end
--- bearing (radians clockwise from north) and distance (yards) from the player to map point (x, y) on map
 local function BearingTo(map, x, y)
     if not here.ok or x == nil or y == nil or Secret(x) or Secret(y) then return nil end
     local c, wx, wy = W(map, x, y)
@@ -146,31 +112,19 @@ end
 NS.CompassBearingTo = BearingTo
 local function Wrap(a) a = (a + PI) % TWO; if a < 0 then a = a + TWO end; return a - PI end
 
--- ---------------------------------------------------------------- sources
 local function XY(p) if not p then return nil end if p.GetXY then return p:GetXY() end return p.x, p.y end
 local function Add(list, kind, map, x, y, look, name, always)
     if x == nil or y == nil then return end
-    if Secret(name) or (name ~= nil and type(name) ~= "string") then name = nil end   -- v1.4.9a: names are shown, keep only plain strings
+    if Secret(name) or (name ~= nil and type(name) ~= "string") then name = nil end
     list[#list + 1] = {kind = kind, map = map, x = x, y = y, look = look, name = name, always = always}
 end
--- v1.5.1-forever (#41 "Less Pixalation"): the strip's own icons come from one hi-res sheet shipped with this plugin.
--- Why: the focus zoom draws the centre icon at 64 UI units (ICON_DEF 32 x FOCUS_DEF 2) times the strip scale, but the
--- Blizzard art it used is 32 x 32 (minimap tracking textures, e.g. Interface/Minimap/Tracking/Food FDID 136457 = BLP2
--- DXT5 32x32; atlases food / innkeeper / repair / UI-QuestPoi-QuestBangTurnIn / Quest-In-Progress-Icon-yellow etc. are
--- 32x32 in UiTextureAtlasMember 12.1.5.70448), so it was magnified ~3x and went soft and blocky.
--- Method (as Zygor does for its arrow and icon art): draw art made far above display size and scale it DOWN.
--- Media/CompassIcons.tga = 1024x512, 8x4 cells of 128 px (4 px clear border), original art; glyphs from game-icons.net
--- (CC BY 3.0, credits in Media/CREDITS.txt). One texture for every sheet icon: loaded once, ~2 MB.
 local SHEET_FILE = "Interface\\AddOns\\" .. ADDON .. "\\Media\\UI\\compass-icons"
 local SHEET_CELLS = {vendor = {0, 0}, repair = {1, 0}, innkeeper = {2, 0}, mailbox = {3, 0}, banker = {4, 0}, auctioneer = {5, 0},
     flightmaster = {6, 0}, stablemaster = {7, 0}, trainerProf = {0, 1}, trainerClass = {1, 1}, transmog = {2, 1}, barber = {3, 1},
     upgrade = {4, 1}, battlemaster = {5, 1}, mappin = {6, 1}, taxi = {7, 1},
     questTurnIn = {0, 2}, questProgress = {1, 2}, questOffer = {2, 2}, questCampaign = {3, 2}}
-local LOOK = {}   -- one shared table per icon, so a pin only re-sets its texture when the icon really changes
+local LOOK = {}
 for k, c in pairs(SHEET_CELLS) do LOOK[k] = {sheet = k, l = c[1] / 8, r = (c[1] + 1) / 8, t = c[2] / 4, b = (c[2] + 1) / 4} end
--- Blizzard atlases that come from the APIs (vignettes, POIs, dungeons, map links): use Blizzard's own "-2x" member
--- when the client has one (C_Texture.GetAtlasInfo, TextureUtilsDocumentation; e.g. ui-eventpoi-*-2x 64 px), else the
--- plain one. Asked once per name; nothing is assumed about which atlases a client ships.
 local hiAtlas = {}
 local function HiAtlas(a)
     local v = hiAtlas[a]
@@ -188,7 +142,7 @@ end
 NS.CompassLOOK = LOOK
 local TAXI_PLAIN = {taxinode_neutral = true, taxinode_alliance = true, taxinode_horde = true, flightpath = true}
 local function AtlasLook(atlas, kit) if not atlas or atlas == "" or Secret(atlas) then return nil end
-    if kit and kit ~= "" and not Secret(kit) then atlas = ("%s-%s"):format(kit, atlas) end   -- SharedMapPoiTemplates L14 / L22
+    if kit and kit ~= "" and not Secret(kit) then atlas = ("%s-%s"):format(kit, atlas) end
     return {atlas = atlas} end
 local function IndexLook(i) if type(i) ~= "number" or Secret(i) then return nil end return {index = i} end
 local function PoiLook(info) return AtlasLook(info.atlasName) or IndexLook(info.textureIndex) end
@@ -197,18 +151,15 @@ local function Collect()
     local list = {}
     local map = here.map
     if not map then return list end
-    -- quest objectives: ALWAYS (QuestDataProvider / SharedMapPoiTemplates L360 C_QuestLog.GetQuestsOnMap)
     local seen = {}
     for _, q in ipairs(Try(C_QuestLog.GetQuestsOnMap, map) or {}) do
         if q.questID and not Secret(q.questID) then
             seen[q.questID] = true
             local done = Try(C_QuestLog.IsComplete, q.questID)
-            -- MapLegendFrame L27-28: in progress / turn in
             Add(list, "quest", map, q.x, q.y, done and LOOK.questTurnIn or LOOK.questProgress,
                 Try(C_QuestLog.GetTitleForQuestID, q.questID), true)
         end
     end
-    -- the super-tracked quest even when its POI is on another map: its next waypoint on this map
     local st = C_SuperTrack and Try(C_SuperTrack.GetSuperTrackedQuestID)
     if st and st ~= 0 and not Secret(st) and not seen[st] then
         local x, y = Try(C_QuestLog.GetNextWaypointForMap, st, map)
@@ -310,7 +261,6 @@ local function Collect()
         local p = Try(C_Map.GetUserWaypoint)
         if p and p.uiMapID then local x, y = XY(p.position); Add(list, "cpWaypoint", p.uiMapID, x, y, LOOK.mappin, MAP_PIN or "Map pin") end
     end
-    -- Nolvus Guides: the guide's own waypoint, the arrow's target, always on the strip
     local Nav = ns.Nav
     local t = Nav and Nav.GetTarget and Try(Nav.GetTarget)
     if type(t) == "table" and t.map and t.x and t.y then
@@ -323,8 +273,6 @@ local function Collect()
 end
 NS.CompassCollect = function() UpdateHere(); return Collect() end
 
--- ---------------------------------------------------------------- v1.4.8b: learned NPC services
--- kind = {label, Enum.MinimapTrackingFilter value (MinimapConstantsDocumentation), fallback atlas (UiTextureAtlasMember 12.1.5.70448)}
 local NPC = {
     {"trainerProf", "Profession trainers", 128, "profession"},
     {"trainerClass", "Class trainers", nil, "class"},
@@ -343,12 +291,11 @@ local NPC = {
 }
 NS.COMPASS_NPC = NPC
 local NPC_BY = {}; for _, n in ipairs(NPC) do NPC_BY[n[1]] = n end
--- Enum.PlayerInteractionType (PlayerInteractionManagerDocumentation.lua) -> kind
 local PIT = {[5] = "vendor", [12] = "vendor", [6] = "flightmaster", [7] = "trainer", [8] = "banker", [67] = "banker", [68] = "banker",
     [17] = "mailbox", [20] = "innkeeper", [21] = "auctioneer", [22] = "stablemaster", [23] = "battlemaster", [24] = "transmog",
     [62] = "barber", [53] = "upgrade"}
 local function Store()
-    local s = NS.NPCDB()   -- v1.4.9: the plugin's own saved variable (Init.lua)
+    local s = NS.NPCDB()
     s.spots = type(s.spots) == "table" and s.spots or {}
     return s.spots
 end
@@ -370,7 +317,7 @@ local function TrackIcon(filter)
 end
 local function NpcLook(kind)
     local n = NPC_BY[kind]; if not n then return nil end
-    if LOOK[kind] then return LOOK[kind] end   -- v1.5.1 (#41): hi-res sheet art; the 32 px tracking icon only as a fallback
+    if LOOK[kind] then return LOOK[kind] end
     local t = TrackIcon(n[3])
     if t then return {file = t} end
     return {atlas = n[4]}
@@ -403,7 +350,7 @@ local function TrainerKind()
     local prof = Try(IsTradeskillTrainer)
     local skill
     for i = 1, (Try(GetNumTrainerServices) or 0) do
-        local s = Try(GetTrainerServiceSkillLine, i)   -- Blizzard_TrainerUI.lua L28
+        local s = Try(GetTrainerServiceSkillLine, i)
         if s and s ~= "" and not Secret(s) then skill = s; break end
     end
     return prof and "trainerProf" or "trainerClass", skill
@@ -415,11 +362,11 @@ learnEv:SetScript("OnEvent", function(_, e, itype)
     if e == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
         local kind = PIT[itype]
         if kind == "trainer" then local k, sk = TrainerKind(); Learn(k, {skill = sk})
-        elseif kind == "vendor" then Learn("vendor"); if Try(CanMerchantRepair) then Learn("repair") end   -- MerchantFrame.lua L934
+        elseif kind == "vendor" then Learn("vendor"); if Try(CanMerchantRepair) then Learn("repair") end
         elseif kind then Learn(kind) end
     elseif e == "MERCHANT_SHOW" then
         Learn("vendor"); if Try(CanMerchantRepair) then Learn("repair") end
-    else   -- TRAINER_SHOW / TRAINER_UPDATE: the service list (and so the profession) may arrive after the frame opens
+    else
         local k, sk = TrainerKind(); Learn(k, sk and {skill = sk} or nil)
     end
 end)
@@ -433,18 +380,12 @@ AddLearned = function(list)
     end
 end
 
--- ---------------------------------------------------------------- frame
 local COLORS = {gold = {1, 0.82, 0}, white = {1, 1, 1}, red = {1, 0.3, 0.25}, blue = {0.35, 0.7, 1}, green = {0.3, 1, 0.4}}
 local FONTS = {GameFontNormal = true, NumberFontNormal = true, Fancy16Font = true, SystemFont_Shadow_Med1 = true}
 pool, letters, items = {}, {}, {}
--- v1.4.9a: bigger by default. Measured on the user's v1.4.9 screenshot: at icon size 24 the quest "?" glyph was
--- 12-13 px tall, the same height as the 12 px "E" (letter size 14), and the centre one 17 px at 150%. 32 makes the
--- glyph ~17 px (about 1.4x the letters) and 200% at the centre ~34 px. Unset values follow these; values the
--- player picked (stored in NolvusCompassDB.settings) are kept as they are.
 local ICON_DEF, FOCUS_DEF = 32, 2
-local NOTCH = {small = {2, 14, 0}, medium = {3, 18, 10}, large = {4, 22, 13}}   -- bar width, bar height, pointer size
+local NOTCH = {small = {2, 14, 0}, medium = {3, 18, 10}, large = {4, 22, 13}}
 local function FontFile()
-    -- v1.4.9f: prefer Nolvus Guides's shared Font setting (addon-wide), then the compass's own GameFont pick
     local api = nil
     if api and api.GetFont then
         local p = api:GetFont()
@@ -488,12 +429,10 @@ local function Pin(i)
     if p then return p end
     p = CreateFrame("Frame", nil, f)
     p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetPoint("CENTER")
-    -- v1.5.1 (#41): the icon's size eases every frame (focus zoom); it gets the same texel / pixel-grid settings
-    -- Blizzard gives its own continuously resized textures (PlayerFrame.lua / TargetFrame.lua / NineSlice.lua 12.1.5).
     if p.icon.SetSnapToPixelGrid then p.icon:SetSnapToPixelGrid(false) end
     if p.icon.SetTexelSnappingBias then p.icon:SetTexelSnappingBias(0) end
-    p.dist = (f.labels or p):CreateFontString(nil, "OVERLAY"); p.dist:SetPoint("BOTTOM", p, "TOP", 0, 1)   -- v1.4.8d: labels sit on their own layer above every icon
-    p.count = p:CreateFontString(nil, "OVERLAY"); p.count:SetPoint("TOP", p, "BOTTOM", 0, 0)   -- v1.4.9a: under the icon, clear of it and of its neighbours
+    p.dist = (f.labels or p):CreateFontString(nil, "OVERLAY"); p.dist:SetPoint("BOTTOM", p, "TOP", 0, 1)
+    p.count = p:CreateFontString(nil, "OVERLAY"); p.count:SetPoint("TOP", p, "BOTTOM", 0, 0)
     p:EnableMouse(true)
     p:SetScript("OnEnter", function(self)
         self.over = true
@@ -512,9 +451,6 @@ local function Hidden()
     if Opt("compassHideCombat", false) and InCombatLockdown and InCombatLockdown() then return true end
     return false
 end
--- v1.4.9e: Blizzard's top-centre widget bar (frame UIWidgetTopCenterContainerFrame, Blizzard_UIWidgetTopCenterFrame.xml,
--- 12.1.5.70448: TOP of UIParent, y -15; e.g. "Service Award" or a zone's progress bar). While it shows widgets the
--- strip moves down to clear its real bottom; its layout hook and size changes call this, no polling.
 local function TopBarRoom()
     local w = _G.UIWidgetTopCenterContainerFrame
     if not (Opt("compassAvoidTopBar", true) and w and w.IsShown and w:IsShown() and w.GetBottom) then return 0 end
@@ -523,14 +459,14 @@ local function TopBarRoom()
     local b, top = w:GetBottom(), UIParent:GetTop()
     if not (b and top) then return 0 end
     local ws, us = w:GetEffectiveScale() or 1, UIParent:GetEffectiveScale() or 1
-    return math.max(0, top - b * ws / us)   -- in UIParent units
+    return math.max(0, top - b * ws / us)
 end
 local function Position()
     if not f then return end
     local sc = Opt("compassScale", 1)
     local y = Opt("compassY", -30)
     local room = TopBarRoom()
-    if room > 0 and -y * sc < room + 4 then y = -(room + 4) / sc end   -- SetPoint offsets are in the strip's own scale
+    if room > 0 and -y * sc < room + 4 then y = -(room + 4) / sc end
     f.topBarY = (room > 0) and y or nil
     f:ClearAllPoints(); f:SetPoint("TOP", UIParent, "TOP", Opt("compassX", 0), y)
 end
@@ -556,7 +492,6 @@ local function Layout()
     f.line:SetColorTexture(c[1], c[2], c[3], 0.9)
     f.line:ClearAllPoints(); f.line:SetPoint("LEFT", f, "LEFT", 14, -6); f.line:SetPoint("RIGHT", f, "RIGHT", -14, -6); f.line:SetHeight(2)
     for _, a in ipairs({f.arrowL, f.arrowR}) do a:SetVertexColor(c[1], c[2], c[3]) end
-    -- v1.4.8d: centre notch, a little stronger: a bar plus a small pointer above it, size and colour settable
     local nz = NOTCH[Opt("compassNotchSize", "medium")] or NOTCH.medium
     local nc = Opt("compassNotchColor", "line"); nc = (nc ~= "line" and COLORS[nc]) or c
     f.mark:SetColorTexture(1, 1, 1, 1); f.mark:SetVertexColor(nc[1], nc[2], nc[3], 1); f.mark:SetSize(nz[1], nz[2])
@@ -585,7 +520,6 @@ local function Place(region, rel, half, fov, clamp)
     return true, px
 end
 
--- v1.4.9: Paint runs every frame, so it reuses its scratch tables instead of making new ones (no garbage per frame)
 local scratch = {vis = {}, shown = {}, cands = {}, labeled = {}, takenL = {[0] = {}, [1] = {}}, takenR = {[0] = {}, [1] = {}}, entries = {}}
 local function wipeT(t) for i = #t, 1, -1 do t[i] = nil end return t end
 local function Entry(i)
@@ -594,19 +528,18 @@ local function Entry(i)
     wipeT(e.members); e.row, e.distHide, e.pin, e.focus, e.target = 0, nil, nil, 0, nil
     return e
 end
-local function ByPriority(a, b)   -- quest objectives first, then the nearest
+local function ByPriority(a, b)
     if (a.it.always and 1 or 0) ~= (b.it.always and 1 or 0) then return a.it.always and true or false end
     return a.d < b.d
 end
 local labelCentre
-local function ByLabel(a, b)   -- hovered, then the centre icon, then the nearest
+local function ByLabel(a, b)
     if (a.pin.over and 1 or 0) ~= (b.pin.over and 1 or 0) then return a.pin.over and true or false end
     if (a == labelCentre) ~= (b == labelCentre) then return a == labelCentre end
     return a.d < b.d
 end
 local function Paint(dt)
     if not f then return end
-    -- v1.4.8d smoothing: one easing factor per frame from the real elapsed time (frame-rate independent)
     local smooth = Opt("compassSmooth", true)
     local ease = 1
     if smooth and dt and dt > 0 then ease = 1 - math.exp(-Opt("compassSmoothSpeed", 12) * math.min(dt, 0.25)) end
@@ -622,7 +555,7 @@ local function Paint(dt)
         f.none:Show(); return
     end
     f.none:SetShown(not here.ok)
-    for i, l in ipairs(letters) do   -- N E S W at bearings 0, 90, 180, 270
+    for i, l in ipairs(letters) do
         local rel = Wrap((i - 1) * PI / 2 + facing)
         l:SetShown(Place(l, rel, half, fov, false))
     end
@@ -635,7 +568,6 @@ local function Paint(dt)
     local shrink, minScale = Opt("compassShrink", true), Opt("compassMinScale", 0.6)
     local focusOn, focusMax, focusW = Opt("compassFocus", true), Opt("compassFocusMax", FOCUS_DEF), math.rad(Opt("compassFocusWidth", 20))
     local fade, within = Opt("compassEdgeFade", true), Opt("compassDistWithin", 100)
-    -- v1.4.8c: where each icon goes, then the nearest / quest icons first, a cap, and overlap handling
     local vis = wipeT(scratch.vis)
     for _, it in ipairs(f.list) do
         local b, d = BearingTo(it.map, it.x, it.y)
@@ -655,7 +587,6 @@ local function Paint(dt)
     end
     table.sort(vis, ByPriority)
     if maxN > 0 then for i = #vis, maxN + 1, -1 do vis[i] = nil end end
-    -- groups: an icon overlapping an already placed one (nearest first) joins it
     local shown = wipeT(scratch.shown)
     for _, v in ipairs(vis) do
         local host
@@ -670,7 +601,6 @@ local function Paint(dt)
             shown[#shown + 1] = v
         end
     end
-    -- v1.4.8d focus: icons grow smoothly as they near the centre notch (smoothstep), so the centre one is clearly biggest
     local centre
     for _, v in ipairs(shown) do
         local k = 0
@@ -684,11 +614,8 @@ local function Paint(dt)
         n = n + 1
         local p = Pin(n)
         local it = v.it
-        -- ease towards the target size so growing / shrinking is smooth, not a jump
-        -- the eased state belongs to the map object (not the pooled frame), so re-sorting never makes an icon jump
         local key = it.akey
         if not key then key = (it.kind or "?") .. ":" .. tostring(it.map) .. ":" .. math.floor((it.x or 0) * 10000) .. ":" .. math.floor((it.y or 0) * 10000); it.akey = key end
-        -- edge fade: dims across the outer 40% and (unless held at the edge) fades fully out at the very end
         local a = 1
         if fade then
             local e = math.abs(v.x) / half
@@ -696,7 +623,7 @@ local function Paint(dt)
             if not it.always and e > 0.9 then a = a * math.max(0, (1 - e) / 0.1) end
         end
         local st = f.anim[key]
-        if not st then st = {s = v.target, a = smooth and 0 or a}; f.anim[key] = st end   -- new icons fade in
+        if not st then st = {s = v.target, a = smooth and 0 or a}; f.anim[key] = st end
         st.s = st.s + (v.target - st.s) * ease; st.a = st.a + (a - st.a) * ease
         if math.abs(st.s - v.target) < 0.002 then st.s = v.target end
         st.t = f.frame or 0
@@ -714,14 +641,12 @@ local function Paint(dt)
         p:Show()
     end
     for i = n + 1, #pool do pool[i]:Hide(); pool[i].dist:Hide() end
-    -- v1.4.8d labels: never overlap. Candidates in priority order (hovered, centre-most, then nearest);
-    -- each one's measured width is reserved on its row and a label that would touch a reserved one stays hidden.
     local cands = wipeT(scratch.cands)
     for _, v in ipairs(shown) do
         local p = v.pin
         local near = within == 0 or v.d <= within
         local ok = showDist and not v.distHide
-        if p.over then ok = showDist   -- hover always shows its distance
+        if p.over then ok = showDist
         elseif distOn == "hover" then ok = false
         elseif distOn == "centre" then ok = ok and v == centre and near
         else ok = ok and near end
@@ -744,8 +669,6 @@ local function Paint(dt)
             tl[#tl + 1], tr[#tr + 1] = l, r; p.dist:Show(); labeled[#labeled + 1] = v
         end
     end
-    -- v1.4.9a: labels share one baseline above the tallest icon (below the lowest for the staggered row), so a
-    -- small icon's label can never sit on a big neighbour
     local top, low, badge = 0, 0, false
     for _, v in ipairs(shown) do
         local h = v.size / 2
@@ -758,7 +681,6 @@ local function Paint(dt)
         d:ClearAllPoints()
         if (v.row or 0) == 1 then d:SetPoint("TOP", f.line, "CENTER", v.x, dy1) else d:SetPoint("BOTTOM", f.line, "CENTER", v.x, top + 1) end
     end
-    -- v1.4.9a: the focused icon's name, one label for the whole strip, fading in and out
     local nameOn, nameAbove = Opt("compassFocusName", true), Opt("compassNamePos", "above") ~= "below"
     local want
     if nameOn and centre and centre.rel <= ((focusOn and focusW > 0) and focusW or math.rad(10)) then
@@ -767,7 +689,7 @@ local function Paint(dt)
     end
     local nl = f.nameLabel
     nl.want = want
-    if nl.cur ~= nl.want then   -- fade the old one out first, then swap and fade in
+    if nl.cur ~= nl.want then
         nl.a = smooth and (nl.a - nl.a * ease) or 0
         if nl.a < 0.05 or not nl.cur then nl.cur = nl.want; nl:SetText(nl.cur or ""); nl.a = 0 end
     elseif nl.cur then nl.a = nl.a + (1 - nl.a) * (smooth and ease or 1) end
@@ -780,7 +702,7 @@ local function Paint(dt)
     else nl:Hide() end
     f.labeled = labeled
     f.frame = (f.frame or 0) + 1
-    if f.frame % 120 == 0 then for k, st in pairs(f.anim) do if (st.t or 0) < f.frame - 60 then f.anim[k] = nil end end end   -- forget icons gone for a while
+    if f.frame % 120 == 0 then for k, st in pairs(f.anim) do if (st.t or 0) < f.frame - 60 then f.anim[k] = nil end end end
     f.centreIcon = centre
     f.shownPins = n
     f.shownList = shown
@@ -794,7 +716,6 @@ local function Build()
     f:SetFrameStrata("MEDIUM")
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
     f.line = f:CreateTexture(nil, "ARTWORK")
-    -- arrow ends: the talent tree's arrow head (drawn pointing down; rotation = angle - pi/2 there)
     f.arrowL = f:CreateTexture(nil, "ARTWORK"); f.arrowR = f:CreateTexture(nil, "ARTWORK")
     for i, a in ipairs({f.arrowL, f.arrowR}) do
         if not pcall(a.SetAtlas, a, "talents-arrow-head-yellow", false) then a:SetColorTexture(1, 0.82, 0) end
@@ -803,7 +724,6 @@ local function Build()
     end
     f.arrowL:SetPoint("RIGHT", f.line, "LEFT", 4, 0); f.arrowR:SetPoint("LEFT", f.line, "RIGHT", -4, 0)
     f.mark = f:CreateTexture(nil, "OVERLAY"); f.mark:SetColorTexture(1, 1, 1, 1); f.mark:SetSize(3, 18)
-    -- the pointer is the talent tree's arrow head, which is drawn pointing down
     f.notch = f:CreateTexture(nil, "OVERLAY")
     if not pcall(f.notch.SetAtlas, f.notch, "talents-arrow-head-yellow", false) then f.notch:SetColorTexture(1, 1, 1, 1) end
     f.labels = CreateFrame("Frame", nil, f); f.labels:SetAllPoints(); f.labels:SetFrameLevel((f:GetFrameLevel() or 1) + 10)
@@ -817,7 +737,6 @@ local function Build()
     f.none = f:CreateFontString(nil, "OVERLAY"); f.none:SetFont(NS.FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
     f.none:SetPoint("TOP", f, "BOTTOM", 0, -2); f.none:SetText("No position here"); f.none:SetTextColor(0.7, 0.7, 0.7); f.none:Hide()
     local acc = 0
-    -- v1.4.8d / v1.7.3: OnUpdate only while the strip is shown (nil on Hide). Smooth = every frame; else 0.05s.
     local function CompassUpdate(_, e)
         if not f:IsShown() then f:SetScript("OnUpdate", nil); return end
         acc = acc + (e or 0)
@@ -838,18 +757,17 @@ end
 
 NS.ApplyCompass = function()
     local db = DB()
-    if db then   -- one-time moves, on the live settings and on every saved profile
+    if db then
         local function each(fn) fn(db); for _, pr in pairs(type(db.profiles) == "table" and db.profiles or {}) do if type(pr) == "table" then fn(pr) end end end
-        if not db.compassBg148c then each(function(t) t.compassBg = false; t.compassBg148c = true end) end   -- v1.4.8c: transparent strip by default
-        if not db.compassOpt2 then each(function(t) for k in pairs(t) do if type(k) == "string" and (k:match("^compass") or k:match("^cpNpc_")) and not KEEP9[k] and k ~= "compassOpt2" and k ~= "compassBg148c" and k ~= "compassLbl148d" then t[k] = nil end end; t.compassOpt2 = true end) end   -- v1.6.0
-        if not db.compassLbl148d then each(function(t) if t.compassDistOn == "all" or t.compassDistOn == "nearest" then t.compassDistOn = nil end; t.compassLbl148d = true end) end   -- v1.4.8d: no-overlap labels
+        if not db.compassBg148c then each(function(t) t.compassBg = false; t.compassBg148c = true end) end
+        if not db.compassOpt2 then each(function(t) for k in pairs(t) do if type(k) == "string" and (k:match("^compass") or k:match("^cpNpc_")) and not KEEP9[k] and k ~= "compassOpt2" and k ~= "compassBg148c" and k ~= "compassLbl148d" then t[k] = nil end end; t.compassOpt2 = true end) end
+        if not db.compassLbl148d then each(function(t) if t.compassDistOn == "all" or t.compassDistOn == "nearest" then t.compassDistOn = nil end; t.compassLbl148d = true end) end
     end
     if not Opt("compassOn", true) then if f then f:Hide() end return end
     Build(); Layout()
     if Hidden() then f:Hide() else f:Show() end
 end
 
--- ---------------------------------------------------------------- settings (Options > Compass)
 local SETTINGS = NS.SETTINGS
 local function N(section, kind, key, label, tip, options, def)
     if not SETTINGS then return end
@@ -872,7 +790,7 @@ N("Compass strip", "choice", "compassAlpha", "Opacity", "How solid the strip and
 N("Compass strip", "choice", "compassFov", "Field of view", "How much of the circle the strip covers, centred on where you face. 360 shows everything around you.", {{90, "90°"}, {120, "120°"}, {180, "180°"}, {240, "240°"}, {360, "360°"}}, 180)
 N("Compass strip", "check", "compassHideInstance", "Hide in dungeons and raids", "Hides the strip inside an instance (there's no map position there anyway).", nil, false)
 N("Compass strip", "check", "compassHideCombat", "Hide in combat", "Hides the strip while you're in combat.", nil, false)
-if SETTINGS then   -- v1.6.0: the two Hide checks are one choice
+if SETTINGS then
     local HV = {never = {false, false}, combat = {false, true}, instances = {true, false}, both = {true, true}}
     SETTINGS[#SETTINGS + 1] = {page = "Compass", section = "Compass strip", kind = "choice", key = "compassHide", label = "Hide",
         tip = "Hides the strip in combat, inside dungeons and raids, or both.",
@@ -914,7 +832,7 @@ N("Compass icons", "check", "compassClamp", "Quest objectives stay at the edge",
 for _, t in ipairs(TYPES) do N("Icons on the compass", "check", t[1], t[2], t[4] .. " Quest objectives are always shown.", nil, t[3]) end
 N("Learned NPC services", "check", "compassLearn", "Learn NPC spots", "No game API gives the positions of trainers, vendors, banks and other services, so the compass learns them: when you open one, where you stand is saved (for all your characters). Off: nothing new is saved; spots already learned still show.", nil, true)
 for _, n in ipairs(NPC) do N("Learned NPC services", "check", "cpNpc_" .. n[1], n[2], "Show learned " .. n[2]:lower() .. " on the compass. Learned when you open one.", nil, true) end
-if SETTINGS and false then   -- v1.6.0: not one of the 9 settings
+if SETTINGS and false then
     SETTINGS[#SETTINGS + 1] = {page = "Compass", section = "Learned NPC services", kind = "button", label = "Forget learned spots", buttonText = "Clear",
         tip = "Deletes every learned NPC spot (all characters). They come back as you visit the NPCs again.", key = "compassClearNPC",
         get = function() return nil end,
@@ -926,7 +844,6 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function() pcall(NS.ApplyCompass) end)
 
--- v1.4.9f: follow Nolvus Guides's shared Font setting
 do
     local api = nil
     if api and api.RegisterFontCallback then
@@ -937,4 +854,3 @@ do
         end)
     end
 end
-

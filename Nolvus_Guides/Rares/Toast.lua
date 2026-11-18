@@ -1,24 +1,3 @@
--- The rare alert (PolestarRareToast): a small card in Polestar's world with
--- the welcome's chrome, read in three steps. On top, under the gold rim
--- (W.Rim), a compact night band (the band, and in the house style a
--- scrim-to-ground gradient and the haze) carrying what it is: the rare's
--- glyph in a ring in its kind's colour, its name in Title and one line of
--- what it is (level and kind, zone). Under a hairline, how far: the
--- distance in Heading after the dart ("85 yd", "In sight" or "Known spawn
--- 120 yd"), then what to do, on the right: "Show rare" or "Show treasure"
--- (the Rares section at it: its drop, places and history) and "Set waypoint"
--- (primary; Nav to the vignette's live position, else where it was seen,
--- else its nearest known spawn). It slides in from above, drains a hairline
--- while it waits, holds while the cursor is on it, and closes itself after
--- rares.toastSeconds. Drag to move (saved in rares.toastPoint). One alert at
--- a time: a newer one replaces it.
---
---   Rares.Toast.Show(alert)   alert as Rares.AlertOf builds it
---   Rares.Toast.Hide()
---   Rares.Toast.Facts(alert)  "Level 11 Rare  ·  Elwynn Forest"
---   Rares.Toast.Distance(alert) "85 yd" | "In sight" | "Known spawn 120 yd" | nil
---   Rares.Toast.frame         the frame, once shown
-
 local ADDON, ns = ...
 local Rares, Theme, W, Anim = ns.Rares, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -28,8 +7,6 @@ local floor, max, min, ceil, format, concat = math.floor, math.max, math.min, ma
 local T = {}
 Rares.Toast = T
 
--- WIDTH at least; wider, up to MAX_W, when a longer name, facts line or the
--- distance and buttons need it (a translation, a long zone name).
 local WIDTH, MAX_W, BAND_H, ROW_H = 368, 520, 56, 48
 local PAD = 16
 local RING = 32
@@ -52,7 +29,6 @@ end
 local function waypoint()
 	local a = current
 	if not a then return end
-	-- A vignette still on the minimap has a fresher place than the alert's.
 	local live = a.vignette and Rares.Detect and Rares.Detect.VignetteWhere and Rares.Detect.VignetteWhere(a.vignette)
 	local map, x, y, fr = a.map, a.x, a.y, a.f
 	if live then map, x, y, fr = live.map, live.x, live.y, nil end
@@ -69,7 +45,6 @@ local function showRare()
 	T.Hide()
 end
 
--- What it is: "Level 11 Rare  ·  Elwynn Forest".
 function T.Facts(a)
 	local parts = {}
 	local lv = Rares.LevelText(a.level, a.levelMax)
@@ -79,8 +54,6 @@ function T.Facts(a)
 	return concat(parts, DOT)
 end
 
--- How far: its distance, in sight, or (not its own position: the waypoint
--- is a spawn) the known spawn's; nil when unknown.
 local function capital(s)
 	return (s:gsub("^%l", string.upper))
 end
@@ -92,7 +65,6 @@ function T.Distance(a)
 	return nil
 end
 
--- A texture's vertical gradient, top colour then bottom colour.
 local function vgrad(t, r1, g1, b1, a1, r2, g2, b2, a2)
 	if t.SetGradient and CreateColor then
 		t:SetVertexColor(1, 1, 1, 1)
@@ -110,11 +82,9 @@ local function build()
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
-	-- A toast: the game's looks give it the guide window's light frame.
 	f.psLight = true
 	Theme.Skin(f, "window")
 
-	-- The night band: what it is.
 	local head = CreateFrame("Frame", nil, f)
 	head:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
 	head:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
@@ -137,7 +107,6 @@ local function build()
 	f.BandRule:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -(BAND_H + 1))
 	f.BandRule:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -(BAND_H + 1))
 
-	-- The glyph in a ring, in its kind's colour (Theme "rare", "object").
 	f.Ring = W.Tex(head, "ARTWORK", "qol-ring", "rare")
 	f.Ring:SetSize(RING, RING)
 	f.Ring:SetPoint("LEFT", head, "LEFT", PAD - 1, 0)
@@ -145,7 +114,7 @@ local function build()
 	f.Glyph:SetSize(16, 16)
 	f.Glyph:SetPoint("CENTER", f.Ring, "CENTER", 0, 0)
 
-	f.Name = W.Text(head, "title", "title") -- the transport banner's title colour too (gold in the game's looks)
+	f.Name = W.Text(head, "title", "title")
 	f.Name:SetPoint("BOTTOMLEFT", f.Ring, "RIGHT", 12, 1)
 	f.Name:SetPoint("RIGHT", head, "RIGHT", -40, 0)
 	f.Name:SetJustifyH("LEFT")
@@ -166,7 +135,6 @@ local function build()
 	f.Close = W.IconButton(head, "close", 22, L["Dismiss"], function() T.Hide() end, 12)
 	f.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -8, -8)
 
-	-- The row: how far, then what to do (the primary action rightmost).
 	local rowY = BAND_H + 1 + ROW_H / 2
 	f.Dart = W.Tex(f, "ARTWORK", "dart-gold")
 	f.Dart:SetSize(14, 14)
@@ -196,7 +164,6 @@ local function build()
 		W.SetProgress(self.Timer, max(0, self.psLeft) / total, self:GetWidth() - 2)
 		if self.psLeft <= 0 then T.Hide() end
 	end))
-	-- The rim's light kept inside the band.
 	if W.Rim then W.Rim(f, { height = BAND_H }) end
 	f:Hide()
 	T.frame = f
@@ -216,7 +183,6 @@ function T.Show(a)
 	f.Distance:SetShown(dist ~= nil)
 	f.Dart:SetShown(dist ~= nil)
 	f.Waypoint:SetShown(a.map ~= nil and a.x ~= nil)
-	-- The button names what it opens; its width follows the label.
 	W.SetButtonText(f.Open, a.kind == "treasure" and L["Show treasure"] or L["Show rare"])
 	f.Open:SetShown(a.id ~= nil)
 	f.Open:ClearAllPoints()
@@ -225,8 +191,6 @@ function T.Show(a)
 	else
 		f.Open:SetPoint("RIGHT", f, "TOPRIGHT", -PAD, -(BAND_H + 1 + ROW_H / 2))
 	end
-	-- As wide as the name, the facts, and the distance with the buttons
-	-- need; the band keeps its proportions (cropped, never stretched).
 	local buttons = (f.Waypoint:IsShown() and f.Waypoint:GetWidth() or 0)
 		+ (f.Open:IsShown() and f.Open:GetWidth() or 0)
 		+ ((f.Waypoint:IsShown() and f.Open:IsShown()) and 8 or 0)
@@ -247,7 +211,6 @@ function T.Show(a)
 	place()
 	f:Show()
 	if not wasShown then
-		-- One authored moment: it settles in from above while it fades up.
 		local p = f.psAnchor
 		Anim.To(f, "alpha", 0, 1, Anim.SLOW, "out")
 		Anim.To(f, "offset", p[5] + 18, p[5], Anim.SLOW * 1.5, "out")

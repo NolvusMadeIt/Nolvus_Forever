@@ -1,15 +1,3 @@
--- Dungeon entrances on the world map, through Polestar.Pins: one pin per entrance with the
--- dungeon's level range in its tooltip. A click opens the dungeon's page in
--- the hub (Polestar.Dungeons.Open), or sets a waypoint when the Dungeons
--- module is off; Shift-click always sets the waypoint.
---
--- Entrances come from the Codex pack's instances (data/forever/dungeons.json
--- is not licence-clean, so the core ships none). The pack is local and loads
--- on demand: this file never loads it at login, only the first time the world
--- map opens with the setting on, or it builds as soon as something else
--- loaded the Codex (CODEX_LOADED). With the setting off nothing loads and the
--- layer is cleared.
-
 local ADDON, ns = ...
 local Maps = ns.Maps
 local L = ns.L
@@ -30,7 +18,6 @@ local function playerLevel()
 	return info and info.level
 end
 
--- The dungeon's page can open: the Dungeons module is there and on.
 local function canOpen()
 	local D = ns.Dungeons
 	return D and D.Open and D.IsEnabled and D.IsEnabled() and true or false
@@ -41,8 +28,6 @@ local function openPage(key)
 	if D and D.Open then D.Open(key) end
 end
 
--- Codex levels are { min, recommended min, recommended max }: the range a
--- group runs it at.
 local function rangeOf(rec)
 	local lv = rec.levels
 	if type(lv) ~= "table" then return nil end
@@ -76,9 +61,6 @@ local function tooltip(rec, page)
 	end
 end
 
--- Pure: o = { instances = { codex instance record, ... }, page = bool (the
--- dungeon page can open), open = function(key) (default Dungeons.Open) }
--- -> pins (only instances with an entrance), in the order given
 function Maps.BuildDungeonPins(o)
 	local pins = {}
 	if type(o) ~= "table" or type(o.instances) ~= "table" then return pins end
@@ -136,15 +118,12 @@ function Maps.RefreshDungeonPins()
 	end
 end
 
--- The world map opened: load the Codex the first time pins are wanted.
 local function onMapShown()
 	if not ns.Get("maps.dungeonPins") then return end
 	local X = ns.Codex
-	if X and X.IsLoaded and not X.IsLoaded() and X.Load then X.Load() end -- fires CODEX_LOADED
+	if X and X.IsLoaded and not X.IsLoaded() and X.Load then X.Load() end
 end
 
--- The world map's view (Core/MapCanvas.lua) says when it opens; the map is
--- only read.
 local hooked = false
 local function hookMap()
 	if hooked then return true end

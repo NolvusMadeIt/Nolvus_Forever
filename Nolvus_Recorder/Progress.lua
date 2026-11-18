@@ -1,23 +1,12 @@
--- Character progress (docs/RECORDING.md, "Services"): `rep`, `skill`,
--- `explore`, `craft` (only what the trade skill window makes), `learn`,
--- `achieve`.
---
--- Collapsed headers hide rows from C_Reputation / C_SkillInfo index scans.
--- The baseline scan expands every collapsed header (and shows legacy
--- reputations), reads every row, then puts the UI state back exactly as it
--- was. Changes between scans are diffed by ID (GetFactionDataByID /
--- GetSkillLineInfoByID), which works whatever is collapsed.
-
 local ADDON, ns = ...
 
 local type, pairs, ipairs, pcall, tostring, tonumber, GetTime = type, pairs, ipairs, pcall, tostring, tonumber, GetTime
 local Num = ns.Num
 
-local DIFF_DELAY = 0.2 -- coalesces bursts of UPDATE_FACTION / SKILL_LINES_CHANGED
-local EXPLORE_WINDOW = 1 -- seconds to collect the discovery message and XP
-local CRAFT_WINDOW = 1 -- seconds between a recipe cast and its crafted-item result
+local DIFF_DELAY = 0.2
+local EXPLORE_WINDOW = 1
+local CRAFT_WINDOW = 1
 
--- Per-session sets (explored areas, learned spells), empty at every session.
 local sets = {}
 local function sessionSet(name)
 	if not ns.Recording() then return nil end
@@ -33,10 +22,6 @@ end
 -- Full scans with expand-and-restore
 ---------------------------------------------------------------------------
 
--- Visits every row of an index-based, collapsible list. `api` provides
--- count(), row(i), expand(i), collapse(i), key(row). Collapsed headers are
--- expanded for the visit and collapsed again afterwards (bottom-up, so the
--- indices of earlier rows stay valid). Returns false when the visit errored.
 local function visitAll(api, visit)
 	local expanded = {}
 	local i = 1
@@ -93,8 +78,6 @@ local function hasSkillAPI()
 	return S and S.GetNumSkillLines and S.GetSkillLineInfo and S.ExpandSkillHeader and S.CollapseSkillHeader and true or false
 end
 
--- { [factionID] = { name, order, header, headerRep, parent, standing, value,
--- min, max, atWar, canToggleAtWar, accountWide } } and the row count, or nil.
 function ns.ScanFactions()
 	if not hasFactionAPI() then return nil end
 	local R = C_Reputation
@@ -131,8 +114,6 @@ function ns.ScanFactions()
 	return out, n
 end
 
--- { [skillLineID] = { name, order, rank, max, modifier, category, categoryID, parent } }
--- and the line count, or nil.
 function ns.ScanSkills()
 	if not hasSkillAPI() then return nil end
 	local out, n = {}, 0
@@ -159,7 +140,7 @@ end
 -- Reputation changes
 ---------------------------------------------------------------------------
 
-local repValues = {} -- factionID -> currentStanding
+local repValues = {}
 local repReady = false
 
 local function repBaseline()
@@ -190,7 +171,6 @@ local function repDiff()
 		return
 	end
 	for id in pairs(repValues) do checkFaction(id) end
-	-- factions met since the baseline show up in the (visible) list
 	if hasFactionAPI() then
 		for i = 1, C_Reputation.GetNumFactions() or 0 do
 			local d = C_Reputation.GetFactionDataByIndex(i)
@@ -210,7 +190,7 @@ end)
 -- Skill rank changes
 ---------------------------------------------------------------------------
 
-local skillRanks = {} -- skillLineID -> { rank, max }
+local skillRanks = {}
 local skillReady = false
 
 local function skillBaseline()
@@ -230,11 +210,6 @@ local function checkSkill(id, d)
 	if Num(d.rank) and Num(d.maxRank) then ns.Rec("skill", id, d.rank, d.maxRank) end
 end
 
--- Known lines are re-read by ID, which works under collapsed headers. New
--- lines are found by the visible-row walk; when something says a skill was
--- learned (a learned spell, a skill chat message) the walk is the full
--- expand-and-restore scan, since a new profession usually lands under a
--- collapsed "Professions" or "Secondary Skills" header.
 local skillQueued, skillFull, skillScanning = false, false, false
 local function skillDiff()
 	skillQueued = false
@@ -267,7 +242,6 @@ local function queueSkills(full)
 	skillQueued = true
 	C_Timer.After(DIFF_DELAY, skillDiff)
 end
--- The full scan's own expand/collapse fires SKILL_LINES_CHANGED; ignore it.
 ns.On("SKILL_LINES_CHANGED", function()
 	if not skillScanning then queueSkills(false) end
 end)
@@ -282,17 +256,7 @@ ns.OnSession(function()
 	skillBaseline()
 end)
 
----------------------------------------------------------------------------
--- Exploration: MAP_EXPLORATION_UPDATED names no area, so the areas at the
--- player's position that this session has not recorded are the candidates.
--- A discovery is recorded only when something confirms it: the client's
--- discovery message ("Discovered %s: %d experience gained", which also names
--- the area and carries the XP), or an XP gain within a second that no kill or
--- quest turn-in explains. Unconfirmed updates (e.g. at login) only mark the
--- areas as seen.
----------------------------------------------------------------------------
-
-local exploredXP, exploredPlain -- { pattern, args }, built on first use (global strings load late)
+local exploredXP, exploredPlain
 local function discoveryPatterns()
 	if exploredXP == nil then
 		local p, args = ns.FormatPattern(ERR_ZONE_EXPLORED_XP)
@@ -305,7 +269,6 @@ local function discoveryPatterns()
 	return exploredXP, exploredPlain
 end
 
--- The format's arguments (in argument order) a text matches, or nil.
 local function matchFormat(f, text)
 	if not f then return nil end
 	local caps = { text:match(f.p) }
@@ -315,7 +278,7 @@ local function matchFormat(f, text)
 	return v
 end
 
-local pending -- { at, map, x, y, areas = { ids }, name, xp }
+local pending
 local lastXP, xpGain, xpGainAt, otherXPAt = nil, nil, -math.huge, -math.huge
 
 local function areaName(id)
@@ -323,7 +286,6 @@ local function areaName(id)
 	return nil
 end
 
--- Explored area ids at a position, or nil when the client cannot tell.
 local function areasAt(map, x, y)
 	if not (x and C_MapExplorationInfo and C_MapExplorationInfo.GetExploredAreaIDsAtPosition) then return nil end
 	local ids = C_MapExplorationInfo.GetExploredAreaIDsAtPosition(map, CreateVector2D(x / 100, y / 100))
@@ -339,8 +301,6 @@ local function finishExplore()
 	if not p then return end
 	local seen = sessionSet("explored")
 	if not seen then return end
-	-- The discovery message can come before the client has added the area,
-	-- so read the explored areas again now that the window closes.
 	local areas = areasAt(p.map, p.x, p.y) or p.areas
 	local fresh = {}
 	for _, id in ipairs(areas) do
@@ -356,8 +316,6 @@ local function finishExplore()
 	end
 	if #fresh == 0 and not p.name then return end
 	if p.name and seen["name:" .. p.name] then return end
-	-- The area the message names (never another one, e.g. the parent zone);
-	-- without a name, the last (innermost) new one.
 	local areaID
 	if p.name then
 		for _, id in ipairs(fresh) do
@@ -367,10 +325,8 @@ local function finishExplore()
 		areaID = fresh[#fresh]
 	end
 	local name = p.name or (areaID and areaName(areaID)) or nil
-	-- The record needs the area id; a name alone only marks it as seen.
 	if not areaID or ns.Rec("explore", areaID, xp, ns.PAt(p.map, p.x, p.y)) then
 		if p.name and areaID then
-			-- other new ids here may belong to a second discovery in this window
 			seen[areaID] = true
 		else
 			for _, id in ipairs(fresh) do seen[id] = true end
@@ -398,7 +354,6 @@ local function onMessage(text)
 	local v = matchFormat(withXP, text) or matchFormat(plainMsg, text)
 	if not (v and v[1]) then return end
 	local a, b = v[1], v[2]
-	-- A second discovery inside the window is its own event.
 	if pending and pending.name and pending.name ~= a then finishExplore() end
 	local p = startExplore()
 	p.name = a
@@ -425,20 +380,10 @@ ns.OnSession(function()
 	lastXP = UnitXP and UnitXP("player") or nil
 end)
 
----------------------------------------------------------------------------
--- Crafting: only what the player makes from the trade skill window. The
--- window must be open on the player's own profession (not a linked or guild
--- view, not an NPC's), the cast a recipe of that profession, and asked for
--- through C_TradeSkillUI.CraftRecipe / CraftEnchant (hooked). Combat
--- spells and forms, which GetRecipeInfo also answers for, never count. The
--- item and count come from TRADE_SKILL_ITEM_CRAFTED_RESULT, else the
--- recipe's schematic.
----------------------------------------------------------------------------
-
-local crafts = {} -- casts waiting for their result: { spell, at, item, count }
-local lastResult -- crafted-item result that arrived before its cast
+local crafts = {}
+local lastResult
 local tradeOpen = false
-local queued = {} -- recipeSpellID -> casts asked for and not yet made
+local queued = {}
 
 local function professionID()
 	local T = C_TradeSkillUI
@@ -459,8 +404,6 @@ local function ownWindow()
 	return true
 end
 
--- A recipe of the open profession (the profession check rules out the
--- combat spells and forms GetRecipeInfo answers for).
 local function isRecipe(spell)
 	local T = C_TradeSkillUI
 	if not (T and T.GetRecipeInfo) then return false end
@@ -475,14 +418,10 @@ local function isRecipe(spell)
 	return true
 end
 
--- Whether a cast is a craft from the trade skill window (World.lua leaves
--- those out of `cast`).
 function ns.IsCraftSpell(spell)
 	return ownWindow() and (queued[spell] or 0) > 0 and isRecipe(spell)
 end
 
--- Whether a spell is some profession's recipe (never a `cast`, crafted from
--- the window or not).
 function ns.IsRecipeSpell(spell)
 	local T = C_TradeSkillUI
 	if not (T and T.GetProfessionInfoByRecipeID) then return false end

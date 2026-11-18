@@ -1,40 +1,3 @@
--- Requests from other players: summons, resurrections, party and guild
--- invitations, duels. Each request event is registered only while a setting
--- that needs it is on (QoL.WhileOn), so what is off costs nothing. Life
--- transitions and logout (PLAYER_ALIVE, PLAYER_UNGHOST, PLAYER_DEAD,
--- PLAYER_LOGOUT) stay registered: they only drop a resurrection still waiting
--- out its corpse delay.
---
---   acceptSummon          take a summon, unless in combat or unable to
---                         teleport (the dialog's own Accept rules). Shift: ask.
---   acceptResurrect       take a resurrection, once the corpse delay allows,
---                         unless its caster is in combat (a battle resurrection
---                         is yours to time) or Hardcore is on. Shift: ask.
---   acceptPartyFriends    join a friend's or guild member's party, unless it is
---                         a role check or joining would drop a queue. Shift: ask.
---   declinePartyStrangers decline party invitations from anyone else.
---   declineGuildInvites   decline guild invitations, except from friends.
---   declineDuels          decline duels, except from friends and guild.
---
--- A friend: on the friend list (C_FriendList.IsFriend / GetFriendInfo), a
--- Battle.net friend's character (C_BattleNet.GetGameAccountInfoByGUID) or a
--- guild member (IsGuildMember, C_GuildInfo.MemberExistsByName).
---
--- Answering through the API leaves Blizzard's dialog up, so it is closed on
--- the next frame (after Blizzard's own handler has shown it): PARTY_INVITE
--- with inviteAccepted set, as its Accept button does, since its OnHide declines
--- otherwise (GameDialogDefs.lua); GuildInviteFrame's OnHide declines, which is
--- the answer anyway. Resurrection dialogs close themselves at PLAYER_ALIVE.
--- Under Forever's Gamepad interface style (ns.GamepadUI, Core/Init.lua)
--- dialogs belong to the gamepad focus system and are left for the player
--- to dismiss.
--- Client: CONFIRM_SUMMON, RESURRECT_REQUEST, PARTY_INVITE_REQUEST,
--- GUILD_INVITE_REQUEST, DUEL_REQUESTED (Blizzard_APIDocumentationGenerated);
--- C_SummonInfo.ConfirmSummon, AcceptResurrect, AcceptGroup, DeclineGroup,
--- DeclineGuild, CancelDuel, PlayerCanTeleport, WillAcceptInviteRemoveQueues,
--- GetCorpseRecoveryDelay, ResurrectGetOfferer (GameDialogDefs.lua,
--- Blizzard_Game EventImplementation.lua).
-
 local ADDON, ns = ...
 local L = ns.L
 local QoL = ns.QoL
@@ -61,7 +24,6 @@ local function byName(name)
 	return G and G.MemberExistsByName and G.MemberExistsByName(name) and true or false
 end
 
--- name: as the event gives it ("Name" or "Name-Realm"); guid when known.
 function Social.IsFriend(name, guid)
 	guid, name = readable(guid), readable(name)
 	if guid and guid ~= "" and byGUID(guid) then return true end
@@ -136,8 +98,6 @@ end
 
 local function acceptResurrect(caster, gen)
 	if gen ~= resurrectionGeneration then return end
-	-- The old offer may have gone away or been replaced, even when the
-	-- replacement is one we would decline. Never borrow its old eligibility.
 	local offerer = ResurrectGetOfferer and readable(ResurrectGetOfferer())
 	if not caster or offerer ~= caster then return end
 	local delay = GetCorpseRecoveryDelay and readable(GetCorpseRecoveryDelay())
@@ -152,7 +112,6 @@ function Social.OnResurrect(_, caster)
 	cancelResurrect()
 	caster = readable(caster)
 	if not Social.TakeResurrect(caster) then return end
-	-- The dialog's Accept stays disabled for the corpse recovery delay.
 	local delay = GetCorpseRecoveryDelay and readable(GetCorpseRecoveryDelay())
 	if type(delay) ~= "number" then return end
 	local gen = resurrectionGeneration
@@ -177,7 +136,6 @@ end)
 -- Party invitations
 ---------------------------------------------------------------------------
 
--- "accept", "decline" or nil (ask). roleCheck: a Dungeon Finder role invite.
 function Social.PartyAnswer(name, guid, roleCheck)
 	if Social.IsFriend(name, guid) then
 		if not QoL.On("acceptPartyFriends") or QoL.Shift() or roleCheck then return nil end

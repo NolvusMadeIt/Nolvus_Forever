@@ -1,18 +1,3 @@
--- Polestar navigation core: which point we are guiding to, and where it is
--- relative to the player. The arrow, the map pins and the TomTom/Blizzard
--- bridges all read from here. Contract: docs/ARCHITECTURE.md, "Nav".
---
--- All geometry is done in world yards from Polestar.Compat: wx grows north,
--- wy grows west, facing 0 is north and grows counter-clockwise. A target is
--- converted to world space once (honouring its map frame, so Era-frame guide
--- coordinates land in the right place on reworked Forever maps) and every
--- distance and bearing after that is plain vector maths.
---
--- Colours: Nav.RGB(name) and Nav.Wash(role) read Polestar.Theme's tokens
--- (accent, success, the arrow's arrow/arrowNear and their legible *Text
--- forms, text, textDim, place, ink, shade; the ink washes), with a
--- fallback palette only for when Theme is not loaded.
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -24,10 +9,7 @@ local Nav = {}
 ns.Nav = Nav
 
 Nav.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Nav\\"
-Nav.DEFAULT_RADIUS = 8 -- yards, matches the guide format's goto default
--- Yards of height between the player's floor and the target's beyond which
--- they stand on different floors (an Undercity level, a tower storey), more
--- than a slope gives within arrival range.
+Nav.DEFAULT_RADIUS = 8
 local FLOOR_GAP = 8
 
 ns.RegisterDefaults("nav", {
@@ -35,26 +17,21 @@ ns.RegisterDefaults("nav", {
 	arrowScale = 1,
 	arrowAlpha = 1,
 	arrowEta = true,
-	-- Hiding the guide window (ui.shown) hides the arrow too (Nav.HiddenWithGuide).
 	hideArrowWithGuide = false,
 	worldPins = true,
+	worldMarker = false,
 	minimapPins = true,
 	trailDots = true,
-	openmapDots = true, -- the trail on OpenMap's stitched map (Nav/Pins.lua; OpenMap's menu switch)
+	openmapDots = true,
 	tomtom = true,
 	useTomTomArrow = false,
-	blizzardWaypoint = false,
+	blizzardWaypoint = true,
 	arrivalSound = true,
-	-- How distances read: "yards" (the game's unit) or "metres" (ns.FormatDistance).
 	distanceUnit = "yards",
-	-- The arrow's colours (Theme tokens "arrow" and "arrowNear"): false = the
-	-- accent far away and success near; { r, g, b } = your own.
 	arrowColor = false,
 	arrowNearColor = false,
-	-- arrowPos: { point, relPoint, x, y } once the arrow has been dragged; nil = default spot
 })
 
--- Wrap an angle into (-pi, pi].
 local function wrap(a)
 	a = a % TWO_PI
 	if a > pi then a = a - TWO_PI end
@@ -62,18 +39,9 @@ local function wrap(a)
 end
 Nav.WrapAngle = wrap
 
----------------------------------------------------------------------------
--- Colours and fonts, from Polestar.Theme when it offers them. FALLBACK is
--- only read when Theme is absent (Nav loaded on its own, as in the nav
--- tests) or its call fails; with Theme, every name below comes from the
--- active scheme and refreshes on Theme.OnChanged.
----------------------------------------------------------------------------
-
 local FALLBACK = {
-	accent = { 0.902, 0.729, 0.4 }, -- Dusk gold, #e6ba66
+	accent = { 0.902, 0.729, 0.4 },
 	success = { 0.42, 0.85, 0.6 },
-	-- The arrow's own colours (far, near; their legible text forms), which
-	-- follow accent and success unless the player picked their own.
 	arrow = { 0.902, 0.729, 0.4 },
 	arrowNear = { 0.42, 0.85, 0.6 },
 	arrowText = { 0.902, 0.729, 0.4 },
@@ -81,10 +49,9 @@ local FALLBACK = {
 	text = { 0.969, 0.973, 0.992 },
 	textDim = { 0.765, 0.793, 0.868 },
 	place = { 0.96, 0.68, 0.52 },
-	ink = { 1, 1, 1 },    -- hairlines and washes
-	shade = { 0, 0, 0 },  -- text shadows
+	ink = { 1, 1, 1 },
+	shade = { 0, 0, 0 },
 }
--- Wash alphas by role, as Theme.WASH has them.
 local FALLBACK_WASH = { mover = 0.06, border = 0.08 }
 local palette = {}
 for name, c in pairs(FALLBACK) do palette[name] = { c[1], c[2], c[3] } end
@@ -114,7 +81,6 @@ function Nav.RGB(name)
 	return c[1], c[2], c[3]
 end
 
--- An ink wash at one of the house alphas (Theme.Wash): r, g, b, a.
 function Nav.Wash(role)
 	local T = ns.Theme
 	local a = type(T) == "table" and type(T.WASH) == "table" and T.WASH[role] or nil
@@ -123,8 +89,6 @@ function Nav.Wash(role)
 	return c[1], c[2], c[3], a
 end
 
--- HUD text: the theme's typeface at a size chosen for reading over the 3D
--- world, outlined so it survives bright terrain; the shadow stays dark (shade).
 function Nav.SetHudFont(fs, role, size)
 	local T = ns.Theme
 	if T and T.SetFace then
@@ -136,14 +100,6 @@ function Nav.SetHudFont(fs, role, size)
 	fs:SetShadowColor(c[1], c[2], c[3], 0.8)
 	fs:SetShadowOffset(1, -1)
 end
-
----------------------------------------------------------------------------
--- Modules (arrow, pins, bridges) register here and are told about changes.
---   module:OnTarget(target)   the target changed (may be nil)
---   module:Refresh()          situation may have changed (zone, taxi, ticker)
---   module:OnSettings()       a nav.* setting changed
---   module:OnTheme()          colours/fonts changed
----------------------------------------------------------------------------
 
 local modules = {}
 
@@ -166,14 +122,17 @@ end
 -- Target model
 ---------------------------------------------------------------------------
 
-local engineWp    -- last waypoint announced by the Engine
-local override    -- point picked with Nav.SetTarget, kept until the step changes
-local dismissed   -- engine waypoint hidden by ClearTarget until the Engine moves on
-local target      -- what we guide to: override, else engine waypoint
-local tC, tX, tY  -- target in world space (nil until resolvable)
-local tZ         -- its height: the target's `z` (a guide goal, candidate or spawn area at an NPC or object), else nil
+local engineWp
+local override
+local dismissed
+local fallback
+local diamond
+local target
+local tC, tX, tY
+local tZ
 local arrived = false
-local floorHint  -- "up" | "down": near the target, a floor below or above it (Nav.Sample)
+local aimC, aimX, aimY, aimFor, aimInside
+local floorHint
 local firing = false
 local ticker
 
@@ -191,9 +150,6 @@ local function samePoint(a, b)
 		and a.stepIndex == b.stepIndex and a.goalIndex == b.goalIndex
 end
 
--- While a target exists, re-check the situation once a second: hidden
--- frames run no OnUpdate, so this is what brings them back after a taxi
--- ride, a boat to another continent or leaving an instance.
 local function updateTicker()
 	if target and not ticker and C_Timer and C_Timer.NewTicker then
 		ticker = ns.NewTicker(1, Nav.Refresh)
@@ -211,24 +167,18 @@ local function announce()
 end
 
 local function apply(shouldAnnounce)
-	local new = override or (not dismissed and engineWp) or nil
+	local new = override or diamond or (not dismissed and engineWp) or fallback or nil
+	if new ~= target then aimC, aimX, aimY, aimFor, aimInside = nil, nil, nil, nil, nil end
 	target = new
 	arrived = false
 	resolve()
 	updateTicker()
-	-- Plan before the arrow and pins hear about the new target.
 	local T = Nav.travel
 	if T and T.Replan then T.Replan() end
 	notify("OnTarget", target)
 	if shouldAnnounce then announce() end
 end
 
--- `stop`: what stands there, as Shortest Path Forever's stop kinds name it
--- ("dungeon", "trainer", "innkeeper", "flightmaster"; Nav/Handoff.lua), optional.
--- `z`: the height of the NPC or object there (a guide goal's or candidate's
--- compiled `z`), optional, so the walk ends on its floor.
--- `warning`: a line the arrow shows under the label while this is the target
--- (a dungeon entrance in the other faction's land), optional.
 function Nav.SetTarget(map, x, y, label, f, stop, z, warning)
 	map, x, y = tonumber(map), tonumber(x), tonumber(y)
 	if not (map and x and y) then return false end
@@ -247,16 +197,26 @@ function Nav.SetTarget(map, x, y, label, f, stop, z, warning)
 	return true
 end
 
--- Drops the override; the engine's waypoint stays dismissed until the Engine
--- announces a different one or the step changes.
 function Nav.ClearTarget()
+	if not override and diamond and target == diamond then
+		diamond = nil
+		local Tr = Nav.tracked
+		if Tr and Tr.DismissDiamond then Tr.DismissDiamond() end
+		apply(true)
+		return
+	end
+	if not override and fallback and target == fallback and (dismissed or not engineWp) then
+		fallback = nil
+		local Tr = Nav.tracked
+		if Tr and Tr.Dismiss then Tr.Dismiss() end
+		apply(true)
+		return
+	end
 	override = nil
 	dismissed = engineWp ~= nil
 	apply(true)
 end
 
--- Drops the override only: the engine's waypoint (if any) is guided to again.
--- No-op without an override.
 function Nav.ReleaseTarget()
 	if not override then return end
 	override = nil
@@ -267,29 +227,62 @@ function Nav.GetTarget()
 	return target
 end
 
+function Nav.SetAim(c, wx, wy, inside)
+	if c and target then
+		aimC, aimX, aimY, aimFor, aimInside = c, wx, wy, target, inside and true or false
+	else
+		aimC, aimX, aimY, aimFor, aimInside = nil, nil, nil, nil, nil
+	end
+end
+
+function Nav.Aimed()
+	if aimFor ~= nil and aimFor == target and aimC ~= nil and aimC == tC then return true, aimInside end
+	return false, false
+end
+
+function Nav.SetFallback(wp)
+	local was = fallback
+	fallback = type(wp) == "table" and wp or nil
+	if override or (not dismissed and engineWp) then return end
+	if was == nil and fallback == nil then return end
+	apply(false)
+end
+
+function Nav.SetDiamond(wp)
+	local was = diamond
+	diamond = type(wp) == "table" and wp or nil
+	if was == diamond then return end
+	if override then return end
+	apply(false)
+end
+
+function Nav.IsDiamond()
+	return diamond ~= nil and target == diamond
+end
+
+function Nav.GuideTarget()
+	return override or (not dismissed and engineWp) or nil
+end
+
+function Nav.IsFallback()
+	return fallback ~= nil and target == fallback
+end
+
 function Nav.IsOverride()
 	return override ~= nil and target == override
 end
 
--- World position of the target: continentID, wx, wy, then its height when
--- it has one (an Engine waypoint's `z`; a hand-set target has none). nil if unresolved.
 function Nav.GetTargetWorld()
 	if target and not tC then resolve() end
 	return tC, tX, tY, tZ
 end
 
--- The hand-off to Shortest Path Forever began or ended (Nav/Handoff.lua): the
--- route is planned again and every module hears the same target anew, so its
--- arrow, lines and bridges show or step aside. Nothing is announced: the
--- target itself did not change.
 function Nav.Reapply()
 	local T = Nav.travel
 	if T and T.Replan then T.Replan() end
 	notify("OnTarget", target)
 end
 
--- A point's coordinates in the live (Forever) frame of its own map, for
--- APIs that take map percent: TomTom and Blizzard's user waypoint.
 function Nav.LiveCoords(point)
 	if not point then return nil end
 	if not point.f then return point.map, point.x, point.y end
@@ -302,26 +295,41 @@ function Nav.LiveCoords(point)
 	return point.map, x, y
 end
 
----------------------------------------------------------------------------
--- Situation sampling. Allocation-free: called from throttled OnUpdates.
---
--- Nav.Sample() -> state, distance, relAngle, dNorth, dWest, measured
---   state: "none" | "instance" | "taxi" | "unknown" | "far" | "travel" | "arrived"
---          | "instruction" (a route leg to act on here: fly, ride, hearth)
---          | "search" (reached a spot of an area objective: look around here)
---          | "nopos" (the client gives no player position here: the Deeprun
---            Tram, a map of its own without a world map)
---   distance/relAngle/dNorth/dWest are toward what the arrow points at: the
---   current route leg's end while a travel route is active, else the target;
---   on a walk the walking engine has a path for (Nav/Walk.lua), the angle is
---   toward the path's next point and the distance is what is left of the path
---   (measured = true: the distance is along a path, not a straight line).
---   An area target (`area`, yards: a spawn area) is reached anywhere inside
---   it plus its arrival radius `r`, and its distance is to the area's edge;
---   with `search` set (an area objective) reaching it is "search", never "arrived".
---   relAngle: radians relative to facing, counter-clockwise positive (nil
---   when facing is unknown)
----------------------------------------------------------------------------
+local function readable(v)
+	if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+	return v
+end
+local function call(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a = pcall(fn, ...)
+	if ok then return readable(a) end
+end
+function Nav.GameDistance()
+	local t = target
+	local N, ST = C_Navigation, C_SuperTrack
+	if not (t and N and ST and N.GetDistance) or t.area or t.search or t.spots then return nil end
+	local match = false
+	if t.kind == "tracked" then
+		local key = t.key
+		if t.trackedQuest and key == "q" .. t.trackedQuest then
+			match = call(ST.GetSuperTrackedQuestID) == t.trackedQuest
+		elseif key == "pin" then
+			match = call(ST.IsSuperTrackingUserWaypoint) and true or false
+		elseif key == "other" then
+			match = call(ST.IsSuperTrackingAnything) and not call(ST.IsSuperTrackingUserWaypoint) or false
+		end
+	else
+		local B = Nav.bridges
+		match = B and B.OwnsPin and B.OwnsPin() and call(ST.IsSuperTrackingUserWaypoint) and true or false
+	end
+	if not match then return nil end
+	local state = call(N.GetTargetState)
+	local E = Enum and Enum.NavigationState
+	if state == nil or (E and (state == E.Invalid or state == E.Disabled)) then return nil end
+	local d = call(N.GetDistance)
+	if type(d) ~= "number" or d <= 0 or d ~= d then return nil end
+	return d
+end
 
 local function playArrival()
 	if not ns.Get("nav.arrivalSound") or (Nav.HandedOff and Nav.HandedOff()) then return end
@@ -351,8 +359,6 @@ function Nav.Sample()
 	local pc, px, py
 	if C.GetPlayerWorldPosition then pc, px, py = C.GetPlayerWorldPosition() end
 	if not pc then
-		-- No position, nothing to measure. A ride, flight or hearth on the
-		-- route is still what to do (the tram ride itself); else say so.
 		local T = Nav.travel
 		local leg = T and T.Active and T.Active() and T.CurrentLeg()
 		if leg and leg.kind ~= "walk" then return "instruction" end
@@ -370,58 +376,59 @@ function Nav.Sample()
 			local dist, angle, dn, dw = toward(C, px, py, ax, ay)
 			return "travel", left or dist, angle, dn, dw, left ~= nil
 		end
-		-- nil: the last leg, straight to the target
 	end
 
 	if pc ~= tC then return "far" end
-	local dist, angle, dn, dw = toward(C, px, py, tX, tY)
-	local area = tonumber(target.area)
+	local aimed, inside = Nav.Aimed()
+	local ax, ay = tX, tY
+	if aimed then
+		if inside then
+			local _, angle, dn, dw = toward(C, px, py, tX, tY)
+			return "search", 0, angle, dn, dw
+		end
+		ax, ay = aimX, aimY
+	end
+	local dist, angle, dn, dw = toward(C, px, py, ax, ay)
+	local area = not aimed and tonumber(target.area)
 	if area and area > 0 then dist = dist > area and dist - area or 0 end
+	local game = not aimed and Nav.GameDistance()
+	if game then dist = game end
 	local r = target.r or Nav.DEFAULT_RADIUS
-	-- Near the target, the player's floor against its height: not arrived
-	-- while a floor apart (Undercity's levels, caves, towers), and the arrow
-	-- says up or down (Nav.FloorHint).
 	if tZ and dist <= max(r * 2, 20) then
 		local W = Nav.walk
 		local z = W and W.Floor and W.Floor(pc, px, py)
 		if z and abs(z - tZ) > FLOOR_GAP then floorHint = z < tZ and "up" or "down" end
 	end
+	local reach = dist
 	if arrived then
-		if dist > r + max(5, r * 0.5) or floorHint then arrived = false end
-	elseif dist <= r and not floorHint then
+		if reach > r + max(5, r * 0.5) or floorHint then arrived = false end
+	elseif reach <= r and not floorHint then
 		arrived = true
 		playArrival()
-		-- NAV_ARRIVED(target): once per arrival (Nav/Nearby.lua ends its trip).
 		pcall(ns.Fire, "NAV_ARRIVED", target)
 	end
 	if arrived and target.search then return "search", dist, angle, dn, dw end
 	if arrived then return "arrived", dist, angle, dn, dw end
-	-- Along the walking engine's path when it has one (Nav/Walk.lua); the
-	-- distance is then what is left of it (an area target: to its edge, straight).
 	local W = Nav.walk
 	if W then
 		local leg = T and T.CurrentLeg and T.CurrentLeg()
-		local wc, wx, wy, left = W.Aim(pc, px, py, tC, tX, tY, (leg and leg.handmade) or W.FollowsGoto(target))
+		local wc, wx, wy, left = W.Aim(pc, px, py, tC, ax, ay, (leg and leg.handmade) or W.FollowsGoto(target))
 		if wc then
 			local _, a2, dn2, dw2 = toward(C, px, py, wx, wy)
 			if area and area > 0 then return "travel", dist, a2, dn2, dw2 end
+			if game then return "travel", dist, a2, dn2, dw2 end
 			return "travel", left, a2, dn2, dw2, true
 		end
 	end
 	return "travel", dist, angle, dn, dw
 end
 
--- "up" or "down" while the player is near the target but a floor below or
--- above it (the last Nav.Sample), else nil; the arrow shows it.
 function Nav.FloorHint() return floorHint end
 
--- States in which nothing is drawn at all.
 function Nav.IsHiddenState(state)
 	return state == "none" or state == "instance" or state == "taxi" or state == "unknown"
 end
 
--- The target relative to the player: dNorth, dWest in yards (same continent
--- only, nil otherwise). Allocation-free.
 function Nav.TargetOffset()
 	if not target then return nil end
 	local C = ns.Compat
@@ -435,8 +442,6 @@ function Nav.TargetOffset()
 	return tX - px, tY - py
 end
 
--- Straight-line yards to the target (not along a travel route); to an area
--- target's edge, 0 inside it.
 function Nav.GetDistance()
 	local state = Nav.Sample()
 	if Nav.IsHiddenState(state) then return nil end
@@ -447,15 +452,12 @@ function Nav.GetDistance()
 	return d
 end
 
--- An area objective's target (the Engine's waypoint with `spots`): move it on
--- to the next spot, or to spot `index`. True if the Engine took it.
 function Nav.NextSpot(index)
 	local t, E = target, ns.Engine
 	if not (t and t.spots and t == engineWp and E and E.CycleSpot) then return false end
 	return E.CycleSpot(t.stepIndex, t.goalIndex, index) ~= nil
 end
 
--- Display name of the target's zone (shown when it is on another continent).
 function Nav.GetTargetZoneName()
 	if not target then return nil end
 	local C = ns.Compat
@@ -467,12 +469,6 @@ end
 -- Wiring
 ---------------------------------------------------------------------------
 
--- STEP_CHANGED / GUIDE_CHANGED drop an override or dismissal. The Engine
--- fires them before it stores the new step's waypoint (WAYPOINT_CHANGED
--- follows, and only when the waypoint differs), so the new target is taken
--- from that WAYPOINT_CHANGED, or after the dispatch when none comes. Without
--- an override nothing happens here: re-applying the old waypoint would reset
--- arrival (a second chime) and churn TomTom and the Blizzard waypoint.
 local pendingStep = false
 
 local function settleStep()
@@ -484,7 +480,7 @@ local function settleStep()
 end
 
 ns.On("WAYPOINT_CHANGED", function(wp)
-	if firing then return end -- our own announcement
+	if firing then return end
 	if dismissed and not samePoint(wp, engineWp) then dismissed = false end
 	engineWp = wp
 	if override then return end
@@ -510,10 +506,10 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "nav" or (type(path) == "string" and path:sub(1, 4) == "nav.") then
 		notify("OnSettings")
 	elseif path == "ui.shown" or path == "ui" then
-		Nav.Refresh() -- the travel button (and the arrow, Nav.HiddenWithGuide) go and come back with the guide
+		Nav.Refresh()
 	end
 end)
-ns.On("GUIDE_SHOWN", function() Nav.Refresh() end) -- an instance hide (ns.GuideShown)
+ns.On("GUIDE_SHOWN", function() Nav.Refresh() end)
 
 local function situationChanged()
 	if target and not tC then resolve() end
@@ -549,9 +545,6 @@ end)
 -- Commands
 ---------------------------------------------------------------------------
 
--- While Shortest Path Forever guides (Nav/Handoff.lua: handed off, or a
--- journey of its own runs), a command that would show Polestar's own arrow
--- or route says so in one line instead. True if it did.
 function Nav.SayHandedOff()
 	if not (Nav.HandedOff and Nav.HandedOff()) then return false end
 	local H = Nav.handoff
@@ -563,8 +556,6 @@ function Nav.SayHandedOff()
 	return true
 end
 
--- An option with no effect while Shortest Path Forever guides: greyed out
--- then (with any `disabled` it had), its help saying why. Returns `c`.
 function Nav.HandoffOption(c)
 	local was = c.disabled
 	c.disabled = function()
@@ -576,18 +567,12 @@ function Nav.HandoffOption(c)
 	return c
 end
 
--- Whether hiding the guide window (ui.shown) hides the arrow now: only with
--- nav.hideArrowWithGuide on, and never on the way back to your corpse or a
--- Spirit Healer (QoL/Death.lua). The travel button goes with the window
--- either way (Nav/Prompts.lua).
 function Nav.HiddenWithGuide()
 	if ns.GuideShown() or not ns.Get("nav.hideArrowWithGuide") then return false end
 	local D = ns.QoL and ns.QoL.Death
 	return not (D and D.Guides and D.Guides(target))
 end
 
--- A command that asked for the arrow while the guide hides it still takes
--- effect: says why nothing shows yet.
 function Nav.SayGuideHidden()
 	if Nav.HiddenWithGuide() then
 		ns.Print(L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."])
@@ -609,11 +594,6 @@ ns.RegisterCommand("arrow", function(rest)
 	end
 end, L["Waypoint arrow: show, hide, reset"])
 
--- Two whitespace-separated coordinates take decimal points ("45.5 30.2") or a
--- decimal comma in both ("45,5 30,2"); otherwise a comma separates x and y
--- ("45,30", "45, 30 Camp"). A decimal comma in only one ("45,5 30", "45 30,2")
--- is refused: it reads just as well as x,y with a numeric label ("45,30 50"),
--- and either guess can point the arrow at a plausible wrong spot.
 local function parseWay(s)
 	local x, y, label = s:match("^%s*(%d+[,%.]?%d*)%s+(%d+[,%.]?%d*)(.*)$")
 	if x and (label == "" or label:match("^%s")) then

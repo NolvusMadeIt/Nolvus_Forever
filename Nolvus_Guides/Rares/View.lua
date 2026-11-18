@@ -1,21 +1,3 @@
--- The Rares section of the hub (the guide menu's shell): every rare NPC and
--- treasure the Codex knows, by zone, and the ones this realm has seen. Data:
--- Polestar.Rares over the Codex pack (loaded on first show); its signature
--- drop from Codex.Loot, places from Lookup (Lookup.Sources for the rare's
--- spawns, Lookup.Guide on Alt-click).
---
--- Tabs: Rares, Treasures, Seen. Under the tab row two panes on the guide
--- menu's grid, as the Journal: the list (left, a filter on top, rows on the
--- 32 edge under zone headings, the player's zone first; Seen lists newest
--- first) and the selection (right, on the panel ground): a band (the zone art
--- at its nearest spawn) with its name and facts, "Set waypoint", "Look up"
--- and "Mute alerts", then Drops (its signature drop: the best quality, then
--- the highest item level; loot tables are left to loot addons), Where (each
--- spawn: zone, coordinates, travel; a click sets the waypoint) and Seen
--- (when, where and how it was last met).
---
--- Registered with UI.RegisterSection; opened by SHOW_RARES(kind, id).
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local Rares = ns.Rares
@@ -35,7 +17,7 @@ local HEAD_H = 34
 local ITEM_H = 28
 local PLACE_H = 26
 local BAND_H = 132
-local FOOT_PAD = 24 -- the actions' inset from the pane's edges
+local FOOT_PAD = 24
 local FOOT_H = 28 + FOOT_PAD * 2
 local DPAD = SH.side
 local DOT = "  \194\183  "
@@ -52,11 +34,11 @@ local TABS = {
 RV.TABS = TABS
 
 local tab = "rare"
-local selected = {} -- tab -> key ("rare:61")
+local selected = {}
 local filter = ""
 local root, shellRef, list, detail
 local listRows, heads, items, places, notes, sections = {}, {}, {}, {}, {}, {}
-local shown = {} -- what the last render put up, for tests and the preview
+local shown = {}
 
 local function LK() return UI.Lookup end
 local secret = ns.Compat.IsSecret
@@ -190,7 +172,6 @@ function RV.ItemClick(id)
 	if not id then return end
 	local Lookup = ns.Lookup
 	if IsAltKeyDown and IsAltKeyDown() and Lookup and Lookup.Guide then
-		-- No guide to it (a mount without a curated one): its Lookup page.
 		if not Lookup.Guide("item", id) and Lookup.Show then Lookup.Show(nil, "item", id) end
 		return
 	end
@@ -279,8 +260,6 @@ function RV.Build(parent, shell)
 	return root
 end
 
--- The selection pane's width, from the hub (anchored frames have no width
--- before the first layout): the main column, less the rail and sidebar.
 local function detailWidth()
 	local full = shellRef and (shellRef:GetWidth() - (shellRef.psRail or 0) - (shellRef.psSidebar or SH.sidebar) - 2) or 0
 	if full <= 0 then full = 878 end
@@ -305,8 +284,6 @@ local function buildDetail()
 			t:SetShadowColor(r, g, b, 0.85)
 		end)
 	end
-	-- The actions sit at the pane's foot, 24 in from its edges: Set waypoint
-	-- (the one accent) on the right, the secondary ones to its left.
 	d.Foot = CreateFrame("Frame", nil, d)
 	d.Foot:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 1, 0)
 	d.Foot:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 0, 0)
@@ -336,9 +313,8 @@ end
 -- The list
 ---------------------------------------------------------------------------
 
-local NOWHERE = "~" -- sorts last
+local NOWHERE = "~"
 
--- -> { { head = zone, count } | { key, title, sub, kind, dim } } for the tab
 local function entries()
 	local out, total = {}, 0
 	if tab == "seen" then
@@ -360,7 +336,6 @@ local function entries()
 	local all = Rares.ListOf(tab) or {}
 	local unplaced = {}
 	if tab == "rare" then
-		-- Rares with no spawn on any map (instances, unknown places) too.
 		local C = Rares.Codex(false)
 		if C then
 			C.Each("rare", function(id)
@@ -606,8 +581,6 @@ local function travelText(seconds)
 	return format(L["%d min away"], floor(seconds / 60 + 0.5))
 end
 
--- An item's level: the client's (C_Item.GetDetailedItemLevelInfo), else the
--- level the Codex says it needs, else 0.
 local function itemLevel(id, item)
 	local C = C_Item
 	if C and C.GetDetailedItemLevelInfo then
@@ -617,8 +590,6 @@ local function itemLevel(id, item)
 	return item and item.reqLevel or 0
 end
 
--- Whether the Codex knows this item only from this rare or treasure: it
--- has sources and every one is a drop from it.
 local function onlyHere(item, kind, ownerId)
 	local sources = item and item.sources
 	if type(sources) ~= "table" or #sources == 0 then return false end
@@ -629,9 +600,6 @@ local function onlyHere(item, kind, ownerId)
 	return true
 end
 
--- Its signature drop: one the Codex knows only from it first, then the best
--- quality, then the highest item level, then the lowest ID (stable).
--- -> item id, Codex item | nil
 local function signature(rec, C)
 	local bestId, best, bx, bq, blv
 	for _, id in ipairs(rec.loot or {}) do
@@ -763,7 +731,6 @@ local function subtitle()
 	}, DOT)
 end
 
--- The hub's search is this section's filter (name or zone).
 local function syncFilter()
 	local P = UI.Picker
 	local q = P and P.Query and P.ActiveSection and P.ActiveSection() and P.ActiveSection().key == "Rares" and P.Query() or nil
@@ -844,7 +811,6 @@ function RV.SetTab(key)
 	end
 end
 
--- The sidebar index: Rares, Treasures, Seen with their counts.
 function RV.Nav()
 	local C = Rares.Codex(false)
 	local seen = 0
@@ -868,7 +834,6 @@ function RV.Search(text)
 	RV.Render()
 end
 
--- Up/Down walk the list; Enter sets the waypoint to the selection.
 function RV.Step(delta)
 	local keys = {}
 	for _, r in ipairs(listRows) do if r:IsShown() and r.psKey then keys[#keys + 1] = r.psKey end end
@@ -909,7 +874,6 @@ end
 function RV.Tab() return tab end
 function RV.Shown() return shown end
 
--- kind: "rare" | "treasure" | nil (just open)
 function RV.Show(kind, id)
 	if kind == "rare" or kind == "treasure" then
 		tab = kind
@@ -921,10 +885,9 @@ function RV.Show(kind, id)
 	RV.Render()
 end
 
-RV.items, RV.places, RV.listRows, RV.heads = items, places, listRows, heads -- the pools, for tests and the preview
+RV.items, RV.places, RV.listRows, RV.heads = items, places, listRows, heads
 
 ns.On("SHOW_RARES", function(kind, id) RV.Show(kind, id) end)
--- The hub repaints the section and its index (counts) together.
 local function repaint()
 	if not (root and root:IsVisible()) then return end
 	local P = UI.Picker

@@ -1,46 +1,3 @@
--- Transit: when boats, zeppelins, the Deeprun Tram and lifts leave, and
--- which class teleports this character can cast now, for the travel planner
--- (Travel.lua), its captions and the alerts.
---
--- Ported from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
--- used with permission): Transport/Model.lua, Timetable.lua, Observer.lua,
--- Sync.lua and Teleports.lua.
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
---
--- Every transport runs a fixed loop (TravelData.lua: `travel build` from the
--- CMaNGOS transport model, the client's TransportAnimation tracks and the
--- periods CMaNGOS classic-db sniffed), but where in its loop it is depends
--- on the server's uptime, which no API tells. So the loop is timed by
--- watching: riding a transport, the player's positions are matched against
--- the loop's track, and the phase most samples agree on dates the loop (a
--- sighting: epoch = server ms at phase 0). Sightings last six hours (a
--- restart resets the loops), are kept per realm, and, with nav.shareTransit
--- (off by default), shared with the guild and group on this realm, whose
--- sightings then count too (your own ride always wins).
--- Untimed, a ride costs its expected wait: the mean over the loop.
---
--- API (times in seconds; `now` = Transit.Now(), server time with a fraction;
--- `id` = a TravelData transport id, the transport entry itself, or a lift
--- id from LiftNear; `side` = "a"|"b" (the end boarded at), "top"|"bottom"
--- for lifts, nil = whichever leaves first):
---   Transit.NextDeparture(kind, id, now, side) -> wait, ride, timed
---       wait from `now` until it leaves with you aboard (`now` = when you
---       reach the dock); ride until you are off at the other end. Untimed:
---       the expected values, timed = false. nil for an unknown id.
---   Transit.NextArrival(kind, id, now, side) -> arriveIn (0 = there now),
---       departIn; nil while untimed
---   Transit.Caption(kind, id, now, side) -> "Next boat in 1:20", "Boat
---       docked, leaves in 0:40", untimed "Boat: average wait 2:55" (no
---       countdown, since nothing has timed the loop); nil for an unknown id
---   Transit.Riding(now) -> { kind, route, dock, arriveIn } | nil   (dock: its name to show)
---   Transit.LiftNear(c, wx, wy [, yards]) -> liftId, name (to show)
---   Transit.Teleports(now) -> usable class teleports, see below
--- Fires ns.Fire("NAV_TRANSIT", changed, own) when a sighting changes a
--- timing or the usable teleports change: changed = { [service id] = kind }
--- of the transports and lifts whose timing moved (nil: anything, e.g. the
--- teleports), own = true for the player's own ride or teleports (fired at
--- once), nil for shared sightings (gathered and fired at most every 20 s).
-
 local ADDON, ns = ...
 local L = ns.L
 
@@ -53,18 +10,18 @@ local type, pairs, ipairs, next, pcall = type, pairs, ipairs, next, pcall
 local floor, ceil, max, min, huge, sqrt = math.floor, math.ceil, math.max, math.min, math.huge, math.sqrt
 local format, concat = string.format, table.concat
 
-local MAX_AGE = 6 * 3600     -- s: a sighting older than this is dropped (a restart resets the loops)
-local OWN_TRUST = 3600       -- s: your own sighting this recent is not replaced by another player's
-local CLOCK_SLACK = 5        -- s: how far ahead of this clock a shared sighting may be dated
-local NEAR, NEAR_LIFT = 40, 10 -- yd: a position this close to a moving leg is on it
-local AGREE, AGREE_LIFT = 8000, 2000 -- ms: phase offsets this close are one transport
-local CLEAR_LEAD = 1.25      -- the winning route's support over the runner-up's
-local RIDE_GAP = 30000       -- ms: no matching sample for this long ends a ride
-local FIT_EVERY = 10         -- samples between fits during a ride
-local MAX_SAMPLES = 300      -- per route and ride
-local QUIET = 600            -- s: a repeat of your own sighting this recent is routine
-local SAMPLE_EVERY = 1       -- s
-local LIFT_NEAR = 40         -- yd: LiftNear's default reach
+local MAX_AGE = 6 * 3600
+local OWN_TRUST = 3600
+local CLOCK_SLACK = 5
+local NEAR, NEAR_LIFT = 40, 10
+local AGREE, AGREE_LIFT = 8000, 2000
+local CLEAR_LEAD = 1.25
+local RIDE_GAP = 30000
+local FIT_EVERY = 10
+local MAX_SAMPLES = 300
+local QUIET = 600
+local SAMPLE_EVERY = 1
+local LIFT_NEAR = 40
 local GCD = 1.5
 
 ---------------------------------------------------------------------------
@@ -72,11 +29,9 @@ local GCD = 1.5
 ---------------------------------------------------------------------------
 
 local routes, services, teleportData = {}, {}, {}
-local routeEnds, stopName = {}, {} -- [route] = service | { { name, area }, ... } (its ends); [route][stop index] = { name, area } | a landing's word
-local routeServices = {}           -- [route] = { [service id] = kind }: who a sighting retimes
+local routeEnds, stopName = {}, {}
+local routeServices = {}
 
--- Names to show, in the client's language (Polestar.Names: the AreaTable
--- area a place, tram or lift is named by), else the data's English.
 local LIFT_OF = { north = L["%s, north lift"], south = L["%s, south lift"], east = L["%s, east lift"], west = L["%s, west lift"] }
 
 local function areaName(name, area)
@@ -113,8 +68,6 @@ function Transit.Register(d)
 	if type(d) ~= "table" then return end
 	routes, services, teleportData = d.routes or {}, d.services or {}, {}
 	routeEnds, stopName, routeServices = {}, {}, {}
-	-- Each car's frames: a loop's cars follow one another, each ending on a
-	-- jump frame (the Great Lift's two cars share a loop but not a place).
 	for _, route in pairs(routes) do
 		local cars, first = {}, 1
 		for i, f in ipairs(route.frames or {}) do
@@ -159,14 +112,9 @@ function Transit.Register(d)
 		end
 	end
 	for i, t in ipairs(d.teleports or {}) do
-		teleportData[i] = { spell = t.spell, name = t.name, cast = t.cast or 10, reagents = t.reagents, bind = t.bind, to = pointOf(t.to) }
+		teleportData[i] = { spell = t.spell, item = t.item, skill = t.skill, name = t.name, cast = t.cast or 10, reagents = t.reagents, bind = t.bind, to = pointOf(t.to) }
 	end
 end
-
----------------------------------------------------------------------------
--- Clock: server seconds with a fraction (GetServerTime is whole seconds;
--- GetTime carries the fraction, its offset kept at the largest lead seen).
----------------------------------------------------------------------------
 
 local clockOffset
 function Transit.Now()
@@ -177,11 +125,6 @@ function Transit.Now()
 	if not clockOffset or lead > clockOffset or clockOffset - lead > 2 then clockOffset = lead end
 	return t + clockOffset
 end
-
----------------------------------------------------------------------------
--- Sightings: PolestarDB.transit[realm][route] = { epoch = server ms at
--- phase 0, seen = server s, source = "you"|"player" }
----------------------------------------------------------------------------
 
 local realmName
 local function store()
@@ -210,9 +153,6 @@ local function anchorOf(route, now)
 	return fresh(store()[route], now)
 end
 
--- Whether an incoming sighting replaces the held one. Your own ride always
--- replaces another player's; another player's never replaces a ride of your
--- own under an hour old; otherwise only a newer one counts.
 local function newer(incoming, held, now)
 	if not fresh(held, now) then return true end
 	if incoming.source == "you" and held.source ~= "you" then return true end
@@ -227,21 +167,18 @@ local function sighted(route, anchor, now)
 	return true
 end
 
--- The transports and lifts a route's sighting retimes, as NAV_TRANSIT's `changed`.
 local function changedBy(route, into)
 	into = into or {}
 	for id, kind in pairs(routeServices[route] or {}) do into[id] = kind end
 	return into
 end
 
--- Tests and /polestar tools: forget every sighting on this realm.
 function Transit.ForgetSightings()
 	local db = ns.DB()
 	if type(db.transit) == "table" then db.transit[realmName or "?"] = nil end
 	ns.Fire("NAV_TRANSIT", nil, true)
 end
 
--- Tests: record a sighting { epoch, seen, source } as if seen or received.
 function Transit.Sighted(route, anchor)
 	local now = Transit.Now()
 	if type(anchor) ~= "table" or not sighted(route, anchor, now) then return false end
@@ -253,9 +190,6 @@ end
 -- Loop arithmetic (ms)
 ---------------------------------------------------------------------------
 
--- A stop's next visit at `phase`: docked now (arriveIn 0) or arriving in
--- arriveIn; departIn either way. A visit leaving sooner than `board` is too
--- soon to catch: the one after it counts.
 local function visit(period, stop, phase, board)
 	local arrive = stop[1]
 	local stay = (stop[2] - arrive) % period
@@ -272,7 +206,6 @@ local function visit(period, stop, phase, board)
 	return arriveIn, arriveIn + stay
 end
 
--- ms riding from stop i to the next arrival at any stop of `to`.
 local function rideFrom(route, i, to)
 	local best, depart, period = huge, route.stops[i][2], route.period
 	for _, j in ipairs(to) do
@@ -289,8 +222,6 @@ local function serviceOf(id)
 	return id and services[id], id
 end
 
--- The soonest timed departure from side `from`: departIn, arriveIn, ride (ms,
--- from `now` + pre), or nil while none of the service's loops is timed.
 local function timedFrom(s, from, now, board)
 	local to = from == "a" and "b" or "a"
 	local t = (now + (s.pre or 0)) * 1000
@@ -311,7 +242,6 @@ local function timedFrom(s, from, now, board)
 	return bestD, bestA, bestR
 end
 
--- Over the given side, or both when side is nil: the soonest.
 local function soonest(s, side, now, board)
 	local from = SIDES[side]
 	if from then return timedFrom(s, from, now, board) end
@@ -349,7 +279,6 @@ local function countdown(seconds)
 end
 Transit.Countdown = countdown
 
--- The captions, each a literal L["..."] so `i18n keys` finds it.
 local HERE = {
 	boat = L["Boat docked, leaves in %s"],
 	zeppelin = L["Zeppelin docked, leaves in %s"],
@@ -370,8 +299,6 @@ local AVERAGE = {
 	lift = L["Lift: average wait %s"],
 }
 
--- Timed: when it docks, or while docked when it leaves. Untimed: the loop's
--- average wait, which stands still, so it is never worded as a countdown.
 function Transit.Caption(kind, id, now, side)
 	local s = serviceOf(id)
 	if not s then return nil end
@@ -388,8 +315,6 @@ function Transit.Caption(kind, id, now, side)
 	return format(AVERAGE[k], countdown(wait))
 end
 
--- Every lift: { id, name, c, wx, wy, top, bottom } (z of its landings), for
--- splitting a walk at the lifts it rides.
 function Transit.Lifts()
 	local list = {}
 	for id, s in pairs(services) do
@@ -416,12 +341,6 @@ function Transit.LiftNear(c, wx, wy, yards)
 	return nil
 end
 
----------------------------------------------------------------------------
--- Watching rides (Shortest Path Forever's observer)
----------------------------------------------------------------------------
-
--- Every phase (ms) at which a route passes within reach of the position
--- while moving; a docked transport stands still, so a stop yields none.
 local function phases(route, map, x, y, z, out)
 	for i = #out, 1, -1 do out[i] = nil end
 	local frames = route.frames
@@ -444,9 +363,6 @@ local function phases(route, map, x, y, z, out)
 	return out
 end
 
--- The epoch most samples of one ride agree on, and how many agree (nil when
--- too few do, or they span too little time: someone standing near a leg
--- drifts a second per second, a rider holds for the whole leg).
 local function fitEpoch(route, samples)
 	local period, offsets = route.period, {}
 	local fit = route.fit or {}
@@ -475,8 +391,6 @@ local function fitEpoch(route, samples)
 	return best, support
 end
 
--- The route a ride was on: the best supported fit, clearly ahead of every
--- other (loops sharing a lane both fit the shared part).
 local function rideRoute(fits)
 	local best, runnerUp
 	for id, fit in pairs(fits) do
@@ -491,9 +405,9 @@ local function rideRoute(fits)
 	return nil
 end
 
-Transit.fitEpoch, Transit.rideRoute, Transit.phases = fitEpoch, rideRoute, phases -- tests
+Transit.fitEpoch, Transit.rideRoute, Transit.phases = fitEpoch, rideRoute, phases
 
-local ride            -- { samples = { [route] = {...} }, count, last = ms, announced = route }
+local ride
 local previous = {}
 local scratch = {}
 
@@ -513,7 +427,7 @@ local function speedOf(nowMs, x, y, z, map)
 	return speed
 end
 
-local share -- forward: the sync below
+local share
 
 local function record()
 	if not ride then return end
@@ -527,7 +441,6 @@ local function record()
 	local now = Transit.Now()
 	local held = anchorOf(id, now)
 	local routine = held and held.source == "you" and now - held.seen < QUIET
-	-- Announced (no more fits until the ride ends) only once it is stored.
 	if sighted(id, { epoch = fits[id].epoch, seen = floor(now), source = "you" }, now) then
 		ride.announced = id
 		if not routine then
@@ -571,7 +484,6 @@ local function sample()
 	end
 end
 
--- Where car k of a loop is at `phase` (ms): x, y, z.
 local function carAt(route, k, phase)
 	local range = route.cars and route.cars[k]
 	if not range then return nil end
@@ -588,8 +500,6 @@ local function carAt(route, k, phase)
 	return nil
 end
 
--- The car of a loop the player is on: the one nearest them now (a loop
--- with one car: that one).
 local function carOf(route, phase)
 	if not route.cars or #route.cars < 2 then return nil end
 	local x, y, z = position()
@@ -614,8 +524,6 @@ function Transit.Riding(now)
 	local anchor = anchorOf(id, now)
 	if not anchor then return nil end
 	local phase = (now * 1000 - anchor.epoch) % route.period
-	-- Stops carry their car on loops of several (stop[7]): only the car
-	-- ridden counts, or riding one Great Lift car down reads the other's top.
 	local car = route.stops[1] and route.stops[1][7] and carOf(route, phase)
 	local best, at
 	for i, stop in ipairs(route.stops) do
@@ -628,20 +536,11 @@ function Transit.Riding(now)
 	return { kind = route.kind, route = id, dock = stopName[id] and dockName(stopName[id][at]), arriveIn = best / 1000 }
 end
 
----------------------------------------------------------------------------
--- Sharing sightings with the guild and group (Shortest Path Forever's sync)
--- "S" .. "<route>:<seen s>:<phase ms at seen>;..." a sighting each;
--- "Q" asks for the sender's own sightings.
----------------------------------------------------------------------------
-
 local PREFIX = "NOLVUST1"
 local MAX_MESSAGE = 240
-local REPLY_EVERY = 30                -- s: at most one reply per channel this often
-local REPLY_DELAY_MIN, REPLY_DELAY_MAX = 2, 12 -- s: a reply waits a random while, and is skipped if others answered
-local REMOTE_EVERY = 20               -- s: shared sightings retime the route at most this often
--- Only this realm's players time this realm's loops: guild, party and raid,
--- never instance chat (cross-realm), a raid in a battleground or arena, or a
--- sender named with another realm.
+local REPLY_EVERY = 30
+local REPLY_DELAY_MIN, REPLY_DELAY_MAX = 2, 12
+local REMOTE_EVERY = 20
 local ACCEPTED = { GUILD = true, PARTY = true, RAID = true }
 local lastReply, pendingReply = {}, {}
 local pendingRemote, remoteTimer, lastRemote = {}, false, nil
@@ -656,8 +555,6 @@ local function inPvp()
 	return inside and (kind == "pvp" or kind == "arena") or false
 end
 
--- Whether a sender is someone else on this realm (the player's own echo is
--- not: Compat.SenderIsMe, Forever's "First Last" senders included).
 local function fromThisRealm(sender)
 	if type(sender) ~= "string" or sender == "" then return false end
 	if ns.Compat.SenderIsMe(sender) then return false end
@@ -667,7 +564,7 @@ local function fromThisRealm(sender)
 	local mine = GetNormalizedRealmName and GetNormalizedRealmName()
 	return type(mine) == "string" and realm == mine
 end
-Transit.fromThisRealm = fromThisRealm -- tests
+Transit.fromThisRealm = fromThisRealm
 
 local function encode(id, anchor)
 	local route = routes[id]
@@ -675,9 +572,6 @@ local function encode(id, anchor)
 	return format("%s:%d:%d", id, anchor.seen, floor((anchor.seen * 1000 - anchor.epoch) % route.period))
 end
 
--- Validated sightings of one message; anything malformed, unknown,
--- future-dated or stale is dropped. A sighting dated a little ahead (clock
--- skew) counts as seen now, so it can never outrank one seen later.
 local function decode(message, now)
 	local out = {}
 	for id, seenText, phaseText in message:gmatch("([%w%-]+):(%d+):(%d+)") do
@@ -688,7 +582,7 @@ local function decode(message, now)
 	end
 	return out
 end
-Transit.encode, Transit.decode = encode, decode -- tests
+Transit.encode, Transit.decode = encode, decode
 
 local function channels()
 	local list = {}
@@ -722,8 +616,6 @@ function share(id)
 	for _, chatType in ipairs(channels()) do send("S", { entry }, chatType) end
 end
 
--- Your own fresh sightings no reply already seen covers (`covered`: route ->
--- the newest seen another reply carried).
 local function ownSightings(now, covered)
 	local entries = {}
 	for id, anchor in pairs(store()) do
@@ -735,7 +627,6 @@ local function ownSightings(now, covered)
 	return entries
 end
 
--- Shared sightings retime the route together, at most every REMOTE_EVERY s.
 local function flushRemote()
 	remoteTimer = false
 	if not next(pendingRemote) then return end
@@ -756,8 +647,6 @@ local function remoteChanged(route)
 	end
 end
 
--- A query is answered after a random wait, with only what no other reply
--- on that channel has covered meanwhile.
 local function reply(chatType)
 	local pending = pendingReply[chatType]
 	pendingReply[chatType] = nil
@@ -802,6 +691,15 @@ local usable, usableKey = {}, nil
 
 local function known(t)
 	local C = ns.Compat
+	if t.item then
+		if not (C and C.GetItemCount) or (C.GetItemCount(t.item) or 0) < 1 then return false end
+		local sk = t.skill
+		if sk then
+			local rank = C.GetSkillRank and C.GetSkillRank(sk[1])
+			if (tonumber(rank) or 0) < sk[2] then return false end
+		end
+		return true
+	end
 	return C and C.IsSpellKnown and C.IsSpellKnown(t.spell) or false
 end
 
@@ -815,26 +713,23 @@ local function stocked(t)
 	return true
 end
 
--- Seconds until the spell is off cooldown (0 = now; the global cooldown
--- does not count).
-local function cooldown(spell)
+local function cooldown(spell, item)
 	local C = ns.Compat
 	local start, duration = 0, 0
-	if C and C.GetSpellCooldown then start, duration = C.GetSpellCooldown(spell) end
+	if item then
+		if C and C.GetItemCooldown then start, duration = C.GetItemCooldown(item) end
+	elseif C and C.GetSpellCooldown then start, duration = C.GetSpellCooldown(spell) end
 	if start <= 0 or duration <= GCD then return 0 end
 	return max(0, start + duration - GetTime())
 end
 
--- -> { { spell, name (the client's, in its language), cast = s, ready = s until castable, to = point | nil,
---   bind = true (lands at the bind point) }, ... }: known, with reagents in
--- the bags. The entries keep their identity while the set is unchanged.
 function Transit.Teleports(now)
 	if not ns.Get("nav.teleports") then return NONE end
 	local list, keys = {}, {}
 	for _, t in ipairs(teleportData) do
 		if known(t) and stocked(t) then
 			list[#list + 1] = t
-			keys[#keys + 1] = t.spell
+			keys[#keys + 1] = t.spell or ("i" .. t.item)
 		end
 	end
 	local key = concat(keys, ",")
@@ -842,18 +737,23 @@ function Transit.Teleports(now)
 		usableKey, usable = key, {}
 		for i, t in ipairs(list) do
 			local N = ns.Names
-			usable[i] = { spell = t.spell, name = (N and N.Spell(t.spell)) or t.name, cast = t.cast, to = t.to, bind = t.bind, ready = 0 }
+			local name
+			if t.item then
+				name = (N and N.Item and N.Item(t.item)) or t.name
+			else
+				name = (N and N.Spell(t.spell)) or t.name
+			end
+			usable[i] = { spell = t.spell, item = t.item, name = name, cast = t.cast, to = t.to, bind = t.bind, ready = 0 }
 		end
 	end
-	for _, u in ipairs(usable) do u.ready = cooldown(u.spell) end
+	for _, u in ipairs(usable) do u.ready = cooldown(u.spell, u.item) end
 	return usable
 end
 
--- The usable set (and readiness) as a key, to notice a change.
 local function teleportState()
 	if not ns.Get("nav.teleports") then return "" end
 	local parts = {}
-	for _, u in ipairs(Transit.Teleports()) do parts[#parts + 1] = u.spell .. (u.ready > 0 and "c" or "") end
+	for _, u in ipairs(Transit.Teleports()) do parts[#parts + 1] = (u.spell or ("i" .. u.item)) .. (u.ready > 0 and "c" or "") end
 	return concat(parts, ",")
 end
 
@@ -884,7 +784,6 @@ ns.OnLogin(function()
 			if tick % 5 == 0 then teleportsChanged() end
 		end)
 	end
-	-- Ask the guild for its sightings once the chat channels are up.
 	if C_Timer and C_Timer.After then
 		ns.After(15, function()
 			if sharing() and IsInGuild and IsInGuild() then send("Q", {}, "GUILD") end
@@ -893,7 +792,6 @@ ns.OnLogin(function()
 end)
 
 ns.RegisterEvent("CHAT_MSG_ADDON", onAddonMessage)
--- A /reload or logout on board would otherwise lose the ride so far.
 ns.RegisterEvent("PLAYER_LEAVING_WORLD", function() if ride then record() end end)
 ns.RegisterEvent("SPELLS_CHANGED", teleportsChanged)
 ns.RegisterEvent("BAG_UPDATE_DELAYED", teleportsChanged)
@@ -901,4 +799,4 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "nav.teleports" or path == "nav" or path == "" then teleportsChanged() end
 end)
 
-Transit.sample = sample -- tests drive the observer tick
+Transit.sample = sample

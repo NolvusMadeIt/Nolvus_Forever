@@ -1,20 +1,3 @@
--- Nav's own pins, drawn through Polestar.Pins:
---   nav.target  the point being guided to (world map + minimap, clamped to the rim); an
---               area target that is not a guide goal's also shows its area as a soft disc
---   nav.route   where the travel route changes mode: flight masters, docks, the inn (world map)
---   nav.goals   the current step's other open goals; click one to point the arrow there (world map)
---   nav.spots   the target's other spawn places, small marks (other places it spawns fainter);
---               click one to search there next (world map)
---   nav.areas   the regions the target's goal spawns in, in the arrow's colour (world
---               map + minimap)
---   nav.goalAreas  the regions the step's other open goals spawn in, fainter, in the
---               goals' colour (world map)
--- and the trail (Pins.SetTrail): dots from the player along the travel route's lines (each
--- leg's start where the mode changes, and its end), broken at a Hearthstone (a jump, not a
--- path) and across continents; without a route, straight to the target (both surfaces).
--- nav.worldPins / nav.minimapPins switch Nav's layers on each surface; nav.trailDots the trail,
--- which stands in only while Maps/RouteLines.lua draws no route (nav.routeLines off).
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 local Pins = ns.Pins
@@ -28,6 +11,7 @@ Nav.layers = Layers
 local TARGET, ROUTE, GOALS, SPOTS = "nav.target", "nav.route", "nav.goals", "nav.spots"
 local AREAS, GOAL_AREAS = "nav.areas", "nav.goalAreas"
 local HERE, HERE_AREAS = "nav.here", "nav.hereAreas"
+local MARKS = "nav.marks"
 
 local function color(name)
 	local r, g, b = Nav.RGB(name)
@@ -42,7 +26,6 @@ local function targetTooltip(tip)
 	if dist then tip:AddLine(ns.FormatDistance(dist), 1, 1, 1) end
 end
 
--- The compiled guide goal the target was picked from, if any.
 local function goalOf(target)
 	local Engine = ns.Engine
 	local guide = target and target.stepIndex and Engine and Engine.GetGuide and Engine.GetGuide()
@@ -56,21 +39,14 @@ local function updateTarget(world, minimap)
 		Pins.ClearLayer(TARGET)
 		return
 	end
-	-- A guide goal's spawn areas are its regions (nav.areas), which cover the
-	-- spot the target sits in; any other area target shows its own disc.
 	local goal = target.area and goalOf(target)
 	local area = not (goal and goal.spots) and target.area or nil
-	-- The target wears the arrow's colour (Theme "arrow": the accent unless
-	-- the player picked their own), so map and arrow agree.
 	Pins.SetLayer(TARGET, {
 		{ map = target.map, x = target.x, y = target.y, f = target.f, color = color("arrow"), glow = true, icon = "map:target",
 			area = area, tooltip = targetTooltip, priority = 100 },
 	}, { world = world, minimap = minimap, edge = true, scale = 1.4, minimapAreas = true })
 end
 
--- Every other spot of the target's spawn places, so the player sees where
--- else it may be and can pick where to look next; the other places it spawns
--- (`alt`, never picked by the arrow on its own) are marked fainter.
 local function updateSpots(world)
 	local target = Nav.GetTarget()
 	local spots = world and target and target.spots
@@ -101,8 +77,6 @@ local function updateSpots(world)
 	Pins.SetLayer(SPOTS, pins, { world = true, minimap = false })
 end
 
--- A leg that ends at a chokepoint (leg.choke = { kind, name }, Travel.lua)
--- marks it with its passage glyph; other stops with the stop glyph.
 local CHOKE_ICON = {
 	lift = "map:elevator", gate = "map:portal", building = "map:portal", bridge = "map:bridge",
 	cave = "map:cave", tunnel = "map:cave", pass = "map:pass",
@@ -135,8 +109,6 @@ local function updateRoute(world)
 	Pins.SetLayer(ROUTE, pins, { world = true, minimap = false, scale = 0.9 })
 end
 
--- view: the current step's Engine.GetStepView (index), fetched once per
--- Layers.Update for this and the areas.
 local function updateGoals(world, index, view)
 	local Engine = ns.Engine
 	if not world then view = nil end
@@ -146,9 +118,6 @@ local function updateGoals(world, index, view)
 	end
 	local target = Nav.GetTarget()
 	local pins = {}
-	-- The step's goals, then the Along the way list's (Engine.GetAlong: along
-	-- steps and pinned quests, #644). The While you're here line has its own
-	-- layer (updateHere).
 	local list = view.goals
 	if Engine.GetAlong then
 		list = {}
@@ -181,14 +150,6 @@ local function updateGoals(world, index, view)
 	end
 end
 
--- Spawn regions: the places a goal's mobs or objects spawn (compiled
--- `spots`: centres with the radius that covers their spawns) grouped into
--- regions by Polestar.Regions (Nav/Regions.lua). Built once per goal (the
--- compiled guide never changes):
--- regions = { { c, wx, wy (its centre), hull = { wx1, wy1, ... }, members, n (spawns), alt (only
--- places the arrow does not pick by itself) }, ... }, nil without spots or a map frame.
--- A goal with too many spots to group (Regions.WORK; only a crafted guide,
--- an import string) draws no regions.
 local regionCache = setmetatable({}, { __mode = "k" })
 
 local function regionsOf(goal)
@@ -200,7 +161,7 @@ local function regionsOf(goal)
 	local cs, xs, ys, rs = {}, {}, {}, {}
 	for i, s in ipairs(spots) do
 		local c, wx, wy = C.MapToWorld(goal.map, s.x, s.y, goal.f)
-		if not c then return nil end -- not resolvable yet: try again later
+		if not c then return nil end
 		cs[i], xs[i], ys[i], rs[i] = c, wx, wy, tonumber(s.r) or 0
 	end
 	local regions = ns.Regions.Of(cs, xs, ys, rs)
@@ -222,13 +183,6 @@ local function regionsOf(goal)
 end
 Layers.Regions = regionsOf
 
--- The spawn regions of the step's open goals. The target's goal's wear the
--- arrow's colour on both surfaces; the other goals', fainter in their pins'
--- colour, show only on the world map, so the minimap stays about where the
--- arrow leads. Regions of only the other places a target spawns (`alt`) are
--- fainter still. The layers are set again only when what they show changed
--- (another step, goal opened or closed, the arrow on another goal, colours,
--- surfaces), so a route or progress update redraws nothing.
 local shownSig = {}
 
 local function sameSig(sig)
@@ -247,7 +201,7 @@ local function updateAreas(world, minimap, index, view)
 	local ar, ag, ab = Nav.RGB("arrow")
 	local pr, pg, pb = Nav.RGB("place")
 	local sig = { world, minimap, ar, ag, ab, pr, pg, pb }
-	local shown = {} -- goal regions, then whether they are the target's goal's
+	local shown = {}
 	if step then
 		local target = Nav.GetTarget()
 		local tg = target and target.stepIndex == index and target.goalIndex or nil
@@ -259,9 +213,6 @@ local function updateAreas(world, minimap, index, view)
 				sig[#sig + 1], sig[#sig + 2] = regions, v.index == tg
 			end
 		end
-		-- The Along the way list's goals (along steps, pinned quests: #644), and
-		-- the While you're here line's once the arrow leads there (before, its
-		-- own layer draws it: updateHere).
 		if Engine.GetAlong and Engine.AlongGoal then
 			for _, s in ipairs(Engine.GetAlong()) do
 				for _, v in ipairs(s.goals) do
@@ -309,14 +260,6 @@ local function updateAreas(world, minimap, index, view)
 	end
 end
 
--- The While you're here lines (Engine.GetWhileHereList) on both surfaces
--- until the arrow leads to one: each one's mark in the accent with a soft
--- glow, clamped to the minimap's rim with the edge pointer when it is off it
--- (an edge layer), and their spawn areas in the accent on the minimap too, so
--- the minimap shows what the lines and their chime point at. A mark pings
--- once as its line appears (Pins `ping`: the line's `appeared`; a line coming
--- back has a new one). Set again only when the lines, their colour or the
--- surfaces changed.
 local hereSig = {}
 local function updateHere(world, minimap)
 	local Engine = ns.Engine
@@ -371,10 +314,6 @@ local function updateHere(world, minimap)
 	end
 end
 
--- The trail's runs: the player, then from the current leg on each leg's start
--- (unless it walks there) and end; a Hearthstone starts a new run at the inn.
--- Route lines, when they draw, show the way instead; Shortest Path Forever's
--- own line does while the target is handed to it (Nav/Handoff.lua).
 local function updateTrail(world, minimap)
 	local target = Nav.GetTarget()
 	local lines = ns.RouteLines and ns.RouteLines.Active()
@@ -408,14 +347,48 @@ local function updateTrail(world, minimap)
 	Pins.SetTrail(runs, { world = world, minimap = minimap, color = color("arrow") })
 end
 
+local marksKey
+local function updateMarks(world, minimap, index)
+	local Engine = ns.Engine
+	local guide = index and Engine and Engine.GetGuide and Engine.GetGuide()
+	local step = guide and guide.steps and guide.steps[index]
+	local marks = (world or minimap) and step and step.marks
+	if type(marks) ~= "table" or #marks < 3 then
+		if marksKey then
+			marksKey = nil
+			Pins.ClearLayer(MARKS)
+		end
+		return
+	end
+	local key = tostring(guide.id) .. "#" .. index .. (world and "w" or "") .. (minimap and "m" or "")
+	if key == marksKey then return end
+	marksKey = key
+	local first = step.goals and step.goals[1]
+	local label = step.title or (first and first.text) or L["Marked spot"]
+	local r, g, b = Nav.RGB("place")
+	local pins = {}
+	for i = 1, #marks - 2, 3 do
+		local map, x, y = marks[i], marks[i + 1], marks[i + 2]
+		pins[#pins + 1] = {
+			map = map, x = x, y = y, color = { r, g, b, 0.85 }, icon = "map:pin-small", medal = false, size = 8, priority = 12,
+			tooltip = function(tip)
+				tip:SetText(label or "")
+				tip:AddLine(L["Click to point the arrow here"], 0.7, 0.7, 0.7)
+			end,
+			onClick = function(button)
+				if button == "LeftButton" then Nav.SetTarget(map, x, y, label) end
+			end,
+		}
+	end
+	Pins.SetLayer(MARKS, pins, { world = world, minimap = minimap, edge = false })
+end
+
 local function surfaces()
 	return ns.Get("nav.worldPins") and true or false, ns.Get("nav.minimapPins") and true or false
 end
 
 function Layers.Update()
 	local world, minimap = surfaces()
-	-- The step's view, built once for the goals and the areas (a view is
-	-- built afresh on every Engine.GetStepView).
 	local Engine = ns.Engine
 	local index = (world or minimap) and Engine and Engine.GetStepIndex and Engine.GetStepIndex()
 	local view = index and Engine.GetStepView and Engine.GetStepView(index)
@@ -425,10 +398,10 @@ function Layers.Update()
 	updateSpots(world)
 	updateAreas(world, minimap, index, view)
 	updateHere(world, minimap)
+	updateMarks(world, minimap, index)
 	updateTrail(world, minimap)
 end
 
--- The route moved on to its next leg: its stops and trail start there.
 local function onAdvanced()
 	local world, minimap = surfaces()
 	updateRoute(world)

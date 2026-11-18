@@ -1,25 +1,3 @@
--- Adapted from Ding! by Yendi (@moust4ki), GPL-3.0: https://github.com/moust4ki/DingGuideWoWForever
---
--- Polestar.Gamepad: playing Polestar with a gamepad (docs/ARCHITECTURE.md,
--- "Gamepad"). The button names and their chips, the game's key bindings and
--- Polestar's own chords (hold one gamepad button, press another), capturing
--- a button for a binding, and the navigation of every Polestar window: a
--- window that registers (G.Register) holds the D-pad, A, B, X, Y, LB, RB and
--- Start while it is the newest one open, read first by a frame of Polestar's
--- (PolestarPadInput) and, with the keyboard and mouse interface, through
--- temporary override bindings under it, set out of combat and cleared when
--- it closes or a fight starts. With Forever's gamepad interface on
--- (ns.GamepadUI) no override binding is set: its own bindings stay as they
--- are, and the frame alone reads the window's buttons. A window that showed
--- on its own (a route choice, the welcome) waits for the player to ask
--- before it takes the gamepad. Nothing is taken from the game while no
--- Polestar window holds the gamepad. The guide window's focus mode
--- (UI/GamepadGuide.lua) holds it the same way.
---
--- Client calls (C_GamePad, the CVars, the binding API, IsKeyDown, the
--- OnGamePadButton scripts) are made here, each guarded: a client without one
--- of them loses that part, never the rest.
-
 local ADDON, ns = ...
 local G = {}
 ns.Gamepad = G
@@ -31,15 +9,12 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local tinsert, tremove, concat = table.insert, table.remove, table.concat
 
 ns.RegisterDefaults("gamepad", {
-	glyphs = "auto", -- "auto" (the gamepad's own labels) | "xbox" | "playstation"
-	navigate = true, -- Polestar's windows hold the gamepad while open
-	hints = true, -- the hint bar and the B chip on a window's close button
-	withMouse = false, -- the gamepad drives Polestar with the keyboard and mouse interface too
+	glyphs = "auto",
+	navigate = true,
+	hints = true,
+	withMouse = false,
 })
 
--- Polestar's chords live outside the settings, account-wide, so "Reset all
--- settings" keeps them like the game keeps its key bindings:
--- PolestarDB.gamepad = { chords = { [action] = "PADRSHOULDER+PADDUP" } }.
 local function store()
 	local db = ns.DB()
 	if type(db.gamepad) ~= "table" then db.gamepad = {} end
@@ -48,28 +23,23 @@ local function store()
 end
 G.Store = store
 
--- The keys a window takes while it holds the gamepad.
 local NAV_KEYS = {
 	"PAD1", "PAD2", "PAD3", "PAD4", "PADLSHOULDER", "PADRSHOULDER",
 	"PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT", "PADFORWARD",
 }
 G.NAV_KEYS = NAV_KEYS
 local REPEATING = { PADDUP = true, PADDDOWN = true, PADDLEFT = true, PADDRIGHT = true }
-local MAX_HOLD = 10 -- seconds: a held D-pad stops repeating if its release was never seen
+local MAX_HOLD = 10
 local REPEAT_DELAY, REPEAT_EVERY = 0.4, 0.12
 
 local function combat() return InCombatLockdown and InCombatLockdown() and true or false end
 
--- From PLAYER_REGEN_DISABLED to PLAYER_REGEN_ENABLED (see Events): nothing
--- takes the gamepad, not even in the moment before the lockdown starts (a
--- window closing as the fight starts hands it to none).
 local fighting = false
 
 ---------------------------------------------------------------------------
 -- Is a gamepad in use?
 ---------------------------------------------------------------------------
 
--- A console variable, nil when empty or "none".
 local function cvar(name)
 	local get = (C_CVar and C_CVar.GetCVar) or GetCVar
 	if type(get) ~= "function" then return nil end
@@ -78,13 +48,6 @@ local function cvar(name)
 	return nil
 end
 
--- A gamepad the player can use: Forever's gamepad interface style
--- (ns.GamepadUI). With the keyboard and mouse interface only when the
--- player asks for it (gamepad.withMouse) and the gamepad is turned on in the
--- game's options and plugged in: a pad left on for movement must not put
--- gamepad hints and a focus ring on the windows of a mouse player. Turned
--- on but unplugged, the gamepad help would name buttons nobody can press:
--- everything reads as mouse and keyboard then.
 function G.IsActive()
 	if ns.GamepadUI() then return true end
 	if not ns.Get("gamepad.withMouse") then return false end
@@ -101,8 +64,6 @@ function G.IsActive()
 	return true
 end
 
--- "xbox" | "playstation": the player's choice, else the labels the game
--- reads off the gamepad itself ("Shapes": a PlayStation pad).
 function G.Style()
 	local s = ns.Get("gamepad.glyphs")
 	if s == "xbox" or s == "playstation" then return s end
@@ -132,12 +93,9 @@ local NAMES = {
 		PADLSTICK = "L3", PADRSTICK = "R3", PADFORWARD = L["Options button"], PADBACK = "Share",
 	},
 }
--- Face buttons sit in a circle: Xbox's letter, PlayStation's shape.
 local FACE = { PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y" }
 local SHAPES = { PAD1 = "pad-cross", PAD2 = "pad-circle", PAD3 = "pad-square", PAD4 = "pad-triangle" }
 
--- Binding strings list modifiers in this order: ALT-CTRL-SHIFT-KEY. The
--- game's gamepad settings can make a button act as one (LT as Shift).
 local MODIFIERS = {
 	{ prefix = "ALT-", cvar = "GamePadEmulateAlt", text = "Alt", down = "IsAltKeyDown" },
 	{ prefix = "CTRL-", cvar = "GamePadEmulateCtrl", text = "Ctrl", down = "IsControlKeyDown" },
@@ -151,7 +109,6 @@ local function modifierOf(button)
 	return nil
 end
 
--- The gamepad buttons the game makes modifiers, in binding order.
 function G.ModifierButtons()
 	local list = {}
 	for _, mod in ipairs(MODIFIERS) do
@@ -161,7 +118,6 @@ function G.ModifierButtons()
 	return list
 end
 
--- "SHIFT-PAD1" -> "PAD1".
 local function baseKey(key)
 	local rest, found = key, true
 	while found do
@@ -175,15 +131,10 @@ local function baseKey(key)
 	return rest
 end
 
--- A gamepad button ("PAD1", "SHIFT-PADDUP", a chord), not a keyboard key.
 function G.IsPadKey(key)
 	return type(key) == "string" and baseKey(key):sub(1, 3) == "PAD"
 end
 
--- A chord of Polestar's: two gamepad buttons, the first held
--- ("PADLSHOULDER+PADDUP": LB + Up). The game binds a button with Shift, Ctrl
--- or Alt only, and its gamepad interface can go first: Polestar watches its
--- chords itself (see "Chords in play").
 local function chordParts(key)
 	if type(key) ~= "string" then return nil end
 	return key:match("^(PAD%w+)%+(PAD%w+)$")
@@ -202,9 +153,6 @@ function G.ButtonName(button)
 	return button
 end
 
--- "SHIFT-PADDRIGHT" -> { "PADLTRIGGER", "PADDRIGHT" } (LT acts as Shift), a
--- chord into its two buttons; a keyboard key keeps its modifiers' names
--- ({ { word = "Ctrl" }, "N" }).
 local function splitKey(key)
 	local hold, press = chordParts(key)
 	if hold then return { hold, press } end
@@ -220,7 +168,6 @@ local function splitKey(key)
 	return parts
 end
 
--- "SHIFT-PADDRIGHT" -> "LT + D-pad right".
 function G.KeyName(key)
 	local names = {}
 	for i, part in ipairs(splitKey(key)) do
@@ -231,10 +178,6 @@ end
 
 local CHIP_H = 20
 
--- One chip per button: a circle for a face button (Xbox's letter or
--- PlayStation's shape) and the D-pad (its chevron), a capsule for the rest
--- ("LB", "Ctrl"), "+" between the buttons of a combination. Neutral chip
--- wash, the name in text: the One Accent Rule keeps the accent for focus.
 local function glyphPart(f, i)
 	local p = f.parts[i]
 	if p then return p end
@@ -256,9 +199,6 @@ local function paintGlyph(f)
 	for _, p in ipairs(f.parts) do p.bg:SetColor(r, g, b, a) end
 end
 
--- keys: a binding key ("SHIFT-PAD1", "PADLSHOULDER+PADDUP", "CTRL-N") or a
--- list of buttons shown side by side ({ "PADLSHOULDER", "PADRSHOULDER" }).
--- -> width
 local function setKeys(f, keys)
 	local buttons, joined = keys, false
 	if type(keys) == "string" then buttons, joined = splitKey(keys), true end
@@ -320,7 +260,6 @@ local function setKeys(f, keys)
 	return x
 end
 
--- A chip (or chips) for a key: frame:SetKeys(keys) -> width. name: optional.
 function G.Glyph(parent, name)
 	local f = CreateFrame("Frame", name, parent)
 	f:SetHeight(CHIP_H)
@@ -330,16 +269,6 @@ function G.Glyph(parent, name)
 	return f
 end
 
----------------------------------------------------------------------------
--- Saved bindings. As the game's own Key Bindings do it: a binding goes in
--- the action's binding context when the client has one, a new gamepad
--- button replaces the action's gamepad buttons and chord, a new key its
--- keys; the other kind stays (a key and a button for the same action).
----------------------------------------------------------------------------
-
--- Polestar's actions, in the order the Key bindings tab lists them. `run`:
--- what the binding runs (Bindings.xml), for a chord; the secure CLICK
--- bindings (the quest buttons) cannot run from a chord.
 G.ACTIONS = {
 	{ action = "NOLVUS_NEXT", section = "guide", label = L["Next step"], run = "Next" },
 	{ action = "NOLVUS_PREV", section = "guide", label = L["Previous step"], run = "Prev" },
@@ -360,7 +289,6 @@ G.ACTIONS = {
 local RUN = {}
 for _, a in ipairs(G.ACTIONS) do RUN[a.action] = a.run end
 
--- Can `action` take a chord (it is not a secure click)?
 function G.ChordAllowed(action) return RUN[action] ~= nil end
 
 local function contextOf(action)
@@ -369,8 +297,6 @@ local function contextOf(action)
 	return ok and type(context) == "number" and context or nil
 end
 
--- The game's gamepad interface keeps its buttons in a binding context of
--- its own while it is on (Enum.BindingContext.GamepadModeInGameCore).
 local function gamepadContext()
 	local context = Enum and Enum.BindingContext and Enum.BindingContext.GamepadModeInGameCore
 	if type(context) ~= "number" or not (C_KeyBindings and C_KeyBindings.IsBindingContextActive) then return nil end
@@ -391,8 +317,6 @@ local function saveBindings()
 	pcall(SaveBindings, ok and set or 1)
 end
 
--- A key in the game's bindings, or a chord in Polestar's (action nil:
--- unbound). A chord belongs to one action.
 local function setKey(key, action, context)
 	if not chordParts(key) then return setBinding(key, action, context) end
 	local list = store().chords
@@ -403,7 +327,6 @@ local function setKey(key, action, context)
 	return true
 end
 
--- Every key bound to `action`: its chord first, then the game's keys.
 function G.BindingKeys(action)
 	local list = {}
 	local chord = store().chords[action]
@@ -421,9 +344,6 @@ function G.BindingKeys(action)
 	return list
 end
 
--- The keys of `action` for the input in use: the gamepad's buttons while a
--- gamepad is active, the keyboard's without one (`pad`: that kind); the
--- other kind when that one has none.
 function G.ShownKeys(action, pad)
 	if pad == nil then pad = G.IsActive() end
 	local mine, other = {}, {}
@@ -435,7 +355,6 @@ end
 
 function G.BindingKey(action) return G.ShownKeys(action)[1] end
 
--- The key or button of `action` in words ("RB + D-pad up"), or nil.
 function G.KeyText(action)
 	local key = G.BindingKey(action)
 	return key and G.KeyName(key) or nil
@@ -445,8 +364,6 @@ local function bindingsChanged()
 	ns.Fire("GAMEPAD_BINDINGS_CHANGED")
 end
 
--- Unbinds what a binding row shows: its gamepad buttons, or its keys.
--- False in a fight: bindings change only out of combat.
 function G.Unbind(action, pad)
 	if combat() then return false end
 	local context = contextOf(action)
@@ -456,9 +373,6 @@ function G.Unbind(action, pad)
 	return true
 end
 
--- Binds `key` (a key, a button, a chord) to `action` in place of the
--- action's keys of the same kind, and saves. False when the game refuses
--- it, or in a fight: the action keeps what it had.
 function G.Bind(action, key)
 	if combat() then return false end
 	local context = contextOf(action)
@@ -478,7 +392,6 @@ function G.Bind(action, key)
 	return true
 end
 
--- Addons known by the frames and commands of their override bindings.
 local ADDONS = {
 	{ find = "controllerkeyboard", name = "Easy Controller" },
 	{ find = "easycontroller", name = "Easy Controller" },
@@ -509,8 +422,6 @@ end
 
 local function isOurs(action) return action:find("^CLICK NolvusPad") ~= nil end
 
--- Easy Controller's own chord (its settings' shortcut, RB + Down by
--- default), read from its saved settings, or nil.
 function G.EasyControllerChord()
 	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
 	if not (loaded and loaded("EasyController")) then return nil end
@@ -525,12 +436,6 @@ function G.EasyControllerChord()
 	return nil
 end
 
--- With the gamepad interface on, LB and RB are its targeting modifiers:
--- held, the D-pad and the face buttons pick group members, mark and assist;
--- both held, the D-pad pages the action bars and opens the quest tracker or
--- the chat (Blizzard_Gamepad's GamepadPersistentInputLegend.lua, with
--- GamepadSwapTargetModifiers swapping the two). A chord held on either is
--- the game's then.
 local SHOULDERS = { PADLSHOULDER = true, PADRSHOULDER = true }
 
 local function chordUsedBy(action, key)
@@ -554,12 +459,6 @@ local function chordUsedBy(action, key)
 	return nil
 end
 
--- Who else has `key`, or nil:
---   { kind = "addon", name }    another addon's override binding (Easy
---                               Controller...): it may win in play;
---   { kind = "gamepad", name }  the game's gamepad interface, while it is on;
---   { kind = "binding", name, action }  a saved binding (the game's or
---                               another of Polestar's), which binding replaces.
 function G.WhoUses(action, key)
 	if chordParts(key) then return chordUsedBy(action, key) end
 	local saved = actionAt(key, false)
@@ -578,8 +477,6 @@ function G.WhoUses(action, key)
 	return nil
 end
 
--- Who else has `key`, in words, for a binding row waiting to be confirmed:
--- binding again replaces a saved binding, or binds over another's anyway.
 function G.ConflictText(key, who)
 	local again = G.IsActive() and string.format(L["%s again to bind it anyway."], G.ButtonName("PAD1")) or L["Click again to bind it anyway."]
 	if who.kind == "binding" then return string.format(L["Used by %s."], who.name) .. " " .. again end
@@ -587,15 +484,11 @@ function G.ConflictText(key, who)
 	return string.format(L["%s uses %s."], who.name, G.KeyName(key)) .. " " .. again
 end
 
----------------------------------------------------------------------------
--- Temporary navigation bindings and the frame that reads the gamepad first
----------------------------------------------------------------------------
+G.held = {}
+G.heldKeys = {}
+G.redirected = {}
 
-G.held = {}      -- [key] = true while a taken key is down
-G.heldKeys = {}  -- [key] = owner: down when the owner took the gamepad, the game's until released
-G.redirected = {} -- [key] = true: a secure button's click instead of the handler
-
-local driver -- forward: the OnUpdate frame (repeat, held keys, chords)
+local driver
 local updateDriver
 
 local function protectedCall(fn, ...)
@@ -622,9 +515,6 @@ end
 
 local padInput, chordInput
 
--- Whether the button a frame of Polestar's just read goes on to the game
--- (the client reads the frame's propagation as its handler ends). Out of
--- combat only: the client refuses the change in a fight.
 local function passOn(frame, pass)
 	if not frame or not frame.SetPropagateKeyboardInput or combat() then return end
 	pcall(frame.SetPropagateKeyboardInput, frame, pass and true or false)
@@ -634,10 +524,6 @@ local function ourPress(key)
 	return (padInput and padInput.eaten[key]) or (chordInput and chordInput.eaten[key]) or false
 end
 
--- With the gamepad interface on, no override binding is set on its
--- buttons: they sit over the game's own (its targeting, its menus' focus),
--- which Forever's binding stack expects to find as it left them. The
--- window's frame (PolestarPadInput) reads its buttons first all the same.
 local useOverrides = not ns.GamepadUI()
 
 local function setOverride(owner, key, name)
@@ -653,8 +539,6 @@ end
 local function applyNav(owner, ours)
 	for _, key in ipairs(NAV_KEYS) do
 		if buttonDown(key) and not (ours and ours[key]) and not ourPress(key) then
-			-- Pressed for the game (RB of the RB + Up that opened the
-			-- window): its release must reach the game too.
 			G.heldKeys[key] = owner
 		else
 			G.heldKeys[key] = nil
@@ -663,7 +547,6 @@ local function applyNav(owner, ours)
 	end
 end
 
--- The window's buttons that were down when it took the gamepad, bound once released.
 local function bindReleased()
 	if not next(G.heldKeys) or combat() then return end
 	for key, owner in pairs(G.heldKeys) do
@@ -676,7 +559,6 @@ local function bindReleased()
 	end
 end
 
--- `down`: true on press, false on release, nil when the client does not say.
 function G.Dispatch(key, down)
 	if down == false then
 		G.held[key] = nil
@@ -691,11 +573,6 @@ function G.Dispatch(key, down)
 	end
 end
 
--- The open window's buttons are read first by a frame of Polestar's
--- (OnGamePadButtonDown), before any binding: neither the game's gamepad
--- interface nor another addon's override bindings go first. Only the
--- window's keys are kept; any other button goes on to the game. The
--- override bindings stay under it for a client where the frame gets nothing.
 local KEYSET = {}
 for _, key in ipairs(NAV_KEYS) do KEYSET[key] = true end
 
@@ -707,9 +584,6 @@ local function onWindowPress(button)
 	padInput.eaten[button] = true
 	passOn(padInput, false)
 	G.Dispatch(button, true)
-	-- The press may have opened or closed a window, which set the frame up
-	-- afresh: this press still stays Polestar's (the client reads the
-	-- propagation as the handler ends).
 	padInput.eaten[button] = true
 	passOn(padInput, false)
 	return false
@@ -744,10 +618,6 @@ local function setPadInput(on)
 	if padInput.EnableGamePadButton then pcall(padInput.EnableGamePadButton, padInput, on) end
 end
 
--- `key` clicks the button named `name` instead of reaching the handler (a
--- secure button: focus mode uses the quest item with A), or nil to restore.
--- Through an override binding, so never with the gamepad interface: the key
--- stays the window's there.
 function G.Redirect(key, name)
 	if not useOverrides or G.redirected[key] == name then return end
 	G.redirected[key] = name
@@ -755,9 +625,6 @@ function G.Redirect(key, name)
 	setOverride(G.owner, key, name)
 end
 
--- Routes the navigation keys to handler(key, isRepeat) until G.Release(owner).
--- ours: keys down whose press was Polestar's (the A that opened this
--- window): their release stays Polestar's too.
 function G.Take(owner, handler, ours)
 	if fighting or combat() then return false end
 	if G.owner and G.owner ~= owner then clearOverrides(G.owner) end
@@ -786,28 +653,12 @@ function G.Release(owner)
 	updateDriver()
 end
 
--- A Polestar window holds the gamepad's buttons (for other gamepad addons
--- that wish to leave it alone meanwhile).
 function G.HasWindow() return G.owner ~= nil end
 
----------------------------------------------------------------------------
--- Chords in play: watched like Easy Controller's own RB + Down, both
--- buttons read with IsKeyDown, never bound (binding the second button while
--- the first is held broke the game's RB combinations). While a chord's first
--- button is held, out of combat, a frame of Polestar's reads the gamepad
--- first and keeps the chord's second button from the game; any other button
--- goes on. A chord does nothing in a fight, while a Polestar window holds
--- the gamepad, while a binding row waits, while the chat has the keyboard
--- or a game window the gamepad's focus, nor with another shoulder or
--- trigger held (LB + RB + Up is not RB + Up). The buttons are looked at
--- CHORD_POLL apart until a chord's first button is down, then every frame.
----------------------------------------------------------------------------
-
 local CHORD_POLL = 0.05
-local chordOn = {} -- [chord] = true: both buttons down, its action run once
-local chordHeld = false -- a chord's first button was down at the last look
+local chordOn = {}
+local chordHeld = false
 
--- The chords bound, parsed once per change: { { action, key, hold, press }, ... }.
 local chordList, chordSource, chordsDirty = {}, nil, true
 ns.On("GAMEPAD_BINDINGS_CHANGED", function()
 	chordsDirty = true
@@ -840,8 +691,6 @@ local function chordsFree()
 		local ok, focus = pcall(GetCurrentKeyBoardFocus)
 		if ok and focus then return false end
 	end
-	-- The window the game's gamepad focus is on: its manager's field, read
-	-- (what its GetActiveFrame returns), never a call into it.
 	local mode = rawget(_G, "GamepadMode")
 	local manager = type(mode) == "table" and rawget(mode, "FrameControlsManager")
 	if type(manager) == "table" and rawget(manager, "focusedFrame") then return false end
@@ -851,8 +700,6 @@ end
 local function runChord(action, key)
 	if chordOn[key] then return end
 	chordOn[key] = true
-	-- Never in a fight: the window it opens could not take the gamepad, and
-	-- the button went on to the game as well.
 	if combat() then return end
 	local run = RUN[action] and ns.Bindings and ns.Bindings[RUN[action]]
 	if run then ns.SafeCall(run) end
@@ -885,7 +732,6 @@ local function onChordRelease(button)
 	return false
 end
 
--- force: before a fight (the frame cannot change in combat).
 local function setChordInput(on, force)
 	if combat() then return end
 	if not chordInput then
@@ -899,7 +745,6 @@ local function setChordInput(on, force)
 		chordInput:Hide()
 	end
 	if on == chordInput:IsShown() then return end
-	-- A second button kept from the game: its release comes back here first.
 	if not on and next(chordInput.eaten) and not force then return end
 	if not on then chordInput.eaten = {} end
 	passOn(chordInput, true)
@@ -929,13 +774,8 @@ local function watchChords()
 	setChordInput(holding and free or false)
 end
 
----------------------------------------------------------------------------
--- The driver: key repeat, held keys, chords, and the open window's focus
--- kept valid. It runs only while one of them needs it.
----------------------------------------------------------------------------
-
 local sinceCheck, sinceChords = 0, 0
-local checkFocus -- forward: the open window's focus and help, checked a few times a second
+local checkFocus
 
 driver = CreateFrame("Frame")
 driver:Hide()
@@ -975,19 +815,6 @@ function updateDriver()
 end
 G.UpdateDriver = updateDriver
 
----------------------------------------------------------------------------
--- Capturing a key, a button or a chord (binding rows). The capture reads the
--- buttons itself (OnGamePadButtonDown / Up, OnKeyDown), with the window's
--- navigation released until it ends, and lets nothing through to the game.
--- A gamepad button is taken on its release when it was pressed alone, so a
--- held button can start a combination: a second button while it is held
--- makes a chord of Polestar's (opts.chords), or, for the quest buttons'
--- secure clicks, a combination of the game's when the first button is one
--- the game makes a modifier (LT, RT...), refused in words otherwise. B
--- tapped alone cancels; held HOLD_B seconds it is taken. Escape cancels, so
--- does a fight or CAPTURE_TIMEOUT seconds without a press.
----------------------------------------------------------------------------
-
 local HOLD_B, CAPTURE_TIMEOUT = 1, 20
 G.HOLD_B, G.CAPTURE_TIMEOUT = HOLD_B, CAPTURE_TIMEOUT
 
@@ -997,7 +824,7 @@ local IGNORED_KEYS = {
 	BUTTON2 = true,
 }
 
-local capture -- { held = { [button] = time }, single, spoiled, last, opts }
+local capture
 
 local function now() return GetTime and GetTime() or 0 end
 
@@ -1008,8 +835,6 @@ local function isDown(fnName)
 	return ok and down == true
 end
 
--- "ALT-CTRL-SHIFT-" as far as held: the keyboard's modifiers and the held
--- gamepad buttons the game makes modifiers.
 local function modifierPrefix(held)
 	local prefix = ""
 	for _, mod in ipairs(MODIFIERS) do
@@ -1038,7 +863,6 @@ function G.StopCapture(key)
 	setCaptureInput(frame, false)
 	frame:Hide()
 	if G.owner and not fighting and not combat() then
-		-- The buttons still down were pressed for the capture: their release stays ours.
 		applyNav(G.owner, held)
 		setPadInput(true)
 	end
@@ -1059,7 +883,6 @@ local function take(key)
 	G.StopCapture(key)
 end
 
--- "RB + D-pad up" refused: the game joins a button with its modifiers only.
 local function comboText(first, button)
 	local combo = G.ButtonName(first) .. " + " .. G.ButtonName(button)
 	local mods = {}
@@ -1073,7 +896,6 @@ local function onPadDown(button)
 	if not c then return true end
 	c.last = now()
 	if c.held[button] then return false end
-	-- The button held first (a chord's), and a held one the game makes no modifier.
 	local first, firstAt, plain
 	for b, at in pairs(c.held) do
 		if not firstAt or at < firstAt then first, firstAt = b, at end
@@ -1086,7 +908,6 @@ local function onPadDown(button)
 		take(first .. "+" .. button)
 		return false
 	end
-	-- A modifier waits for the button it goes with.
 	if modifierOf(button) then return false end
 	if plain then
 		c.single, c.spoiled = nil, true
@@ -1116,7 +937,6 @@ end
 local function onKeyDown(key)
 	local c = capture
 	if not c or type(key) ~= "string" then return end
-	-- Some clients send the gamepad's buttons here too: one press is read once.
 	if G.IsPadKey(key) then
 		onPadDown(baseKey(key))
 		return
@@ -1148,10 +968,6 @@ local function onCaptureUpdate()
 	end
 end
 
--- opts.done(key): the key taken ("SHIFT-PADDRIGHT", "PADLSHOULDER+PADDUP",
--- "CTRL-N"), nil when cancelled; opts.chords: two buttons make a chord of
--- Polestar's; opts.refuse(key) -> text | nil: why that key cannot be taken
--- (the capture goes on); opts.say(text): a word while it goes on.
 function G.Capture(opts)
 	if combat() then return false end
 	if type(opts) == "function" then opts = { done = opts } end
@@ -1181,26 +997,8 @@ function G.IsCapturing()
 	return G.captureFrame ~= nil and G.captureFrame:IsShown()
 end
 
----------------------------------------------------------------------------
--- Window navigation (the contract: docs/ARCHITECTURE.md, "Gamepad")
---
--- G.Register(frame, spec): while `frame` is shown and the newest registered
--- window open, out of combat, with a gamepad active and "Navigate Polestar's
--- windows" on, the gamepad moves a focus through spec.rows():
---   D-pad      the nearest widget that way (in reading order without layout);
---              left / right adjust a slider or step a dropdown's choices
---   A          clicks the focused widget (spec.activate(w) first)
---   B, Start   spec.back(), else hides the window
---   Y          spec.reset(w), else a setting row's right-click (its default)
---   X          spec.x(w)
---   LB / RB    spec.prevTab() / spec.nextTab()
--- Optional: spec.initial(rows) -> index; spec.key(key, w) -> true when it
--- handled the key; spec.actionLabel(w), spec.xLabel(w), spec.backLabel,
--- spec.tabsLabel, spec.resetLabel(w) word the hint bar; spec.onFocus(w).
----------------------------------------------------------------------------
-
 local specs = setmetatable({}, { __mode = "k" })
-local stack = {} -- open windows, newest last: { frame, spec, focus, manual }
+local stack = {}
 
 local function entryOf(frame)
 	for i, e in ipairs(stack) do if e.frame == frame then return e, i end end
@@ -1213,10 +1011,6 @@ local function clickable(f)
 	return f:GetScript("OnClick") ~= nil
 end
 
--- Every shown, enabled, clickable widget under `root` (the outermost one:
--- a row's own buttons are the row's), in the frame tree's order. Walked
--- over GetChildren's values, with no table per frame: it runs a few times a
--- second while a window holds the gamepad.
 local function collectFrom(out, ...)
 	for i = 1, select("#", ...) do
 		local c = select(i, ...)
@@ -1236,7 +1030,6 @@ function G.Collect(root, out)
 	return out
 end
 
--- Is `w` under `ancestor`?
 function G.Within(w, ancestor)
 	local f = w
 	while f do
@@ -1265,8 +1058,6 @@ local function rect(w)
 	return l, b, wd, h
 end
 
--- Laid out: the widgets have places (a client, the preview); the test
--- stub's frames do not, and walk the list in order.
 local function laidOut(rows)
 	local first
 	for _, w in ipairs(rows) do
@@ -1285,8 +1076,6 @@ local function indexOf(rows, w)
 	return nil
 end
 
--- The nearest widget from `cur` in direction dx, dy (one of them 0): its
--- distance that way plus twice how far it sits off the line.
 local function nearest(rows, cur, dx, dy)
 	local l, b, w, h = rect(cur)
 	if not l then return nil end
@@ -1315,7 +1104,6 @@ local function nearest(rows, cur, dx, dy)
 	return best
 end
 
--- The scroll area holding `w`, if any.
 local function scrollOf(w)
 	local f = w:GetParent()
 	while f do
@@ -1325,7 +1113,6 @@ local function scrollOf(w)
 	return nil
 end
 
--- Scrolls the focus into view.
 local function reveal(w)
 	local sf = scrollOf(w)
 	if not sf or not sf.GetScrollChild then return end
@@ -1346,11 +1133,6 @@ end
 -- The focus ring, the B chip and the hint bar
 ---------------------------------------------------------------------------
 
--- One ring, one hint bar and one B chip serve every window, each moved to
--- the window holding the gamepad (named, so previews can draw them).
-
--- A 2px accent ring inside the focused widget over the hover wash: the
--- mouse's hover, held, and marked as Polestar marks focus.
 local ring
 local function theRing()
 	if ring then return ring end
@@ -1380,8 +1162,6 @@ local function theRing()
 	return r
 end
 
--- The hint bar: a panel of chip + label entries, 16 apart, a chip 6 before
--- its label, wrapping onto a second line rather than leaving one out.
 local HINT_LINE, HINT_PAD, HINT_MIN = 24, 12, 300
 local bar
 local function theBar()
@@ -1394,7 +1174,6 @@ local function theBar()
 	return bar
 end
 
--- list = { { keys, label }, ... }; maxWidth: the room. -> width, height
 local function setHints(list, maxWidth)
 	local b = theBar()
 	local x, y, widest = HINT_PAD, 0, 0
@@ -1438,7 +1217,6 @@ local function theBadge()
 	return badge
 end
 
--- What A, Y and the D-pad do on a widget, in words.
 local function adjustable(w)
 	return (w.Slider ~= nil and w.psStep ~= nil) or (w.psChoices ~= nil and w.Button ~= nil)
 end
@@ -1463,8 +1241,6 @@ local function resetLabel(e, w)
 	return nil
 end
 
--- The B chip goes on the window's close button when it has one shown; the
--- hint bar then leaves B out (each action shown once).
 local function closeButton(e)
 	local c = e.spec.close
 	if type(c) == "function" then c = c() end
@@ -1496,9 +1272,6 @@ local function hidePaint()
 	if badge then badge:Hide() end
 end
 
--- The hint bar under the window, at its left edge, kept on the screen (a
--- window at the screen's foot has it over its own foot). It is the window's
--- child while it holds the gamepad: it scales and hides with it.
 local function placeHints(e, b)
 	local f = e.frame
 	b:SetParent(f)
@@ -1510,7 +1283,6 @@ local function paint(e)
 	local w = e.focus
 	local r = theRing()
 	if w then
-		-- The focused widget's child: clipped with it by a scrolled list.
 		r:SetParent(w)
 		r:ClearAllPoints()
 		r:SetAllPoints(w)
@@ -1540,7 +1312,6 @@ local function paint(e)
 	end
 end
 
--- Focus `w` (nil: none) in window entry `e`.
 local function focus(e, w)
 	local old = e.focus
 	e.focus = w
@@ -1550,9 +1321,6 @@ local function focus(e, w)
 	if G.entry == e then paint(e) end
 end
 
--- Keeps the focus on a widget still there (a page change, a list redrawn).
--- Until the player presses a button, the focus follows spec.initial (a
--- window fills its page after it shows).
 local function validate(e)
 	local rows = rowsOf(e)
 	local still = e.focus and indexOf(rows, e.focus)
@@ -1585,7 +1353,6 @@ local function move(e, dx, dy)
 	if laidOut(rows) then
 		target = nearest(rows, cur, dx, dy)
 		if not target then
-			-- At a scrolled list's edge: scroll on, and look again.
 			local sf = scrollOf(cur)
 			if sf and dy ~= 0 then
 				local before = sf:GetVerticalScroll()
@@ -1606,7 +1373,6 @@ local function move(e, dx, dy)
 	end
 end
 
--- Left / right on a slider steps it; on a dropdown, its choices.
 local function adjust(w, delta)
 	if w.Slider and w.psStep then
 		if W.Enabled(w) then
@@ -1653,7 +1419,6 @@ local function navKey(key, isRepeat)
 	local e = G.entry
 	if not e then return end
 	validate(e)
-	-- A button pressed: the focus is the player's now (LB / RB start a page afresh).
 	if key ~= "PADLSHOULDER" and key ~= "PADRSHOULDER" then e.settled = true end
 	local w = e.focus
 	if e.spec.key and e.spec.key(key, w, isRepeat) then
@@ -1687,15 +1452,11 @@ local function navKey(key, isRepeat)
 	if G.entry == e then checkFocus() end
 end
 
--- May the newest open window hold the gamepad now? Not one waiting to be
--- asked (it showed on its own).
 local function allowed(e)
 	if fighting or combat() or e.waiting or not G.IsActive() then return false end
 	return e.manual or ns.Get("gamepad.navigate")
 end
 
--- A waiting window's hint bar: the focus binding's button, which gives it
--- the gamepad (G.TakeWaiting). Nothing when no button is bound to it.
 local waitingShown
 local function paintWaiting(e)
 	if not ns.Get("gamepad.hints") then return false end
@@ -1710,7 +1471,6 @@ local function paintWaiting(e)
 	return true
 end
 
--- The newest open window; nil when none is shown.
 local function newest()
 	for i = #stack, 1, -1 do
 		local e = stack[i]
@@ -1719,7 +1479,6 @@ local function newest()
 	return nil
 end
 
--- The newest open window holds the gamepad; none: the game has it all.
 local function refresh()
 	local shown = newest()
 	local top = shown
@@ -1753,12 +1512,6 @@ local function refresh()
 end
 G.Refresh = refresh
 
--- `frame` opens (or comes forward): it holds the gamepad. manual: the
--- player asked for it (focus mode), even with window navigation off. A
--- window whose spec.unasked() says it showed on its own waits instead, unless
--- a Polestar window held the gamepad as it came: a route choice or the
--- welcome over the game would take A, B and the D-pad from the player in
--- the middle of play.
 function G.Open(frame, spec, manual)
 	local e, i = entryOf(frame)
 	if e then tremove(stack, i) end
@@ -1776,8 +1529,6 @@ function G.Open(frame, spec, manual)
 	return e
 end
 
--- The newest open window, waiting to be asked, takes the gamepad (the focus
--- binding). -> true when there was one.
 function G.TakeWaiting()
 	local e = newest()
 	if not (e and e.waiting) or fighting or combat() or not G.IsActive() then return false end
@@ -1795,26 +1546,21 @@ function G.Close(frame)
 	refresh()
 end
 
--- spec.unasked() -> true when the window showed on its own this time (see
--- G.Open).
 function G.Register(frame, spec)
 	if type(frame) ~= "table" or not frame.HookScript or specs[frame] then return end
 	specs[frame] = spec or {}
 	frame:HookScript("OnShow", function() G.Open(frame) end)
 	frame:HookScript("OnHide", function() G.Close(frame) end)
-	-- A frame is born shown: one still shown once its builder ran is open.
 	if C_Timer and C_Timer.After then
 		ns.After(0, function() if frame:IsShown() and not entryOf(frame) then G.Open(frame) end end)
 	end
 end
 
--- The focused widget of `frame` while it holds the gamepad (tests, preview).
 function G.Focused(frame)
 	local e = frame and entryOf(frame) or G.entry
 	return e and e.focus or nil
 end
 
--- Focus `w` in its open window `frame` (a section moving its selection).
 function G.SetFocus(frame, w)
 	local e = entryOf(frame)
 	if e then focus(e, w) end
@@ -1824,13 +1570,6 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
--- A fight: the gamepad goes back to the game before the lockdown (the
--- override bindings and the frames cannot change in it); the windows stay
--- open for the mouse. The window lets go first, then a binding row's
--- capture ends (its callback runs), each step on its own: an error in one
--- cannot leave the window's frame or bindings in place for the fight. The
--- first error is raised once all have run. After the fight, the newest
--- open window takes the gamepad again.
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
 	fighting = true
 	local failed
@@ -1853,7 +1592,6 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	refresh()
 end)
 
--- A gamepad plugged in or out: windows switch between the gamepad and the mouse.
 local function gamepadChanged()
 	refresh()
 	ns.Fire("GAMEPAD_CHANGED", G.IsActive())

@@ -1,35 +1,3 @@
--- Questing toggles. Each does nothing at all while its setting is off.
---
---   instantQuestText  Forever's own CVar "instantQuestText" (Mainline
---                     QuestFrame.lua reads it; the Camelot interface options
---                     offer it as a checkbox). Turning the setting on stores
---                     the player's value and sets "1"; turning it off restores
---                     that value. A client without the CVar is left alone.
---   skipGossip        an NPC with no quests and a single gossip option: pick
---                     it (Shift suppresses). Blizzard already does this for
---                     options flagged selectOptionWhenOnlyOption.
---   fastLoot          when auto-loot applies (autoLootDefault, inverted by the
---                     AUTOLOOTTOGGLE modifier), take every slot at once.
---   hideErrors        turns the combat spam types ("Not enough rage", "Out of
---                     range", cooldowns) off through UIErrorsFrame's own
---                     SetMessageTypeEnabled (Blizzard_UIErrorsFrame); turning
---                     the setting off turns back on exactly the types it hid.
---                     Forever's Camelot override blacklists none of these.
---   autoReleasePvP    in a battleground (C_PvP.IsBattleground), release at
---                     PLAYER_DEAD unless a self-resurrection or a resurrection
---                     offer is there, or Hardcore is on. Shift: stay.
---   hideQuestTracker  hides the game's objective tracker (ObjectiveTrackerFrame,
---                     Blizzard_ObjectiveTracker) and hides it again each time
---                     the game shows it, as Questie does on Forever. Turning
---                     the setting off hands the frame back to the game's own
---                     Update, which shows it only when it has something to show.
---                     A tracker made protected by another addon waits for the
---                     end of combat.
---
--- One GOSSIP_SHOW handler serves the flight master helper first, then the
--- bind helper (Bind.lua), then skipGossip.
--- Duels live in Social.lua with the other requests.
-
 local ADDON, ns = ...
 local QoL = ns.QoL
 
@@ -90,8 +58,8 @@ function Toggles.SkipGossip()
 	local options = G.GetOptions() or {}
 	if #options ~= 1 then return false end
 	local o = options[1]
-	if o.selectOptionWhenOnlyOption then return false end -- Blizzard selects it itself
-	if o.status and o.status ~= 0 then return false end   -- unavailable / locked
+	if o.selectOptionWhenOnlyOption then return false end
+	if o.status and o.status ~= 0 then return false end
 	G.SelectOptionByIndex(o.orderIndex)
 	return true
 end
@@ -120,7 +88,7 @@ function Toggles.OnLootReady(autoloot)
 	if autoloot == nil then autoloot = autoLootOn() end
 	if not autoloot then return end
 	local t = GetTime()
-	if t - lastLoot < 0.3 then return end -- LOOT_READY can repeat for one corpse
+	if t - lastLoot < 0.3 then return end
 	lastLoot = t
 	if not (GetNumLootItems and LootSlot) then return end
 	for slot = GetNumLootItems(), 1, -1 do LootSlot(slot) end
@@ -132,8 +100,6 @@ ns.RegisterEvent("LOOT_READY", function(_, autoloot) Toggles.OnLootReady(autoloo
 -- Combat error spam
 ---------------------------------------------------------------------------
 
--- LE_GAME_ERR_* names every one of which Blizzard's Mainline UIErrorsFrame.lua
--- (the family file Forever loads) references; a client without one skips it.
 local SPAM = {
 	"ABILITY_COOLDOWN", "SPELL_COOLDOWN", "ITEM_COOLDOWN", "SPELL_FAILED_ANOTHER_IN_PROGRESS",
 	"OUT_OF_RAGE", "OUT_OF_ENERGY", "OUT_OF_MANA", "OUT_OF_FOCUS", "OUT_OF_COMBO_POINTS", "OUT_OF_POWER_DISPLAY",
@@ -141,11 +107,8 @@ local SPAM = {
 }
 Toggles.ERROR_TYPES = SPAM
 
-local hidden = {} -- message type -> true: the types this setting turned off
+local hidden = {}
 
--- Not with the gamepad interface (ns.GamepadUI): the setting writes the
--- game's BLACK_LISTED_MESSAGE_TYPES, which UIErrorsFrame reads as the
--- gamepad's own bindings and focus code show their errors.
 function Toggles.ApplyErrors()
 	local f = UIErrorsFrame
 	if ns.GamepadUI() or not (f and f.SetMessageTypeEnabled) then return end
@@ -195,21 +158,37 @@ end)
 
 local trackerHidden, trackerHooked = false, false
 
+local function wantHidden()
+	if ns.GamepadUI() then return false end
+	local TS = ns.TrackerSlot
+	if TS and TS.Active then return TS.Active() end
+	return QoL.On("hideQuestTracker")
+end
+
+local function editModeOpen()
+	local TS = ns.TrackerSlot
+	if TS and TS.Editing and TS.Editing() then return true end
+	local E = EditModeManagerFrame
+	return E and E.IsEditModeActive and E:IsEditModeActive() or false
+end
+
 local function applyTracker()
 	local f = ObjectiveTrackerFrame
 	if not (f and f.Hide) then return end
-	-- Not with the gamepad interface (ns.GamepadUI): its HUD navigation starts
-	-- at the tracker (Blizzard_Gamepad GamepadHudMode.lua).
-	if QoL.On("hideQuestTracker") and not ns.GamepadUI() then
+	if wantHidden() then
 		if not trackerHooked then
 			trackerHooked = true
-			f:HookScript("OnShow", function() if trackerHidden then Toggles.ApplyTracker() end end)
+			f:HookScript("OnShow", function() if trackerHidden and not editModeOpen() then Toggles.ApplyTracker() end end)
 		end
 		trackerHidden = true
+		if editModeOpen() then return end
+		local TS = ns.TrackerSlot
+		if TS and TS.Capture and f:IsShown() then TS.Capture() end
 		if f:IsShown() then f:Hide() end
 	elseif trackerHidden then
 		trackerHidden = false
-		if f.Update then f:Update() else f:Show() end
+		f:Show()
+		if f.Update then pcall(f.Update, f) end
 	end
 end
 

@@ -1,14 +1,3 @@
--- The Characters section of the hub: one row per character on the account,
--- each as of its last logout (Snapshot.lua), the playing one live. The tab
--- row sorts them (last played, most rested, level); the sidebar lists them,
--- and picking one selects its row. Each row
--- shows the class, level, last played, the XP bar with rested XP projected
--- to now behind it, the guide being followed, and where the character stands
--- (zone, hearth, gold, professions). Click a row to select it; "Forget"
--- drops the selected character's snapshot (never the one playing).
---
--- Registered with UI.RegisterSection; opened by SHOW_ALTS (/polestar alts).
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local Alts = ns.Alts
@@ -23,7 +12,7 @@ local FOOT_PAD = 16
 local FOOT_H = 28 + FOOT_PAD * 2
 local ROW_H = 128
 local ROW_GAP = 8
-local COL_X = 248 -- where a row's right column (bar and facts) starts
+local COL_X = 248
 local LABEL_W = 124
 local DOT = "  \194\183  "
 
@@ -32,7 +21,7 @@ UI.AltsSection = AV
 
 local root, shellRef, scroll, foot, empty
 local rows = {}
-local selected -- the selected character's key
+local selected
 local shown = {}
 
 local SORTS = {
@@ -41,7 +30,6 @@ local SORTS = {
 	{ key = "level", label = L["Level"] },
 }
 
--- The professions' names where the client gives none (Compat.GetSkillLineName).
 local PROF_NAMES = {
 	[171] = L["Alchemy"], [164] = L["Blacksmithing"], [333] = L["Enchanting"], [202] = L["Engineering"],
 	[182] = L["Herbalism"], [165] = L["Leatherworking"], [186] = L["Mining"], [393] = L["Skinning"],
@@ -65,7 +53,6 @@ local function thousands(n)
 		if k == 0 then return s end
 	end
 end
-
 
 local function profLine(profs)
 	local list = {}
@@ -150,7 +137,7 @@ local function row(i)
 	r.Hearth = fact(r, 2, L["Hearthstone"])
 	r.Gold = fact(r, 3, L["Gold"])
 	r.Profs = fact(r, 4, L["Professions"])
-	r.Profs:SetWordWrap(true) -- a long list takes a second line
+	r.Profs:SetWordWrap(true)
 	r.Profs:SetJustifyV("TOP")
 	r:SetScript("OnClick", function(self) AV.Select(self.psKey) end)
 	rows[i] = r
@@ -170,7 +157,7 @@ end
 local function paint(r, e, now, width)
 	local current = Alts.IsCurrent(e)
 	local cr, cg, cb
-	if e.class then cr, cg, cb = Theme.ClassColor(e.class) end -- nil would give the player's colour
+	if e.class then cr, cg, cb = Theme.ClassColor(e.class) end
 	r.psKey = e.key
 	r:SetWidth(width)
 	local on = selected == e.key
@@ -266,9 +253,6 @@ function AV.Build(parent, shell)
 	return root
 end
 
--- The saved characters, the playing one brought up to now first (so the page
--- never lacks it before the login write, or mixes old XP with live rested).
--- With the module off nothing is written: what was saved is listed as it is.
 local function entries()
 	local on = Alts.Enabled()
 	if on then Alts.Write(true) end
@@ -302,7 +286,6 @@ local function subtitle(list, on)
 	if on and Maps and Maps.GetInstanceStatus and ns.Get("maps.instances") then
 		local st = Maps.GetInstanceStatus()
 		shown.instances = { st.inHour, st.perHour }
-		-- Its own line: beside the count it wraps mid-figure in a narrow window.
 		sub = sub .. "\n" .. format(L["Instances this hour: %d/%d"], st.inHour or 0, st.perHour or 0)
 	end
 	return sub
@@ -360,7 +343,6 @@ function AV.Render()
 	if not sel then selected = me end
 	local canForget = sel ~= nil and sel.key ~= me
 	foot.Forget:SetEnabled(canForget)
-	-- A second click within 3 seconds forgets (W.Confirm); a new selection disarms it.
 	local text = canForget and format(L["Forget %s"], sel.name or "") or L["Forget"]
 	if foot.Forget.psFor ~= selected then foot.Forget.psArmed, foot.Forget.psFor = nil, selected end
 	foot.Forget.psConfirmText = text
@@ -369,14 +351,12 @@ function AV.Render()
 	shown.rows = #list
 end
 
--- The sidebar: one entry per character, in the class's colour, level at the
--- right; the selected one marked.
 function AV.Nav()
-	local list = Alts.List(ns.Get("alts.sort")) -- Render has just written the playing character
+	local list = Alts.List(ns.Get("alts.sort"))
 	local out = {}
 	for i, e in ipairs(list) do
 		local r, g, b
-		if e.class then r, g, b = Theme.ClassColor(e.class) end -- nil would give the player's colour
+		if e.class then r, g, b = Theme.ClassColor(e.class) end
 		local name = e.name or "?"
 		if r then name = format("|cff%02x%02x%02x%s|r", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5), name) end
 		out[i] = { key = e.key, label = name, count = e.level }
@@ -394,7 +374,6 @@ function AV.Select(key)
 	repaint()
 end
 
--- A sidebar pick: select it and bring its row into view.
 function AV.OnNav(key)
 	AV.Select(key)
 	for i, k in ipairs(shown.keys or {}) do

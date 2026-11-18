@@ -1,57 +1,3 @@
--- The Dungeons section of the hub: a quest journal per dungeon and raid, laid
--- out the way DungeonJournal lays its pages out (every quest with where it
--- starts and ends, its objective, chain and rewards; the bosses with the
--- quests tied to them; the entrance), in Polestar's world. No loot tables.
--- Data: Polestar.Dungeons (Dungeons/Dungeons.lua) over the Codex pack, loaded
--- on first show; one dungeon page decoded at a time.
---
--- Home: the dungeons as cards in level order (the zone painting centred on
--- the entrance, name, levels, where, quests for the faction filter, a
--- Forever chip), two per line. The sidebar holds the level bands (For your
--- level, All dungeons, 10-20 ... 50-60, Raids) with counts; the faction
--- filter sits at the right of the tab row. Only the cards in view get their
--- painting; the rest are painted as they scroll in.
---
--- A dungeon page: the zone painting fills the header band with the name,
--- the facts, a back chevron and the actions: "Hand in the quests" (shown
--- while any of the page's quests is in the log, primary once one is
--- finished: a guide built by Dungeons.HandIn), "Pick up the quests" (primary
--- while there are quests to pick up and none to hand in: a guide built by
--- Dungeons.PickUp), each in a new tab, "Guide me to the entrance" (primary
--- otherwise, with "Nothing to pick up" saying why) and "Show on map"; the
--- tab row holds Quests, Attunement (Keys when each is a key, on pages that
--- have one), Bosses and Map. Beside the name, a chip says what the page's
--- quests still to do are worth in levels (Dungeons.QuestXP); hovering it
--- opens a panel with the XP, a bar of the levels it spans (earned, then
--- gained) and what was counted.
---   Quests: one panel per quest: the name in its difficulty colour (lifted
---   to 4.5:1 on the ground) above a rule, this character's
---   state (done, in the log, ready, too low), level and requirement,
---   faction, shareable, picked up inside; a label column with the
---   objective, where it starts and ends (each with a pin that sets the
---   arrow; the whole Starts line is a link to the giver, or to the first
---   prerequisite still to do), the chain before it (one line per quest,
---   each with its own pin, the steps still to do numbered and the next one
---   on an accent ground; hovering one shows that quest's levels, state,
---   objective, start and end, rewards and its XP at the character's level)
---   and the rewards (item icons in quality borders, "Choose one", XP, money,
---   reputation; after a chain still to do, a chip of what the quest and its
---   chain are worth, Dungeons.ChainXP, with the levels panel on hover). Item hover shows the game's tooltip (Gear adds its upgrade
---   line there); modified clicks link or try it on.
---   Attunement: per attunement or key (Dungeons.Attunements) its name, this
---   character's state (Done, "Not in your bags" for a key whose chain is
---   done, n of m done), the facts (kind, who needs it, level, side), our
---   note, the item with whether it is owned, "Guide me through it" (a guide
---   built by Dungeons.Attune, in a new tab) and one row per step with its
---   state glyph (Dungeons.AttunementState); a click sets the arrow there.
---   Bosses: kill order, name, level and the quests each one serves; a chest
---   boss says Chest, the bosses after the encounters say Rare, Event or
---   Optional.
---   Map: the entrance on its zone's painting, with the quest givers there.
--- Rows, blocks, tiles and cards are pooled and reused across pages.
---
--- Registered with UI.RegisterSection; opened by SHOW_DUNGEON(key).
-
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
@@ -60,13 +6,13 @@ local lower, find, concat = string.lower, string.find, table.concat
 local ZoneArt = UI.ZoneArt
 
 local SH = W.SHELL
-local PAD = SH.pad -- every text edge in the column
-local GUT = PAD / 2 -- state glyphs in the gutter
-local CARD_X = PAD - 12 -- card grounds; their text sits on the 32 edge
+local PAD = SH.pad
+local GUT = PAD / 2
+local CARD_X = PAD - 12
 local CARD_GAP = 16
 local CARD_ART = 72
 local CARD_H = CARD_ART + 40
-local LABEL_W = 88 -- a quest's label column
+local LABEL_W = 88
 local VALUE_X = PAD + LABEL_W
 local TILE_W, TILE_H, TILE_GAP = 200, 32, 8
 local CHAIN_H = 26
@@ -87,19 +33,18 @@ local BANDS = {
 local FACTIONS = { "Alliance", "Horde", "All" }
 local SIDE = { Alliance = "A", Horde = "H" }
 
-local band -- the sidebar's key; nil until the first render picks one
-local page -- the dungeon shown, nil on Home
+local band
+local page
 local tab = "quests"
 local filter = ""
 local root, hub, home, pg, segs
 local cards, heads, blocks, bossRows, ties, givers = {}, {}, {}, {}, {}, {}
-local atts, attSteps = {}, {} -- the Attunement tab: one head per attunement, one row per step
+local atts, attSteps = {}, {}
 local listCache
-local shown = {} -- what the last render put up, for tests and the preview
+local shown = {}
 
 local function D() return ns.Dungeons end
 
--- A faction's name in the client's language (Names.Faction), else the data's.
 local function factionName(id, name)
 	local N = ns.Names
 	return (N and N.Faction and N.Faction(id)) or name
@@ -156,17 +101,12 @@ local function money(copper)
 	return nil
 end
 
--- r, g, b moved toward the text colour until it reads at 4.5:1 on the
--- lightest ground (Theme.Legible).
 local lift = Theme.Legible
 
 local function hexOf(r, g, b)
 	return format("ff%02x%02x%02x", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5))
 end
 
--- The client's difficulty colour for a quest level, as the quest log draws
--- it (GetQuestDifficultyColor; its QuestDifficultyColors by level gap
--- otherwise), lifted.
 local function difficulty(level, plevel)
 	local r, g, b
 	if type(level) == "number" then
@@ -198,7 +138,6 @@ local function paintRGB(fs, r, g, b)
 	fs:SetTextColor(r, g, b, 1)
 end
 
--- The client's colour for an item quality (unlifted, for borders), or nil.
 local function qualityRaw(q)
 	if type(q) ~= "number" then return nil end
 	local C = C_Item
@@ -219,11 +158,6 @@ local function itemIcon(id)
 	return nil
 end
 
--- A reward tile's border and name in the item's colour: what the game's
--- tooltip draws, else the client's quality, else the page's (built from the
--- client's tables, which can disagree with the game: Axe of Orgrimmar, #837).
--- A tile whose item is not loaded yet asks for it and is painted again when
--- it arrives (GET_ITEM_INFO_RECEIVED below).
 local tilesWaiting = {}
 local function paintTile(t, id, quality)
 	t.psQuality = quality
@@ -278,15 +212,12 @@ local function forYou(d, plevel)
 	return plevel >= d.minLevel - 2 and plevel <= (d.maxLevel or d.minLevel)
 end
 
--- Quests on a page for the filter ("All": both factions).
 local function questCount(d, f)
 	local q = d.quests or {}
 	if f == "All" then return max(q.A or 0, q.H or 0), q.A or 0, q.H or 0 end
 	return q[SIDE[f]] or 0
 end
 
--- For your level under the filter: a dungeon whose quests are all the other
--- faction's is theirs, not yours.
 local function forYouAs(d, plevel, f)
 	if not forYou(d, plevel) then return false end
 	if f == "All" then return true end
@@ -299,7 +230,6 @@ local function list()
 	return listCache
 end
 
--- The cards a sidebar key shows, in level order.
 local function entries(key, plevel, f)
 	local out = {}
 	local q = filter ~= "" and lower(filter) or nil
@@ -321,7 +251,6 @@ local function entries(key, plevel, f)
 	return out
 end
 
--- Quest state for this character: "done", "ready", "log", "low", "open".
 local function questState(q, plevel)
 	local C = ns.Compat
 	if C and q.id then
@@ -350,7 +279,6 @@ end
 
 local POINT_COLOR = { npc = "npc", object = "object", item = "item" }
 
--- "Nalpak  ·  The Barrens", coloured; "inside the dungeon" when it is.
 local function pointText(p)
 	if type(p) ~= "table" then return "|c" .. Theme.Hex("textMuted") .. L["Not known"] .. "|r" end
 	local N = ns.Names
@@ -372,9 +300,6 @@ local function canGuide(p)
 	return type(p) == "table" and p.map and p.x and p.y and ns.Nav and true or false
 end
 
--- Where a page quest starts for this character: its giver of the
--- character's side nearest `from` when several NPCs give it
--- (Dungeons.Giver), else the page's own start.
 local function startOf(q, from)
 	local s = q.start
 	local Dg = D()
@@ -388,8 +313,6 @@ local function guideTo(self)
 	if p and Dg and Dg.GuideToPoint then Dg.GuideToPoint(p, self.psLabel) end
 end
 
--- The Starts line as one link over its pin and text: the arrow to the giver,
--- or to the first prerequisite still to do.
 local function linkEnter(self)
 	local p = self.psPin
 	if p:IsEnabled() then W.Color(p.Icon, "text") end
@@ -415,7 +338,6 @@ local function textShadow(fs)
 	return fs
 end
 
--- A quest block's own chips, chain rows and tiles, kept on the block.
 local function chip(b, i)
 	local c = b.Chips[i]
 	if not c then
@@ -445,7 +367,7 @@ local function card(i)
 	c.Name:SetPoint("BOTTOMLEFT", c.Art, "BOTTOMLEFT", PAD - CARD_X - 1, 10)
 	c.Name:SetWidth(cw - (PAD - CARD_X) * 2)
 	c.Stats = W.Text(c, "small", "textDim")
-	c.Stats:SetSpacing(2) -- factLines may break it onto a second line
+	c.Stats:SetSpacing(2)
 	c.Stats:SetPoint("LEFT", c, "TOPLEFT", PAD - CARD_X, -(CARD_ART + 20))
 	c.Forever = W.Chip(c)
 	c.Yours = W.Chip(c)
@@ -462,7 +384,6 @@ local function head(i)
 	return h
 end
 
--- A quest's XP, money and reputation rewards, as chip texts.
 local function rewardExtras(rw)
 	local extras = {}
 	if rw.xp and rw.xp > 0 then extras[#extras + 1] = format(L["%s XP"], thousands(rw.xp)) end
@@ -476,9 +397,6 @@ local function rewardExtras(rw)
 	return extras
 end
 
--- A chain quest's details on hover: levels, this character's state, the
--- objective, where it starts and ends, its rewards, and its XP at the
--- character's level when the client gives less.
 local function chainEnter(self)
 	local q = self.psQuest
 	if not q then return end
@@ -526,7 +444,6 @@ local function chainRow(b, i)
 	r:EnableMouse(true)
 	r:SetScript("OnEnter", chainEnter)
 	r:SetScript("OnLeave", W.HideTip)
-	-- Completed steps keep their check; unfinished ones show their chain number.
 	r.Glyph = W.Tex(r, "ARTWORK", "circle", "textMuted")
 	r.Glyph:SetPoint("CENTER", r, "LEFT", 10, 0)
 	r.Number = W.Text(r, "caption", "textMuted")
@@ -549,8 +466,6 @@ local function tileLeave(self)
 	W.HideTooltip(self)
 end
 
--- Shift-click links it in chat, Ctrl-click tries it on, Alt-click guides
--- (W.ItemClick: the client's own modified-click handling).
 local function tileClick(self)
 	W.ItemClick(self.psID)
 end
@@ -591,7 +506,6 @@ local function block(i)
 	b = CreateFrame("Frame", nil, pg.Body)
 	Theme.Skin(b, "panel")
 	b.Chains, b.Tiles, b.Chips = {}, {}, {}
-	-- What the quest and the chain before it are worth (UI/LevelTip.lua).
 	b.ChainXP = UI.LevelTip.Chip(b, hub)
 	b.Glyph = W.Tex(b, "ARTWORK", "icon-accept", "quest")
 	b.Glyph:SetSize(14, 14)
@@ -671,9 +585,6 @@ local function tie(i)
 	return t
 end
 
--- An attunement's head on the Attunement tab: state glyph, name, state
--- chip, facts, our note, the item with whether it is owned, and "Guide me
--- through it".
 local function attHead(i)
 	local h = atts[i]
 	if h then return h end
@@ -703,8 +614,6 @@ local function attHead(i)
 	return h
 end
 
--- One step of an attunement: its state glyph in the gutter, what to do and
--- where; a click sets the arrow there.
 local function attStep(i)
 	local r = attSteps[i]
 	if r then return r end
@@ -725,7 +634,6 @@ local function attStep(i)
 	return r
 end
 
--- A place marker on a painting: a dark well under a ring and dot.
 local function marker(parent, glyph, color, size)
 	local m = CreateFrame("Frame", nil, parent)
 	m:SetSize(size, size)
@@ -776,7 +684,6 @@ end
 -- Build
 ---------------------------------------------------------------------------
 
--- The header painting's left side darkens toward the title.
 local function scrim(parent)
 	local t = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
 	t:SetTexture(Theme.Media("white"))
@@ -816,8 +723,6 @@ function DS.Build(parent, shell)
 
 	home = CreateFrame("Frame", nil, root)
 	home:SetAllPoints(root)
-	-- The emblem engraving, behind an empty state only (the shell's own sits
-	-- under the guide list, hidden while a section shows).
 	home.Watermark = home:CreateTexture(nil, "BACKGROUND", nil, -4)
 	home.Watermark:SetTexture(Theme.Media("watermark"))
 	home.Watermark:SetSize(300, 300)
@@ -848,20 +753,18 @@ function DS.Build(parent, shell)
 	pg.Body:SetWidth(MW)
 	pg.Scroll:HookScript("OnVerticalScroll", function() DS.PaintQuests() end)
 	pg.Scroll:HookScript("OnMouseWheel", function() DS.PaintQuests() end)
-	-- Measures objectives before any block is drawn.
 	pg.Measure = W.Text(pg, "note", "text")
 	pg.Measure:SetWordWrap(true)
 	pg.Measure:Hide()
-	pg.MeasureStart = W.Text(pg, "label", "text") -- a quest's start line
+	pg.MeasureStart = W.Text(pg, "label", "text")
 	pg.MeasureStart:SetWordWrap(true)
 	pg.MeasureStart:Hide()
 
-	-- The header painting, in the shell's header band under its close.
 	local art = ZoneArt.Create(pg, MW, SH.header, "bg")
 	art.psZoom = 1.5
 	art:SetPoint("TOPLEFT", hub.Header, "TOPLEFT", 0, 0)
 	pg.Art = art
-	art.Rule:Hide() -- the tab row draws the line under the band
+	art.Rule:Hide()
 	art.Scrim = scrim(art.Over)
 	art.Scrim:SetPoint("TOPLEFT", art, "TOPLEFT", 0, 0)
 	art.Scrim:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", 0, 0)
@@ -878,16 +781,10 @@ function DS.Build(parent, shell)
 	pg.Title:SetPoint("TOPLEFT", art, "TOPLEFT", PAD, -32)
 	pg.Forever = W.Chip(over)
 	pg.Forever:SetPoint("LEFT", pg.Title, "RIGHT", 12, 0)
-	-- The levels the quests here are worth (pageHeader places it after the
-	-- Forever chip); hovering opens its panel on the hub (UI/LevelTip.lua).
 	pg.XP = UI.LevelTip.Chip(over, hub)
 	pg.Sub = textShadow(W.Text(over, "note", "textDim"))
 	pg.Sub:SetSpacing(2)
 	pg.Sub:SetPoint("TOPLEFT", pg.Title, "BOTTOMLEFT", 0, -8)
-	-- The actions, right to left from the band's corner (pageHeader places
-	-- them): the primary one is "Hand in the quests" while quests here are
-	-- finished, else "Pick up the quests" while there are quests to pick up,
-	-- else "Guide me to the entrance".
 	pg.HandIn = W.Button(over, L["Hand in the quests"], function() DS.HandIn() end, { primary = true, height = 28, icon = "icon-turnin" })
 	pg.HandInQuiet = W.Button(over, L["Hand in the quests"], function() DS.HandIn() end, { height = 28, icon = "icon-turnin" })
 	pg.Pickup = W.Button(over, L["Pick up the quests"], function() DS.PickUp() end, { primary = true, height = 28, icon = "icon-accept" })
@@ -916,8 +813,6 @@ function DS.Build(parent, shell)
 	pg.EmptyNote:SetWidth(min(520, MW - PAD * 2))
 	pg.EmptyNote:SetPoint("TOPLEFT", pg.EmptyTitle, "BOTTOMLEFT", 0, -10)
 
-	-- The faction filter, at the right of the tab row (the guide menu's
-	-- segments), this character's faction first.
 	segs = {}
 	local order = { "Alliance", "Horde", "All" }
 	if UI.PlayerFaction() == "Horde" then order = { "Horde", "Alliance", "All" } end
@@ -959,7 +854,6 @@ local function hidePool(pool, from)
 	for i = from or 1, #pool do pool[i]:Hide() end
 end
 
--- Paint the cards in view (and one line past it); the rest wait.
 function DS.PaintVisible()
 	if not (home and home:IsShown()) then return end
 	local top = home.Scroll:GetVerticalScroll() or 0
@@ -1005,9 +899,6 @@ local function defaultBand(plevel)
 	return level > 0 and "level" or "all"
 end
 
--- A dungeon's facts ("Levels 17–24 · The Barrens · ...", on its card and
--- under its name), broken onto more lines between two facts where one line
--- is too narrow.
 local function factLines(fs, facts, width)
 	local lines, line = {}, nil
 	for _, fact in ipairs(facts) do
@@ -1023,8 +914,6 @@ local function factLines(fs, facts, width)
 	return concat(lines, "\n")
 end
 
--- The enemy-territory warning (Dungeons.EnemyEntrance) for the filter's side,
--- this character's under All, in the warning colour; nil when it needs none.
 local function enemyWarning(d, f)
 	local side = SIDE[f] or SIDE[UI.PlayerFaction() or ""]
 	local text = D().EnemyEntrance and D().EnemyEntrance(d.key, side)
@@ -1055,7 +944,6 @@ local function paintCard(c, d, f, plevel, key)
 	end
 	local cw = c:GetWidth()
 	local right = PAD - CARD_X
-	-- Under For your level every card is; elsewhere the chip marks them.
 	if key ~= "level" and forYou(d, plevel) then
 		local w = W.SetChip(c.Yours, L["Your level"], "accent")
 		c.Yours:ClearAllPoints()
@@ -1091,7 +979,6 @@ local function renderHome(plevel)
 	local f = factionKey()
 	local key = defaultBand(plevel)
 	local rows = entries(key, plevel, f)
-	-- The header: where you are and what the grid holds.
 	local title, sub
 	if filter ~= "" then
 		title = L["Search"]
@@ -1117,7 +1004,6 @@ local function renderHome(plevel)
 	local y = 20
 	local nh, col, lastBand = 0, 0, nil
 	for i, d in ipairs(rows) do
-		-- Under All, the level bands head their cards.
 		if key == "all" and filter == "" then
 			local b = bandOf(d.minLevel) or "other"
 			if b ~= lastBand then
@@ -1200,8 +1086,6 @@ local function pageHeader(d)
 	else
 		pg.Forever:Hide()
 	end
-	-- The levels chip: what the quests still to do are worth, after the
-	-- Forever chip; none at 60 or with no XP to count.
 	local xs = D().QuestXP and D().QuestXP(d.key)
 	if UI.LevelTip.Set(pg.XP, xs, { head = L["If you finish the quests here"], need = L["You are level %d. Level %d is recommended for the quests here; from there:"] }) then
 		pg.XP:ClearAllPoints()
@@ -1211,7 +1095,6 @@ local function pageHeader(d)
 			pg.XP:SetPoint("LEFT", pg.Title, "RIGHT", 12, 0)
 		end
 	end
-	-- The actions, right to left: the primary first.
 	local go = e ~= nil and ns.Nav ~= nil
 	local Dg, LKm = D(), ns.Lookup
 	local plan = LKm and LKm.Guide and Dg.PickupPlan and Dg.PickupPlan(d.key) or nil
@@ -1252,8 +1135,6 @@ local function pageHeader(d)
 	pg.Go:SetShown(go and lead == "go")
 	pg.GoQuiet:SetShown(go and lead ~= "go")
 	pg.MapBtn:SetShown(e ~= nil and ns.Compat.CanOpenWorldMap())
-	-- In priority order; three at most, so the facts keep their room (the
-	-- Map tab shows the entrance too).
 	local order = lead == "handin" and { pg.HandIn, pg.PickupQuiet, pg.GoQuiet, pg.MapBtn }
 		or lead == "pickup" and { pg.Pickup, pg.HandInQuiet, pg.GoQuiet, pg.MapBtn }
 		or { pg.Go, pg.HandInQuiet, pg.PickupNone, pg.MapBtn }
@@ -1279,7 +1160,6 @@ local function pageHeader(d)
 	pg.Sub:SetText(factLines(pg.Sub, facts, subW))
 end
 
--- Why a page has nothing to pick up, in one sentence.
 function DS.NothingText(plan)
 	local text = L["Nothing to pick up before the run: the quests here for you are done, already in your log, or start inside the dungeon or later in their chain."]
 	local later = plan and plan.later or 0
@@ -1299,9 +1179,6 @@ local function emptyPage(title, text, y)
 	return y + 24 + 10 + pg.EmptyNote:GetStringHeight() + 24
 end
 
--- Where each part of a quest block goes, from the data alone (the objective
--- measured on one shared string), so every block is placed before any is
--- drawn and only the ones in view are.
 local function tilesPer()
 	return max(1, floor((questWidth() - VALUE_X - PAD + TILE_GAP) / (TILE_W + TILE_GAP)))
 end
@@ -1312,14 +1189,11 @@ local function tilesHeight(n)
 	return floor((n + per - 1) / per) * (TILE_H + 6) - 6
 end
 
--- Where a quest starts, and the line that says so: the giver or object, or
--- the item that starts it with the boss it drops from. -> point, text
 local function startLine(q, key)
 	local s = startOf(q, ns.PlayerPoint())
 	if q.startItem and not (s and s.kind == "item") then s = { kind = "item", id = q.startItem.id, name = q.startItem.name, map = s and s.map, x = s and s.x, y = s and s.y, f = s and s.f, inside = s and s.inside } end
 	local text = pointText(s)
 	if s and s.kind == "item" and key then
-		-- An item that starts it: the boss it drops from, when one does.
 		for _, boss in ipairs(D().Bosses(key)) do
 			for _, t in ipairs(boss.quests or {}) do
 				if t.id == q.id and t.how == "starts" then
@@ -1345,7 +1219,6 @@ local function plan(q, key)
 		y = y + max(16, m:GetStringHeight()) + 12
 	end
 	p.starts = y
-	-- The start line wraps where it is too long for its half (paintQuest).
 	local m = pg.MeasureStart
 	m:SetWidth(floor((VW - 16) / 2) - 24)
 	local _, startText = startLine(q, key)
@@ -1368,7 +1241,6 @@ local function plan(q, key)
 		y = y + tilesHeight(nGet) + 10
 	end
 	p.extras = rewardExtras(rw)
-	-- The chain's worth, while one of its quests is still to do.
 	local C, open = ns.Compat, false
 	for _, cid in ipairs(q.chain or {}) do
 		if not (C and C.IsQuestCompleted and C.IsQuestCompleted(cid)) then open = true end
@@ -1383,7 +1255,6 @@ local function plan(q, key)
 	return p
 end
 
--- Item tiles across the value column at y in the block; -> how many.
 local function placeTiles(b, n0, items, choice, y)
 	local per = tilesPer()
 	local n = 0
@@ -1426,7 +1297,6 @@ local function labelAt(fs, y)
 	fs:Show()
 end
 
--- One quest block at top in the body, laid out by its plan p.
 local function paintQuest(b, q, p, top, plevel, key)
 	local MW = questWidth()
 	local VW = MW - VALUE_X - PAD
@@ -1440,10 +1310,7 @@ local function paintQuest(b, q, p, top, plevel, key)
 	b.Glyph:SetTexture(Theme.Media(g[1]))
 	W.Color(b.Glyph, g[2])
 	b.Title:SetText(q.title or (L["Quest"] .. " " .. tostring(q.id)))
-	-- Done: the muted text colour (held legible), its chip says so; else the
-	-- quest's difficulty colour, as on the Attunement tab and in the quest log.
 	if state == "done" then W.Color(b.Title, "textMuted") else paintRGB(b.Title, difficulty(q.level, plevel)) end
-	-- Right of the title line: the state, then the faction mark.
 	local right = PAD
 	local text, kind = stateChip(state, q)
 	if text then
@@ -1463,7 +1330,6 @@ local function paintQuest(b, q, p, top, plevel, key)
 		b.Faction:Hide()
 	end
 	b.Title:SetWidth(max(80, min(floor(b.Title:GetStringWidth() + 1), MW - PAD - right - 12)))
-	-- Level, requirement and flags.
 	local meta = {}
 	if q.level then meta[#meta + 1] = format(L["Level %d"], q.level) end
 	if q.minLevel then meta[#meta + 1] = format(L["Requires level %d"], q.minLevel) end
@@ -1472,7 +1338,6 @@ local function paintQuest(b, q, p, top, plevel, key)
 	if q.shareable == true then meta[#meta + 1] = L["Shareable"] elseif q.shareable == false then meta[#meta + 1] = L["Not shareable"] end
 	b.Meta:SetText(concat(meta, DOT))
 	b.Meta:SetWidth(MW - PAD * 2)
-	-- Objective.
 	labelAt(b.ObjLabel, p.obj and p.obj + 1)
 	if p.obj then
 		b.Obj:ClearAllPoints()
@@ -1483,14 +1348,12 @@ local function paintQuest(b, q, p, top, plevel, key)
 	else
 		b.Obj:Hide()
 	end
-	-- Starts and ends, side by side.
 	local y = p.starts
 	local half = floor((VW - 16) / 2)
 	local s, startText = startLine(q, key)
 	labelAt(b.StartLabel, y + 4)
 	b.StartPin:ClearAllPoints()
 	b.StartPin:SetPoint("TOPLEFT", b, "TOPLEFT", VALUE_X - 4, -y)
-	-- The arrow goes to the first prerequisite still to do, else the giver.
 	local Dg = D()
 	local target, tlabel, first, turnIn
 	if key and Dg.GiverTarget then target, tlabel, first, turnIn = Dg.GiverTarget(key, q.id) end
@@ -1512,8 +1375,6 @@ local function paintQuest(b, q, p, top, plevel, key)
 	end
 	b.StartPin.psTip, b.StartPin.psTipLines = link.psTip, link.psTipLines
 	b.Start:ClearAllPoints()
-	-- Its first line level with the pin's middle; a long one ("… drops from
-	-- <boss>") wraps under it, and plan made the room.
 	b.Start:SetPoint("TOPLEFT", b.StartPin, "TOPRIGHT", 4, -5)
 	b.Start:SetWidth(half - 24)
 	b.Start:SetText(startText)
@@ -1532,7 +1393,6 @@ local function paintQuest(b, q, p, top, plevel, key)
 	b.End:SetPoint("LEFT", b.EndPin, "RIGHT", 4, 0)
 	b.End:SetWidth(half - 40 - 24)
 	b.End:SetText(pointText(fin))
-	-- The chain before it, oldest first, each with its own pin.
 	local nChain = 0
 	local nextStep = false
 	labelAt(b.ChainLabel, p.chain and p.chain + 6)
@@ -1561,7 +1421,6 @@ local function paintQuest(b, q, p, top, plevel, key)
 				r.Number:Show()
 			end
 			r.Title:SetText(cq.title or (L["Quest"] .. " " .. tostring(id)))
-			-- The next step is marked by its ground; titles keep the difficulty colour.
 			if cs == "done" then W.Color(r.Title, "textMuted") else paintRGB(r.Title, difficulty(cq.level, plevel)) end
 			local sub = {}
 			if cq.level then sub[#sub + 1] = format(L["Level %d"], cq.level) end
@@ -1583,7 +1442,6 @@ local function paintQuest(b, q, p, top, plevel, key)
 		end
 	end
 	hidePool(b.Chains, nChain + 1)
-	-- Rewards: the choice, the items you get, then XP, money and reputation.
 	local items = (q.rewards or {}).items or {}
 	local nTiles = 0
 	labelAt(b.ChooseLabel, p.choose and p.choose + 10)
@@ -1614,11 +1472,8 @@ local function paintQuest(b, q, p, top, plevel, key)
 	b:Show()
 end
 
--- The current quests pass: the list, each block's plan and top, which
--- blocks are drawn.
 local qpass = { quests = {}, plans = {}, tops = {}, painted = {}, key = nil, plevel = 1 }
 
--- Draw the blocks in view (and a screen past it); the rest wait.
 function DS.PaintQuests()
 	if not (pg and pg:IsShown() and tab == "quests" and qpass.key) then return end
 	local top = pg.Scroll:GetVerticalScroll() or 0
@@ -1672,8 +1527,6 @@ local TIE = {
 
 local BOSS_ROLE = { rare = L["Rare"], event = L["Event"], optional = L["Optional"] }
 
--- The facts beside a boss's name: level, Chest (an object boss, under its
--- own key: "Chest" is also the gear slot), its role.
 local function bossFacts(boss)
 	local t = {}
 	if boss.level then t[#t + 1] = format(L["Level %d"], boss.level) end
@@ -1746,7 +1599,6 @@ local function renderMap(key, d, f)
 	if painted then
 		placeOn(art.Entrance, art, e.x, e.y)
 		art.Entrance:Show()
-		-- The quest givers on the entrance's zone, one marker per giver.
 		local byGiver, order = {}, {}
 		for _, q in ipairs(D().Quests(key, side)) do
 			local s = startOf(q, e)
@@ -1787,17 +1639,11 @@ local function renderMap(key, d, f)
 	return 24 + MAP_H + 14 + pg.MapNote:GetStringHeight() + 24
 end
 
----------------------------------------------------------------------------
--- Attunement: what lets a character in or opens the doors, with this
--- character's progress (Dungeons/Attune.lua) and "Guide me through it"
----------------------------------------------------------------------------
-
 local ATT_GLYPH = {
 	done = { "check", "success" }, ready = { "icon-turnin", "success" }, log = { "icon-turnin", "quest" },
 	open = { "icon-accept", "quest" }, locked = { "circle", "textMuted" }, level = { "lock", "textMuted" },
 	rep = { "lock", "textMuted" }, na = { "circle", "textMuted" }, skip = { "circle", "textMuted" },
 }
--- An open step that is no quest wears its own verb's glyph.
 local ITEM_GLYPH = { drop = "icon-kill", object = "icon-interact", rep = "icon-rep", gift = "icon-talk" }
 local ATT_KIND = { attunement = L["Attunement"], key = L["Key"], item = L["Item"] }
 
@@ -1805,12 +1651,10 @@ local function colored(token, text)
 	return "|c" .. Theme.Hex(token) .. (text or L["Not known"]) .. "|r"
 end
 
--- The client's word for a standing; Neutral when the step names none.
 local function standingName(n)
 	return ns.StandingName(n) or ns.StandingName(4)
 end
 
--- A step -> its line and the point its click sets the arrow to.
 local function stepLine(s, plevel)
 	if s.kind == "quest" then
 		return "|c" .. hexOf(difficulty(s.level, plevel)) .. (s.title or "") .. "|r", s.start
@@ -1826,7 +1670,6 @@ local function stepLine(s, plevel)
 	return "", nil
 end
 
--- The words after a step: its state, then where (a quest's giver, a drop's chance and instance).
 local function stepSub(s, state)
 	local t = {}
 	if state == "done" then t[#t + 1] = L["Done"]
@@ -1869,7 +1712,6 @@ local function renderAttune(key, f, plevel)
 		h:SetWidth(MW)
 		W.Color(h.Title, a.kind == "attunement" and "quest" or "item")
 		h.Title:SetText(a.name or "")
-		-- This character's state: the other side's attunement has none.
 		local mine = not a.faction or a.faction == mineCode
 		local total, did = 0, 0
 		for _, e in ipairs(st.steps) do
@@ -1904,13 +1746,12 @@ local function renderAttune(key, f, plevel)
 		local hy = 66
 		if a.note then
 			h.Note:SetWidth(MW - PAD * 2)
-			h.Note:SetText(L[a.note]) -- the attunement table's notes are data keys (tools/lib/i18n/keys.js)
+			h.Note:SetText(L[a.note])
 			h.Note:Show()
 			hy = hy + floor(h.Note:GetStringHeight() + 0.5)
 		else
 			h.Note:Hide()
 		end
-		-- The item it gives (a key, the amulet), and whether it is owned.
 		local t = h.Tiles[1]
 		if a.item then
 			t = tile(h, 1)
@@ -1946,7 +1787,6 @@ local function renderAttune(key, f, plevel)
 			if t then t:Hide() end
 			h.Owned:Hide()
 		end
-		-- "Guide me through it": while something is left for this character.
 		local can = mine and not st.done and st.left > 0 and Dg.Attune ~= nil and ns.Lookup ~= nil
 		h.Guide:SetShown(can)
 		h.Guide.psAtt = a.id
@@ -1954,7 +1794,6 @@ local function renderAttune(key, f, plevel)
 		h.Guide.psTipLines = { st.left == 1 and L["A guide through the 1 step left, from where you stand."]
 			or format(L["A guide through the %d steps left, from where you stand."], st.left), L["It opens in a new tab."] }
 		hy = hy + 12
-		-- The steps, this side's only.
 		local states = {}
 		for _, e in ipairs(st.steps) do
 			local s = e.step
@@ -2014,7 +1853,6 @@ local function renderPage(key, plevel)
 	if tab == "attune" and #att == 0 then tab = "quests" end
 	local list_ = { { key = "quests", label = nq > 0 and (L["Quests"] .. "  " .. nq) or L["Quests"] } }
 	if #att > 0 then
-		-- "Keys" when every one is a key, else "Attunement".
 		local keys = true
 		for _, a in ipairs(att) do keys = keys and a.kind == "key" end
 		local word = keys and L["Keys"] or L["Attunement"]
@@ -2023,7 +1861,6 @@ local function renderPage(key, plevel)
 	list_[#list_ + 1] = { key = "bosses", label = nb > 0 and (L["Bosses"] .. "  " .. nb) or L["Bosses"] }
 	list_[#list_ + 1] = { key = "map", label = L["Map"] }
 	W.ShellTabs(hub, list_, tab, function(k) DS.SetTab(k) end)
-	-- Hide what the other tabs put up.
 	pg.EmptyTitle:Hide()
 	pg.EmptyNote:Hide()
 	if tab ~= "quests" then
@@ -2107,8 +1944,6 @@ function DS.Render()
 	renderHome(plevel)
 end
 
--- Re-render the whole hub while Dungeons is its section, so the sidebar
--- marks the band; else just this section.
 local function refresh()
 	local P = UI.Picker
 	if P and P.Section and P.Section() == "Dungeons" and P.Render and hub and hub:IsShown() then
@@ -2161,7 +1996,6 @@ function DS.Home()
 	refresh()
 end
 
--- The Quests tab, scrolled to one quest.
 function DS.ShowQuest(id)
 	tab = "quests"
 	refresh()
@@ -2179,9 +2013,6 @@ function DS.GuideThere()
 	if page and Dg then Dg.GuideTo(page) end
 end
 
--- Open a dungeon's planned guide (open: Dungeons.PickUp or HandIn) in a new
--- tab; the hub steps aside, as Lookup's guides do. Nothing to plan says why
--- in chat (nothing(): the sentence).
 local function openPlanned(open, key, nothing)
 	local gid, reason = open(key)
 	if gid then
@@ -2202,7 +2033,6 @@ local function openPlanned(open, key, nothing)
 	return nil, reason
 end
 
--- The page's pick-up guide; nothing to pick up says so instead.
 function DS.PickUp()
 	local Dg = D()
 	if not (page and Dg and Dg.PickUp) then return nil end
@@ -2210,8 +2040,6 @@ function DS.PickUp()
 	return openPlanned(Dg.PickUp, key, function() return DS.NothingText(Dg.PickupPlan(key)) end)
 end
 
--- A dungeon's hand-in guide (the page's, or `key`'s from the finished
--- pick-up guide); nothing finished says what is still open instead.
 function DS.HandIn(key)
 	local Dg = D()
 	key = key or page
@@ -2219,8 +2047,6 @@ function DS.HandIn(key)
 	return openPlanned(Dg.HandIn, key, function() return Dg.HandinText(Dg.HandinPlan(key)) end)
 end
 
--- An attunement's guide (Dungeons.Attune), from the page's Attunement tab;
--- nothing left says so instead.
 function DS.Attune(id)
 	local Dg = D()
 	if not (page and id and Dg and Dg.Attune) then return nil end
@@ -2231,8 +2057,6 @@ function DS.Attune(id)
 	end, page, function() return L["Nothing is left to do for it."] end)
 end
 
--- In combat the map stays shut (Compat.OpenWorldMap: opening it then is
--- blocked); the chat says so instead of the button doing nothing (review P3-13).
 function DS.ShowOnMap()
 	local Dg = D()
 	if not (page and Dg) then return end
@@ -2250,14 +2074,12 @@ function DS.Search(text)
 	refresh()
 end
 
--- Enter opens the first card.
 function DS.Enter()
 	if page or not home then return end
 	local c = cards[1]
 	if c and c:IsShown() and c.psKey then DS.Open(c.psKey) end
 end
 
--- SHOW_DUNGEON(key): the hub at the page (nil: Home).
 function DS.Show(key)
 	page = key
 	tab = "quests"
@@ -2280,7 +2102,6 @@ DS.atts, DS.attSteps = atts, attSteps
 function DS.Frames() return root, home, pg, segs end
 
 ns.On("SHOW_DUNGEON", function(key) DS.Show(key) end)
--- The dungeon list carries names: a late names pack sorts and names it anew.
 local function listChanged()
 	listCache = nil
 	if root and root:IsVisible() then DS.Render() end
@@ -2294,7 +2115,6 @@ end
 for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }) do
 	ns.RegisterEvent(ev, questsChanged)
 end
--- A key picked up or a standing reached changes the Attunement tab only.
 local function ownedChanged()
 	if tab == "attune" and root and root:IsVisible() and page then DS.Render() end
 end

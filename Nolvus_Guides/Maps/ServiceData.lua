@@ -1,13 +1,8 @@
--- Town services from Polestar's bundled, load-on-demand Codex.
 local ADDON, ns = ...
 local Maps = ns.Maps
--- Inns and flight masters are the travel layers' (Maps/Services.lua).
 local ROLES = { "vendor", "repair", "banker", "auctioneer",
 	"battlemaster", "spirithealer", "stablemaster", "trainer", "weapon" }
 
--- The layer keeps its records for filter changes: only friendly ones, and only
--- the fields it draws (a decoded Codex record carries loot, levels and flags
--- too: holding every decoded service record took about twice the memory).
 local function friendly(faction)
 	local info = ns.Compat and ns.Compat.GetPlayerInfo and ns.Compat.GetPlayerInfo() or {}
 	local side = info.faction == "Alliance" and "A" or info.faction == "Horde" and "H" or nil

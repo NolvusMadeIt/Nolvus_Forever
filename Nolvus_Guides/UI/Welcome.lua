@@ -1,67 +1,3 @@
--- The welcome: a Polestar window, 600 wide and centred, that greets a
--- character Polestar has not seen before. Each page opens under its own hero
--- (the night sky: a gradient, the faint haze, the starlit band); the page
--- below on the 32 edge; a footer with Skip (Back on the last page) on the
--- left, the step dots in the middle (not buttons) and Back and Next on the
--- right. The gold rim (W.Rim) runs along the window's top.
---   1. welcome: a 208px hero with the start zone's painting engraved faintly
---      into the night, the Little Dipper leading to the emblem in its glow
---      and beam, the wordmark and tagline centred under it; Hello, <name>,
---      one line on what Polestar does, then three cards, each a miniature
---      of the real thing: a goal row of the suggested guide with its accent
---      bar and progress line (the guide window), the gold dart with the
---      guide's first walk (the arrow), the library's Leveling, Professions
---      and Reputation rows with their counts (every guide);
---   2. setup: quest automation (behavior.autoAccept and autoTurnin as one
---      switch) and the guide at login (behavior.autoSelectGuide), each with
---      its description inline, and the colour scheme (ui.scheme) as preview
---      cards in each scheme's own colours, that apply live; Skip keeps them;
---   3. route: the start zone's painting with the suggested guide's first
---      walk drawn on it and its place named, then the route style
---      (nav.routeStyle, the setting Options' Route style dropdown writes) as
---      three rows, Fastest, Balanced (Recommended) and Roads, each saying
---      what it does, that apply live; a line on what every style keeps you
---      away from. Shown with setup;
---   4. start: the suggested guide on its painting (its level range, who it
---      is for), its pitch; what Start guide does; the beta note while
---      ns.routesBeta is true; the Discord community (its invite as a link
---      to the copy window); community guides (Browse guides opens the guide
---      menu). Start guide (Choose a guide without one).
---
--- Per character: PolestarCharDB.welcomeSeen, the welcome's version (SEEN).
--- A new character (ns.IsNewCharacter: no saved PolestarCharDB when Polestar
--- loaded) gets 0, so the welcome is due; a character with saved data and no
--- flag gets SEEN without seeing it, so nobody who already plays gets it
--- unasked. At login it opens while the character's flag is below SEEN, and
--- opening it sets the flag, so a /reload or a logout with it still up does
--- not bring it back; a due welcome that never opened (a logout in combat or
--- under the route choice) stays due for the next login.
---
--- Per account: PolestarDB.welcomeSeen, the account has had its welcome. Its
--- settings are account-wide, so setup and the route style are in a welcome
--- shown at login only while the account's flag is below SEEN; a later
--- character skips them. The page set is fixed when a showing starts. Any
--- close (Skip, Start guide, Browse guides, the ✕, Escape) sets both flags.
--- The beta notice's old flag (betaNoticeSeen) is dropped.
---
--- It opens a moment after login, never in combat (it waits for the fight to
--- end), never during a cinematic, and never over the route choice: while that
--- window is up the welcome waits for it to close, and if a route choice opens
--- over the welcome it steps aside until it is done, then comes back on the
--- page it left. A new character's first login plays the intro cinematic,
--- whose start closes every special window (CloseAllWindows) and hides the UI:
--- a welcome closed that way is not marked seen and comes back on the page it
--- left once the cinematic stops. About's "Show the welcome again" and
--- /polestar welcome (SHOW_WELCOME) open it with every page.
---
--- The window takes the height of its tallest page, laid out in the current
--- language and font, so it never jumps. Motion: the window fades in and the
--- hero settles 8px up as it fades in (180ms); a page change fades the old
--- page out (120ms) and the new one in, rising 6px (180ms). Reduced motion
--- (Anim) snaps the movement. The night's extras (gradient, haze, engraving,
--- beam) are the house style's; the other skins keep the band. Built on
--- first use; colours are Theme tokens only.
-
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
@@ -71,45 +7,42 @@ local atan2 = math.atan2 or math.atan
 local WEL = {}
 UI.Welcome = WEL
 
-local SEEN = 1 -- the welcome's version; a later welcome raises it
+local SEEN = 1
 local WIDTH = 600
 local PAD = 32
-local CW = WIDTH - PAD * 2 -- the page's width
-local INNER = WIDTH - 2 -- inside the window's 1px edge
-local EDGE = PAD - 1 -- the 32 edge, in hero coordinates
-local HELLO_H = 208 -- the first page's hero
-local START_H = 184 -- the last page's hero
-local BAND_H = 128 -- the band at 1:1
-local BAND_SHIFT = 180 / 1024 -- the stretch of the band the welcome shows
-local BOTTOM = 24 -- under a page's last line
+local CW = WIDTH - PAD * 2
+local INNER = WIDTH - 2
+local EDGE = PAD - 1
+local HELLO_H = 208
+local START_H = 184
+local BAND_H = 128
+local BAND_SHIFT = 180 / 1024
+local BOTTOM = 24
 local FOOT_H = 56
 local FOOT_PAD = 24
-local DELAY = 2 -- seconds after login, so the world and the other windows settle first
-local OUT = 0.11 -- a page leaving fades this long
+local DELAY = 2
+local OUT = 0.11
 
-local F -- the window
-local current = "welcome" -- the page shown (its key)
-local pending -- nil | "login" (due at login) | "asked" (opened on request, or coming back), waiting for combat or the route choice
-local stepping -- hidden to make way for the route choice, not closed
-local full = true -- this showing has every page (false: setup left out); fixed when it starts
-local unasked = false -- this showing came by itself (open's deferred): a gamepad waits to be asked
+local F
+local current = "welcome"
+local pending
+local stepping
+local full = true
+local unasked = false
 local hookedRC
 
 local function inCombat()
 	return InCombatLockdown and InCombatLockdown() or false
 end
 
--- The intro cinematic or a cinematic scene is playing.
 local function inCinematic()
 	return (InCinematic and InCinematic()) or (IsInCinematicScene and IsInCinematicScene()) or false
 end
 
--- This character has had its welcome.
 local function seen()
 	return (tonumber(ns.CharState().welcomeSeen) or 0) >= SEEN
 end
 
--- This account has had its welcome.
 local function accountSeen()
 	return (tonumber(ns.DB().welcomeSeen) or 0) >= SEEN
 end
@@ -119,7 +52,6 @@ local function routeChoiceUp()
 	return RC and RC.IsShown and RC.IsShown() or false
 end
 
--- The house style draws the night's extras; the other skins keep the band.
 local function house()
 	return Theme.SkinKey() == "nolvus"
 end
@@ -136,7 +68,6 @@ local function known(s)
 	return type(s) == "string" and s ~= "" and s or nil
 end
 
--- A wrapped block of text, `width` wide.
 local function para(parent, role, color, width, spacing)
 	local fs = W.Text(parent, role, color)
 	fs:SetWidth(width)
@@ -158,7 +89,6 @@ local function solid(parent, layer, sub)
 	return t
 end
 
--- A vertical gradient, top colour then bottom colour.
 local function vgrad(t, r1, g1, b1, a1, r2, g2, b2, a2)
 	if t.SetGradient and CreateColor then
 		t:SetVertexColor(1, 1, 1, 1)
@@ -168,7 +98,6 @@ local function vgrad(t, r1, g1, b1, a1, r2, g2, b2, a2)
 	end
 end
 
--- A horizontal gradient, left colour then right colour.
 local function hgrad(t, r1, g1, b1, a1, r2, g2, b2, a2)
 	if W.Gradient then return W.Gradient(t, r1, g1, b1, a1, r2, g2, b2, a2) end
 	if t.SetGradient and CreateColor then
@@ -184,7 +113,6 @@ local function accentHi()
 	return Theme.Accent()
 end
 
--- A frame's 1px outline in a wash (or the accent while `on`).
 local function outline(c)
 	c.psEdge = {}
 	for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
@@ -204,17 +132,15 @@ local function paintOutline(c, r, g, b, a)
 	end
 end
 
--- A line from (ax, ay) to (bx, by) in `parent`'s top-left coordinates.
 local function segment(t, parent, ax, ay, bx, by, thick)
 	local dx, dy = bx - ax, by - ay
-	t:SetTexCoord(0, 1, 0, 1) -- drawn as an image, so it turns
+	t:SetTexCoord(0, 1, 0, 1)
 	t:SetSize(max(1, sqrt(dx * dx + dy * dy)), thick)
 	t:ClearAllPoints()
 	t:SetPoint("CENTER", parent, "TOPLEFT", (ax + bx) / 2, -(ay + by) / 2)
 	t:SetRotation(-atan2(dy, dx))
 end
 
--- A footer button's chevron after its label (Next, Start guide).
 local function chevron(b)
 	local c = b:CreateTexture(nil, "ARTWORK")
 	c:SetTexture(Theme.Media("chevron-right"))
@@ -243,10 +169,6 @@ end
 -- The night: gradient, haze, band; the emblem; the Little Dipper
 ---------------------------------------------------------------------------
 
--- The night ground of a hero `height` tall: the gradient (house style), the
--- haze and the starlit band. opts: { haze = alpha, band = alpha, bottom =
--- the palette colour the gradient ends in }. Textures on `h` (under every
--- child frame) and on `sky` (above the painting, if any).
 local function night(h, sky, height, opts)
 	local n = {}
 	n.Ground = solid(h, "BACKGROUND", -8)
@@ -271,8 +193,6 @@ local function night(h, sky, height, opts)
 	return n
 end
 
--- The emblem, `size` px, centred on (x, y) of `parent`, in its glow, a
--- 1px beam rising from it (house style). bloom: the glow's size.
 local function emblem(parent, size, x, y, bloom, beamH)
 	local e = W.Tex(parent, "ARTWORK", "emblem", "accent")
 	e:SetSize(size, size)
@@ -293,17 +213,12 @@ local function emblem(parent, size, x, y, bloom, beamH)
 	return e
 end
 
--- The Little Dipper as the mock draws it, in px from the end of its handle
--- (x right, y down): { x, y, radius }. The handle's end has no star of its
--- own (Polaris: the emblem beside it, or the sky).
 local DIPPER = {
 	{ 0, 0, 0 }, { 62, -24, 1.6 }, { 114, -34, 1.5 }, { 162, -27, 1.5 },
 	{ 236, -52, 2.2 }, { 262, -10, 1.9 }, { 196, 13, 1.3 },
 }
 local LINKS = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 4 } }
 
--- Draws the Dipper on `parent`, its handle's end at (ox, oy), scaled and
--- turned `deg` degrees clockwise, in the neutral star colour.
 local function dipper(parent, ox, oy, scale, deg)
 	local a = rad(deg or 0)
 	local c, s = cos(a), sin(a)
@@ -341,14 +256,12 @@ end
 -- What the pages show of the suggested guide
 ---------------------------------------------------------------------------
 
--- The player as Polestar reads them; a field is nil when the client cannot say.
 local function playerInfo()
 	local C = ns.Compat
 	local ok, info = pcall(C.GetPlayerInfo)
 	return ok and type(info) == "table" and info or {}
 end
 
--- The guide Polestar suggests, or nil.
 local function suggested()
 	local G = ns.Guides
 	local id = G and G.Suggest and G.Suggest()
@@ -357,7 +270,6 @@ local function suggested()
 	return nil
 end
 
--- A name a guide gives (its tokens filled), or nil.
 local function nameOf(...)
 	for i = 1, select("#", ...) do
 		local s = known((select(i, ...)))
@@ -366,8 +278,6 @@ local function nameOf(...)
 	return nil
 end
 
--- A goal's place on the guide's zone map (live-frame percent, as the
--- Engine's GuideFocus reads it), or nil: elsewhere, or for some only.
 local function zonePoint(g, goal)
 	if goal.only or not (g.zone and goal.map == g.zone and goal.x and goal.y) then return nil end
 	local x, y = goal.x, goal.y
@@ -380,12 +290,9 @@ local function zonePoint(g, goal)
 	return nil
 end
 
-local WALK_MIN = 12 -- a walk is at least this far (percent of the map)
-local SCAN = 40 -- steps read from the guide's start
+local WALK_MIN = 12
+local SCAN = 40
 
--- The guide's first walk: the first stretch between two of its places on
--- its zone map at least WALK_MIN apart, ending at a named place.
--- -> { x0, y0, x1, y1, name } | nil (cached per guide)
 local walks = setmetatable({}, { __mode = "k" })
 local function firstWalk(g)
 	local w = walks[g]
@@ -415,14 +322,11 @@ local function firstWalk(g)
 	return w or nil
 end
 
--- A goal of the guide to show as a goal row: a collect or a kill with a
--- count. -> kind, name, count | nil
 local function sampleGoal(g)
 	for si, step in ipairs(g and g.steps or {}) do
 		if si > SCAN then break end
 		for _, goal in ipairs(step.goals or {}) do
 			if (goal.t == "collect" or goal.t == "kill") and not goal.only then
-				-- In the client's language where Polestar.Names has it.
 				local N = ns.Names
 				local name = nameOf(N and N.Item(goal.item), goal.itemName, N and N.Npc(goal.npc), goal.target, goal.subject)
 				local n = tonumber(goal.count) or (type(goal.progress) == "table" and tonumber(goal.progress.max))
@@ -433,7 +337,6 @@ local function sampleGoal(g)
 	return nil
 end
 
--- The library's guides of a category.
 local function countOf(category)
 	local G = ns.Guides
 	local list = G and G.List and G.List() or {}
@@ -442,8 +345,6 @@ local function countOf(category)
 	return n
 end
 
--- "Your first guide, for your level 1 Human Warrior in Elwynn Forest",
--- leaving out what is unknown.
 local function forWhom(g)
 	local info = playerInfo()
 	local race, class = known(UI.RaceName(info.race)), known(UI.ClassName(info.class))
@@ -456,7 +357,6 @@ local function forWhom(g)
 		who = (L["level %d character"]):format(level)
 	end
 	local zone = known((ns.Compat.GetZoneText()))
-	-- A guide named for the zone already says where.
 	if zone and g.title:lower():find(zone:lower(), 1, true) then zone = nil end
 	if who and zone then return (L["Your first guide, for your %s in %s"]):format(who, zone) end
 	if who then return (L["Your first guide, for your %s"]):format(who) end
@@ -464,15 +364,8 @@ local function forWhom(g)
 	return L["Your first guide"]
 end
 
----------------------------------------------------------------------------
--- Pages: build(P) once; layout(P) -> the hero's height, the page's height,
--- on every show. P.Hero is the hero, P.Body the page under it.
----------------------------------------------------------------------------
-
 local PAGES = {}
 
--- The compact hero (setup, route): the night, the emblem on the right, the
--- title and its line on the 32 edge.
 local SIDE_X, SIDE_Y = INNER - 64 - 20, 64
 local CHERO_TEXT_W = 440
 
@@ -495,14 +388,10 @@ local function layoutCompactHero(h)
 	return y + h.Sub:GetStringHeight() + 22
 end
 
--- 1. Welcome --------------------------------------------------------------
-
 local CARD_GAP = 16
 local CARD_W = floor((CW - CARD_GAP * 2) / 3)
 local MEDIA_H = 72
 
--- A card: the panel, a hairline, an inset night for its miniature, its
--- title and line.
 local function card(p, title, desc)
 	local c = CreateFrame("Frame", nil, p)
 	c:SetWidth(CARD_W)
@@ -537,8 +426,6 @@ local function card(p, title, desc)
 	return c
 end
 
--- The guide window's miniature: a goal row with the accent bar, its count
--- and the progress line under it.
 local function goalMini(m)
 	local box = CreateFrame("Frame", nil, m)
 	box:SetPoint("TOPLEFT", m, "TOPLEFT", 10, -14)
@@ -586,7 +473,6 @@ local function paintGoalMini(box, g)
 	box.Line.Fill:SetWidth(max(1, (CARD_W - 12 - 20 - 20) * cur / n))
 end
 
--- The arrow's miniature: the gold dart, a distance and where it leads.
 local function arrowMini(m)
 	local a = CreateFrame("Frame", nil, m)
 	a:SetAllPoints(m)
@@ -595,7 +481,7 @@ local function arrowMini(m)
 	a.Dart:SetTexCoord(0, 1, 0, 1)
 	a.Dart:SetRotation(rad(30))
 	a.Yd = W.Text(a, "display", "text")
-	a.Yd:SetText((L["%d yd"]):format(412)) -- an illustration of the arrow's readout
+	a.Yd:SetText((L["%d yd"]):format(412))
 	a.To = W.Text(a, "small", "textDim")
 	a.To:SetWordWrap(false)
 	return a
@@ -619,7 +505,6 @@ local function paintArrowMini(a, g)
 	a.To:SetPoint("TOPLEFT", a.Yd, "BOTTOMLEFT", 0, -3)
 end
 
--- The library's miniature: three rows with their counts, the first chosen.
 local LIBRARY = {
 	{ "Leveling", "icon-level" },
 	{ "Professions", "icon-craft" },
@@ -666,8 +551,6 @@ PAGES[#PAGES + 1] = {
 	build = function(P)
 		local h = P.Hero
 		h:SetHeight(HELLO_H)
-		-- The start zone's painting, engraved: no colour, multiplied into
-		-- the night's blue, faint.
 		h.Art = UI.ZoneArt.Create(h, INNER, HELLO_H, "bg")
 		h.Art:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
 		h.Art.psZoom = 1.2
@@ -679,8 +562,6 @@ PAGES[#PAGES + 1] = {
 		h.Sky:SetAllPoints(h)
 		h.Sky:SetFrameLevel(h.Art.Over:GetFrameLevel() + 1)
 		h.Night = night(h, h.Sky, HELLO_H, {})
-		-- Over the painting, the night again from the top; under it all, the
-		-- fade into the page's ground.
 		h.Dark = solid(h.Sky, "BACKGROUND", -7)
 		h.Dark:SetPoint("TOPLEFT", h.Sky, "TOPLEFT", 0, 0)
 		h.Dark:SetPoint("TOPRIGHT", h.Sky, "TOPRIGHT", 0, 0)
@@ -697,8 +578,6 @@ PAGES[#PAGES + 1] = {
 			local kr, kg, kb = Theme.Color("sky")
 			h.Art.psTint = { min(1, kr * 1.5), min(1, kg * 1.5), min(1, kb * 1.5) }
 		end)
-		-- The lockup: the emblem (Polaris) with the Dipper's handle leading
-		-- to it, the wordmark and tagline centred under it.
 		local cx = floor(INNER / 2)
 		dipper(h.Sky, cx + 30, 70, 1, 0)
 		emblem(h.Sky, 60, cx, 70, 170, 70)
@@ -750,7 +629,6 @@ PAGES[#PAGES + 1] = {
 			local n = countOf(r.psCategory)
 			r.Count:SetText(n > 0 and tostring(n) or "")
 		end
-		-- Every card as tall as the tallest.
 		local textH = 0
 		for _, c in ipairs(p.Cards) do
 			textH = max(textH, c.Title:GetStringHeight() + 4 + c.Desc:GetStringHeight())
@@ -768,9 +646,6 @@ PAGES[#PAGES + 1] = {
 	title = function(P) return P.Body.Title:GetText() end,
 }
 
--- 2. Setup ------------------------------------------------------------------
-
--- Quest automation is one switch for two settings: on while both are.
 local function autoQuestGet()
 	return ns.Get("behavior.autoAccept") and ns.Get("behavior.autoTurnin")
 end
@@ -780,9 +655,6 @@ local function autoQuestSet(v)
 	ns.Set("behavior.autoTurnin", v)
 end
 
--- A toggle row with its description under the label, not only in the
--- tooltip, a hairline under it: the row reaches 12px past the 32 edge on
--- both sides, so the label and the switch sit on the page's edges.
 local ROW_PAD = 11
 local TEXT_W = CW - 30 - 24
 
@@ -798,7 +670,7 @@ local function toggleRow(p, label, path, desc, opts)
 	row.Label:SetWidth(TEXT_W)
 	row.Label:SetWordWrap(true)
 	row.Desc:SetPoint("TOPLEFT", row.Label, "BOTTOMLEFT", 0, -3)
-	row.Rule:ClearAllPoints() -- the row's own hairline, on the page's edges
+	row.Rule:ClearAllPoints()
 	row.Rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 12, 0)
 	row.Rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -12, 0)
 	return row
@@ -808,12 +680,6 @@ local function toggleRowHeight(row)
 	return ROW_PAD + row.Label:GetStringHeight() + 3 + row.Desc:GetStringHeight() + ROW_PAD
 end
 
--- Scheme cards: a small window in that scheme's colours (the sidebar strip,
--- the ground, the sky along its top, a title and a line, the selection bar
--- and the primary button), the name under it; the chosen one in a 1px
--- accent outline. The scheme's own colours come from Theme.SCHEMES;
--- EllesmereUI derives its grounds from its panel, shown as they are while
--- it is in use.
 local SCHEME_GAP, PREVIEW_H, SCHEME_NAME_H = 12, 54, 28
 
 local function schemeColours(key)
@@ -874,7 +740,6 @@ local function schemeCard(p)
 	c.Name:SetHeight(SCHEME_NAME_H)
 	c.Name:SetJustifyH("LEFT")
 	c.Name:SetWordWrap(false)
-	-- Click applies it live; right-click puts the default back.
 	c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	c:SetScript("OnClick", function(self, button)
 		if button == "RightButton" then ns.Set("ui.scheme", nil) else ns.Set("ui.scheme", self.psValue) end
@@ -945,11 +810,6 @@ PAGES[#PAGES + 1] = {
 	title = function(P) return P.Hero.Title:GetText() end,
 }
 
--- 3. Route style -------------------------------------------------------------
-
--- The styles: the setting's value, the name, what it does, the
--- Recommended tag. Options' Route style dropdown writes the same setting;
--- Nav/Walk.lua searches its walks again when it changes.
 local STYLES = {
 	{ "fastest", L["Fastest"], L["The shortest walk. Cuts across fields and goes straight over hills."] },
 	{ "balanced", L["Balanced"], L["Takes roads when they aren't much longer, and goes round steep hills."], true },
@@ -960,8 +820,6 @@ local OPT_L, OPT_R, OPT_T, OPT_B = 12, 14, 8, 9
 local OPT_TEXT_X = OPT_L + 16 + 12
 local OPT_TEXT_W = CW - OPT_TEXT_X - OPT_R
 
--- The style in use: the router reads anything but Fastest or Roads as
--- Balanced, the default.
 local function routeStyle()
 	local s = ns.Get("nav.routeStyle")
 	if s == "fastest" or s == "roads" then return s end
@@ -980,8 +838,6 @@ local function paintStyle(c)
 	if c.psChip then W.SetChip(c.psChip, L["Recommended"], "accent") end
 end
 
--- A style's row: the radio, its name (and tag), what it does. Click sets
--- the style live; right-click puts Balanced back.
 local function styleRow(p, st)
 	local c = CreateFrame("Button", nil, p)
 	c:SetWidth(CW)
@@ -994,9 +850,8 @@ local function styleRow(p, st)
 	c.Bar:SetWidth(2)
 	W.Color(c.Bar, "accent")
 	c.psStyle = st[1]
-	-- The radio: a ring, the accent dot in it while chosen.
 	c.Ring = W.Tex(c, "ARTWORK", "skin-ring", nil, 0)
-	c.Ring:SetSize(19, 19) -- the ring's ink is 14px of it
+	c.Ring:SetSize(19, 19)
 	c.Ring:SetPoint("CENTER", c, "LEFT", OPT_L + 8, 0)
 	c.Dot = W.Tex(c, "ARTWORK", "circle", "accent", 2)
 	c.Dot:SetSize(7, 7)
@@ -1030,8 +885,6 @@ local function layoutStyleRow(c)
 	return h
 end
 
--- The map: the start zone's painting, darkened on the left for the
--- readout, the guide's first walk drawn on it.
 local function routeMap(p)
 	local m = CreateFrame("Frame", nil, p)
 	m:SetSize(CW, MAP_H)
@@ -1045,7 +898,6 @@ local function routeMap(p)
 	m.Draw:SetAllPoints(m)
 	m.Draw:SetFrameLevel(m.Art.Over:GetFrameLevel() + 1)
 	local d = m.Draw
-	-- The readout's ground: dark on the left, clear by 60 %.
 	m.Vig1 = solid(d, "BACKGROUND", -4)
 	m.Vig1:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
 	m.Vig1:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
@@ -1090,11 +942,9 @@ local function routeMap(p)
 	return m
 end
 
--- Where the walk shows when the band stands in for the painting: its shape
--- kept, fitted into the map's right part.
 local function fitWalk(walk)
 	local x0, y0, x1, y1 = walk[1], walk[2], walk[3], walk[4]
-	local dx, dy = (x1 - x0) * 1.5, y1 - y0 -- a zone map is about 3:2
+	local dx, dy = (x1 - x0) * 1.5, y1 - y0
 	local len = max(1, sqrt(dx * dx + dy * dy))
 	local want = min(CW * 0.4, MAP_H * 0.75 * len / max(1, math.abs(dy)))
 	local k = min(want / len, CW * 0.4 / max(1, math.abs(dx)), MAP_H * 0.7 / max(1, math.abs(dy)))
@@ -1114,7 +964,6 @@ local function paintMap(m, id, g)
 			if E and E.GuideFocus then fx, fy = E.GuideFocus(id) end
 		end
 		painted = UI.ZoneArt.Paint(m.Art, g.zone, fx, fy, 3) and true or false
-		-- The walk's middle a little right of centre, clear of the readout.
 		local cv = painted and m.Art.psCanvas
 		if cv and walk and fx then
 			painted = UI.ZoneArt.Paint(m.Art, g.zone, fx - (CW * 0.15) / cv[3] * 100, fy, 3) and true or false
@@ -1130,7 +979,6 @@ local function paintMap(m, id, g)
 	elseif walk then
 		ax, ay, bx, by = fitWalk(walk)
 	else
-		-- No walk to show: a neutral line, the shape of a walk.
 		ax, ay, bx, by = CW * 0.56, MAP_H * 0.85, CW * 0.91, MAP_H * 0.27
 	end
 	segment(m.Under, m.Draw, ax, ay, bx, by, 5)
@@ -1177,8 +1025,6 @@ PAGES[#PAGES + 1] = {
 	title = function(P) return P.Hero.Title:GetText() end,
 }
 
--- 4. Start ------------------------------------------------------------------
-
 local function startSuggested()
 	local G, E = ns.Guides, ns.Engine
 	local id = E and E.StartingGuide and E.StartingGuide() or (G and G.Suggest and G.Suggest())
@@ -1196,8 +1042,6 @@ local function startSuggested()
 	ns.Fire("SHOW_FRAME")
 end
 
--- A note under a hairline: its glyph, a heading, its line, a link on the
--- right if any.
 local NOTE_X = 18 + 10
 
 local function noteRow(p, glyph, color, heading)
@@ -1216,17 +1060,14 @@ PAGES[#PAGES + 1] = {
 	build = function(P)
 		local h = P.Hero
 		h:SetHeight(START_H)
-		-- The suggested guide's painting fills the hero; without one the
-		-- band stands in and the emblem keeps its place on the right.
 		h.Art = UI.ZoneArt.Create(h, INNER, START_H, "bg")
 		h.Art.psZoom = 1.3
 		h.Art:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
-		h.Art.Band:ClearAllPoints() -- the stand-in at its own 1:1 height
+		h.Art.Band:ClearAllPoints()
 		h.Art.Band:SetPoint("TOPLEFT", h.Art, "TOPLEFT", 0, 0)
 		h.Art.Band:SetPoint("TOPRIGHT", h.Art, "TOPRIGHT", 0, 0)
 		h.Art.Band:SetHeight(BAND_H)
 		h.Art.Rule:Hide()
-		-- The corner the title sits in, darker.
 		h.Corner = W.Tex(h.Art.Over, "BACKGROUND", "glow", nil, 1)
 		h.Corner:SetSize(INNER * 1.4, START_H * 1.8)
 		h.Corner:SetPoint("CENTER", h.Art.Over, "BOTTOMLEFT", 0, 0)
@@ -1247,12 +1088,11 @@ PAGES[#PAGES + 1] = {
 		h.Title = para(h.Text, "hero", "text", CW, 2)
 		h.Chip = W.Chip(h.Text)
 		h.For = W.Text(h.Text, "body", "textDim")
-		h.For:SetWordWrap(true) -- a second line where the chip leaves too little room
+		h.For:SetWordWrap(true)
 		h.For:SetJustifyH("LEFT")
 
 		local p = P.Body
 		p.Pitch = para(p, "body", "textDim", CW, 5)
-		-- What Start guide does.
 		p.Next = CreateFrame("Frame", nil, p)
 		p.Next:SetWidth(CW)
 		W.Fill(p.Next, "panel", "BACKGROUND", -6)
@@ -1268,8 +1108,6 @@ PAGES[#PAGES + 1] = {
 		p.Beta.Chip = W.Chip(p)
 		p.Beta.Chip:SetPoint("LEFT", p.Beta.Head, "RIGHT", 8, 0)
 		p.Discord = noteRow(p, "discord", "discord", L["Join us on Discord"])
-		-- The invite as a link (the scheme left off); a click opens the copy
-		-- window holding it, since the game cannot open links.
 		F.Discord = W.Link(p, (ns.DiscordURL:gsub("^%a+://", "")), function() UI.ShowDiscord() end)
 		p.Discord.Link = F.Discord
 		p.Packs = noteRow(p, "guides", "textMuted", L["Community guides"])
@@ -1277,13 +1115,12 @@ PAGES[#PAGES + 1] = {
 			close()
 			UI.ShowPicker()
 		end)
-		F.Browse.psTip = nil -- it opens the guide menu, nothing to copy
+		F.Browse.psTip = nil
 		p.Packs.Link = F.Browse
 	end,
 	layout = function(P)
 		local h, p = P.Hero, P.Body
 		local id, g = suggested()
-		-- The hero: the painting, or the band with the emblem and the Dipper.
 		local painted = false
 		if g then
 			local fx, fy
@@ -1312,13 +1149,10 @@ PAGES[#PAGES + 1] = {
 		h.Chip:SetPoint("TOPLEFT", h.Text, "TOPLEFT", EDGE, -factY)
 		h.For:ClearAllPoints()
 		h.For:SetPoint("LEFT", h.Text, "TOPLEFT", EDGE + chipW, -(factY + W.CHIP_H / 2))
-		-- Centred on the chip, a wrapped line reaches above it: the title
-		-- keeps its 8px over whichever is higher.
 		local lift = max(0, (h.For:GetStringHeight() - W.CHIP_H) / 2)
 		h.Title:ClearAllPoints()
 		h.Title:SetPoint("TOPLEFT", h.Text, "TOPLEFT", EDGE, -(factY - lift - 8 - h.Title:GetStringHeight()))
 
-		-- The page: the pitch, what Start guide does, the notes.
 		local y = 8
 		local pitch = g and known(g.pitch)
 		p.Pitch:SetShown(pitch ~= nil)
@@ -1355,7 +1189,7 @@ PAGES[#PAGES + 1] = {
 		local beta = ns.routesBeta and true or false
 		p.Beta.Text:SetText((L["Played to the end in tests, but not yet by players. If a step is wrong, press %s in the guide window and tell us on Discord."]):format(cmd(L["Skip"])))
 		lay(p.Beta, beta)
-		if beta then W.SetChip(p.Beta.Chip, string.upper(L["Beta"]), "warning") else p.Beta.Chip:Hide() end
+		if beta then W.SetChip(p.Beta.Chip, L[ns.stage], "warning") else p.Beta.Chip:Hide() end
 		p.Discord.Text:SetText(L["Feedback, bug reports and news."])
 		lay(p.Discord, true)
 		p.Packs.Text:SetText(L["Guides by other players, installed like any addon. They show under Community guides in the guide list."])
@@ -1366,7 +1200,6 @@ PAGES[#PAGES + 1] = {
 	title = function(P) return P.Hero.Title:GetText() end,
 }
 
--- The pages shown now, in order.
 local function pageList()
 	local out = {}
 	for _, pg in ipairs(PAGES) do
@@ -1379,9 +1212,8 @@ end
 -- The window
 ---------------------------------------------------------------------------
 
-local render -- forward
+local render
 
--- The hero settles 8px up as it fades in (on open).
 local function settle(P)
 	Anim.Anchor(P.Hero, "TOPLEFT", P, "TOPLEFT", 0, 0)
 	Anim.To(P.Hero, "alpha", 0, 1, Anim.BASE, "out")
@@ -1423,7 +1255,6 @@ local function build()
 	Theme.Skin(F, "window")
 	drag(F)
 
-	-- Over the pages: the ✕ (with a dark disc of its own on a painting).
 	local top = CreateFrame("Frame", nil, F)
 	top:SetPoint("TOPLEFT", F, "TOPLEFT", 0, 0)
 	top:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, 0)
@@ -1438,9 +1269,6 @@ local function build()
 	F.Close:SetFrameLevel(top:GetFrameLevel() + 2)
 	F.CloseScrim:Hide()
 
-	-- The footer: Skip (Back on the last page) on the left, the step dots
-	-- in the middle, Back and Next (Start guide on the last page) on the
-	-- right.
 	local foot = CreateFrame("Frame", nil, F)
 	foot:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 1, 1)
 	foot:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -1, 1)
@@ -1466,7 +1294,6 @@ local function build()
 	F.Dots:SetPoint("CENTER", foot, "CENTER", 0, 0)
 	F.Dots.list = {}
 
-	-- The pages: each its hero and the page under it on the 32 edge.
 	F.pages = {}
 	for _, pg in ipairs(PAGES) do
 		local P = CreateFrame("Frame", nil, F)
@@ -1492,9 +1319,6 @@ local function build()
 		Anim.To(self, "alpha", 0, 1, Anim.BASE, "out")
 		settle(F.pages[current])
 	end)
-	-- Any close marks it seen, for the character and the account; stepping
-	-- aside for the route choice does not, nor does a cinematic closing it
-	-- (it comes back after the cinematic, on the same page).
 	F:SetScript("OnHide", function()
 		if stepping then return end
 		if inCinematic() then
@@ -1507,8 +1331,6 @@ local function build()
 	end)
 	ns.CloseOnEscape("NolvusWelcome")
 	WEL.frame = F
-	-- A gamepad (UI/Gamepad.lua): LB / RB turn the pages, A on Next by default.
-	-- Shown by itself, it waits for the player before it takes the gamepad.
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(F, {
 			unasked = function() return unasked end,
@@ -1521,8 +1343,6 @@ local function build()
 				if at and count and at < count then go(1) end
 			end,
 			tabsLabel = L["Pages"],
-			-- A colour scheme's card or a route style's row: Y puts the
-			-- default (Dusk, Balanced) back.
 			reset = function(w)
 				if w and (w.psValue or w.psStyle) then
 					w:Click("RightButton")
@@ -1534,8 +1354,6 @@ local function build()
 	end
 end
 
--- The step dots: the current one a 16x4 accent capsule, those done muted,
--- the rest faint. They show where you are; they are not buttons.
 local function paintDots(at, n, animate)
 	local list = F.Dots.list
 	for i = 1, max(n, #list) do
@@ -1578,8 +1396,6 @@ local function paintDots(at, n, animate)
 	end
 end
 
--- Lays every page shown out (the window takes the tallest) and shows the
--- current one; `from`: the page left, faded out.
 function render(from)
 	local list = pageList()
 	local at
@@ -1628,8 +1444,6 @@ function render(from)
 	F.Skip:SetShown(not last)
 	F.Next:SetShown(not last)
 	F.Start:SetShown(last)
-	-- Back sits beside Next; on the last page it takes Skip's place, so
-	-- Start guide keeps the right.
 	F.Back:SetShown(at > 1)
 	F.Back:ClearAllPoints()
 	if last then
@@ -1637,8 +1451,6 @@ function render(from)
 	else
 		F.Back:SetPoint("RIGHT", F.Next, "LEFT", -8, 0)
 	end
-	-- The dots stay centred unless the buttons come within 12px; then they
-	-- centre in the room between them.
 	local leftW = (last and F.Back or F.Skip):GetWidth()
 	local rightW = last and F.Start:GetWidth() or (F.Next:GetWidth() + (at > 1 and (8 + F.Back:GetWidth()) or 0))
 	local lo, hi = FOOT_PAD + leftW + 12, INNER - FOOT_PAD - rightW - 12
@@ -1649,9 +1461,8 @@ function render(from)
 	F.psAt, F.psCount = at, #list
 end
 
-local try -- forward; defined below
+local try
 
--- Wait for the route choice to close, then try again.
 local function afterRouteChoice()
 	local RC = UI.RouteChoice
 	if not hookedRC and RC and RC.frame then
@@ -1660,11 +1471,6 @@ local function afterRouteChoice()
 	end
 end
 
--- Open now on the current page, or as soon as combat and the route choice
--- allow. A showing at login starts on the first page, with setup and the
--- route style while the account has not had its welcome. deferred: opened by
--- itself (at login, or after the fight or the route choice that held it
--- back), not on request.
 local function open(why, deferred)
 	if inCombat() or inCinematic() then
 		pending = pending == "asked" and "asked" or why
@@ -1677,7 +1483,7 @@ local function open(why, deferred)
 	end
 	pending = nil
 	if why == "login" then
-		ns.CharState().welcomeSeen = SEEN -- shown: a reload or logout from here does not repeat it
+		ns.CharState().welcomeSeen = SEEN
 		full = not accountSeen()
 		current = PAGES[1].key
 	end
@@ -1688,10 +1494,6 @@ local function open(why, deferred)
 	F:Raise()
 end
 
--- Open the welcome at `page` (a page key: "welcome", "setup", "route",
--- "start"; or its number among the pages shown), the first by default, with
--- every page. Opens even when already seen (About, /polestar welcome, the
--- preview).
 function WEL.Show(page)
 	full = true
 	local list = pageList()
@@ -1713,7 +1515,6 @@ function WEL.IsShown()
 	return F ~= nil and F:IsShown()
 end
 
--- The page shown: its key, its place and the number of pages, its title.
 function WEL.Page()
 	if not F then return nil end
 	local title
@@ -1727,8 +1528,6 @@ function try()
 	if pending == "asked" or (pending and not seen()) then open(pending, true) end
 end
 
--- A route choice opened over the welcome: step aside, come back after it
--- with the same pages.
 local function yieldToRouteChoice()
 	if not (F and F:IsShown() and routeChoiceUp()) then return end
 	stepping = true
@@ -1738,8 +1537,6 @@ local function yieldToRouteChoice()
 	afterRouteChoice()
 end
 
--- The character's flag, set as the addon loads: due (0) for a new character,
--- seen for one Polestar already knew, so only new characters get it unasked.
 ns.OnInit(function()
 	local s = ns.CharState()
 	if s.welcomeSeen == nil then s.welcomeSeen = ns.IsNewCharacter() and 0 or SEEN end
@@ -1747,29 +1544,22 @@ end)
 
 ns.OnLogin(function()
 	local db = ns.DB()
-	db.betaNoticeSeen = nil -- the beta notice's flag; the welcome has its own
+	db.betaNoticeSeen = nil
 	if seen() then return end
 	pending = "login"
 	if C_Timer and C_Timer.After then ns.After(DELAY, try) else try() end
 end)
 
--- RouteChoice.lua registers first, so its window is already up (or still
--- waiting out combat) when these run.
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	yieldToRouteChoice()
 	try()
 end)
--- After a cinematic, once the UI is back.
 ns.RegisterEvent("CINEMATIC_STOP", function()
 	if C_Timer and C_Timer.After then ns.After(1, try) else try() end
 end)
 ns.On("ROUTE_CHOICE", yieldToRouteChoice)
 ns.On("SHOW_WELCOME", function(page) WEL.Show(page) end)
 
--- The quest switch stands for two settings; the widgets refresh it for the
--- one it is bound to (behavior.autoAccept), this for the other. A route
--- style set anywhere (the rows, Options) moves the rows' pick. A theme
--- change repaints the dots (the cards repaint with the theme).
 ns.On("SETTING_CHANGED", function(path)
 	if path == "behavior.autoTurnin" and F and F.AutoQuest then F.AutoQuest:Refresh() end
 	if (path == "nav.routeStyle" or path == "nav" or path == "") and F and F.Styles then

@@ -1,30 +1,9 @@
--- Polestar.Theme, the game's own skins (docs/ARCHITECTURE.md, "Skins"):
--- Polestar drawn in the client's art, the three looks EllesmereUI offers on
--- the Forever client (only their visual spec is followed; nothing of that
--- addon is used), composed the way the client's own templates compose them
--- (SharedUIPanelTemplates, NineSliceLayouts and the Settings panel of the
--- Forever client's FrameXML):
---   "forever"   WoW Forever: Forever's own art, by atlas name (the client
---               draws its -c60 members). The big windows wear
---               ButtonFrameTemplateNoPortrait's bronze metal with Forever's
---               offsets; the guide window the micro menu box's bronze line.
---   "blizzard"  Blizzard Style: the same templates in the retail art that
---               still ships with the client (ns.GameArt, by file and
---               coordinates: SetAtlas draws Forever's there).
---   "classic"   Classic WoW UI: the vanilla files. The dialog box and its
---               header plate round the big windows, the tooltip tile under
---               the chat tab's rim round the guide window, the panel
---               buttons, check boxes, option slider, dropdown and scroll bar.
--- Every piece drawn here lives in frame.psSkin.kit, so Theme's clearSkin
--- hides it when another skin paints the frame.
-
 local _, ns = ...
 local Theme = ns.Theme
 local P = Theme.Paint
 
 local pairs, ipairs, type, max, min = pairs, ipairs, type, math.max, math.min
 
--- [name] = { file, w, h, left, right, top, bottom } (sizes at 1x)
 local CLASSIC = {
 	tile = { "Interface\\Tooltips\\UI-Tooltip-Background", 64, 64, 0, 1, 0, 1 },
 	rim = { "Interface\\ChatFrame\\ChatFrameTab", 64, 32, 0, 1, 0, 1 },
@@ -35,7 +14,6 @@ local CLASSIC = {
 	checkOn = { "Interface\\Buttons\\UI-CheckBox-Check", 32, 32, 0, 1, 0, 1 },
 	slThumb = { "Interface\\Buttons\\UI-SliderBar-Button-Horizontal", 32, 32, 0, 1, 0, 1 },
 	ddArrow = { "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up", 32, 32, 0, 1, 0, 1 },
-	-- UIDropDownMenuTemplate's frame: left 25, middle, right 25 of its 128.
 	ddLeft = { "Interface\\Glues\\CharacterCreate\\CharacterCreate-LabelFrame", 25, 64, 0, 0.1953125, 0, 1 },
 	ddMiddle = { "Interface\\Glues\\CharacterCreate\\CharacterCreate-LabelFrame", 115, 64, 0.1953125, 0.8046875, 0, 1 },
 	ddRight = { "Interface\\Glues\\CharacterCreate\\CharacterCreate-LabelFrame", 25, 64, 0.8046875, 1, 0, 1 },
@@ -47,13 +25,9 @@ local CLASSIC = {
 	rowLit = { "Interface\\QuestFrame\\UI-QuestTitleHighlight", 128, 16, 0, 1, 0, 1 },
 	selected = { "Interface\\Buttons\\UI-Listbox-Highlight2", 128, 16, 0, 1, 0, 1 },
 	statusFill = { "Interface\\TargetingFrame\\UI-StatusBar", 64, 8, 0, 1, 0, 1 },
-	-- UIPanelScrollBarTemplate: the arrow buttons and the knob (their art
-	-- sits in the middle of 32 x 32 sheets).
 	scrollUp = { "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up", 16, 16, 0.2, 0.8, 0.25, 0.75 },
 	scrollDown = { "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up", 16, 16, 0.2, 0.8, 0.25, 0.75 },
 	knob = { "Interface\\Buttons\\UI-ScrollBar-Knob", 16, 16, 0.25, 0.75, 0.25, 0.75 },
-	-- The cast bar's frame, cut at columns 16 | 48 | 208 | 240 and rows
-	-- 16 | 28 | 37 | 48 of its 256 x 64 sheet.
 	castbar = { "Interface\\CastingBar\\UI-CastingBar-Border", 224, 32, 16 / 256, 240 / 256, 16 / 64, 48 / 64 },
 }
 
@@ -67,7 +41,6 @@ local TOOLTIP_NINE = { "Tooltip-NineSlice-CornerTopLeft", "_Tooltip-NineSlice-Ed
 	"!Tooltip-NineSlice-EdgeLeft", false, "!Tooltip-NineSlice-EdgeRight",
 	"Tooltip-NineSlice-CornerBottomLeft", "_Tooltip-NineSlice-EdgeBottom", "Tooltip-NineSlice-CornerBottomRight" }
 
--- The parts both atlas looks share (the Settings panel's controls).
 local function settingsParts(k)
 	k.metal, k.inset, k.tooltip = METAL, INSET, TOOLTIP_NINE
 	k.tab = { "Options_Tab_Left", "Options_Tab_Middle", "Options_Tab_Right" }
@@ -89,9 +62,6 @@ local function settingsParts(k)
 end
 
 local KITS = {
-	-- ButtonFrameTemplateNoPortrait with the Forever client's offsets
-	-- (camelot/NineSliceLayoutOverrides.lua: the right corners 2 in, the
-	-- bottom ones 8 down) and its art's sizes (2x only: 95 a side).
 	forever = settingsParts({
 		source = "atlas",
 		metalOut = { 8, 16, 2, 8 },
@@ -102,7 +72,6 @@ local KITS = {
 		rowLit = "common-button-list-small-selected",
 		status = { bg = "Legacy-Progressbar-BG", fill = "Legacy-Progressbar-Fill", frame = "Legacy-Progressbar-Frame" },
 	}),
-	-- ButtonFrameTemplateNoPortrait's mainline offsets, the retail art.
 	blizzard = settingsParts({
 		source = "retail",
 		metalOut = { 8, 16, 4, 3 },
@@ -124,7 +93,6 @@ local KITS = {
 }
 Theme.KITS = KITS
 
--- The kit of the skin in use, or nil (the house style, Halo, Hearth).
 function Theme.Kit()
 	return KITS[Theme.SkinKey()]
 end
@@ -153,8 +121,6 @@ local function region(kit, name)
 end
 Theme.KitRegion = region
 
--- Draw `name` on texture t, or the part of it between fractions u0..u1,
--- v0..v1 of its box. -> width, height of the whole piece (nil: not there).
 local function draw(t, kit, name, u0, u1, v0, v1)
 	local file, l, r, tp, b, w, h = region(kit, name)
 	if not file then
@@ -172,7 +138,6 @@ local function draw(t, kit, name, u0, u1, v0, v1)
 end
 Theme.KitDraw = draw
 
--- A plain client file, tiled or stretched.
 local function file(t, path, tile)
 	t:SetTexture(path, tile and "REPEAT" or nil, tile and "REPEAT" or nil)
 	t:SetTexCoord(0, 1, 0, 1)
@@ -182,8 +147,6 @@ local function file(t, path, tile)
 	return t
 end
 
--- frame.psSkin.kit[key]: textures (and frames) a kit painted on a frame,
--- made once and kept for every later paint.
 local function store(f)
 	f.psSkin = f.psSkin or {}
 	local k = f.psSkin.kit
@@ -204,7 +167,6 @@ local function tex(f, key, layer, sub, host)
 	return t
 end
 
--- A child frame of f kept in its kit store, at f's level + levelUp.
 local function child(f, key, levelUp, kind)
 	local k = store(f)
 	local o = k[key]
@@ -225,11 +187,6 @@ local function hideKey(f, key)
 end
 Theme.KitHide = hideKey
 
--- Nine pieces round host as NineSliceUtil lays them: corners at their own
--- size, placed `out` past host's corners (l, t, r, b: TL at -l,t; TR at
--- r,t; BL at -l,-b; BR at r,-b), edges between the corners at their own
--- thickness, the centre (when named) inside. sizes[i] = { w, h } stands for
--- a piece's own size where the atlas reports its 2x size.
 local function nine(f, key, kit, names, host, out, layer, sub, sizes)
 	out = out or { 0, 0, 0, 0 }
 	local k = store(f)
@@ -259,8 +216,6 @@ local function nine(f, key, kit, names, host, out, layer, sub, sizes)
 	return p
 end
 
--- One piece of art cut into nine: corners `cu` x `cv` of its box (fractions),
--- drawn `cw` x `ch` units.
 local function nineOf(f, key, kit, name, cu, cv, cw, ch, host, out, layer, sub, noCentre)
 	out = out or { 0, 0, 0, 0 }
 	local k = store(f)
@@ -293,12 +248,6 @@ local function nineOf(f, key, kit, name, cu, cv, cw, ch, host, out, layer, sub, 
 end
 Theme.KitNineOf = nineOf
 
--- An atlas cut the way the client cuts it when it draws it
--- (UiTextureAtlasElementSliceData, ns.GameArtSlice): its margins (in its own
--- units, at 1x) drawn at their size, the edges and middle stretched between.
--- out = { l, t, r, b } past host's edges. Without slice data, one stretched
--- piece. scale: the margins' drawn size per unit of slice data (0.5 for an
--- atlas whose slice data counts its 2x pixels; default 1). -> the nine textures
 local function sliced(f, key, kit, name, host, out, layer, sub, noCentre, scale)
 	out = out or { 0, 0, 0, 0 }
 	local k = store(f)
@@ -321,15 +270,11 @@ local function sliced(f, key, kit, name, host, out, layer, sub, noCentre, scale)
 	local l, t, r, b = m[1], m[2], m[3], m[4]
 	local us = { { 0, l / w }, { l / w, 1 - r / w }, { 1 - r / w, 1 } }
 	local vs = { { 0, t / h }, { t / h, 1 - b / h }, { 1 - b / h, 1 } }
-	-- The pieces' texture coordinates come from the art's own size above;
-	-- only their drawn size scales.
 	scale = scale or 1
 	l, t, r, b = l * scale, t * scale, r * scale, b * scale
-	-- A row or column with no margin collapses into its neighbour.
 	local rows = { t > 0, true, b > 0 }
 	local cols = { l > 0, true, r > 0 }
 	local x0, y0, x1, y1 = -out[1], out[2], out[3], -out[4]
-	-- Each piece's edges: { host side, offset } for left, right, top, bottom.
 	local L = { { "LEFT", x0 }, { "LEFT", x0 + l }, { "RIGHT", x1 - r } }
 	local Rt = { { "LEFT", x0 + l }, { "RIGHT", x1 - r }, { "RIGHT", x1 } }
 	local T = { { "TOP", y0 }, { "TOP", y0 - t }, { "BOTTOM", y1 + b } }
@@ -349,9 +294,6 @@ local function sliced(f, key, kit, name, host, out, layer, sub, noCentre, scale)
 end
 Theme.KitSliced = sliced
 
--- Three pieces across host (left, middle, right): the ends `capW` units
--- wide (their art's aspect kept when capW is nil), the middle stretched.
--- names: { left, middle, right }, or one name cut at `cut` (a fraction).
 local function three(f, key, kit, names, host, capW, cut, layer, sub)
 	local k = store(f)
 	local p = k[key]
@@ -383,7 +325,6 @@ local function three(f, key, kit, names, host, capW, cut, layer, sub)
 end
 Theme.KitThree = three
 
--- A backdrop of the classic files (BackdropTemplate), out units past f.
 local function backdrop(f, key, spec, r, g, b, a, out, levelUp, host)
 	local k = store(f)
 	local o = k[key]
@@ -415,8 +356,6 @@ local SLIDER = { bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFil
 Theme.CLASSIC_SLIDER = SLIDER
 Theme.CLASSIC_TOOLTIP = TOOLTIP
 
--- The chat tab's 5-unit rim (corners 5 x 5, the bottom ones the top ones
--- flipped; edges stretched between them), cut from its 64 x 32 sheet.
 local RIM = {
 	{ "TOPLEFT", 0.03125, 0.109375, 0.28125, 0.4375 }, { "TOPRIGHT", 0.890625, 0.96875, 0.28125, 0.4375 },
 	{ "BOTTOMLEFT", 0.03125, 0.109375, 0.4375, 0.28125 }, { "BOTTOMRIGHT", 0.890625, 0.96875, 0.4375, 0.28125 },
@@ -444,8 +383,6 @@ local function rim(f, host)
 	for i = 1, 8 do p[i]:Show() end
 end
 
--- A close button in the kit's art (UIPanelCloseButton): normal, pushed and
--- the additive highlight.
 local function closeArt(b, kit, size)
 	local k = store(b)
 	local n, d, l = k.closeN, k.closeD, k.closeL
@@ -478,7 +415,6 @@ local function opacity(f)
 	return min(1, (f.psBgAlpha or Theme.GroundAlpha()) / 0.94)
 end
 
--- The body fill inside the frame's rect: the house fill's texture on f.
 local function body(f, r, g, b, a, inset)
 	local t = P.fill(f)
 	f.psSkin.kitFill = true
@@ -493,7 +429,6 @@ local function body(f, r, g, b, a, inset)
 	return t
 end
 
--- The window title (GameFontNormal: the game font at 12, gold).
 local function title(f, host, point, rel, x, y)
 	local k = store(f)
 	local fs = k.title
@@ -513,7 +448,6 @@ local function title(f, host, point, rel, x, y)
 	return fs
 end
 
--- Title-bar dragging (PanelDragBarTemplate): a strip that moves f.
 local function dragBar(f, host)
 	local bar = child(f, "drag", 7, "Button")
 	bar:SetParent(host)
@@ -528,7 +462,6 @@ local function dragBar(f, host)
 	return bar
 end
 
--- The window's own close action: the shell's close button, else hiding it.
 local function closeWindow(f)
 	local c = rawget(f, "Close")
 	if c and c.Click then c:Click() else f:Hide() end
@@ -550,18 +483,9 @@ local function closeButton(f, host, kit, size, point, x, y)
 	return b
 end
 
--- The guide window (and the toasts, psLight).
 local GUIDE = {
 	forever = function(f, kit)
 		body(f, 0, 0, 0, 0.96 * opacity(f))
-		-- The micro menu box's bronze line (55 units, its chamfered corners 12),
-		-- the line 3 units in from the art's edge: laid 3 out so it runs on the
-		-- window's edge. Its filled middle is left out: the body is the window's own.
-		-- The border starts at the tab strip's foot (f.psStrip), anchored so it
-		-- follows the strip as it shows and hides (compact mode) without a repaint.
-		-- At the window's own level, under its content: the art's inner shade
-		-- (all but its outer 3 units) drew over the nav row and the progress
-		-- bar at f+6 (#306).
 		local o = child(f, "edge", 0)
 		o:EnableMouse(false)
 		o:ClearAllPoints()
@@ -601,11 +525,6 @@ local GUIDE = {
 	end,
 }
 
--- The big windows (the shell's: options, the guide menu, the hub; and the
--- dialogs): ButtonFrameTemplateNoPortrait round them. Their rect is the
--- template's Bg (7, 21, 2 and 2 in from the frame), so the frame lies
--- outside: the title bar above, a drag strip on it, the close button on its
--- corner, the metal over the window's edges.
 local function bigMetal(f, kit)
 	local a = opacity(f)
 	local t = body(f, 1, 1, 1, a)
@@ -617,7 +536,6 @@ local function bigMetal(f, kit)
 	streaks:SetPoint("TOPLEFT", f, "TOPLEFT", -1, 0)
 	streaks:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
 	streaks:SetHeight(h or 43)
-	-- The template's own frame round the window.
 	local frame = child(f, "frame", 0)
 	frame:EnableMouse(false)
 	frame:ClearAllPoints()
@@ -627,8 +545,6 @@ local function bigMetal(f, kit)
 	o:EnableMouse(false)
 	o:SetAllPoints(frame)
 	nine(f, "metalArt", kit, kit.metal, o, kit.metalOut, "OVERLAY", 0, kit.metalSize)
-	-- The title: TOP 0,-5, between 60 in from either side (the Settings
-	-- panel's own title).
 	local fs = title(f, o, "TOP", o, 0, -5)
 	fs:SetPoint("LEFT", o, "LEFT", 60, 0)
 	fs:SetPoint("RIGHT", o, "RIGHT", -60, 0)
@@ -643,9 +559,6 @@ end
 local BIG = {
 	forever = bigMetal,
 	blizzard = bigMetal,
-	-- The vanilla options window: the dialog box (its border 11 units
-	-- in), the header plate on its top edge with the title in it, the panel
-	-- close button in its corner.
 	classic = function(f, kit)
 		local a = opacity(f)
 		body(f, 0, 0, 0, a)
@@ -667,9 +580,6 @@ local BIG = {
 	end,
 }
 
--- Menus, popups and the other panels: the dropdown menu's ground (Menu
--- Style1: common-dropdown-bg stretched 10 out, 92.5 %), the tooltip in
--- Classic.
 local function panel(f, kit)
 	if f.psBare then return P.bare(f) end
 	if kit.source == "file" then
@@ -678,14 +588,10 @@ local function panel(f, kit)
 		return
 	end
 	P.fill(f):Hide()
-	-- Wide enough round the items for the art's own margins (MenuStyle1
-	-- insets its items 8 from the top and 15 from the bottom).
 	local p = sliced(f, "menuBg", kit, kit.menu, f, { 10, 8, 10, 15 }, "BACKGROUND", -7)
 	for i = 1, 9 do p[i]:SetAlpha(0.925) end
 end
 
--- A text button: UIPanelButtonTemplate (UI-Panel-Button-Up, the same file in
--- every look).
 local function textButton(f)
 	return P.redButton(f)
 end
@@ -709,8 +615,6 @@ local function card(f, kit, selected)
 	P.hoverWash(f)
 end
 
--- An inset (InsetFrameTemplate: the marble tile and the inner frame), the
--- options box in Classic (a tooltip border at 40 % grey on a dark ground).
 local function inset(f, kit)
 	if kit.source == "file" then
 		P.fill(f):Hide()
@@ -726,9 +630,6 @@ local function inset(f, kit)
 	nine(f, "insetArt", kit, kit.inset, o, { 0, 0, 0, 1 }, "BORDER", -5)
 end
 
--- A dropdown's field: WowStyle2DropdownTemplate (the Settings panel's: its
--- button art 7 out, the arrow only under the cursor), UIDropDownMenu's
--- frame in Classic (64 high round its 32, the arrow button at its right).
 local function field(f, kit)
 	if kit.source == "file" then
 		local host = child(f, "ddHost", -1)
@@ -756,9 +657,6 @@ local function checkbox(f, kit)
 	local d = f.psSkin
 	d.box:Hide()
 	local box = tex(f, "check", "ARTWORK", 0)
-	-- The art (30 x 29 with its glow) at 26 x 25 on the Settings panel's 18
-	-- unit box, and in that proportion on a smaller one (the guide window's
-	-- tick boxes), so it stays inside the control's own room.
 	local function size()
 		local side = max(f:GetWidth(), f:GetHeight())
 		if side <= 0 then side = 18 end
@@ -789,9 +687,6 @@ local function tab(f)
 	P.hoverWash(f):SetVertexColor(1, 1, 1, 0)
 end
 
--- The scroll bar: MinimalScrollBar (8 wide, its track between the arrow
--- buttons, the proportional thumb in three pieces), UIPanelScrollBar in
--- Classic (16 wide, the arrow buttons and the knob).
 local function scrollbar(bar, kit)
 	local s = kit.scroll
 	local thumb = bar.thumb or bar.psThumb
@@ -892,8 +787,6 @@ for name in pairs(KITS) do Theme.SKIN_PAINT[name] = paints(name) end
 -- Parts the widgets and the guide window ask for
 ---------------------------------------------------------------------------
 
--- An icon button in a kit: the close art, a plate under the glyph (or, in
--- Classic, the page arrows for ‹ ›). -> true when the kit drew it.
 function Theme.KitIconButton(b)
 	local kit = Theme.Kit()
 	local framed = rawget(b, "psFramed")
@@ -932,8 +825,6 @@ function Theme.KitIconButton(b)
 	return true
 end
 
--- The check box in place of a toggle switch (SettingsCheckboxTemplate), on
--- `host` round `anchor`. -> the box texture (its .Check the tick)
 function Theme.KitCheck(owner, host, anchor, on)
 	local kit = Theme.Kit()
 	local k = store(owner)
@@ -954,9 +845,6 @@ function Theme.KitCheck(owner, host, anchor, on)
 	return box
 end
 
--- A slider's track, thumb and steppers (MinimalSliderWithSteppersTemplate:
--- the back button 4 left of the track, the forward one 4 right of it; the
--- options slider in Classic). -> true when the kit drew them.
 function Theme.KitSlider(owner, s, thumb)
 	local kit = Theme.Kit()
 	for _, key in ipairs({ "trackBd", "trackHost", "back", "forward" }) do hideKey(owner, key) end
@@ -998,7 +886,6 @@ function Theme.KitSlider(owner, s, thumb)
 				local lo, hi = s:GetMinMaxValues()
 				local step = s:GetValueStep() or 1
 				local v = min(hi, max(lo, s:GetValue() + dir * (step > 0 and step or 1)))
-				-- A click is the player's change, as a drag is.
 				local fn = s:GetScript("OnValueChanged")
 				s:SetValue(v)
 				if fn then fn(s, v, true) end
@@ -1011,8 +898,6 @@ function Theme.KitSlider(owner, s, thumb)
 	return true
 end
 
--- A dropdown's arrow: Classic's arrow button; the atlas looks draw theirs
--- with the field (under the cursor only). -> true when the kit drew it.
 function Theme.KitDropArrow(arrow)
 	local kit = Theme.Kit()
 	if not kit then return false end
@@ -1026,13 +911,6 @@ function Theme.KitDropArrow(arrow)
 	return true
 end
 
--- A tab in the kit's art (MinimalTabTemplate: Options_Tab_* along its
--- bottom, the active one 3 higher; the vanilla option tabs in Classic) with
--- its label on the art: BOTTOM 0,6 when active, 0,4 otherwise. -> true
--- `flush`: the tab's top lies on the window's edge (the guide window's
--- strip). Forever's tab art is an outline whose top and left run along that
--- edge, leaving its right side as a lone line by the rest of the strip
--- (#312); there the active tab is the Settings list's selected row instead.
 function Theme.KitTab(b, active, label, flush)
 	local kit = Theme.Kit()
 	if not kit then
@@ -1065,9 +943,6 @@ function Theme.KitTab(b, active, label, flush)
 	return true
 end
 
--- The highlight under the guide window's current goal and a selected
--- navigation row: Forever's selected card / the Settings list's active row,
--- Blizzard's gold wash, Classic's quest title or list highlight.
 function Theme.KitRowLit(r, shown, key, inset)
 	key = key or "rowLit"
 	local kit = Theme.Kit()
@@ -1077,7 +952,6 @@ function Theme.KitRowLit(r, shown, key, inset)
 		hideKey(r, key)
 		return false
 	end
-	-- The Settings list's rows: Options_List_Hover under the cursor too.
 	if key == "navLit" and kit.navHover then
 		local hv = tex(r, key .. "Hover", "HIGHLIGHT", 0)
 		draw(hv, kit, kit.navHover)
@@ -1098,6 +972,14 @@ function Theme.KitRowLit(r, shown, key, inset)
 		t:SetPoint("RIGHT", r, "RIGHT", -(inset or 4), 0)
 		t:SetHeight(24)
 		draw(t, kit, kit.navLit)
+		return true
+	end
+	if key == "rowLit" then
+		t:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+		t:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+		file(t, Theme.Media("white"))
+		t:SetBlendMode("BLEND")
+		t:SetVertexColor(1, 0.82, 0, 0.16)
 		return true
 	end
 	t:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)
@@ -1123,15 +1005,12 @@ function Theme.KitRowLit(r, shown, key, inset)
 	return true
 end
 
--- The quest tracker's header behind the guide window's focus (Forever's
--- bronze rods, Blizzard's gold filigree). -> true when drawn
 function Theme.KitHeader(f, shown)
 	local kit = Theme.Kit()
 	if not (kit and kit.header and shown) then
 		hideKey(f, "header")
 		return false
 	end
-	-- The band's own rows: 4..39 of its 40, its ends' rods 25 of its 300.
 	local parts = three(f, "header", kit, kit.header, f, 12, 25 / 300, "BACKGROUND", -3)
 	local _, l, r, tp, b = region(kit, kit.header)
 	if l then
@@ -1142,7 +1021,6 @@ function Theme.KitHeader(f, shown)
 	return true
 end
 
--- The guide window's tab strip ground: Blizzard's damage meter header bar.
 function Theme.KitStrip(f, shown)
 	local kit = Theme.Kit()
 	if not (kit and kit.headerBar and shown) then
@@ -1155,17 +1033,6 @@ function Theme.KitStrip(f, shown)
 	return true
 end
 
--- The guide window's progress bar in a kit, on StatusBar b (its Bg, a frame
--- piece). -> true when the kit drew it
---
--- Forever's fill is drawn as a texture of its own, cropped to the bar's value
--- (statusFill): a status bar recomputes its own texture's coordinates as it
--- fills, which lost the atlas region set on it, so the fill never showed
--- (#306). Its frame is Legacy-Progressbar-Frame round the bar as the client's
--- legacy bars wear it: 7 out a side (its 262 x 52 against the fill's 234 x 24,
--- in 2x pixels), the slice margins drawn at half their 2x size.
--- statusFill to b's value: the fill's left share of its art, as wide as that
--- share of the bar (nothing at none).
 local function paintFill(b)
 	local k = store(b)
 	local kit, t = k.fillKit, k.statusFill
@@ -1195,7 +1062,6 @@ function Theme.KitStatus(b)
 	if not kit then return false end
 	local fill = own
 	if kit.source == "atlas" then
-		-- The bar's own fill stays (others read and colour it) but unseen.
 		if own then own:SetAlpha(0) end
 		draw(b.Bg, kit, kit.status.bg)
 		local t = tex(b, "statusFill", "ARTWORK", 0)
@@ -1233,8 +1099,6 @@ function Theme.KitStatus(b)
 		local o = child(b, "statusFrame", 2)
 		o:EnableMouse(false)
 		o:SetAllPoints(b)
-		-- The cast bar frame at 60 % of its sheet: caps 19 wide, the bands
-		-- 7 over and under the bar.
 		local parts = nineOf(b, "statusNine", kit, "castbar", 32 / 224, 12 / 32, 19, 7, o, { 10, 7, 10, 7 }, "ARTWORK", 0, true)
 		parts[5]:Hide()
 	end

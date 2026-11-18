@@ -1,18 +1,3 @@
--- Quest reward picks from Polestar.ItemDB's leveling data (Forever.lua:
--- which quest offers which reward choices): the choice to take for this
--- character, for the guide window's turn-in goals and reward-item tooltips.
---
---   Gear.QuestPick(questID) -> pick | nil
---       pick = { quest, choices = RankChoices list, pick (index), upgrade (bool),
---                entry (the picked choice) }; nil when the quest offers no gear
---       choice this character can use. Cached per quest until gear advice
---       changes (GEAR_UPDATED: spec, level, equipment, item data).
---   Gear.ChoiceOf(itemID) -> { quest, isPick, pick } | nil
---       The quest that offers this item as a reward choice, and whether it is
---       the pick there. Cached per item the same way.
---
--- Nothing here runs until a turn-in goal or a reward item's tooltip asks.
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear

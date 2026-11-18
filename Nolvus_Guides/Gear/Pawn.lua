@@ -1,56 +1,3 @@
--- Custom stat weights from Pawn scale strings.
---
---   Gear.Pawn.Parse(text) -> parsed | nil, err
---       parsed = { name (nil without one), version, stats = { [pawn name as
---                  written] = number }, order = { names in the string },
---                  meta = { [key as written] = value } }
---       err: "empty" | "notpawn" | "version" | "nostats" | "toolong"
---       ( Pawn: v1: "Name": Class=Warrior, Spec=1, Strength=2.0, ... ) with
---       optional parentheses and spaces, a quoted name that may be missing,
---       and Key=Number pairs, numbers like 1, 1.5, .5, -2.
---   Gear.Pawn.Weights(parsed) -> weights, mapped, ignored
---       Polestar weights (PawnStats.lua), how many Pawn stats mapped, and the
---       names of the ones that did not.
---
---   Gear.Scales: the player's imported scales, kept per class in
---   PolestarDB.gearScales[CLASS] = { { id, name, weights, source (the string
---   Export gives), original (the string as imported; an older scale has only
---   source), date (time()), ignored (the Pawn stats left out), edited }, ... }. Outside the settings so that a
---   settings reset does not wipe them. The chosen scale is the setting
---   gear.spec.<CLASS> = "custom:<id>".
---   Gear.Scales.List(class) -> list (read-only)
---   Gear.Scales.All(first) -> { { class, scale }, ... }: every class's scales,
---       the class `first` before the rest, each class by name
---   Gear.Scales.Get(class, id) -> scale | nil
---   Gear.Scales.Chosen(class) -> scale | nil (the setting's, when it exists)
---   Gear.Scales.Import(text[, class]) -> true, result | false, err
---       result = { scale, class, mapped, ignored, updated }; a string that
---       names its class is kept for that class, else for `class` (default
---       the player's). Same name again updates that scale. More errors:
---       "class" (a class with no weights), "full".
---   Gear.Scales.Rename(class, id, name) -> true | false, err ("name"|"gone")
---   Gear.Scales.SetWeight(class, id, key, value) -> true | false, err
---       ("gone" | "stat" (not a Polestar stat key) | "number"): change or add
---       one weight. An edit marks the scale `edited` and rebuilds its string,
---       so Export matches what the window shows; the string as imported stays
---       in `original`.
---   Gear.Scales.RemoveWeight(class, id, key) -> true | false
---   Gear.Scales.Reset(class, id) -> true | false: back to the original string
---   Gear.Scales.CopyBuiltin(class, specKey) -> true, result | false, err: a new
---       scale from the built-in weights of that spec at the player's level
---   Gear.Pawn.Build(name, class, weights) -> a Pawn string for the weights
---   Gear.Pawn.NameOf(key) -> the Pawn name of a Polestar stat key
---   Gear.Pawn.Number(text) -> number | nil: the numbers a string may hold
---   Gear.Scales.Delete(class, id) -> true | false; back to Automatic when it
---       was the chosen one
---   Gear.Scales.Export(class, id) -> the original string | nil
---   Gear.Scales.ErrorText(err) -> a sentence for the player
---
--- Scale: an imported scale is used as it is, not rescaled. Upgrade
--- percentages are ratios of two scores of the same scale, so they do not
--- depend on its size; only the absolute numbers of /polestar gear differ from
--- the built-in specs (whose main stat is about 1).
-
 local ADDON, ns = ...
 
 local Gear = ns.Gear or {}
@@ -67,15 +14,12 @@ local MAX_LENGTH = 6000
 local MAX_NAME = 40
 local MAX_SCALES = 20
 
--- lowercased Pawn name -> entry
 local byName = {}
 for _, e in ipairs(Gear.PAWN_STATS or {}) do
 	byName[lower(e.pawn)] = e
 	for _, a in ipairs(e.alias or {}) do byName[lower(a)] = e end
 end
 
--- Linear: a "%s+$" pattern retries from every space of a long gap, which takes
--- seconds on a few thousand spaces.
 local function trim(s)
 	local first = s:find("%S")
 	return first and s:match(".*%S", first) or ""
@@ -87,8 +31,6 @@ local function finite(n)
 	return type(n) == "number" and n == n and n > -HUGE and n < HUGE
 end
 
--- A plain decimal: 1, 1.5, .5, 1., -2, +3. Not hex, not an exponent, and
--- not so many digits that it reads as infinity.
 local function number(s)
 	if type(s) ~= "string" then return nil end
 	s = trim(s)
@@ -103,7 +45,6 @@ function Pawn.Parse(text)
 	if #text > MAX_LENGTH then return nil, "toolong" end
 	local s = trim(text)
 	if s == "" then return nil, "empty" end
-	-- The outer parentheses are optional.
 	s = trim((s:gsub("^%(", ""):gsub("%)$", "")))
 	local rest = s:match("^[Pp][Aa][Ww][Nn]%s*:%s*(.*)$")
 	if not rest then return nil, "notpawn" end
@@ -128,7 +69,6 @@ function Pawn.Parse(text)
 				if parsed.stats[key] == nil then parsed.order[#parsed.order + 1] = key end
 				parsed.stats[key] = n
 			elseif value:lower() == "x" and not Gear.PAWN_META[lower(key)] then
-				-- Pawn's "ignore this stat" marker.
 				parsed.skipped[#parsed.skipped + 1] = key
 			else
 				parsed.meta[key] = n or value
@@ -139,8 +79,6 @@ function Pawn.Parse(text)
 	return parsed
 end
 
--- Polestar stat key -> the Pawn name for it: the entry that names it alone
--- (MeleeDps for dps), else any.
 local nameOfKey
 function Pawn.NameOf(key)
 	if not nameOfKey then
@@ -164,7 +102,6 @@ local function number3(v)
 	return tostring(rounded)
 end
 
--- The Pawn string for a scale: "( Pawn: v1: "Name": Class=Warrior, Strength=1, ... )".
 function Pawn.Build(name, class, weights)
 	local list = {}
 	for key, value in pairs(weights) do list[#list + 1] = { Pawn.NameOf(key), value } end
@@ -174,11 +111,9 @@ function Pawn.Build(name, class, weights)
 	return ('( Pawn: v1: "%s": %s )'):format((name or ""):gsub('"', "'"), table.concat(out, ", "))
 end
 
--- -> weights, mapped, ignored
 function Pawn.Weights(parsed)
 	local weights, mapped, ignored = {}, 0, {}
 	local specific = {}
-	-- Specific entries first; generic ones only fill what those left.
 	for _, key in ipairs(parsed.order) do
 		local e = byName[lower(key)]
 		if not e then
@@ -253,7 +188,6 @@ local function chosenId(setting)
 	return type(setting) == "string" and setting:match("^custom:(.+)$") or nil
 end
 
--- The scale a gear.spec setting value names, if it still exists.
 function Scales.FromSetting(class, setting)
 	local id = chosenId(setting)
 	return id and Scales.Get(class, id) or nil
@@ -274,12 +208,10 @@ local function classOf(name)
 	for class in pairs(Gear.CLASSES) do
 		if lower(class) == n then return class end
 	end
-	-- Pawn also writes the class as its number (Class=1).
 	local id = tonumber(name)
 	return id and CLASS_OF_ID[id] or nil
 end
 
--- A name that is safe in chat and the options window, and short.
 local function cleanName(name)
 	if type(name) ~= "string" then return nil end
 	name = trim((name:gsub("|", ""):gsub("%c", " "):gsub("%s+", " ")))
@@ -308,8 +240,6 @@ local function nextDefaultName(list)
 	return name
 end
 
--- The scales are no setting, so the options rows (the dropdown's shown name,
--- the buttons that need a scale) are told to look again.
 local function changed()
 	Gear.Invalidate("spec")
 	local W = ns.Widgets
@@ -478,7 +408,6 @@ function Scales.ErrorText(err)
 	return ERRORS[err] or tostring(err)
 end
 
--- "Imported 'X': 9 stats, 2 ignored: A, B" (the ignored part when any).
 function Scales.Summary(result)
 	local head = (result.updated and L["Updated '%s': %d stats"] or L["Imported '%s': %d stats"]):format(result.scale.name, result.mapped)
 	if #result.ignored > 0 then

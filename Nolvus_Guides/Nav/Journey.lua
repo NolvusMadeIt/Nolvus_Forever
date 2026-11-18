@@ -1,51 +1,3 @@
--- Journeys: going anywhere, and letting other addons steer the arrow.
---
--- Adapted from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
--- used with permission): Journey/JourneyInput.lua (Shift- and Alt-click
--- planning), Core/API.lua (the public API), Core/TomTom.lua (the TomTom
--- stand-in) and Core/Way.lua (/way).
--- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
---
---   * Plan to anywhere (nav.mapPlan): Shift-click empty space on the world
---     map or the minimap and the arrow points there, routed like any target
---     (Nav.SetTarget, labelled with the zone and its coordinates). Alt-click
---     does the same on the world map over its icons too, named after the
---     icon (a flight master, a dungeon entrance), except Polestar's own
---     clickable pins, which keep their clicks. Shift- or Alt-clicking the
---     planned spot again lets it go: the arrow returns to the guide.
---   * Polestar.Nav.API, for other addons (docs/ARCHITECTURE.md, "Nav API").
---     Points are a uiMapID and x, y as 0-1 fractions, as TomTom and C_Map take them.
---       API.Estimate(fromMap, fromX, fromY, toMap, toX, toY) -> seconds | nil, reason
---           travel time by the route planner (cached there); fromMap nil: from the
---           player, the Hearthstone included. reason "invalid" | "unknown" | "busy"
---           (no new plan starts once this frame has spent 25 ms on estimates; ask
---           again next frame)
---       API.Navigate(owner, map, x, y, title) -> true | false   point the arrow there
---       API.Cancel(owner) -> true | false   the owner's target, while shown, lets go
---       API.Active() -> active, owner       anything guided to; owner when an API caller set it
---     A target set by the death helper over an owner's comes back theirs when handed back.
---   * TomTom's waypoint calls while TomTom is not installed (nav.answerTomTom,
---     off by default: an addon reading TomTom's settings would find none):
---     the global TomTom answers AddWaypoint, AddMFWaypoint, AddZWaypoint,
---     AddWaypointToCurrentZone, RemoveWaypoint, ClearWaypoint and
---     ClearAllWaypoints (and a few read-only helpers) by pointing Polestar's
---     arrow, one waypoint at a time; corpse waypoints are left to the death
---     helper. Any other TomTom method is a harmless no-op returning nil;
---     fields (TomTom.db, profiles) are not provided. The global is taken at
---     login, only when no addon has one (TomTom itself, enabled in the AddOns
---     list, counts even before it loads; one switched off never loads, so the
---     stand-in answers then), and given back if TomTom loads or the setting
---     goes off. Nav/Bridges.lua never mirrors to it. /way is claimed at login
---     when no addon has it: `/way [#mapID | zone] x y [title]`, `/way reset`.
---   * While the target is handed to Shortest Path Forever (Nav/Handoff.lua),
---     map clicks, the TomTom stand-in and /way are its own: Polestar's stay out.
---   * With TomTom installed, nav.followTomTom (off by default) points the
---     arrow wherever TomTom's arrow points (see "Following TomTom's arrow").
---
--- Journey.Estimate(from, to, budgeted) -> seconds | nil[, "busy"] and
--- Journey.PlanTo(map, x, y, label) are shared with Nav/Nearby.lua;
--- Journey.IsTomTomTarget(target) with Nav/Bridges.lua.
-
 local ADDON, ns = ...
 local Nav = ns.Nav
 local L = ns.L
@@ -59,14 +11,14 @@ Nav.journey = Journey
 
 ns.RegisterDefaults("nav", {
 	mapPlan = true,
-	answerTomTom = false, -- the stand-in has methods only: an addon reading TomTom.db would error
+	answerTomTom = false,
 	followTomTom = false,
 })
 
-local RUN_SPEED = 7     -- yd/s, the straight-line estimate without the planner
-local CONTINENT = 2     -- Enum.UIMapType.Continent; lower is the world and the cosmos
-local AGAIN = 0.015     -- of the clicked map's width: a click this close to the planned spot lets it go
-local AGAIN_MINIMAP = 0.08 -- of the minimap's radius
+local RUN_SPEED = 7
+local CONTINENT = 2
+local AGAIN = 0.015
+local AGAIN_MINIMAP = 0.08
 
 ---------------------------------------------------------------------------
 -- Places
@@ -87,16 +39,12 @@ local function zoneName(map)
 	return C and C.GetMapName and C.GetMapName(map) or nil
 end
 
--- "Elwynn Forest 42, 65": what a planned spot is called.
 local function spotLabel(map, x, y)
 	local name = zoneName(map)
 	if not name then return nil end
 	return format(L["%s %d, %d"], name, floor(x + 0.5), floor(y + 0.5))
 end
 
--- The spot under (x, y) percent of a map, on the zone that holds it: map, x,
--- y. On a continent map that is the zone under the cursor; nil for open sea,
--- the world map, or a map the client cannot place.
 function Journey.ZonePoint(map, x, y)
 	local c, wx, wy = world(map, x, y)
 	if not c then return nil end
@@ -109,12 +57,6 @@ function Journey.ZonePoint(map, x, y)
 	return child.mapID, zx, zy
 end
 
--- Seconds from `from` ({ map, x, y, f }; nil: the player, Hearthstone
--- included) to `to`: the route planner's estimate (Nav.EstimateTravel, cached
--- there), else running in a straight line on one continent. nil when either
--- end cannot be placed, or across continents without the planner. `budgeted`
--- (the public API only) may answer nil, "busy": the planner's frame budget is
--- spent, and no straight line stands in for it (second review P2).
 function Journey.Estimate(from, to, budgeted)
 	if Nav.EstimateTravel then
 		local s, why = Nav.EstimateTravel(from, to, budgeted)
@@ -133,8 +75,6 @@ function Journey.Estimate(from, to, budgeted)
 	return sqrt((tx - fx) ^ 2 + (ty - fy) ^ 2) / RUN_SPEED
 end
 
--- Point the arrow at (x, y) percent of map, moved onto the zone under it.
--- False (and a line in chat) when no route can go there.
 function Journey.PlanTo(map, x, y, label, f)
 	local zm, zx, zy = map, x, y
 	if not f then zm, zx, zy = Journey.ZonePoint(map, x, y) end
@@ -145,8 +85,6 @@ function Journey.PlanTo(map, x, y, label, f)
 	return Nav.SetTarget(zm, zx, zy, label or spotLabel(zm, zx, zy), f)
 end
 
--- A planned target (any picked point) within `yards` of world (c, wx, wy)
--- lets go, and the arrow returns to the guide. True if it did.
 local function releaseNear(c, wx, wy, yards)
 	if not (Nav.IsOverride() and c) then return false end
 	local tc, tx, ty = Nav.GetTargetWorld()
@@ -155,7 +93,6 @@ local function releaseNear(c, wx, wy, yards)
 	return true
 end
 
--- A Shift- or Alt-click at (x, y) percent of a world map `map`.
 function Journey.OnMapClick(map, x, y, label)
 	local c, wx, wy = world(map, x, y)
 	local c1, top, left = world(map, 0, 0)
@@ -168,7 +105,6 @@ function Journey.OnMapClick(map, x, y, label)
 	return Journey.PlanTo(map, x, y, label)
 end
 
--- A Shift-click on the minimap, at (dNorth, dWest) yards from the player.
 function Journey.OnMinimapClick(dNorth, dWest, radius)
 	local C = ns.Compat
 	local pc, px, py = C.GetPlayerWorldPosition()
@@ -191,12 +127,10 @@ end
 -- Clicks
 ---------------------------------------------------------------------------
 
--- Shortest Path Forever plans map clicks itself while it guides (Nav/Handoff.lua).
 local function planning()
 	return ns.Get("nav.mapPlan") and not Nav.HandedOff() and true or false
 end
 
--- Shift-click inserts links into an open chat box; that click stays Blizzard's.
 local function chatOpen()
 	local active = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow) or ChatEdit_GetActiveWindow
 	return active ~= nil and active() ~= nil
@@ -207,9 +141,6 @@ local function foci()
 	return { GetMouseFocus and GetMouseFocus() }
 end
 
--- The world map pin under the cursor: "own" for one of Polestar's clickable
--- pins (they keep their clicks), else its name (or nil) and position (0-1).
--- Polestar's are its own frames (Pins.WorldPinOf), Blizzard's the map's pins.
 local function hoveredPin(map)
 	local P = ns.Pins
 	for _, f in ipairs(foci()) do
@@ -228,8 +159,6 @@ local function hoveredPin(map)
 	end
 end
 
--- Canvas click handlers run before the map's own (zooming into a zone);
--- true takes the click. Clicks on pins never reach them.
 local function onCanvasClick(canvas, button)
 	if button ~= "LeftButton" or not planning() or not IsShiftKeyDown() or IsAltKeyDown()
 		or IsControlKeyDown() or chatOpen() then
@@ -242,8 +171,6 @@ local function onCanvasClick(canvas, button)
 	return true
 end
 
--- Shift-click on the target's own pin (which takes the click) lets it go
--- (Pins.OnWorldClick: Polestar's pins are its own frames, not the map's).
 local function onOwnPinClick(_, layer, button)
 	if button ~= "LeftButton" or not (layer and layer.name == "nav.target") or not planning()
 		or not IsShiftKeyDown() or IsAltKeyDown() or chatOpen() or not Nav.IsOverride() then
@@ -253,8 +180,6 @@ local function onOwnPinClick(_, layer, button)
 	return true
 end
 
--- Alt-click anywhere on the world map, its icons included. Observed through
--- GLOBAL_MOUSE_DOWN, as icons swallow canvas clicks.
 local function onGlobalMouseDown(_, button)
 	if button ~= "LeftButton" or not planning() or not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() then return end
 	local map = WorldMapFrame
@@ -267,7 +192,6 @@ local function onGlobalMouseDown(_, button)
 	Journey.OnMapClick(mapID, x * 100, y * 100, name)
 end
 
--- The stock handler still pings the spot, which shows your group too.
 local function onMinimapUp(_, button)
 	if button ~= "LeftButton" or not planning() or not IsShiftKeyDown() then return end
 	local P = ns.Pins
@@ -278,9 +202,6 @@ end
 
 local worldHooked, minimapHooked = false, false
 
--- Not with the gamepad interface (ns.GamepadUI): the handler is a write
--- into the map's own table, and the gamepad clicks the map with A, never
--- the mouse this answers.
 local function hookWorldMap()
 	local map = WorldMapFrame
 	if worldHooked or ns.GamepadUI() or not (map and map.AddCanvasClickHandler and map.GetNormalizedCursorPosition) then return worldHooked end
@@ -306,15 +227,9 @@ ns.OnLogin(function()
 	ns.RegisterEvent("ADDON_LOADED", onLoaded)
 end)
 
----------------------------------------------------------------------------
--- Public API (Polestar.Nav.API)
----------------------------------------------------------------------------
-
 local API = { version = 1 }
 Nav.API = API
 
--- The target an API caller set: owner, Nav's target table, and the spot (to
--- know it again when the death helper hands it back).
 local owned
 
 local function fraction(v) return number(v) and v >= 0 and v <= 1 end
@@ -363,15 +278,11 @@ function API.Active()
 	return true, owned and owned.target == t and owned.owner or nil
 end
 
----------------------------------------------------------------------------
--- TomTom's waypoint API, while TomTom is not installed
----------------------------------------------------------------------------
-
 local OWNER = "TomTom"
 local shim = {}
-shim.waypoints = {} -- [map] = { [key] = uid }, the shape TomTom keeps
+shim.waypoints = {}
 Nav.tomtomShim = shim
-local current -- the shim's waypoint: { map, x, y, title = ... } as TomTom's uid
+local current
 local shimActive = false
 
 local function forget()
@@ -383,8 +294,6 @@ local function knownMap(id)
 	return mapID(id) and world(id, 50, 50) ~= nil
 end
 
--- The waypoint and the target start together: a refused target leaves no
--- waypoint for the caller to remove.
 local function start(map, x, y, title, opts)
 	if not shimActive or type(opts) == "table" and (opts.from == "Nolvus Guides" or opts.corpse) then return nil end
 	if type(title) ~= "string" then title = nil end
@@ -406,12 +315,10 @@ function shim:AddWaypoint(map, x, y, opts)
 	return start(map, x, y, opts and opts.title, opts)
 end
 
--- The map, its floor (this client has none) and the same point.
 function shim:AddMFWaypoint(map, _, x, y, opts)
 	return self:AddWaypoint(map, x, y, opts)
 end
 
--- The old continent and zone form, x and y 0-100: the zone wins when it names a map.
 function shim:AddZWaypoint(continent, zone, x, y, desc)
 	if not (number(x) and number(y)) then return nil end
 	local map = knownMap(zone) and zone or knownMap(continent) and continent or nil
@@ -445,7 +352,6 @@ function shim:GetDistanceToWaypoint(uid)
 	return nil
 end
 
--- x, y 0-100 on the map the player stands on.
 function shim:AddWaypointToCurrentZone(x, y, desc)
 	local map = ns.Compat.GetPlayerMapPosition()
 	if not (map and number(x) and number(y)) then return nil end
@@ -461,14 +367,8 @@ function shim:GetKey(uid)
 	return format("%s:%s:%s:%s", tostring(uid[1]), tostring(uid[2]), tostring(uid[3]), tostring(uid.title))
 end
 
--- One waypoint: the closest is always the one there is.
 function shim:SetClosestWaypoint() end
 
--- Any other method another addon calls (TomTom's API is larger than what the
--- stand-in answers) does nothing and returns nil, so a caller that only
--- checked `if TomTom then` never errors. Only method-style names (an upper-case
--- first letter, as all of TomTom's are) answer: fields such as TomTom.db or
--- TomTom.profile are not provided and read as nil.
 local function ignored() return nil end
 setmetatable(shim, {
 	__index = function(_, key)
@@ -476,8 +376,6 @@ setmetatable(shim, {
 	end,
 })
 
--- TomTom owns the global: its own table, one loaded already, or one enabled
--- in the AddOns list (it loads after us) means the shim stays out.
 local function tomtomInstalled()
 	if TomTom ~= nil and TomTom ~= shim then return true end
 	local A = C_AddOns
@@ -490,10 +388,6 @@ local function tomtomInstalled()
 	return false
 end
 
--- The global is taken at login, once every addon has loaded: an addon that
--- brings its own TomTom-compatible global, loading before or after Polestar,
--- keeps it, and the stand-in stays out. Callers set waypoints in response to
--- the player, after login, so none of them misses it.
 function Journey.RefreshTomTom()
 	if ns.IsLoggedIn() and ns.Get("nav.answerTomTom") and not Nav.HandedOff() and not tomtomInstalled() then
 		if not shimActive then
@@ -512,24 +406,11 @@ function Journey.AnsweringTomTom()
 	return shimActive
 end
 
----------------------------------------------------------------------------
--- Following TomTom's arrow, with TomTom installed (nav.followTomTom, off by
--- default). TomTom calls its own SetCrazyArrow whenever its arrow takes a
--- waypoint (its /way, another addon's, one the player picks, the closest one
--- left), and ClearWaypoint whenever one goes (RemoveWaypoint, "Remove all
--- waypoints", /way reset all and a profile change). Both are hooked on
--- TomTom's own table. TomTom's corpse arrow is left to the death helper, and
--- Polestar's own mirror (Nav/Bridges.lua, from = "Polestar") is never followed.
--- TomTom restores its saved waypoints at login, pointing the arrow at each:
--- nothing is followed until a frame after PLAYER_ENTERING_WORLD, then the
--- one the arrow was left on, unless something else is guided to already.
----------------------------------------------------------------------------
-
-local hooked      -- the TomTom table hooked
-local following   -- the TomTom waypoint the arrow follows
-local restored    -- the arrow's waypoint before the world was up
+local hooked
+local following
+local restored
 local live = false
-local fromTomTom = false -- true while a followed waypoint is being set as the target
+local fromTomTom = false
 
 local function follow(uid)
 	if type(uid) ~= "table" or uid.corpse or uid.from == "Nolvus Guides" then return end
@@ -554,8 +435,6 @@ local function unfollow(uid)
 	end
 end
 
--- Whether `target` is a followed TomTom waypoint: Bridges leaves it in
--- TomTom rather than mirroring it back.
 function Journey.IsTomTomTarget(target)
 	if fromTomTom then return true end
 	return following ~= nil and owned ~= nil and owned.owner == OWNER and owned.target == target
@@ -575,7 +454,6 @@ function Journey.RefreshTomTomFollow()
 	if not ns.Get("nav.followTomTom") then unfollow(following) end
 end
 
--- One frame after the world is up, the arrow's restored waypoint is followed.
 local function worldUp()
 	ns.UnregisterEvent("PLAYER_ENTERING_WORLD", worldUp)
 	ns.After(0, function()
@@ -595,12 +473,10 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", worldUp)
 -- /way
 ---------------------------------------------------------------------------
 
--- Zone names folded: lower case, no spaces or punctuation.
 local function fold(name)
 	return (lower(name):gsub("[%s%p]", ""))
 end
 
--- Every map under the world the player stands in, by folded name.
 local zones
 
 local function zoneList()
@@ -617,7 +493,6 @@ local function zoneList()
 		for _, child in ipairs(root and C_Map.GetMapChildrenInfo(root, nil, true) or {}) do
 			local key = fold(child.name or "")
 			local held = found[key]
-			-- A city and a micro map can share a name; the zone is the one meant.
 			if key ~= "" and (not held or held.mapType ~= 3 and child.mapType == 3) then found[key] = child end
 		end
 	end
@@ -625,8 +500,6 @@ local function zoneList()
 	return found
 end
 
--- The map a zone name means: its exact name, the one zone it begins, else the
--- one zone it is part of ("barrens"). nil and why not.
 local function zoneMap(name)
 	local key, list = fold(name), zoneList()
 	if list[key] then return list[key].mapID end
@@ -653,9 +526,7 @@ end
 
 local WAY_USAGE = L["/way [zone] x y [title], with x and y from 0 to 100; /way reset clears it."]
 
--- A /way line -> map, x, y (percent), title | nil, why not.
 function Journey.ParseWay(message)
-	-- "45.2, 61.8" and "45, 61": the separator straight after x is not a decimal one.
 	message = (message or ""):gsub("(%d)[%.,]%s+(%d)", "%1 %2")
 	local tokens = {}
 	for token in message:gmatch("%S+") do tokens[#tokens + 1] = (token:gsub("(%d),(%d)", "%1.%2")) end
@@ -705,7 +576,6 @@ function Journey.Way(message)
 	if Journey.PlanTo(map, x, y, title) then Nav.SayGuideHidden() end
 end
 
--- Whether TomTom or another addon spells a command /way (globals SLASH_<NAME><n>).
 local function wayTaken()
 	if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("TomTom") then return true end
 	for key, value in pairs(_G) do
@@ -717,8 +587,6 @@ local function wayTaken()
 	return false
 end
 
--- Every addon has loaded by login, so whoever owns /way is there to be seen.
--- No slash command with the gamepad interface (Core/Init.lua).
 local function claimWay()
 	if SLASH_NOLVUSWAY1 or ns.GamepadUI() or not ns.Get("nav.answerTomTom") or Nav.HandedOff() or wayTaken() then return end
 	SLASH_NOLVUSWAY1 = "/way"
@@ -729,9 +597,6 @@ end
 -- Wiring
 ---------------------------------------------------------------------------
 
--- A target replaced by another is not the owner's while it is away (Active
--- names no owner, Cancel does nothing); the same spot set again, as the
--- death helper hands it back, is theirs again.
 ns.On("WAYPOINT_CHANGED", function()
 	local t = Nav.GetTarget()
 	if owned and t and t ~= owned.target and t.kind == "manual" and t.map == owned.map and t.x == owned.x
