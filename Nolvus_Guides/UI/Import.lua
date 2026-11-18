@@ -96,7 +96,7 @@ function IV.Apply()
 	local info = preview
 	local ok, why = I.Save(info.entry)
 	if ok then
-		done = format(info.state == "update" and L["Updated %s."] or L["Imported %s. Find it in the guide menu under Community guides, Imported."], info.title)
+		done = format(info.state == "update" and L["Updated %s."] or L["Imported %s. Find it in the guide menu under Community guides."], info.title)
 		preview, refusal = nil, nil
 		if parts.Box then parts.Box:SetText("") end
 	else

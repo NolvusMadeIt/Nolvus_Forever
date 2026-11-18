@@ -177,14 +177,36 @@ fn test_toast(app: AppHandle) {
     updates::show_toast(&app, "Nolvus Launcher", "Notifications are on. You'll see one like this while updates are waiting.");
 }
 
-/// Starts the exe the user picked for this game (e.g. Battle.net). Only when the user presses Play.
+/// Play: Battle.net starts the game and logs it in (--exec="launch_uid ..."). Without Battle.net,
+/// the exe picked in Settings, else the game's Wow.exe. Only when the user presses Play.
 #[tauri::command]
 fn play(game: String) -> Result<(), String> {
     check_game(&game)?;
-    let exe = settings::load().play_exe.get(&game).cloned().ok_or("Pick what Play should start in Settings first.")?;
-    let p = std::path::PathBuf::from(&exe);
-    std::process::Command::new(&p).current_dir(p.parent().unwrap_or(std::path::Path::new("."))).spawn().map_err(|e| e.to_string())?;
+    let uid = if game == "forever" { "wowf" } else { "wow" };
+    let (exe, args): (std::path::PathBuf, Vec<String>) = if let Some(b) = battle_net() {
+        (b, vec![format!("--exec=launch_uid {uid}")])
+    } else if let Some(e) = settings::load().play_exe.get(&game).cloned() {
+        (std::path::PathBuf::from(e), vec![])
+    } else {
+        (wow::game_dir(&game).map(|d| d.join("Wow.exe")).filter(|p| p.is_file()).ok_or("Battle.net and Wow.exe were not found. Pick what Play should start in Settings.")?, vec![])
+    };
+    std::process::Command::new(&exe).args(&args).current_dir(exe.parent().unwrap_or(std::path::Path::new("."))).spawn().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+fn battle_net() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        if let Ok(o) = std::process::Command::new("reg").args(["query", r"HKCR\battlenet\shell\open\command", "/ve"]).creation_flags(0x0800_0000).output() {
+            let t = String::from_utf8_lossy(&o.stdout);
+            if let Some(i) = t.find('"') { if let Some(j) = t[i + 1..].find('"') {
+                let p = std::path::PathBuf::from(&t[i + 1..i + 1 + j]);
+                if p.is_file() { return Some(p); }
+            } }
+        }
+    }
+    [r"C:\Program Files (x86)\Battle.net\Battle.net.exe", r"C:\Program Files\Battle.net\Battle.net.exe"].iter().map(std::path::PathBuf::from).find(|p| p.is_file())
 }
 
 #[tauri::command]
@@ -203,7 +225,21 @@ fn open_link(url: String, app: AppHandle) -> Result<(), String> {
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
-/// Launcher self-update (Tauri updater: Ed25519-signed installer, checked before it runs).
+/// Puts the new Nolvus.exe (signature already checked by the updater) where the running one is:
+/// the running exe is renamed to .old, removed on the next start.
+fn replace_self(bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() < 1_000_000 || &bytes[..2] != b"MZ" { return Err("The update is not a Nolvus.exe".into()); }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let old = exe.with_extension("exe.old");
+    let new = exe.with_extension("exe.new");
+    std::fs::write(&new, bytes).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&old);
+    std::fs::rename(&exe, &old).map_err(|e| { let _ = std::fs::remove_file(&new); e.to_string() })?;
+    if let Err(e) = std::fs::rename(&new, &exe) { let _ = std::fs::rename(&old, &exe); return Err(e.to_string()); }
+    Ok(())
+}
+
+/// Launcher self-update: signed Nolvus.exe (Ed25519, checked by the updater), swapped in place.
 #[tauri::command]
 async fn check_self_update(app: AppHandle, install_now: bool) -> Result<Value, String> {
     use tauri_plugin_updater::UpdaterExt;
@@ -216,8 +252,11 @@ async fn check_self_update(app: AppHandle, install_now: bool) -> Result<Value, S
         Some(u) => {
             updates::set_launcher_update(Some(u.version.clone()));
             if install_now {
-                u.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
-                app.restart();
+                let bytes = u.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+                replace_self(&bytes)?;
+                let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+                std::process::Command::new(&exe).spawn().map_err(|e| e.to_string())?;
+                app.exit(0);
             }
             Ok(json!({ "available": true, "version": u.version, "notes": u.body }))
         }
@@ -291,6 +330,7 @@ fn main() {
             check_self_update, wow_running, check_now, quit, pending_updates, test_toast
         ])
         .setup(move |app| {
+            if let Ok(e) = std::env::current_exe() { let _ = std::fs::remove_file(e.with_extension("exe.old")); }
             install::drop_old_backups();
             tray(app)?;
             if !start_hidden { show_main(app.handle()); }

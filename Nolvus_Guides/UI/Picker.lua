@@ -575,10 +575,10 @@ local function paintRow(r, g, note, width)
 	r.Title:SetWidth(0)
 	r.Title:SetText(g.title or g.id)
 	W.Color(r.Title, sel and "text" or ((done or gate) and "textDim" or "text"))
-	local groupW = g.group == true and (W.SetChip(r.Group, L["Group"], "dungeon") + 8) or 0
+	local groupW = g.group == true and (W.SetChip(r.Group, L["Group"], "accent") + 8) or 0
 	r.Group:SetShown(groupW > 0)
 	local pack = packOf(g)
-	if pack and not (view == "browse" and category == PACK .. pack.id) then
+	if pack and not pack.imported and not (view == "browse" and category == PACK .. pack.id) then
 		note = note and (note .. DOT .. (pack.title or pack.id)) or (pack.title or pack.id)
 	end
 	r.Note:SetWidth(0)
@@ -727,7 +727,7 @@ local function layoutCards(tabs, active, byId, y)
 		c:SetWidth(cw)
 		W.SetProgress(c.Line, frac, cw - TEXT_X * 2)
 		c.Note:SetText(string.format(L["Tab %d"], i))
-		local groupW = c.psGuide.group == true and (W.SetChip(c.Group, L["Group"], "dungeon") + 8) or 0
+		local groupW = c.psGuide.group == true and (W.SetChip(c.Group, L["Group"], "accent") + 8) or 0
 		c.Group:SetShown(groupW > 0)
 		local room = cw - TEXT_X * 2 - 14 - 8 - c.Note:GetStringWidth() - 8 - groupW
 		c.Title:SetWidth(max(40, floor(room)))
@@ -1087,7 +1087,7 @@ function P.Credits(g)
 	local parts = {}
 
 	if pack then
-		parts[#parts + 1] = (pack.title or pack.id) .. (pack.version and (" " .. pack.version) or "")
+		if not pack.imported then parts[#parts + 1] = (pack.title or pack.id) .. (pack.version and (" " .. pack.version) or "") end
 		local license = pack.license or (pack.imported and type(g.license) == "string" and g.license or nil)
 		if license then parts[#parts + 1] = license end
 	end
@@ -1162,7 +1162,7 @@ local function renderDetails(byId, tabs, active)
 		local _, _, _, cx = d.XP:GetPoint(1)
 		d.XP.psTipX = DPAD - (cx or DPAD)
 	end
-	if g.group == true then addChip(L["Group"], "dungeon") end
+	if g.group == true then addChip(L["Group"], "accent") end
 	addChip(ns.FactionName(g.faction) or L["Both factions"])
 	if type(g.races) == "table" then for _, race in ipairs(g.races) do addChip(UI.RaceName(race)) end end
 	if type(g.classes) == "table" then for _, cl in ipairs(g.classes) do addChip(UI.ClassName(cl)) end end
