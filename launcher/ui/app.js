@@ -134,7 +134,8 @@ function renderGames() {
 function renderAddons() {
   $("#addon-games").innerHTML = ORDER.map((id) => state.games.find((g) => g.game === id)).filter(Boolean).map((g) => {
     const s = state.status?.[g.game], st = gameStatus(g);
-    const folders = s?.folders || [];
+    const folders = (s?.folders || []).filter((f) => !f.optional);
+    const extras = s?.modules || [];
     const mods = state.modules[g.game]?.modules || [];
     const own = new Set(g.license?.modules || []);
     return `<div class="card pad">
@@ -144,6 +145,11 @@ function renderAddons() {
         ${folders.map((f) => `<tr><td>${esc(f.title || f.name)}<div class="dim mono" style="font-size:11.5px">${esc(f.name)}</div></td><td class="mono">${esc(f.installed || "–")}</td><td class="mono">${esc(f.version || s.version)}</td>
           <td>${f.state === "ok" ? `<span class="pill ok">OK</span>` : f.state === "missing" ? `<span class="pill upd">Not installed</span>` : `<span class="pill upd">${f.changed + f.missing} files to update</span>`}</td></tr>`).join("")}
       </tbody></table>` : `<p class="dim">${state.me ? "No signed build to compare with yet." : "Sign in to see your addons."}</p>`}
+      ${extras.length ? `<h4 class="mt">Addon modules</h4><table><thead><tr><th>Module</th><th>Installed</th><th>Signed build</th><th></th></tr></thead><tbody>
+        ${extras.map((x) => `<tr><td>${esc(x.title || x.id)}<div class="dim mono" style="font-size:11.5px">${esc(x.folders.join(", "))}</div></td><td class="mono">${esc(x.installed ? (x.have || "?") : "–")}</td><td class="mono">${esc(x.version || s.version)}</td>
+          <td class="row" style="justify-content:flex-end">${!x.installed ? `<button class="btn btn-p" data-act="modget" data-game="${g.game}" data-mod="${esc(x.id)}" ${state.me?.allowed && g.installed ? "" : "disabled"}>Get</button>`
+            : `${x.newer ? `<button class="btn btn-p" data-act="modget" data-game="${g.game}" data-mod="${esc(x.id)}" ${state.me?.allowed ? "" : "disabled"}>Update</button>` : ""}<button class="btn btn-s" data-act="modremove" data-game="${g.game}" data-mod="${esc(x.id)}">Remove</button>`}</td></tr>`).join("")}
+      </tbody></table>` : ""}
       ${mods.length ? `<h4 class="mt">Guide modules</h4><div class="mods">${mods.map((m) => `<span class="pill ${own.has(m.id) || m.free ? "acc" : ""}" title="${esc(m.guides)} guides">${esc(m.title)}</span>`).join("")}</div>` : ""}
       <div class="row mt">
         ${st.btn ? `<button class="btn btn-p" data-act="update" data-game="${g.game}">${st.btn}</button>` : ""}
@@ -230,6 +236,13 @@ document.addEventListener("click", async (e) => {
       const r = await call("update", { game });
       $("#st-build-text").textContent = `Signed build verified (${GAME_NAME[game]} ${r.version})`;
       toast(AFTER[r.action] || AFTER.none);
+    } else if (act === "modget") {
+      const r = await call("module_get", { game, module: b.dataset.mod });
+      toast(AFTER[r.action] || AFTER.none);
+    } else if (act === "modremove") {
+      if (!confirm(`Remove this module from ${GAME_NAME[game]}? A backup is kept.`)) return;
+      await call("module_remove", { game, module: b.dataset.mod });
+      toast("Module removed. In game, /reload to finish.");
     } else if (act === "play") {
       await call("play", { game });
     } else if (act === "renew") {
@@ -248,7 +261,7 @@ document.addEventListener("click", async (e) => {
     } else if (act === "link") {
       await call("open_link", { url: b.dataset.url });
     }
-  } catch {} finally { b.disabled = false; if (!["link", "play"].includes(act)) refreshAll(act === "update" || act === "rollback"); }
+  } catch {} finally { b.disabled = false; if (!["link", "play"].includes(act)) refreshAll(["update", "rollback", "modget", "modremove"].includes(act)); }
 });
 $$("[data-set]").forEach((b) => b.onclick = async () => {
   try { state.settings = await call("set_setting", { key: b.dataset.set, value: b.dataset.val === "true" }); renderSettings(); } catch {}

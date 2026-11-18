@@ -13,7 +13,6 @@
 	<Script file="ClassRewards.lua"/>
 	<Script file="ClassCard.lua"/>
 	<Script file="ClassToast.lua"/>
-	<Script file="DungeonToast.lua"/>
 	<Script file="JourneyPanel.lua"/>
 	<Script file="GamepadGuide.lua"/>
 	<Script file="GearPick.lua"/>
@@ -21,9 +20,6 @@
 	<Script file="Picker.lua"/>
 	<Script file="QuestLinks.lua"/>
 	<Script file="Lookup.lua"/>
-	<Script file="ArmourSets.lua"/>
-	<Script file="PetsMounts.lua"/>
-	<Script file="Dungeons.lua"/>
 	<Script file="Events.lua"/>
 	<Script file="RouteChoice.lua"/>
 	<Script file="GuideEnd.lua"/>
@@ -34,9 +30,7 @@
 	<Script file="Report.lua"/>
 	<Script file="Packs.lua"/>
 	<Script file="Import.lua"/>
-	<Script file="Studio.lua"/>
-	<Script file="StudioIcons.lua"/>
-	<Script file="StudioVisual.lua"/>
+	<Script file="Optional.lua"/>
 	<Include file="..\StudioPlugins\Plugins.xml"/>
 	<Script file="Thanks.lua"/>
 	<Script file="Options.lua"/>

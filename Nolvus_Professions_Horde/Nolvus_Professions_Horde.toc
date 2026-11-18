@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Nolvus Guides Professions (Horde)
+## Notes: Horde profession guides of Nolvus Guides. Loaded on demand for Horde characters.
+## Author: Nolvus Guides
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## LoadOnDemand: 1
+## Dependencies: Nolvus_Guides, Nolvus_Pack, Nolvus_Professions
+## X-Nolvus-Part: professions
+## X-Nolvus-Faction: Horde
+## X-Nolvus-Module: professions
+## X-License: GPL-3.0-only
+
+Guides.lua

@@ -72,6 +72,7 @@ end
 
 local COMPANIONS = { "Nolvus_Pack", "Nolvus_Codex", "Nolvus_Nav", "Nolvus_QuestDB", "Nolvus_ItemDB" }
 local REQUIRED = { Nolvus_Pack = true, Nolvus_Codex = true }
+local FACTION_PARTS = { "Nolvus_Pack", "Nolvus_Professions" }
 
 local function installed(name)
 	local A = C_AddOns
@@ -94,6 +95,14 @@ local function versionOf(name)
 	return type(v) == "string" and v ~= "" and v or nil
 end
 
+local function moduleOf(name)
+	local get = C_AddOns and C_AddOns.GetAddOnMetadata
+	if not get then return nil end
+	local ok, m = pcall(get, name, "X-Nolvus-Module")
+	m = ok and readable(m) or nil
+	return type(m) == "string" and m ~= "" and m or nil
+end
+
 local function known(v)
 	return type(v) == "string" and v ~= "" and v ~= "dev"
 end
@@ -105,7 +114,7 @@ local function check(name, s)
 		if REQUIRED[name] then s.missing[#s.missing + 1] = name end
 	else
 		local v = versionOf(name)
-		if known(v) and known(s.mine) and v ~= s.mine then s.stale[#s.stale + 1] = name .. " " .. v end
+		if known(v) and known(s.mine) and v ~= s.mine and not moduleOf(name) then s.stale[#s.stale + 1] = name .. " " .. v end
 	end
 end
 
@@ -150,13 +159,15 @@ function Data.CheckInstall()
 	local race = UnitRace and readable((select(2, UnitRace("player")))) or nil
 	if type(race) == "string" and race ~= "" then check("Nolvus_Pack_" .. race, s) end
 	local faction = ns.Compat.GetPlayerFaction and ns.Compat.GetPlayerFaction()
-	if faction and installed("Nolvus_Pack") then
-		local part = "Nolvus_Pack_" .. faction
-		if installed(part) then
-			check(part, s)
-		else
-			s.seen[part] = true
-			s.missing[#s.missing + 1] = part
+	for _, base in ipairs(FACTION_PARTS) do
+		if faction and installed(base) then
+			local part = base .. "_" .. faction
+			if installed(part) then
+				check(part, s)
+			else
+				s.seen[part] = true
+				s.missing[#s.missing + 1] = part
+			end
 		end
 	end
 	for _, name in ipairs(listed()) do check(name, s) end

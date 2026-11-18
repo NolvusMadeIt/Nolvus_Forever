@@ -562,6 +562,11 @@ local function buildRecorder(view)
 		toggle.psTitle = toggle.Title:GetText()
 		toggle.Desc:SetText(st.enabled and L["Nothing more is written until you start it again."] or L["Write quests, routes and world data for guide authors. Off until you start it."])
 		y = y + placePair(view, { toggle, status }, y, cw, W.LayoutTile) + 8
+		local O = ns.Optional
+		if O and O.HasStudio and not O.HasStudio() then
+			studio:Hide()
+			return y + placePair(view, { window }, y, cw, W.LayoutTile) + 24
+		end
 		return y + placePair(view, { window, studio }, y, cw, W.LayoutTile) + 24
 	end
 end

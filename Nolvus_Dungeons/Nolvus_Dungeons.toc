@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Nolvus Guides Dungeons
+## Notes: Part of Nolvus Guides: a page per dungeon and raid with its quests, bosses and entrance.
+## Author: Nolvus Guides
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## Dependencies: Nolvus_Guides
+## X-Nolvus-Module: dungeons
+## X-License: GPL-3.0-only
+
+Dungeons.lua
+Pickup.lua
+Handin.lua
+Attune.lua
+XP.lua
+Art.lua
+Toast.lua
+View.lua

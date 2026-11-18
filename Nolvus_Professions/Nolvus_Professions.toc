@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Nolvus Guides Professions
+## Notes: Part of Nolvus Guides: profession guides.
+## Author: Nolvus Guides
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## Dependencies: Nolvus_Guides, Nolvus_Pack
+## X-Nolvus-Module: professions
+## X-License: GPL-3.0-only
+
+Guides.lua

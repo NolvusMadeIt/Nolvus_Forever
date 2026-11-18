@@ -6,6 +6,7 @@ mod auth;
 mod config;
 mod install;
 mod license;
+mod modules;
 mod paths;
 mod secure_store;
 mod selftest;
@@ -84,6 +85,24 @@ async fn update(game: String) -> Result<install::InstallResult, String> {
     if wow::is_running() { return Err("Close World of Warcraft first. The launcher installs the update as soon as the game is closed.".into()); }
     let r = worker::update_game(&game).await?;
     if license::due(&game) || !r.license { let _ = license::refresh(&game).await; }
+    Ok(r)
+}
+
+#[tauri::command]
+async fn module_get(game: String, module: String) -> Result<install::InstallResult, String> {
+    check_game(&game)?;
+    if wow::is_running() { return Err("Close World of Warcraft first, then get the module.".into()); }
+    let r = worker::install_game(&game, Some(&module)).await?;
+    let _ = worker::check_releases().await;
+    Ok(r)
+}
+
+#[tauri::command]
+async fn module_remove(game: String, module: String) -> Result<modules::Removed, String> {
+    check_game(&game)?;
+    if wow::is_running() { return Err("Close World of Warcraft first, then remove the module.".into()); }
+    let r = worker::remove_module(&game, &module).await?;
+    let _ = worker::check_releases().await;
     Ok(r)
 }
 
@@ -276,7 +295,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            session, login, logout, games, releases, last_status, update, rollback, renew_license, modules, feed,
+            session, login, logout, games, releases, last_status, update, module_get, module_remove, rollback, renew_license, modules, feed,
             set_game_dir, set_play_exe, get_settings, set_setting, play, add_character, open_link,
             check_self_update, wow_running, check_now, quit, pending_updates, test_toast
         ])

@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Nolvus Guides Collections
+## Notes: Part of Nolvus Guides: Armour Sets and Pets & Mounts tabs. Loaded on demand.
+## Author: Nolvus Guides
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## LoadOnDemand: 1
+## Dependencies: Nolvus_Guides
+## X-Nolvus-Module: collections
+## X-License: GPL-3.0-only
+
+ArmourSets.lua
+PetsMounts.lua

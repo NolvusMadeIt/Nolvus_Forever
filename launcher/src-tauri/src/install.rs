@@ -13,7 +13,9 @@ pub struct PackageSig { pub format: String, pub game: String, pub version: Strin
 #[derive(Deserialize, Serialize, Clone)]
 pub struct ZipInfo { pub name: String, pub size: u64, pub sha256: String }
 #[derive(Deserialize, Serialize, Clone)]
-pub struct Folder { pub name: String, #[serde(default)] pub version: String, #[serde(default)] pub title: String, #[serde(default)] pub files: usize, #[serde(default)] pub bytes: u64 }
+pub struct Folder { pub name: String, #[serde(default)] pub version: String, #[serde(default)] pub title: String, #[serde(default)] pub files: usize, #[serde(default)] pub bytes: u64,
+    /// Optional module folder (the player picks which modules to install); empty module = always installed.
+    #[serde(default)] pub optional: bool, #[serde(default)] pub module: String }
 #[derive(Deserialize, Serialize, Clone)]
 pub struct MFile { pub path: String, pub size: u64, pub sha256: String }
 #[derive(Deserialize, Serialize, Clone)]
@@ -131,7 +133,7 @@ fn list_files(root: &Path, base: &Path, out: &mut BTreeSet<PathBuf>) {
         }
     }
 }
-fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+pub(crate) fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {
         let e = e?;
@@ -143,7 +145,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     }
     Ok(())
 }
-fn now_stamp() -> String {
+pub(crate) fn now_stamp() -> String {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     format!("{secs}")
 }
@@ -219,7 +221,7 @@ pub fn install(t: &Target, game: &str, version: &str, files: &BTreeMap<PathBuf, 
     }
 }
 
-fn prune_backups(dir: &Path) {
+pub(crate) fn prune_backups(dir: &Path) {
     let mut all: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
     all.sort();
     while all.len() > crate::config::KEEP_BACKUPS { let _ = std::fs::remove_dir_all(all.remove(0)); }
@@ -264,14 +266,15 @@ fn cached_sha(p: &Path, md: &std::fs::Metadata) -> String {
 
 /// Compares what is installed with a signed build, folder by folder (the addon and its plugins).
 #[derive(Serialize)]
-pub struct FolderStatus { pub name: String, pub title: String, pub version: String, pub installed: Option<String>, pub state: String, pub changed: usize, pub missing: usize, pub extra: usize }
+pub struct FolderStatus { pub name: String, pub title: String, pub version: String, pub installed: Option<String>, pub state: String, pub changed: usize, pub missing: usize, pub extra: usize,
+    pub optional: bool, pub module: String, pub newer: bool }
 
 pub fn status(addons: &Path, m: &Manifest) -> Vec<FolderStatus> {
     let mut out = Vec::new();
     for f in &m.folders {
         let dir = addons.join(&f.name);
         let installed = crate::wow::toc_version(&dir);
-        if !dir.is_dir() { out.push(FolderStatus { name: f.name.clone(), title: f.title.clone(), version: f.version.clone(), installed, state: "missing".into(), changed: 0, missing: f.files, extra: 0 }); continue; }
+        if !dir.is_dir() { out.push(FolderStatus { name: f.name.clone(), title: f.title.clone(), version: f.version.clone(), installed, state: "missing".into(), changed: 0, missing: f.files, extra: 0, optional: f.optional, module: f.module.clone(), newer: false }); continue; }
         let mut have = BTreeSet::new();
         list_files(&dir, addons, &mut have);
         let mut have: BTreeSet<String> = have.iter().map(|p| key(p)).collect();
@@ -291,7 +294,8 @@ pub fn status(addons: &Path, m: &Manifest) -> Vec<FolderStatus> {
         }
         let extra = have.len();
         let state = if changed == 0 && missing == 0 { "ok" } else { "update" };
-        out.push(FolderStatus { name: f.name.clone(), title: f.title.clone(), version: f.version.clone(), installed, state: state.into(), changed, missing, extra });
+        let newer = installed.as_deref().map(|i| !f.version.is_empty() && crate::worker::newer(&f.version, i)).unwrap_or(false);
+        out.push(FolderStatus { name: f.name.clone(), title: f.title.clone(), version: f.version.clone(), installed, state: state.into(), changed, missing, extra, optional: f.optional, module: f.module.clone(), newer });
     }
     out
 }

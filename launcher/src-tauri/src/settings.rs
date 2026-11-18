@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 fn yes() -> bool { true }
 fn twenty() -> u32 { 20 }
@@ -33,10 +33,13 @@ pub struct Settings {
     /// Newest news post the user has seen (slug), for the "new" mark.
     #[serde(default)]
     pub seen_news: String,
+    /// Modules the player picked, per game (absent = keep what is installed).
+    #[serde(default)]
+    pub modules: BTreeMap<String, Vec<String>>,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { game_dirs: HashMap::new(), play_exe: HashMap::new(), close_to_tray: true, start_with_windows: false, auto_update: true, update_toasts: true, toast_minutes: 20, seen_news: String::new() }
+        Settings { game_dirs: HashMap::new(), play_exe: HashMap::new(), close_to_tray: true, start_with_windows: false, auto_update: true, update_toasts: true, toast_minutes: 20, seen_news: String::new(), modules: BTreeMap::new() }
     }
 }
 

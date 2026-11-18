@@ -44,12 +44,15 @@ pub fn build(st: &Value, launcher: Option<&str>) -> Vec<Item> {
         let build_v = s["version"].as_str().unwrap_or("");
         for f in s["folders"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
             if f["state"].as_str().unwrap_or("ok") == "ok" { continue; }
+            if f["wanted"] == false { continue; }
+            let optional = f["optional"] == true;
+            if optional && !f["installed"].is_string() { continue; }
             let folder = clean(f["name"].as_str().unwrap_or(""), 64);
             if folder.is_empty() { continue; }
             let title = f["title"].as_str().filter(|t| !t.trim().is_empty()).unwrap_or(&folder).to_string();
             let new = f["version"].as_str().filter(|v| !v.is_empty()).unwrap_or(build_v);
             out.push(Item {
-                kind: if folder == "Nolvus_Guides" { "addon".into() } else { "plugin".into() },
+                kind: if folder == "Nolvus_Guides" { "addon".into() } else if optional { "module".into() } else { "plugin".into() },
                 name: clean(&title, 48), folder, game: g.to_string(),
                 have: clean(f["installed"].as_str().unwrap_or(""), 20), new: clean(new, 20),
             });
@@ -285,6 +288,18 @@ mod tests {
         assert_eq!(l[2].kind, "launcher");
         assert!(build(&json!({ "forever": { "available": true, "newer": false, "installed": "2.0.1" } }), None).is_empty());
         assert!(build(&json!({ "forever": { "available": true, "newer": true, "installed": null, "folders": [{ "name": "Nolvus_Guides", "state": "missing" }] } }), None).is_empty());
+    }
+
+    #[test]
+    fn modules_in_list() {
+        let st = json!({ "forever": { "available": true, "newer": true, "installed": "2.0.1", "version": "2.0.2", "folders": [
+            { "name": "Nolvus_Rares", "title": "Nolvus Guides Rares", "version": "2.0.2", "installed": "2.0.1", "state": "update", "optional": true, "wanted": true },
+            { "name": "Nolvus_Talents", "title": "Nolvus Guides Talents", "version": "2.0.2", "installed": "2.0.1", "state": "update", "optional": true, "wanted": false },
+            { "name": "Nolvus_Collections", "title": "Nolvus Guides Collections", "version": "2.0.2", "installed": null, "state": "missing", "optional": true, "wanted": true } ] } });
+        let l = build(&st, None);
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].kind, "module");
+        assert_eq!(l[0].folder, "Nolvus_Rares");
     }
 
     #[test]

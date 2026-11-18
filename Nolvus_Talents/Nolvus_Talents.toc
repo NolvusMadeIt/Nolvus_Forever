@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Nolvus Guides Talents
+## Notes: Part of Nolvus Guides: talent plans, the talent frame overlay and a Talents tab.
+## Author: Nolvus Guides
+## Version: 2.0.1
+## Category: Nolvus Guides
+## Group: Nolvus_Guides
+## Dependencies: Nolvus_Guides
+## X-Nolvus-Module: talents
+## X-License: GPL-3.0-only
+
+Talents.lua
+Builds.lua
+Overlay.lua
+Options.lua
+View.lua

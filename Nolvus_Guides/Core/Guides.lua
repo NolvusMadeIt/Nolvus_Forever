@@ -1150,6 +1150,11 @@ function Guides.LoadFaction(faction)
 	return registering(function() Own.loadFactions(faction) end)
 end
 
+function Guides.LoadParts(name)
+	if type(name) ~= "string" or not name:find("^Nolvus_") then return false end
+	return registering(function() loadParts(name) end)
+end
+
 ns.RegisterEvent("ADDON_LOADED", function(_, name)
 	loadingRefused = nil
 	if type(name) ~= "string" then return end

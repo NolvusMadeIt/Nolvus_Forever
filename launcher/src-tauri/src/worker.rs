@@ -52,12 +52,34 @@ pub async fn check_releases() -> Result<Value, String> {
                 let a2 = addons.clone();
                 let m2 = m.clone();
                 let folders = tauri::async_runtime::spawn_blocking(move || a2.map(|a| crate::install::status(&a, &m2)).unwrap_or_default()).await.unwrap_or_default();
-                let differs = folders.iter().any(|f| f.state != "ok");
+                let chosen = crate::modules::chosen(crate::modules::saved_choice(g).as_ref(), addons.as_deref(), &m);
+                let wanted = crate::modules::wanted(&m, &chosen);
+                let differs = folders.iter().any(|f| wanted.contains(&f.name) && f.state != "ok");
                 let newer_build = installed.as_deref().map(|i| newer(&m.version, i)).unwrap_or(true);
+                let module_newer = folders.iter().any(|f| f.optional && wanted.contains(&f.name) && f.installed.is_some() && f.newer && f.state != "ok");
+                let mut rows = serde_json::to_value(&folders).unwrap_or(Value::Null);
+                if let Some(list) = rows.as_array_mut() {
+                    for r in list.iter_mut() {
+                        let name = r["name"].as_str().unwrap_or("").to_string();
+                        r["wanted"] = json!(wanted.contains(&name));
+                    }
+                }
+                let mods: Vec<Value> = crate::modules::modules(&m).into_iter().map(|(id, fs)| {
+                    let rows: Vec<&crate::install::FolderStatus> = folders.iter().filter(|f| fs.contains(&f.name)).collect();
+                    let there = rows.iter().any(|f| f.installed.is_some() || f.state != "missing");
+                    let main = rows.first();
+                    json!({
+                        "id": id, "folders": fs, "chosen": chosen.contains(&id), "installed": there,
+                        "title": main.map(|f| f.title.clone()).unwrap_or_default(),
+                        "have": main.and_then(|f| f.installed.clone()), "version": main.map(|f| f.version.clone()).unwrap_or_default(),
+                        "newer": there && rows.iter().any(|f| f.newer && f.state != "ok"),
+                        "differs": there && rows.iter().any(|f| f.state != "ok"),
+                    })
+                }).collect();
                 out[g] = json!({
                     "available": true, "version": m.version, "tester": rel["tester"], "notes": rel["notes"], "published": rel["published"],
-                    "size": rel["size"], "folders": folders, "installed": installed, "gameFound": addons.is_some(),
-                    "differs": differs, "newer": newer_build && differs,
+                    "size": rel["size"], "folders": rows, "modules": mods, "installed": installed, "gameFound": addons.is_some(),
+                    "differs": differs, "newer": (newer_build && differs) || module_newer,
                 });
             }
         }
@@ -67,8 +89,11 @@ pub async fn check_releases() -> Result<Value, String> {
     Ok(out)
 }
 
-/// Download, check and install the newest signed build for one game.
-pub async fn update_game(game: &str) -> Result<crate::install::InstallResult, String> {
+/// Download, check and install the newest signed build for one game: the core folders and the chosen modules.
+pub async fn update_game(game: &str) -> Result<crate::install::InstallResult, String> { install_game(game, None).await }
+
+/// Same, and `add` (a module id) joins the modules the player keeps.
+pub async fn install_game(game: &str, add: Option<&str>) -> Result<crate::install::InstallResult, String> {
     let _guard = busy().lock().await;
     let d = crate::api::get(&format!("/api/download?game={game}")).await?;
     let sig: crate::install::PackageSig = serde_json::from_value(d["signature"].clone()).map_err(|_| "Release has no valid signature file")?;
@@ -79,10 +104,25 @@ pub async fn update_game(game: &str) -> Result<crate::install::InstallResult, St
     let files = crate::install::read_zip(&bytes, &m)?;                                              // 3. every file matches, Nolvus_* only
     drop(bytes);
     let t = crate::install::Target::for_game(game)?;
+    let mut chosen = crate::modules::chosen(crate::modules::saved_choice(game).as_ref(), Some(&t.addons), &m);
+    if let Some(id) = add {
+        if !crate::modules::modules(&m).contains_key(id) { return Err("That module is not in the signed build".into()); }
+        chosen.insert(id.to_string());
+    }
+    let wanted = crate::modules::wanted(&m, &chosen);
+    let (a3, m3) = (t.addons.clone(), m.clone());
+    let status = tauri::async_runtime::spawn_blocking(move || crate::install::status(&a3, &m3)).await.map_err(|e| e.to_string())?;
+    let plan = crate::modules::plan(&status, &wanted);                                              // 4. only folders that need it
+    let _ = crate::modules::save_choice(game, &chosen);
+    if plan.is_empty() {
+        if let Ok(mut p) = pending().lock() { p.remove(game); }
+        return Ok(crate::install::InstallResult { version: m.version.clone(), action: "none".into(), files: 0, removed: 0, backup: None, license: true });
+    }
+    let files = crate::modules::only(files, &plan);
     let g = game.to_string();
     let v = m.version.clone();
     let r = tauri::async_runtime::spawn_blocking(move || crate::install::install(&t, &g, &v, &files))
-        .await.map_err(|e| e.to_string())??;                                                     // 4. backup, install, auto-rollback
+        .await.map_err(|e| e.to_string())??;                                                     // 5. backup, install, auto-rollback
     if let Ok(mut p) = pending().lock() { p.remove(game); }
     Ok(r)
 }
@@ -203,4 +243,19 @@ mod tests {
         assert!(newer("1.9.9zc", "1.9.9r"));
         assert!(!newer("2.0.1", "2.0.10"));
     }
+}
+
+/// Removes one module (backed up first) and drops it from the modules the player keeps.
+pub async fn remove_module(game: &str, module: &str) -> Result<crate::modules::Removed, String> {
+    let _guard = busy().lock().await;
+    let d = crate::api::get(&format!("/api/download?game={game}")).await?;
+    let sig: crate::install::PackageSig = serde_json::from_value(d["signature"].clone()).map_err(|_| "Release has no valid signature file")?;
+    let m = crate::install::verify_manifest(game, d["manifest"].as_str().unwrap_or(""), &sig)?;
+    let t = crate::install::Target::for_game(game)?;
+    let mut chosen = crate::modules::chosen(crate::modules::saved_choice(game).as_ref(), Some(&t.addons), &m);
+    let (m2, id) = (m.clone(), module.to_string());
+    let r = tauri::async_runtime::spawn_blocking(move || crate::modules::remove(&t, &m2, &id)).await.map_err(|e| e.to_string())??;
+    chosen.remove(module);
+    crate::modules::save_choice(game, &chosen)?;
+    Ok(r)
 }

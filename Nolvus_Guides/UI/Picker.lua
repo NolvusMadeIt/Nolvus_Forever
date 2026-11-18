@@ -1014,10 +1014,20 @@ local function draftOf(id)
 	return nil
 end
 P.DraftOf = draftOf
-local function studioUI() return ns.UI and ns.UI.Studio end
+local function studioUI(load)
+	local O = ns.Optional
+	if O and O.Studio then return O.Studio(load) end
+	return ns.UI and ns.UI.Studio
+end
+local function hasStudio()
+	local O = ns.Optional
+	if O and O.HasStudio then return O.HasStudio() end
+	return studioUI() ~= nil
+end
+P.HasStudio = hasStudio
 function P.CopyOrEdit(id)
 	if not id then return end
-	local SV = studioUI()
+	local SV = studioUI(true)
 	if not SV then return end
 	if P.CanCopy(id) then
 		if SV.CopyGuide then SV.CopyGuide(id) end
@@ -1042,16 +1052,19 @@ function P.RowMenu(r, g)
 	local copyable = P.CanCopy(g.id)
 	local key = not copyable and draftOf(g.id) or nil
 	local why = builtin and BUILTIN_WHY or copyable and COMMUNITY_WHY or nil
-	W.ShowMenu(r, {
+	local items = {
 		{ text = L["Open in new tab"], icon = "plus", onClick = function() load(g.id, true) end },
 		{ separator = true },
-		{ text = L["Copy to Studio"], disabled = not copyable, tip = copyable and L["Makes a copy of your own to edit; the original stays as it is."] or L["Your own guide: edit it in the Studio."],
-			onClick = function() P.CopyOrEdit(g.id) end },
-		{ text = L["Edit in Studio"], disabled = copyable or not key, tip = why, onClick = function() P.CopyOrEdit(g.id) end },
-		{ text = L["Delete copy..."], disabled = copyable or not key, tip = why, confirm = true, onClick = function()
-			if P.DeleteCopy(g.id) and P.Render then P.Render() end
-		end },
-	}, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = 0, y = -2 })
+	}
+	if hasStudio() then
+		items[#items + 1] = { text = L["Copy to Studio"], disabled = not copyable, tip = copyable and L["Makes a copy of your own to edit; the original stays as it is."] or L["Your own guide: edit it in the Studio."],
+			onClick = function() P.CopyOrEdit(g.id) end }
+		items[#items + 1] = { text = L["Edit in Studio"], disabled = copyable or not key, tip = why, onClick = function() P.CopyOrEdit(g.id) end }
+	end
+	items[#items + 1] = { text = L["Delete copy..."], disabled = copyable or not key, tip = why, confirm = true, onClick = function()
+		if P.DeleteCopy(g.id) and P.Render then P.Render() end
+	end }
+	W.ShowMenu(r, items, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = 0, y = -2 })
 end
 
 local function setButtonWidth(b, w)
@@ -1279,7 +1292,7 @@ local function renderDetails(byId, tabs, active)
 	local builtin = P.IsBuiltIn(g.id)
 	local copyable = P.CanCopy(g.id)
 	local copyKey = not copyable and draftOf(g.id) or nil
-	local studio = studioUI() ~= nil
+	local studio = hasStudio()
 	d.Copy:SetShown(studio and (copyable or copyKey ~= nil))
 	if d.Copy:IsShown() then
 		W.SetButtonText(d.Copy, copyable and L["Copy to Studio"] or L["Edit in Studio"])
