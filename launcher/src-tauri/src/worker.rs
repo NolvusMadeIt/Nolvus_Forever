@@ -163,6 +163,7 @@ async fn round(app: &AppHandle) {
 
 async fn round_inner(app: &AppHandle) {
     heartbeat(app).await;
+    crate::feedback::send_new().await;
     check_launcher(app).await;
     for g in GAMES {
         if crate::wow::addons_dir(g).map(|a| a.join("Nolvus_Guides").is_dir()).unwrap_or(false) && crate::license::due(g) {

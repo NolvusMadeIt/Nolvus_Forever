@@ -7,6 +7,7 @@ mod config;
 mod install;
 mod license;
 mod modules;
+mod feedback;
 mod paths;
 mod secure_store;
 mod selftest;
