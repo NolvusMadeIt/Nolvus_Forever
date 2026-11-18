@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Talents
 ## Notes: Part of Nolvus Guides: talent plans, the talent frame overlay and a Talents tab.
 ## Author: Nolvus Guides
-## Version: 2.0.3
+## Version: 2.0.4
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides

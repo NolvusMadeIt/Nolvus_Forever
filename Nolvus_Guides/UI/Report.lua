@@ -6,7 +6,7 @@ local floor, max, min, ipairs, pairs, tostring, type, pcall = math.floor, math.m
 local R = {}
 UI.Report = R
 
-R.DESC_MAX = 250
+R.DESC_MAX = 1000
 R.DESC_MIN = 5
 R.TEXT_MAX = 2000
 local LINE_MAX = 100
@@ -530,8 +530,11 @@ local PAD = 24
 local HEAD_H = 56
 local BOX_W = WIDTH - PAD * 2
 local DESC_LINES = 3
-local LOGO = 32
-local TEXT_X = PAD + LOGO + 12
+local SHOTS_MAX = 3
+local QUEUE_MAX = 30
+local KINDS = { "error", "bug", "idea", "suggestion", "comment" }
+local KIND_NAME = { error = L["Report Error"], bug = L["Report Bug"], idea = L["Submit Idea"], suggestion = L["Suggest Idea"], comment = L["Comment"] }
+local DETAILED = { error = true, bug = true }
 
 local F
 
@@ -543,43 +546,48 @@ end
 local function layout()
 	local y = HEAD_H + 12
 	put(F.Context, PAD, y)
-	y = y + F.Context:GetStringHeight() + 16
+	y = y + F.Context:GetStringHeight() + 14
+	local x, kh = PAD, F.Kinds[KINDS[1]]:GetHeight()
+	for _, k in ipairs(KINDS) do
+		local w = F.Kinds[k]:GetWidth()
+		if x > PAD and x + w > WIDTH - PAD then x, y = PAD, y + kh + 6 end
+		put(F.Kinds[k], x, y)
+		x = x + w + 6
+	end
+	y = y + kh + 14
 	put(F.DescLabel, PAD, y)
 	y = y + F.DescLabel:GetStringHeight() + 6
 	put(F.Desc, PAD, y)
 	y = y + F.Desc:GetHeight() + 12
-	put(F.SpotNote, PAD, y)
-	y = y + F.SpotNote:GetStringHeight() + 8
-	put(F.Mark, PAD, y)
-	F.Clear:ClearAllPoints()
-	F.Clear:SetPoint("LEFT", F.Mark, "RIGHT", 8, 0)
-	y = y + F.Mark:GetHeight() + 16
+	local detailed = DETAILED[F.kind]
+	F.SpotNote:SetShown(detailed)
+	F.Mark:SetShown(detailed)
+	if not detailed then F.Clear:Hide() end
+	F.ErrNote:SetShown(F.kind == "error")
+	if F.kind == "error" then
+		put(F.ErrNote, PAD, y)
+		y = y + F.ErrNote:GetStringHeight() + 12
+	end
+	if detailed then
+		put(F.SpotNote, PAD, y)
+		y = y + F.SpotNote:GetStringHeight() + 8
+		put(F.Mark, PAD, y)
+		F.Clear:ClearAllPoints()
+		F.Clear:SetPoint("LEFT", F.Mark, "RIGHT", 8, 0)
+		y = y + F.Mark:GetHeight() + 16
+	else
+		y = y + 4
+	end
 	put(F.Rule, PAD, y)
 	y = y + 1 + 16
-	put(F.Logo, PAD - 2, y - 4)
-	put(F.DiscordTitle, TEXT_X, y)
-	y = y + F.DiscordTitle:GetStringHeight() + 4
-	put(F.DiscordNote, TEXT_X, y)
-	y = y + F.DiscordNote:GetStringHeight() + 10
-	put(F.Copy, TEXT_X, y)
-	F.Invite:ClearAllPoints()
-	F.Invite:SetPoint("LEFT", F.Copy, "RIGHT", 8, 0)
-	y = y + F.Copy:GetHeight()
-	if F.Box:IsShown() then
-		y = y + 12
-		put(F.Box, PAD, y)
-		y = y + F.Box:GetHeight()
-	end
-	y = y + 16
-	put(F.GitHubRule, PAD, y)
-	y = y + 1 + 12
-	local bw = F.GitHub:GetWidth()
-	F.GitHubNote:SetWidth(BOX_W - bw - 12)
-	local nh, bh = F.GitHubNote:GetStringHeight(), F.GitHub:GetHeight()
-	local row = max(nh, bh)
-	put(F.GitHubNote, PAD, y + floor((row - nh) / 2 + 0.5))
-	put(F.GitHub, WIDTH - PAD - bw, y + floor((row - bh) / 2 + 0.5))
-	y = y + row
+	put(F.Shot, PAD, y)
+	F.ShotNote:ClearAllPoints()
+	F.ShotNote:SetPoint("LEFT", F.Shot, "RIGHT", 10, 0)
+	y = y + F.Shot:GetHeight() + 16
+	put(F.Status, PAD, y)
+	F.Status:SetWidth(BOX_W - F.Submit:GetWidth() - 12)
+	put(F.Submit, WIDTH - PAD - F.Submit:GetWidth(), y)
+	y = y + max(F.Submit:GetHeight(), F.Status:GetStringHeight())
 	F:SetHeight(floor(y + PAD + 0.5))
 end
 
@@ -602,40 +610,106 @@ end
 
 local function gate()
 	local ok = saidEnough()
-	for _, b in ipairs({ F.Copy, F.GitHub }) do
+	for _, b in ipairs({ F.Submit }) do
 		b:SetEnabled(ok)
 		b:SetAlpha(ok and 1 or 0.5)
 		b.psTip = not ok and L["Say what went wrong first."] or nil
 		if ok then W.HideTooltip(b) end
 	end
-	if not ok then F.Box:Hide() end
 	return ok
 end
 
 local function compose()
 	showSpot()
 	gate()
-	local report = R.Text(F.Desc:GetText(), F.details, F.spot)
-	W.SetCopyText(F.Box, report)
-	F.Measure:SetText(report)
-	F.Box:SetHeight(floor(F.Measure:GetStringHeight() + 16 + 0.5))
+	F.ShotNote:SetText((L["Screenshots: %d/%d"]):format(#F.shots, SHOTS_MAX))
+	F.Shot:SetEnabled(#F.shots < SHOTS_MAX)
+	F.Shot:SetAlpha(#F.shots < SHOTS_MAX and 1 or 0.5)
 	layout()
 end
 
-local function copyReport()
-	if not gate() then return end
-	F.Box:Show()
-	layout()
-	F.Box:SetFocus()
-	F.Box:HighlightText()
+local function queue()
+	NolvusDB = NolvusDB or {}
+	NolvusDB.feedback = NolvusDB.feedback or {}
+	local q, keep = NolvusDB.feedback, {}
+	for _, e in ipairs(q) do
+		if type(e) == "table" and (e.at or 0) > time() - 30 * 86400 then keep[#keep + 1] = e end
+	end
+	while #keep >= QUEUE_MAX do table.remove(keep, 1) end
+	NolvusDB.feedback = keep
+	return keep
+end
+R.Queue = queue
+
+local function caughtErrors()
+	local list = ns.Errors and ns.Errors() or {}
+	if #list == 0 then return nil, 0 end
+	local out = { "", "### " .. L["Errors caught"] }
+	for i = #list, 1, -1 do
+		local e = list[i]
+		out[#out + 1] = ("**%dx** %s%s"):format(e.count or 1, tostring(e.msg), e.at and (" (" .. date("%H:%M:%S", e.at) .. ")") or "")
+		if (e.stack or "") ~= "" or (e.locals or "") ~= "" then
+			out[#out + 1] = "```"
+			if (e.stack or "") ~= "" then out[#out + 1] = e.stack end
+			if (e.locals or "") ~= "" then out[#out + 1] = L["Locals:"]; out[#out + 1] = e.locals end
+			out[#out + 1] = "```"
+		end
+	end
+	return table.concat(out, "\n"), #list
 end
 
-local function openGitHub()
-	if not gate() then return end
-	UI.ShowCopy(L["Open on GitHub"], R.IssueURL(F.Desc:GetText(), F.details, F.spot), {
-		hint = L["The link is selected for you: copy it with Ctrl+C (Cmd+C on a Mac), paste it in your browser's address bar, check the form and press Create."],
-	})
+local function pickKind(kind)
+	F.kind = KIND_NAME[kind] and kind or "bug"
+	for _, k in ipairs(KINDS) do
+		local on = k == F.kind
+		W.SetButtonText(F.Kinds[k], KIND_NAME[k])
+		F.Kinds[k]:SetAlpha(on and 1 or 0.55)
+	end
+	F.DescLabel:SetText(DETAILED[F.kind] and L["What went wrong?"] or (F.kind == "comment" and L["Your comment"] or L["Your idea"]))
+	local _, n = caughtErrors()
+	F.ErrNote:SetText(n > 0 and (L["%d error(s) caught by Nolvus are added for you, with where they happened."]):format(n) or L["No error has been caught this session. Describe what you saw and it is sent with your details."])
 end
+
+local function submit()
+	if not gate() then return end
+	local desc = trimmed(F.Desc:GetText())
+	local name, realm = UnitName("player"), GetRealmName and GetRealmName() or ""
+	local q = queue()
+	q[#q + 1] = {
+		id = tostring(time()) .. "-" .. tostring(math.random(100000, 999999)),
+		kind = F.kind, title = cut(oneLine(desc), 80), text = desc,
+		report = DETAILED[F.kind] and (R.Text(desc, F.details, F.spot) .. (F.kind == "error" and (caughtErrors() or "") or "")) or desc,
+		shots = F.shots, at = time(), char = (name or "?") .. "-" .. (realm or ""), ver = nolvusVersion(),
+	}
+	F.shots, F.spot = {}, nil
+	F.Desc:SetText("")
+	compose()
+	F.Status:SetText(L["Submitted. The Nolvus app sends it to the developers after you /reload or log out. Nothing else to do."])
+	layout()
+end
+
+local function takeShot()
+	if #F.shots >= SHOTS_MAX then return end
+	F.shooting = true
+	F:Hide()
+	C_Timer.After(0.1, function() Screenshot() end)
+	C_Timer.After(4, function()
+		if F.shooting then F.shooting = false; F:Show(); compose() end
+	end)
+end
+
+local function shotDone(ok)
+	if not (F and F.shooting) then return end
+	F.shooting = false
+	if ok then F.shots[#F.shots + 1] = time() end
+	F:Show()
+	F:Raise()
+	compose()
+	F.Status:SetText(ok and L["Screenshot taken. It goes with your report."] or L["The screenshot failed. Try again."])
+	layout()
+end
+ns.RegisterEvent("SCREENSHOT_SUCCEEDED", function() shotDone(true) end)
+ns.RegisterEvent("SCREENSHOT_FAILED", function() shotDone(false) end)
 
 local MARK_W = 360
 local M
@@ -776,50 +850,30 @@ local function build()
 	end)
 	F.Clear:Hide()
 
-	F.Box = W.CopyBox(F, { lines = 2 })
-	F.Box:Hide()
-	Theme.Font(F.Box, "small")
-	F.Box:SetWidth(BOX_W)
-	F.Box:SetScript("OnTabPressed", function() F.Desc:SetFocus() end)
-	F.Measure = W.Text(F, "small", "text")
-	F.Measure:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, 0)
-	F.Measure:SetWidth(BOX_W - 20)
-	F.Measure:SetJustifyH("LEFT")
-	F.Measure:SetWordWrap(true)
-	F.Measure:SetNonSpaceWrap(true)
-	F.Measure:SetAlpha(0)
-
 	F.Rule = W.Divider(F)
 	F.Rule:SetWidth(BOX_W)
-	F.Logo = W.Tex(F, "ARTWORK", "discord", "discord")
-	F.Logo:SetSize(LOGO, LOGO)
-	F.DiscordTitle = W.Text(F, "heading", "text")
-	F.DiscordTitle:SetText(L["Report it on Discord"])
-	F.DiscordNote = W.Text(F, "note", "textDim")
-	F.DiscordNote:SetWidth(WIDTH - TEXT_X - PAD)
-	F.DiscordNote:SetJustifyH("LEFT")
-	F.DiscordNote:SetWordWrap(true)
-	F.DiscordNote:SetText(L["1. Press Copy report, then Ctrl+C (Cmd+C on a Mac).\n2. In the Nolvus Guides Discord, open #bugs and press New Post. Not in it yet? Get the invite.\n3. Paste the report, give it a short title and post it. A bot files it for the developers and tells you in your thread when it's fixed."])
-	F.Copy = W.Button(F, L["Copy report"], copyReport, { primary = true })
-	F.Invite = W.Button(F, L["Get the invite"], function() UI.ShowDiscord() end)
-
-	F.GitHubRule = W.Divider(F)
-	F.GitHubRule:SetWidth(BOX_W)
-	F.GitHubNote = W.Text(F, "note", "textDim")
-	F.GitHubNote:SetJustifyH("LEFT")
-	F.GitHubNote:SetWordWrap(true)
-	F.GitHubNote:SetText(L["Have a GitHub account? Open the issue there with everything filled in."])
-	F.GitHub = W.Button(F, L["Open on GitHub"], openGitHub)
-	for _, b in ipairs({ F.Copy, F.GitHub }) do
-		if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
-	end
+	F.ErrNote = W.Text(F, "note", "accent")
+	F.ErrNote:SetWidth(BOX_W)
+	F.ErrNote:SetJustifyH("LEFT")
+	F.ErrNote:SetWordWrap(true)
+	F.Kinds = {}
+	for _, k in ipairs(KINDS) do F.Kinds[k] = W.Button(F, KIND_NAME[k], function() pickKind(k); compose() end) end
+	F.shots = {}
+	F.Shot = W.Button(F, L["Take screenshot"], takeShot)
+	F.ShotNote = W.Text(F, "note", "textDim")
+	F.Submit = W.Button(F, L["Submit"], submit, { primary = true })
+	if F.Submit.SetMotionScriptsWhileDisabled then F.Submit:SetMotionScriptsWhileDisabled(true) end
+	F.Status = W.Text(F, "note", "textDim")
+	F.Status:SetJustifyH("LEFT")
+	F.Status:SetWordWrap(true)
+	F.kind = "bug"
 
 	F:SetScript("OnShow", function(self) Anim.To(self, "alpha", 0, 1, Anim.FAST, "out") end)
 	ns.CloseOnEscape("NolvusReport")
 	if ns.Gamepad and ns.Gamepad.Register then
 		ns.Gamepad.Register(F, {
 			initial = function(rows)
-				for _, want in ipairs({ F.Copy, F.Mark }) do
+				for _, want in ipairs({ F.Submit, F.Mark }) do
 					for i, w in ipairs(rows) do if w == want then return i end end
 				end
 			end,
@@ -827,7 +881,7 @@ local function build()
 	end
 end
 
-function UI.ShowReport()
+function UI.ShowReport(kind)
 	if M and M:IsShown() then
 		backToReport()
 		F.Desc:SetFocus()
@@ -843,7 +897,8 @@ function UI.ShowReport()
 	F.key = F.details.key
 	F.Desc.Placeholder:SetShown((F.Desc:GetText() or "") == "")
 	F.Context:SetText(F.details.context)
-	F.Box:Hide()
+	pickKind(kind or F.kind)
+	F.Status:SetText(DETAILED[F.kind] and L["Your step, quest log, settings, log, addons and version are added for you."] or L["Your character and Nolvus version are added for you."])
 	compose()
 	F:Show()
 	F:Raise()

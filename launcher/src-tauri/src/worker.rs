@@ -163,7 +163,6 @@ async fn round(app: &AppHandle) {
 
 async fn round_inner(app: &AppHandle) {
     heartbeat(app).await;
-    crate::feedback::send_new().await;
     check_launcher(app).await;
     for g in GAMES {
         if crate::wow::addons_dir(g).map(|a| a.join("Nolvus_Guides").is_dir()).unwrap_or(false) && crate::license::due(g) {
@@ -215,6 +214,13 @@ async fn install_pending_inner(app: &AppHandle) {
 }
 
 pub fn start(app: AppHandle) {
+    tauri::async_runtime::spawn(async {
+        tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+        loop {
+            if crate::secure_store::load_token().is_some() { let _ = crate::feedback::send_new().await; }
+            tokio::time::sleep(std::time::Duration::from_secs(600)).await;
+        }
+    });
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(15)).await;
         let mut last_round: i64 = 0;

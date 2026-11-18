@@ -313,6 +313,11 @@ fn main() {
     if args.get(1).map(|a| a == "--toast-test").unwrap_or(false) {
         std::process::exit(selftest::toast(args.get(2).map(std::path::PathBuf::from)));
     }
+    if args.get(1).map(|a| a == "--send-feedback").unwrap_or(false) {
+        let r = tauri::async_runtime::block_on(feedback::send_new());
+        println!("{}", match &r { Ok(n) => format!("sent {n}"), Err(e) => format!("error: {e}") });
+        std::process::exit(if r.is_ok() { 0 } else { 1 });
+    }
     if args.get(1).map(|a| a == "--selftest").unwrap_or(false) {
         let code = selftest::run(args.get(2).map(std::path::PathBuf::from));
         std::process::exit(code);

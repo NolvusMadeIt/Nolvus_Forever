@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Dungeons
 ## Notes: Part of Nolvus Guides: a page per dungeon and raid with its quests, bosses and entrance.
 ## Author: Nolvus Guides
-## Version: 2.0.3
+## Version: 2.0.4
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides

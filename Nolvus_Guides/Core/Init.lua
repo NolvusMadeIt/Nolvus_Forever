@@ -111,14 +111,18 @@ function ns.NoteError(err)
 	local msg = tostring(err):match("^[^\n]*")
 	ns.Log("error: " .. msg)
 	seq = seq + 1
+	local now = time and time() or 0
 	for i = 1, #errors do
 		if errors[i].msg == msg then
-			errors[i].count, errors[i].seq = errors[i].count + 1, seq
+			errors[i].count, errors[i].seq, errors[i].at = errors[i].count + 1, seq, now
 			return
 		end
 	end
 	if #errors >= MAX_ERRORS then table.remove(errors, 1) end
-	errors[#errors + 1] = { msg = msg, count = 1, seq = seq }
+	local stack = type(debugstack) == "function" and (debugstack(3, 12, 0) or "") or ""
+	local locals = type(debuglocals) == "function" and (debuglocals(4) or "") or ""
+	errors[#errors + 1] = { msg = msg, count = 1, seq = seq, at = now, stack = stack:sub(1, 1500), locals = locals:sub(1, 800) }
+	if type(NolvusDB) == "table" then NolvusDB.recentErrors = errors end
 end
 function ns.Errors() return errors end
 
