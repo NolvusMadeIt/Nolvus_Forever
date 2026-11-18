@@ -141,10 +141,11 @@ function renderAddons() {
     return `<div class="card pad">
       <div class="row"><h3 class="grow">${GAME_NAME[g.game]}</h3><span class="pill ${st.cls}">${esc(st.txt)}</span></div>
       ${s?.error ? `<p style="color:var(--danger)">${esc(s.error)}</p>` : ""}
-      ${folders.length ? `<table><thead><tr><th>Addon / plugin</th><th>Installed</th><th>Signed build</th><th>State</th></tr></thead><tbody>
-        ${folders.map((f) => `<tr><td>${esc(f.title || f.name)}<div class="dim mono" style="font-size:11.5px">${esc(f.name)}</div></td><td class="mono">${esc(f.installed || "–")}</td><td class="mono">${esc(f.version || s.version)}</td>
-          <td>${f.state === "ok" ? `<span class="pill ok">OK</span>` : f.state === "missing" ? `<span class="pill upd">Not installed</span>` : `<span class="pill upd">${f.changed + f.missing} files to update</span>`}</td></tr>`).join("")}
-      </tbody></table>` : `<p class="dim">${state.me ? "No signed build to compare with yet." : "Sign in to see your addons."}</p>`}
+      ${folders.length ? (() => { const main = folders.find((f) => f.name === "Nolvus_Guides") || folders[0]; const todo = folders.reduce((n, f) => n + (f.state === "ok" ? 0 : (f.changed || 0) + (f.missing || 0)), 0); const anyMissing = folders.every((f) => f.state === "missing");
+        return `<table><thead><tr><th>Addon</th><th>Installed</th><th>Signed build</th><th>State</th></tr></thead><tbody>
+        <tr><td>Nolvus Guides</td><td class="mono">${esc(main.installed || "–")}</td><td class="mono">${esc(s.version)}</td>
+          <td>${anyMissing ? `<span class="pill upd">Not installed</span>` : todo ? `<span class="pill upd">${todo} files to update</span>` : `<span class="pill ok">OK</span>`}</td></tr>
+      </tbody></table>`; })() : `<p class="dim">${state.me ? "No signed build to compare with yet." : "Sign in to see your addons."}</p>`}
       ${extras.length ? `<h4 class="mt">Addon modules</h4><table><thead><tr><th>Module</th><th>Installed</th><th>Signed build</th><th></th></tr></thead><tbody>
         ${extras.map((x) => `<tr><td>${esc(x.title || x.id)}<div class="dim mono" style="font-size:11.5px">${esc(x.folders.join(", "))}</div></td><td class="mono">${esc(x.installed ? (x.have || "?") : "–")}</td><td class="mono">${esc(x.version || s.version)}</td>
           <td class="row" style="justify-content:flex-end">${!x.installed ? `<button class="btn btn-p" data-act="modget" data-game="${g.game}" data-mod="${esc(x.id)}" ${state.me?.allowed && g.installed ? "" : "disabled"}>Get</button>`
