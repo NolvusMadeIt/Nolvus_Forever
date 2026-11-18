@@ -20,9 +20,9 @@ local FLOOR_STEP = 6
 local SHORT = 8
 local BISECT = 6
 local OPEN = 100
-local SIGHT_AHEAD = 150
+local SIGHT_AHEAD = 300
 local SIGHT_GAP = 8
-local SIGHT_MOVE = 2
+local SIGHT_MOVE = 3
 local SIGHT_HOLD = 12
 
 Follow.RADIUS, Follow.AHEAD, Follow.PAD, Follow.REACH, Follow.OPEN = RADIUS, AHEAD, PAD, REACH, OPEN
@@ -162,7 +162,7 @@ function Follow.Step(xs, ys, zs, left, n, S, px, py, stop, join, sight)
 	if stop and stop < limit then limit = stop end
 	local zRef = zs[idx]
 	local sat
-	if sight and bestD <= OPEN and (bestD > BODY or (join and S.along <= join)) then
+	if sight and bestD <= OPEN then
 		local at = S.sightAt
 		local mx, my = px - (S.sightX or huge), py - (S.sightY or huge)
 		if mx * mx + my * my >= SIGHT_MOVE * SIGHT_MOVE or (at and at <= S.along) then

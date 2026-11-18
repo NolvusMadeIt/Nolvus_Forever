@@ -17,6 +17,8 @@ local ASK_FAR, ASK_FAR_EVERY = 2000, 10
 local GOAL_MOVED = 1
 local FAIL_RETRY, FAIL_MOVED = 15, 25
 local Z_OFF = 30
+local PULL = 6
+local DIRECT_MOVE, DIRECT_EVERY = 6, 1
 
 local loadTried = false
 local styleSeen
@@ -145,6 +147,45 @@ function Walk.Clear()
 	end
 end
 
+local function profileOf()
+	local C = ns.Compat
+	return C and C.GetPlayerFaction and C.GetPlayerFaction() or nil
+end
+
+local pullX, pullY, pullZ = {}, {}, {}
+local function straighten(n)
+	local P = Nav.Path
+	if n < 3 or not (P and P.Sight and gc) or ns.Get("nav.routeStyle") == "roads" then return n end
+	local profile = profileOf()
+	local function clear(a, j)
+		local ok, yes = pcall(P.Sight, gc, ptsX[a], ptsY[a], ptsZ[a], ptsX[j], ptsY[j], ptsZ[j] or nil, profile)
+		return ok and yes == true
+	end
+	pullX[1], pullY[1], pullZ[1] = ptsX[1], ptsY[1], ptsZ[1]
+	local m, a = 1, 1
+	while a < n do
+		local b = a + 1
+		if ptsZ[a] and b < n then
+			if clear(a, n) then
+				b = n
+			else
+				local lim = a + PULL
+				if lim >= n then lim = n - 1 end
+				for j = lim, a + 2, -1 do
+					if clear(a, j) then b = j break end
+				end
+			end
+		end
+		m = m + 1
+		pullX[m], pullY[m], pullZ[m] = ptsX[b], ptsY[b], ptsZ[b]
+		a = b
+	end
+	if m == n then return n end
+	for i = 1, m do ptsX[i], ptsY[i], ptsZ[i] = pullX[i], pullY[i], pullZ[i] end
+	for i = m + 1, n do ptsX[i], ptsY[i], ptsZ[i] = nil, nil, nil end
+	return m
+end
+
 local function took(points)
 	local n = 0
 	for i = 1, #points do
@@ -155,6 +196,7 @@ local function took(points)
 		end
 	end
 	for i = n + 1, count do ptsX[i], ptsY[i], ptsZ[i] = nil, nil, nil end
+	n = straighten(n)
 	count = n
 	left[n + 1] = nil
 	if n > 0 then
@@ -444,10 +486,22 @@ local sightC, sightZ
 local sightAimC, sightAimX, sightAimY
 local function sight(x1, y1, x2, y2, z2)
 	local P = Nav.Path
-	local C = ns.Compat
-	local profile = C and C.GetPlayerFaction and C.GetPlayerFaction() or nil
-	local ok, clear = pcall(P.Sight, sightC, x1, y1, sightZ, x2, y2, z2 or nil, profile)
+	local ok, clear = pcall(P.Sight, sightC, x1, y1, sightZ, x2, y2, z2 or nil, profileOf())
 	return ok and clear == true
+end
+
+local dC, dX, dY, dAt, dGx, dGy, dOk = nil, 0, 0, -huge, nil, nil, false
+local function direct(P, pc, px, py)
+	if not (P.Sight and sightZ ~= nil and sightC == pc) or ns.Get("nav.routeStyle") == "roads" then
+		dC = nil
+		return false
+	end
+	local now = GetTime()
+	local mx, my = px - dX, py - dY
+	if dC == pc and dGx == gx and dGy == gy and now - dAt < DIRECT_EVERY and mx * mx + my * my < DIRECT_MOVE * DIRECT_MOVE then return dOk end
+	dC, dX, dY, dAt, dGx, dGy = pc, px, py, now, gx, gy
+	dOk = sight(px, py, gx, gy, gz)
+	return dOk
 end
 
 local function startFloors(pc, px, py)
@@ -643,6 +697,13 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 	if not ax then
 		lastLeft = nil
 		return nil
+	end
+	if not stop and look and direct(P, pc, px, py) then
+		local gx2, gy2 = gx - px, gy - py
+		lastLeft = sqrt(gx2 * gx2 + gy2 * gy2)
+		fstate.sighted = true
+		sightAimC, sightAimX, sightAimY = pc, gx, gy
+		return pc, gx, gy, lastLeft
 	end
 	local ix, iy = ptsX[idx] or ptsX[count], ptsY[idx] or ptsY[count]
 	local dx, dy = ix - px, iy - py
