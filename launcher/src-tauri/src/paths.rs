@@ -7,7 +7,7 @@ pub fn app_dir() -> PathBuf {
     let _ = std::fs::create_dir_all(&p);
     p
 }
-/// %LOCALAPPDATA%\NolvusLauncher (downloads, staging, backups).
+/// %LOCALAPPDATA%\NolvusLauncher (license cache, notification icon).
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     let p = base.join("NolvusLauncher");

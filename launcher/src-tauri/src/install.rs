@@ -1,4 +1,4 @@
-//! Signed install: verify the signed manifest -> download -> check every file -> back up -> install -> roll back on error.
+//! Signed install: verify the signed manifest -> download -> check every file -> install (no backup copies; a failed write is undone from memory).
 use ed25519_dalek::{Signature, VerifyingKey};
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -28,16 +28,15 @@ pub struct InstallResult {
     pub action: String,
     pub files: usize,
     pub removed: usize,
-    pub backup: Option<String>,
     pub license: bool,
 }
 
-/// Where one install goes: the AddOns folder and the backup folder.
-pub struct Target { pub addons: PathBuf, pub backups: PathBuf }
+/// Where one install goes: the AddOns folder.
+pub struct Target { pub addons: PathBuf }
 impl Target {
     pub fn for_game(game: &str) -> Result<Target, String> {
         let addons = crate::wow::addons_dir(game).ok_or("Game folder not found. Set it in Settings.")?;
-        Ok(Target { addons, backups: crate::paths::data_dir().join("backups").join(game) })
+        Ok(Target { addons })
     }
 }
 
@@ -133,22 +132,6 @@ fn list_files(root: &Path, base: &Path, out: &mut BTreeSet<PathBuf>) {
         }
     }
 }
-pub(crate) fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for e in std::fs::read_dir(from)? {
-        let e = e?;
-        let p = e.path();
-        let t = to.join(e.file_name());
-        let ft = e.file_type()?;
-        if ft.is_symlink() { continue; }
-        if ft.is_dir() { copy_dir(&p, &t)?; } else { std::fs::copy(&p, &t)?; }
-    }
-    Ok(())
-}
-pub(crate) fn now_stamp() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    format!("{secs}")
-}
 fn key(rel: &Path) -> String { rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/") }
 
 /// The license slot file with its license line(s) emptied and the update list line removed, so it can be compared with the signed build.
@@ -171,18 +154,6 @@ pub fn install(t: &Target, game: &str, version: &str, files: &BTreeMap<PathBuf, 
     let mut old = BTreeSet::new();
     for top in &tops { list_files(&addons.join(top), addons, &mut old); }
 
-    // Back up the folders we are about to change
-    let backup = if old.is_empty() { None } else {
-        let dir = t.backups.join(now_stamp());
-        for top in &tops {
-            let src = addons.join(top);
-            if src.is_dir() { copy_dir(&src, &dir.join(top)).map_err(|e| format!("Backup failed, nothing was changed: {e}"))?; }
-        }
-        std::fs::write(dir.join("folders.json"), serde_json::to_vec(&tops).unwrap()).map_err(|e| e.to_string())?;
-        prune_backups(&t.backups);
-        Some(dir)
-    };
-
     // Restart is needed when WoW must re-read the file list: new files or a changed .toc
     let mut restart = false;
     for (rel, data) in files {
@@ -193,10 +164,12 @@ pub fn install(t: &Target, game: &str, version: &str, files: &BTreeMap<PathBuf, 
     }
 
     let gone: Vec<PathBuf> = old.iter().filter(|r| !files.contains_key(*r)).cloned().collect();
+    let mut undo: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
     let result = (|| -> Result<usize, String> {
         let mut n = 0;
         for (rel, data) in files {
             let target = addons.join(rel);
+            undo.push((target.clone(), std::fs::read(&target).ok()));
             if let Some(parent) = target.parent() { std::fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
             let tmp = target.with_file_name(format!("{}.nolvus-tmp", target.file_name().unwrap().to_string_lossy()));
             std::fs::write(&tmp, data).map_err(|e| format!("{}: {e}", rel.display()))?;
@@ -211,45 +184,20 @@ pub fn install(t: &Target, game: &str, version: &str, files: &BTreeMap<PathBuf, 
         Ok(n) => {
             let license = crate::license::write_cached(game, addons).unwrap_or(false);
             let action = if !crate::wow::is_running() { "none" } else if restart { "restart" } else { "reload" };
-            Ok(InstallResult { version: version.into(), action: action.into(), files: n, removed: gone.len(), backup: backup.map(|b| b.to_string_lossy().to_string()), license })
+            Ok(InstallResult { version: version.into(), action: action.into(), files: n, removed: gone.len(), license })
         }
         Err(e) => {
-            if let Some(b) = &backup { let _ = restore(addons, b); }
-            else { for top in &tops { let _ = std::fs::remove_dir_all(addons.join(top)); } }
-            Err(format!("Install failed and was rolled back: {e}"))
+            for (p, before) in undo.iter().rev() {
+                match before { Some(b) => { let _ = std::fs::write(p, b); } None => { let _ = std::fs::remove_file(p); } }
+            }
+            Err(format!("Install failed and was undone: {e}"))
         }
     }
 }
 
-pub(crate) fn prune_backups(dir: &Path) {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
-    all.sort();
-    while all.len() > crate::config::KEEP_BACKUPS { let _ = std::fs::remove_dir_all(all.remove(0)); }
-}
-
-pub fn restore(addons: &Path, dir: &Path) -> Result<(), String> {
-    let tops: Vec<String> = serde_json::from_slice(&std::fs::read(dir.join("folders.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    for top in tops {
-        if !folder_ok(&top) { continue; }
-        let target = addons.join(&top);
-        let _ = std::fs::remove_dir_all(&target);
-        if dir.join(&top).is_dir() { copy_dir(&dir.join(&top), &target).map_err(|e| e.to_string())?; }
-    }
-    Ok(())
-}
-
-pub fn latest_backup(dir: &Path) -> Option<PathBuf> {
-    let mut all: Vec<PathBuf> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| p.join("folders.json").is_file()).collect();
-    all.sort();
-    all.pop()
-}
-
-/// Puts the last backup back. After a rollback always restart WoW.
-pub fn rollback(t: &Target) -> Result<String, String> {
-    let b = latest_backup(&t.backups).ok_or("No backup to roll back to")?;
-    restore(&t.addons, &b)?;
-    let _ = std::fs::remove_dir_all(&b);
-    Ok(if crate::wow::is_running() { "restart".into() } else { "none".into() })
+/// Deletes the backups folder older launchers made (%LOCALAPPDATA%\NolvusLauncher\backups). This launcher makes none.
+pub fn drop_old_backups() {
+    let _ = std::fs::remove_dir_all(crate::paths::data_dir().join("backups"));
 }
 
 /// sha256 of a file, remembered by size + modified time so repeated checks don't re-read big files.

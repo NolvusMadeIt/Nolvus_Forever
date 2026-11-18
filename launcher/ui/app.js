@@ -154,7 +154,6 @@ function renderAddons() {
       <div class="row mt">
         ${st.btn ? `<button class="btn btn-p" data-act="update" data-game="${g.game}">${st.btn}</button>` : ""}
         <button class="btn btn-s" data-act="renew" data-game="${g.game}" ${state.me && g.installed ? "" : "disabled"}>Renew license</button>
-        <button class="btn btn-s" data-act="rollback" data-game="${g.game}" ${g.hasBackup ? "" : "disabled"}>Roll back</button>
       </div></div>`;
   }).join("");
 }
@@ -240,7 +239,7 @@ document.addEventListener("click", async (e) => {
       const r = await call("module_get", { game, module: b.dataset.mod });
       toast(AFTER[r.action] || AFTER.none);
     } else if (act === "modremove") {
-      if (!confirm(`Remove this module from ${GAME_NAME[game]}? A backup is kept.`)) return;
+      if (!confirm(`Remove this module from ${GAME_NAME[game]}? Its folder is deleted (no backup copy).`)) return;
       await call("module_remove", { game, module: b.dataset.mod });
       toast("Module removed. In game, /reload to finish.");
     } else if (act === "play") {
@@ -248,10 +247,6 @@ document.addEventListener("click", async (e) => {
     } else if (act === "renew") {
       const r = await call("renew_license", { game });
       toast(r.written ? `License renewed (${left(r.expires)}). In game, /reload to load it.` : "License renewed. Install the addon to use it.");
-    } else if (act === "rollback") {
-      if (!confirm(`Put back the previous ${GAME_NAME[game]} files?`)) return;
-      const a = await call("rollback", { game });
-      toast(a === "restart" ? "Rolled back. Fully quit WoW and start it again." : "Rolled back.");
     } else if (act === "pickdir") {
       const dir = await dialog.open({ directory: true, title: `Pick the ${game === "forever" ? "_forever_" : "_retail_"} folder` });
       if (dir) { const g = await call("set_game_dir", { game, dir }); state.games = g.games; }
@@ -261,7 +256,7 @@ document.addEventListener("click", async (e) => {
     } else if (act === "link") {
       await call("open_link", { url: b.dataset.url });
     }
-  } catch {} finally { b.disabled = false; if (!["link", "play"].includes(act)) refreshAll(["update", "rollback", "modget", "modremove"].includes(act)); }
+  } catch {} finally { b.disabled = false; if (!["link", "play"].includes(act)) refreshAll(["update", "modget", "modremove"].includes(act)); }
 });
 $$("[data-set]").forEach((b) => b.onclick = async () => {
   try { state.settings = await call("set_setting", { key: b.dataset.set, value: b.dataset.val === "true" }); renderSettings(); } catch {}

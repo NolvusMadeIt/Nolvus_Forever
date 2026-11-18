@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Guides (Skyborne)
 ## Notes: The walks of Nolvus Guides Guides's leveling guides for Skyborne characters. Loaded on demand for that race.
 ## Author: Nolvus Guides
-## Version: 2.0.1
+## Version: 2.0.2
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

@@ -69,9 +69,9 @@ pub fn run(dir: Option<PathBuf>) -> i32 {
     let differ0: Vec<String> = st0.iter().filter(|s| s.state != "ok").map(|s| format!("{} ({} changed, {} missing)", s.name, s.changed, s.missing)).collect();
     check("status before install", true, if differ0.is_empty() { "all folders match".into() } else { differ0.join("; ") });
 
-    let t = crate::install::Target { addons: addons.clone(), backups: dir.join("backups") };
+    let t = crate::install::Target { addons: addons.clone() };
     match crate::install::install(&t, &game, &m.version, &files) {
-        Ok(r) => check("install into the copy", true, format!("{} files written, {} removed, backup {}", r.files, r.removed, r.backup.unwrap_or_default())),
+        Ok(r) => check("install into the copy", true, format!("{} files written, {} removed", r.files, r.removed)),
         Err(e) => { check("install into the copy", false, e); return finish(&dir, checks, false); }
     }
     let st1 = crate::install::status(&addons, &m);
@@ -104,10 +104,7 @@ pub fn run(dir: Option<PathBuf>) -> i32 {
     let slot2 = std::fs::read_to_string(addons.join(crate::config::SLOT_FILE)).unwrap_or_default();
     check("empty list removes the line, license kept", cleared == Ok(true) && !slot2.contains("Q.updates = ") && slot2.matches("Q.license = { p = ").count() == 1, String::new());
 
-    match crate::install::rollback(&t) {
-        Ok(_) => { let back = tree(&addons); check("roll back restores the copy exactly", back == before, format!("{} files", back.len())); }
-        Err(e) => check("roll back restores the copy exactly", false, e),
-    }
+    check("no backup copies made", !dir.join("backups").exists(), String::new());
     finish(&dir, checks, ok_all)
 }
 

@@ -29,5 +29,3 @@ pub const UPDATE_LIST_GAMES: &[&str] = &["forever"];
 /// Largest zip the launcher will accept.
 pub const MAX_ZIP_BYTES: u64 = 300 * 1024 * 1024;
 
-/// Backups kept per game.
-pub const KEEP_BACKUPS: usize = 3;

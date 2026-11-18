@@ -66,7 +66,6 @@ fn games() -> Value {
             "dir": wow::game_dir(g).map(|p| p.to_string_lossy().to_string()),
             "installed": wow::installed_version(g),
             "playExe": s.play_exe.get(*g),
-            "hasBackup": install::Target::for_game(g).ok().and_then(|t| install::latest_backup(&t.backups)).is_some(),
             "license": license::summary(g),
         })
     }).collect();
@@ -103,15 +102,6 @@ async fn module_remove(game: String, module: String) -> Result<modules::Removed,
     if wow::is_running() { return Err("Close World of Warcraft first, then remove the module.".into()); }
     let r = worker::remove_module(&game, &module).await?;
     let _ = worker::check_releases().await;
-    Ok(r)
-}
-
-#[tauri::command]
-fn rollback(game: String) -> Result<String, String> {
-    check_game(&game)?;
-    let t = install::Target::for_game(&game)?;
-    let r = install::rollback(&t)?;
-    let _ = license::write_cached(&game, &t.addons);
     Ok(r)
 }
 
@@ -295,11 +285,12 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            session, login, logout, games, releases, last_status, update, module_get, module_remove, rollback, renew_license, modules, feed,
+            session, login, logout, games, releases, last_status, update, module_get, module_remove, renew_license, modules, feed,
             set_game_dir, set_play_exe, get_settings, set_setting, play, add_character, open_link,
             check_self_update, wow_running, check_now, quit, pending_updates, test_toast
         ])
         .setup(move |app| {
+            install::drop_old_backups();
             tray(app)?;
             if !start_hidden { show_main(app.handle()); }
             worker::start(app.handle().clone());

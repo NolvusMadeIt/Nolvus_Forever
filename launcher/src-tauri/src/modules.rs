@@ -54,25 +54,18 @@ pub fn only(files: BTreeMap<PathBuf, Vec<u8>>, folders: &BTreeSet<String>) -> BT
 }
 
 #[derive(Serialize)]
-pub struct Removed { pub module: String, pub folders: Vec<String>, pub backup: Option<String>, pub action: String }
+pub struct Removed { pub module: String, pub folders: Vec<String>, pub action: String }
 
-/// Removes a module's folders after backing them up (Roll back puts them back).
+/// Deletes a module's folders straight away. No backup copy is made.
 pub fn remove(t: &Target, m: &Manifest, module: &str) -> Result<Removed, String> {
     let all = modules(m);
     let folders = all.get(module).ok_or("That module is not in the signed build")?;
     let there: Vec<String> = folders.iter().filter(|f| crate::install::folder_ok(f) && f.as_str() != "Nolvus_Guides" && t.addons.join(f).is_dir()).cloned().collect();
-    if there.is_empty() { return Ok(Removed { module: module.into(), folders: vec![], backup: None, action: "none".into() }); }
-    let dir = t.backups.join(crate::install::now_stamp());
-    for f in &there {
-        crate::install::copy_dir(&t.addons.join(f), &dir.join(f)).map_err(|e| format!("Backup failed, nothing was removed: {e}"))?;
-    }
-    std::fs::write(dir.join("folders.json"), serde_json::to_vec(&there).unwrap()).map_err(|e| e.to_string())?;
-    crate::install::prune_backups(&t.backups);
     for f in &there {
         std::fs::remove_dir_all(t.addons.join(f)).map_err(|e| format!("{f}: {e}"))?;
     }
-    let action = if crate::wow::is_running() { "restart" } else { "none" };
-    Ok(Removed { module: module.into(), folders: there, backup: Some(dir.to_string_lossy().to_string()), action: action.into() })
+    let action = if there.is_empty() { "none" } else if crate::wow::is_running() { "restart" } else { "none" };
+    Ok(Removed { module: module.into(), folders: there, action: action.into() })
 }
 
 #[cfg(test)]
@@ -146,24 +139,20 @@ mod tests {
         assert!(out.contains_key(&PathBuf::from("Nolvus_Rares/b.lua")));
     }
     #[test]
-    fn remove_backs_up_then_deletes() {
+    fn remove_deletes_without_backup() {
         let m = manifest();
         let a = tmp("rm-addons");
-        let b = tmp("rm-backups");
         std::fs::create_dir_all(a.join("Nolvus_Guides")).unwrap();
         std::fs::create_dir_all(a.join("Nolvus_Professions")).unwrap();
         std::fs::write(a.join("Nolvus_Professions/Guides.lua"), b"x").unwrap();
-        let t = Target { addons: a.clone(), backups: b.clone() };
+        let t = Target { addons: a.clone() };
         let r = remove(&t, &m, "professions").unwrap();
         assert_eq!(r.folders, vec!["Nolvus_Professions".to_string()]);
         assert!(!a.join("Nolvus_Professions").exists());
         assert!(a.join("Nolvus_Guides").is_dir());
-        let back = PathBuf::from(r.backup.unwrap());
-        assert_eq!(std::fs::read(back.join("Nolvus_Professions/Guides.lua")).unwrap(), b"x");
-        crate::install::restore(&a, &back).unwrap();
-        assert!(a.join("Nolvus_Professions/Guides.lua").is_file());
+        let left: Vec<_> = std::fs::read_dir(&a).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 1);
         assert!(remove(&t, &m, "nope").is_err());
         let _ = std::fs::remove_dir_all(&a);
-        let _ = std::fs::remove_dir_all(&b);
     }
 }

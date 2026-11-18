@@ -14,7 +14,7 @@
 | Discord login: system browser, loopback `127.0.0.1:<random port>`, PKCE S256, state check | `src/auth.rs` |
 | Session token encrypted with Windows DPAPI (current user) in `%APPDATA%\NolvusLauncher\session.bin` | `src/secure_store.rs` |
 | Finds WoW: Blizzard registry key, Battle.net `product.db`, common folders; `_retail_` and `_forever_`; manual override in Settings | `src/wow.rs` |
-| Update: signature (game+version+SHA-256, Ed25519) checked **before** download is trusted; bytes must match the signed hash; zip may only contain `Nolvus_*` folders (no `..`); backup; file-by-file install; auto-rollback on error; Roll back button | `src/install.rs` |
+| Update: signature (game+version+SHA-256, Ed25519) checked **before** download is trusted; bytes must match the signed hash; zip may only contain `Nolvus_*` folders (no `..`); file-by-file install with no backup copies; a failed write is undone from memory; modules install, update and remove per folder (remove deletes the folder, no backup) | `src/install.rs` |
 | Reload vs Restart: restart if the update adds new files or changes a `.toc`; otherwise `/reload`; nothing if WoW is closed | `src/install.rs` |
 | Unlock codes written to `WTF\Account\*\SavedVariables\Nolvus_Guides.lua` (`NolvusLauncherCodes`), **only when WoW is not running** | `src/savedvars.rs` |
 | Play: starts the exe you pick in Settings (it never starts anything by itself) | `src/main.rs` |

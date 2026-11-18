@@ -116,13 +116,13 @@ pub async fn install_game(game: &str, add: Option<&str>) -> Result<crate::instal
     let _ = crate::modules::save_choice(game, &chosen);
     if plan.is_empty() {
         if let Ok(mut p) = pending().lock() { p.remove(game); }
-        return Ok(crate::install::InstallResult { version: m.version.clone(), action: "none".into(), files: 0, removed: 0, backup: None, license: true });
+        return Ok(crate::install::InstallResult { version: m.version.clone(), action: "none".into(), files: 0, removed: 0, license: true });
     }
     let files = crate::modules::only(files, &plan);
     let g = game.to_string();
     let v = m.version.clone();
     let r = tauri::async_runtime::spawn_blocking(move || crate::install::install(&t, &g, &v, &files))
-        .await.map_err(|e| e.to_string())??;                                                     // 5. backup, install, auto-rollback
+        .await.map_err(|e| e.to_string())??;                                                     // 5. install, undone from memory on error
     if let Ok(mut p) = pending().lock() { p.remove(game); }
     Ok(r)
 }
