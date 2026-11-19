@@ -4754,6 +4754,7 @@ do
 					goals = {
 						{ t = "collect", item = 4926, itemName = "Chen's Empty Keg", map = 1413, x = 37.9, y = 16.2, f = "e", spotsPacked = "37.9,16.2,,150,1;43.8,12.2,,150,1,1;41.8,38.8,,150,1,1;55.8,20,,150,1,1;55.7,27.3,,150,1,1;57.2,9,,150,1,1;54.7,37.2,,150,1,1;56.6,43.7,,150,1,1;45,62.2,,150,1,1", from = "Chen's Empty Keg", fromKind = "object", fromId = 3238 },
 						{ t = "accept", quest = 819, title = "Chen's Empty Keg", item = 4926, itemName = "Chen's Empty Keg", minLevel = 11, qlvl = 15 },
+						{ t = "collect", quest = 819, title = "Chen's Empty Keg", item = 4926, itemName = "Chen's Empty Keg", count = 1, oi = 1, map = 1413, x = 37.9, y = 16.2, f = "e" },
 					},
 				},
 				{

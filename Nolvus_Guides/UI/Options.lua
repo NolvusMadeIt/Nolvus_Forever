@@ -116,7 +116,7 @@ local function resetPositions()
 	if UI.Picker and UI.Picker.frame then
 		UI.Picker.frame:ClearAllPoints()
 		UI.Picker.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
-	end
+	end	if UI.TrackerPanels and UI.TrackerPanels.Mark then UI.TrackerPanels.Mark() end
 end
 O.ResetPositions = resetPositions
 
@@ -184,6 +184,23 @@ local BUILTIN = {
 			help = L["What the window, its buttons and alerts do in dungeons, raids, battlegrounds and arenas. /nolvus or the key binding opens it there until you leave."],
 			search = "dungeon, raid, battleground, arena, instance, hide, pvp, healer",
 			choices = { { value = "show", label = L["Keep visible"] }, { value = "hide", label = L["Hide"] } } },
+	} },
+	{ page = GUIDE, tab = L["Window"], section = L["Tracker windows"], controls = {
+		{ kind = "toggle", key = "ui.npcPanel", label = L["NPC & Tips window"],
+			help = L["A window under the tracker with the current step's NPC: portrait, name, their title and level once you have seen them, what you do there and where, in words. Then the items the step needs (what the game says of them and where they come from) and the step's tips. Only what the game and the guide say. With no guide running it shows your target's NPC. Click its header to fold it."],
+			search = "npc, tips, notes, portrait, model, target, npc window, tips window" },
+		{ kind = "toggle", key = "ui.statsPanel", label = L["Statistics window"],
+			help = L["This session's level, XP per hour, time to level, kills, quests, gold and the guide's progress, in a pull-out tab beside the tracker or a window under it."],
+			search = "statistics, stats, xp per hour, time to level, gold per hour, kills, session" },
+		{ kind = "toggle", key = "ui.statsTab", label = L["Statistics in a pull-out tab"], child = true, disabled = function() return ns.Get("ui.statsPanel") == false end,
+			help = L["A small tab on the tracker's side facing the middle of the screen. Click it and Statistics slides out in two columns; it slides back once the mouse leaves it. Off: Statistics sits under the tracker."],
+			search = "statistics tab, pull out, slide out, drawer, side tab, stats tab" },
+		{ kind = "toggle", key = "ui.xpBar", label = L["XP bar"],
+			help = L["An experience bar with your rested XP, inside the Statistics slide-out tab. It shows only while the tab is open. Hover it for the numbers. Hidden at max level."],
+			search = "xp bar, experience bar, rested, level bar, statistics tab, slide out" },
+		{ kind = "toggle", key = "ui.repBar", label = L["Reputation bar"],
+			help = L["A thin bar for the reputation you watch (set it in the game's Reputation window)."],
+			search = "reputation bar, renown, faction bar, thin bar" },
 	} },
 	{ page = GUIDE, tab = L["Window"], section = L["Position"], controls = {
 		{ kind = "toggle", key = "ui.locked", label = L["Lock window"], help = L["Prevents moving and resizing."], search = "lock, move, drag, resize, unlock" },
