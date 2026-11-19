@@ -167,7 +167,7 @@ labelText:SetPoint("TOP", distText, "BOTTOM", 0, -5)
 labelText:SetWidth(200)
 labelText:SetJustifyH("CENTER")
 labelText:SetWordWrap(true)
-labelText:SetMaxLines(2)
+labelText:SetMaxLines(3)
 
 local etaText = frame:CreateFontString(nil, "OVERLAY")
 etaText:SetPoint("TOP", labelText, "BOTTOM", 0, -4)
@@ -214,6 +214,26 @@ local WARN_SECONDS = 8
 local warning, warnUntil
 local style = "3d"
 local shownFrame = -1
+
+local MAP_DIR = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Map\\"
+local KIND_TAG = {
+	turnin = { "quest-turnin", "255:214:115", "Quest Turn-In" },
+	accept = { "quest-available", "255:214:115", "Quest Pickup" },
+	kill = { "kill", "245:115:115", "Kill" },
+	collect = { "loot", "199:173:255", "Collect" },
+	loot = { "loot", "199:173:255", "Loot" },
+	use = { "use", "199:173:255", "Use Item" },
+	interact = { "use", "245:173:133", "Interact" },
+	vendor = { "vendor", "199:173:255", "Vendor" },
+}
+
+local function tagged(t)
+	if not t then return "" end
+	local label = t.label or ""
+	local k = KIND_TAG[t.kind]
+	if not k or label == "" then return label end
+	return "|T" .. MAP_DIR .. "icon-" .. k[1] .. ":16:16:0:0:64:64:0:64:0:64:" .. k[2] .. "|t " .. label .. "\n(" .. L[k[3]] .. ")"
+end
 
 local function withTargetWarning(text)
 	local t = Nav.GetTarget()
@@ -327,7 +347,7 @@ local function setMode(m)
 		distText:SetTextColor(Nav.RGB("arrowText"))
 		distText:SetText(T and T.CurrentLabel() or "")
 		local target = Nav.GetTarget()
-		labelText:SetText(target and target.label or "")
+		labelText:SetText(tagged(target))
 		etaColor()
 	else
 		distText:SetTextColor(Nav.RGB("text"))
@@ -415,7 +435,7 @@ local function syncLabel(T, routed)
 	if routeSeen ~= -1 then
 		routeSeen = -1
 		local target = Nav.GetTarget()
-		local text = withTargetWarning(target and target.label or "")
+		local text = withTargetWarning(tagged(target))
 		if warning then text = text ~= "" and (text .. "\n" .. warning) or warning end
 		labelText:SetText(text)
 	end
@@ -640,7 +660,7 @@ function Arrow:OnTheme()
 end
 
 function Arrow:OnTarget(target)
-	labelText:SetText(target and target.label or "")
+	labelText:SetText(tagged(target))
 	mode, hasAngle, routeSeen, loneSeen, warning = nil, false, -1, -1, nil
 	self:Refresh()
 end

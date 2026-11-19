@@ -296,11 +296,6 @@ function T.Build(view)
 	local lead = W.Text(view, "title", "text")
 	lead:SetJustifyH("CENTER")
 	lead:SetText(L["Thank you to everyone who supports Nolvus Guides and helps build it"])
-	local join = W.Text(view, "note", "textDim")
-	join:SetText(L["Nolvus Guides is open source:"])
-	local github = W.Link(view, L["contribute on GitHub"], function()
-		UI.ShowCopy(L["Contribute on GitHub"], ns.LinkOrNote(ns.RepoURL))
-	end, { role = "note" })
 
 	local topSup = podium(view, L["Top supporter"])
 	local topCon = podium(view, L["Top contributor"])
@@ -324,15 +319,7 @@ function T.Build(view)
 		lead:SetWidth(width)
 		y = y + lead:GetStringHeight() + 8
 
-		W.SetLinkText(github, L["contribute on GitHub"])
-		local widths = { join:GetStringWidth(), github:GetWidth() }
-		local x = x0 + floor((width - (widths[1] + 5 + widths[2])) / 2)
-		for i, part in ipairs({ join, github }) do
-			part:ClearAllPoints()
-			part:SetPoint("LEFT", view, "TOPLEFT", x, -(y + 10))
-			x = x + widths[i] + 5
-		end
-		y = y + 20 + 30
+		y = y + 30
 
 		local sup, con = T.Names()
 		fillPodium(topSup, sup, L["No names here yet."])

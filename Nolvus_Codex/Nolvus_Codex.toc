@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Codex
 ## Notes: Part of Nolvus Guides: items, mounts, pets, NPCs, quests and where to get them, dungeons and rares, for Lookup, Dungeons and Rares. Loaded on demand.
 ## Author: Nolvus Guides
-## Version: 2.0.5
+## Version: 2.0.6
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

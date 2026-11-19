@@ -109,18 +109,20 @@ local function build()
 	ring:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
 	button.Border = ring
 	button:SetHighlightTexture(HIGHLIGHT, "ADD")
-	local upGlow = W.Tex(button, "OVERLAY", "circle", "accent")
+	local upGlow = button:CreateTexture(nil, "OVERLAY")
+	upGlow:SetTexture(HIGHLIGHT)
+	upGlow:SetVertexColor(1, 0.82, 0.25, 1)
 	upGlow:SetBlendMode("ADD")
-	upGlow:SetSize(SIZE + 14, SIZE + 14)
+	upGlow:SetSize(SIZE + 2, SIZE + 2)
 	upGlow:SetPoint("CENTER", button, "CENTER", 0, 0)
 	upGlow:Hide()
 	button.UpdateGlow = upGlow
 	local uag = upGlow:CreateAnimationGroup()
 	uag:SetLooping("BOUNCE")
 	local ua = uag:CreateAnimation("Alpha")
-	ua:SetFromAlpha(0.35)
-	ua:SetToAlpha(1)
-	ua:SetDuration(0.8)
+	ua:SetFromAlpha(0.15)
+	ua:SetToAlpha(0.8)
+	ua:SetDuration(1.2)
 	if ua.SetSmoothing then ua:SetSmoothing("IN_OUT") end
 	button.UpdatePulse = uag
 	button:SetScript("OnClick", function(self, which)
@@ -287,14 +289,75 @@ function Notice.TipLines()
 	return out
 end
 
+local toast
+local function buildToast()
+	if toast then return toast end
+	toast = CreateFrame("Button", "NolvusUpdateToast", UIParent)
+	toast:SetFrameStrata("MEDIUM")
+	toast:SetHeight(40)
+	toast:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	local bg = toast:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints(toast)
+	bg:SetColorTexture(0, 0, 0, 0.8)
+	local hl = toast:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints(toast)
+	hl:SetColorTexture(1, 1, 1, 0.06)
+	local icon = ns.Widgets.Tex(toast, "ARTWORK", "logo")
+	icon:SetSize(24, 24)
+	icon:SetPoint("LEFT", toast, "LEFT", 8, 0)
+	local title = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 8, 1)
+	title:SetJustifyH("LEFT")
+	toast.Title = title
+	local sub = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+	sub:SetJustifyH("LEFT")
+	sub:SetTextColor(0.75, 0.75, 0.75)
+	toast.Sub = sub
+	toast:SetScript("OnClick", function(self, which)
+		if which == "RightButton" then self:Hide() self.dismissed = true return end
+		if button then Notice.Click(button) end
+	end)
+	toast:Hide()
+	return toast
+end
+
+local function showToast()
+	local t = buildToast()
+	local list = Notice.Launcher()
+	if #list > 0 then
+		t.Title:SetText(L["Nolvus updates waiting"])
+		local s = launcherLine(list[1])
+		if #list > 1 then s = s .. format(L[" and %d more"], #list - 1) end
+		t.Sub:SetText(s)
+	elseif Notice.Seen() then
+		t.Title:SetText(L["New Nolvus Guides available"])
+		t.Sub:SetText(L["Click to see what's new."])
+	else
+		t.Title:SetText(L["Nolvus Guides updated"])
+		t.Sub:SetText(L["Click to see what's new."])
+	end
+	t:SetWidth(floor(max(t.Title:GetStringWidth() or 0, t.Sub:GetStringWidth() or 0) + 52))
+	t:ClearAllPoints()
+	local bx = button:GetCenter()
+	if bx and bx * (button:GetEffectiveScale() or 1) < (UIParent:GetWidth() * UIParent:GetEffectiveScale()) / 2 then
+		t:SetPoint("LEFT", button, "RIGHT", 4, 0)
+	else
+		t:SetPoint("RIGHT", button, "LEFT", -4, 0)
+	end
+	t:Show()
+end
+
 function Notice.Apply()
 	if not (button and button.UpdatePulse) then return end
 	if Notice.Unread() and ns.Get("maps.updatePulse") ~= false then
 		button.UpdateGlow:Show()
 		if not button.UpdatePulse:IsPlaying() then button.UpdatePulse:Play() end
+		if button:IsShown() and not (toast and toast.dismissed) then showToast() end
 	else
 		button.UpdatePulse:Stop()
 		button.UpdateGlow:Hide()
+		if toast then toast:Hide() toast.dismissed = nil end
 	end
 end
 
