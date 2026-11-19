@@ -528,28 +528,30 @@ local function bigMetal(f, kit)
 	closeButton(f, o, kit, kit.closeSize, "TOPRIGHT", kit.closeAt[1], kit.closeAt[2])
 end
 
-local BIG = {
-	forever = bigMetal,
-	blizzard = bigMetal,
-	classic = function(f, kit)
-		local a = opacity(f)
-		body(f, 0, 0, 0, a)
-		local d = backdrop(f, "dialog", DIALOG, 1, 1, 1, a, 11, 0)
+local function bigClean(spec, r, g, b, a, er, eg, eb)
+	return function(f, kit)
+		for _, key in ipairs({ "streaks", "frame", "dialog", "plate", "metalArt" }) do hideKey(f, key) end
+		framed(f, spec, r, g, b, a, er, eg, eb)
 		local o = child(f, "metal", 500)
 		o:EnableMouse(false)
-		o:SetAllPoints(d)
-		local plate = tex(f, "plate", "ARTWORK", 0, o)
-		file(plate, CLASSIC.header[1])
-		plate:ClearAllPoints()
-		plate:SetPoint("TOP", o, "TOP", 0, 12)
-		plate:SetSize(256, 64)
-		title(f, o, "TOP", plate, 0, -14)
+		o:ClearAllPoints()
+		o:SetAllPoints(f)
+		local fs = title(f, o, "TOP", o, 0, -10)
+		fs:SetPoint("LEFT", o, "LEFT", 60, 0)
+		fs:SetPoint("RIGHT", o, "RIGHT", -60, 0)
 		local bar = dragBar(f, o)
 		bar:ClearAllPoints()
-		bar:SetPoint("TOPLEFT", plate, "TOPLEFT", 50, 0)
-		bar:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", -50, 24)
-		closeButton(f, o, kit, 32, "TOPRIGHT", -4, -4)
-	end,
+		bar:SetPoint("TOPLEFT", o, "TOPLEFT", 0, 0)
+		bar:SetPoint("TOPRIGHT", o, "TOPRIGHT", -32, 0)
+		bar:SetHeight(28)
+		closeButton(f, o, kit, 28, "TOPRIGHT", -4, -4)
+	end
+end
+
+local BIG = {
+	forever = bigClean(TOOLTIP, 0.06, 0.06, 0.06, 0.94, 0.8, 0.8, 0.8),
+	blizzard = bigClean(DIALOG, 0, 0, 0, 0.92),
+	classic = bigClean(TOOLTIP, 0.063, 0.063, 0.063, 0.9, 1, 0.82, 0),
 }
 
 local function panel(f, kit)
