@@ -492,9 +492,38 @@ local function framed(f, spec, r, g, b, a, er, eg, eb)
 end
 
 local GUIDE = {
-	forever = function(f) framed(f, TOOLTIP, 0.06, 0.06, 0.06, 0.94, 0.8, 0.8, 0.8) end,
-	blizzard = function(f) framed(f, DIALOG, 0, 0, 0, 0.92) end,
-	classic = function(f) framed(f, TOOLTIP, 0.063, 0.063, 0.063, 0.9, 1, 0.82, 0) end,
+	forever = function(f)
+		framed(f, TOOLTIP, 0.06, 0.06, 0.06, 0.94, 0.8, 0.8, 0.8)
+		local k = store(f)
+		local bar = k.titleBar
+		if not bar then
+			bar = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+			bar:RegisterForDrag("LeftButton")
+			bar:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
+			bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+			local fs = bar:CreateFontString(nil, "OVERLAY")
+			Theme.Font(fs, "label")
+			fs:SetWordWrap(false)
+			fs:SetPoint("CENTER", bar, "CENTER", 0, 0)
+			bar.text = fs
+			k.titleBar = bar
+		end
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, -3)
+		bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, -3)
+		bar:SetHeight(24)
+		bar:SetFrameLevel(f:GetFrameLevel() + 2)
+		if bar.SetBackdrop then
+			bar:SetBackdrop(TOOLTIP)
+			bar:SetBackdropColor(0.06, 0.06, 0.06, 0.94 * opacity(f))
+			bar:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+		end
+		bar.text:SetText("Nolvus Guides")
+		bar.text:SetTextColor(1, 0.82, 0, 1)
+		bar:Show()
+	end,
+	blizzard = function(f) hideKey(f, "titleBar"); framed(f, DIALOG, 0, 0, 0, 0.92) end,
+	classic = function(f) hideKey(f, "titleBar"); framed(f, TOOLTIP, 0.063, 0.063, 0.063, 0.9, 1, 0.82, 0) end,
 }
 
 local function bigMetal(f, kit)
@@ -724,7 +753,7 @@ local function paints(name)
 		window = function(f)
 			if f.psBare then
 				P.bare(f)
-				for _, key in ipairs({ "edge", "band", "dialog", "frame", "metal", "streaks" }) do hideKey(f, key) end
+				for _, key in ipairs({ "edge", "band", "dialog", "frame", "metal", "streaks", "titleBar", "guideBd" }) do hideKey(f, key) end
 				return
 			end
 			P.hideBorder(f)
