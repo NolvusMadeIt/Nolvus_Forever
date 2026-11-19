@@ -366,7 +366,7 @@ local BUILTIN = {
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Frame"], controls = {
 		{ kind = "dropdown", key = "ui.skin", label = L["Skin"], search = "theme, look, style, frame",
-			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), or WoW Forever (the game's own art). Style, compact mode and the colours you pick work in each."],
+			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), Hearth (warm game colours), or the game's own art: WoW Forever, Blizzard and Classic. Style, compact mode and the colours you pick work in each."],
 			choices = function()
 				local list = {}
 				for i, c in ipairs(Theme.SkinChoices()) do list[i] = { value = c.value, label = c.text } end

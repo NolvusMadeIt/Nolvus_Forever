@@ -483,46 +483,18 @@ local function closeButton(f, host, kit, size, point, x, y)
 	return b
 end
 
+local function framed(f, spec, r, g, b, a, er, eg, eb)
+	P.fill(f):Hide()
+	for _, key in ipairs({ "edge", "band", "slim" }) do hideKey(f, key) end
+	local o = backdrop(f, "guideBd", spec, r, g, b, a * opacity(f), 0, 0)
+	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(er or 1, eg or 1, eb or 1, 1) end
+	return o
+end
+
 local GUIDE = {
-	forever = function(f, kit)
-		body(f, 0, 0, 0, 0.96 * opacity(f))
-		local o = child(f, "edge", 0)
-		o:EnableMouse(false)
-		o:ClearAllPoints()
-		if f.psStrip then
-			o:SetPoint("TOPLEFT", f.psStrip, "BOTTOMLEFT", 0, 0)
-		else
-			o:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-		end
-		o:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-		sliced(f, "slim", kit, kit.slim, o, { 3, 0, 3, 3 }, "BORDER", 0, true)
-	end,
-	blizzard = function(f)
-		local a = opacity(f)
-		local t = body(f, 0, 0, 0, 0.96 * a)
-		t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -20)
-		local band = tex(f, "band", "BACKGROUND", -7)
-		band:ClearAllPoints()
-		band:SetPoint("TOPLEFT", f, "TOPLEFT")
-		band:SetPoint("TOPRIGHT", f, "TOPRIGHT")
-		band:SetHeight(20)
-		file(band, Theme.Media("white"))
-		if band.SetGradient and CreateColor then
-			band:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.96 * a), CreateColor(0, 0, 0, 0.48 * a))
-		else
-			band:SetVertexColor(0, 0, 0, 0.8 * a)
-		end
-	end,
-	classic = function(f)
-		local a = opacity(f)
-		local t = body(f, 0.063, 0.063, 0.063, 0.9 * a, 3)
-		t:SetTexture(CLASSIC.tile[1], "REPEAT", "REPEAT")
-		if t.SetHorizTile then t:SetHorizTile(true); t:SetVertTile(true) end
-		local o = child(f, "edge", 6)
-		o:EnableMouse(false)
-		o:SetAllPoints(f)
-		rim(f, o)
-	end,
+	forever = function(f) framed(f, TOOLTIP, 0.06, 0.06, 0.06, 0.94, 0.8, 0.8, 0.8) end,
+	blizzard = function(f) framed(f, DIALOG, 0, 0, 0, 0.92) end,
+	classic = function(f) framed(f, TOOLTIP, 0.063, 0.063, 0.063, 0.9, 1, 0.82, 0) end,
 }
 
 local function bigMetal(f, kit)
