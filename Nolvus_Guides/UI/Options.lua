@@ -378,7 +378,7 @@ local BUILTIN = {
 			help = L["The border takes your accent colour. Picking your own border colour turns this off."] },
 		{ kind = "slider", key = "ui.borderSize", label = L["Border thickness"], min = 1, max = 4, step = 1, format = px, disabled = borderOff, child = true,
 			help = L["In screen pixels; a thicker border grows outward. Right-click to reset."] },
-		{ kind = "toggle", key = "ui.band", label = L["Starlit band"], disabled = houseOnly, help = L["The night sky with its stars across the top of every window. Off: the plain background."] },
+		{ kind = "toggle", key = "ui.band", label = L["Faction banner"], disabled = houseOnly, help = L["Your faction's banner across the top of every window. Off: the plain background."] },
 		{ kind = "toggle", key = "ui.shadow", label = L["Window shadow"], disabled = houseOnly, help = L["The soft shadow under every window."] },
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Guide window"], controls = {

@@ -612,7 +612,7 @@ function Theme.Icon(name)
 	return own and own[name] or name
 end
 
-Theme.BAND_W, Theme.BAND_H = 1024, 128
+Theme.BAND_W, Theme.BAND_H = 2048, 128
 function Theme.BandCoords(w, h, yOffset)
 	local x1 = w / Theme.BAND_W
 	if x1 > 1 then x1 = 1 end
@@ -624,30 +624,140 @@ end
 
 local bands = setmetatable({}, { __mode = "k" })
 
+local function factionKey()
+	local f = UnitFactionGroup and UnitFactionGroup("player")
+	if f == "Alliance" or f == "Horde" then return f:lower() end
+	return nil
+end
+
+local function bannerPath(name)
+	return MEDIA .. "Banners\\" .. name
+end
+
+function Theme.Banner(name)
+	return bannerPath(name)
+end
+
+local function cropBand(sky)
+	if not sky.psSetTexCoord then return end
+	if not sky.psFaction then return end
+	local w, h = sky:GetSize()
+	if not w or w <= 0 or not h or h <= 0 then return end
+	local x1 = w / Theme.BAND_W
+	if x1 > 1 then x1 = 1 end
+	local y1 = h / Theme.BAND_H
+	if y1 > 1 then y1 = 1 end
+	sky.psSetTexCoord(sky, 0, x1, 0, y1)
+end
+
 local function paintBand(sky)
+	if sky.psStars then
+		sky.psStars:SetTexture(nil)
+		sky.psStars:Hide()
+		sky.psStars:SetAlpha(0)
+	end
 	local on = sky.psArt or Theme.ShowsBand()
-	local r, g, b = Theme.Color("sky")
-	sky:SetVertexColor(r, g, b, on and 1 or 0)
-	local sr, sg, sb, sa = Theme.Color("star")
-	sky.psStars:SetVertexColor(sr, sg, sb, on and (sa or 1) or 0)
+	local fac = on and factionKey() or nil
+	sky.psFaction = fac
+	if fac then
+		sky:SetTexture(bannerPath(fac .. "-band"))
+		sky:SetVertexColor(1, 1, 1, 1)
+		cropBand(sky)
+	else
+		if sky.SetColorTexture then
+			sky:SetColorTexture(0, 0, 0, on and 0.55 or 0)
+		else
+			sky:SetVertexColor(0, 0, 0, on and 0.55 or 0)
+		end
+	end
+	if sky.psEmblem then
+		local em, sh, opt = sky.psEmblem, sky.psEmblemShadow, sky.psEmblemOpt
+		if fac and opt ~= false then
+			em:SetTexture(bannerPath(fac .. "-emblem"))
+			sh:SetTexture(bannerPath(fac .. "-emblem-shadow"))
+			local a = type(opt) == "table" and opt.alpha or 0.9
+			if type(opt) == "table" and opt.fade and em.SetGradient and CreateColor then
+				em:SetAlpha(1)
+				sh:SetAlpha(1)
+				em:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, a))
+				sh:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, a))
+			else
+				em:SetVertexColor(1, 1, 1, 1)
+				sh:SetVertexColor(1, 1, 1, 1)
+				em:SetAlpha(a)
+				sh:SetAlpha(a)
+			end
+			em:Show()
+			sh:Show()
+		else
+			em:SetTexture(nil)
+			em:SetAlpha(0)
+			em:Hide()
+			sh:SetTexture(nil)
+			sh:SetAlpha(0)
+			sh:Hide()
+		end
+	end
+	if sky.psShade then
+		if on and sky.psShade.SetGradient and CreateColor then
+			sky.psShade:SetColorTexture(1, 1, 1, 1)
+			sky.psShade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.58), CreateColor(0, 0, 0, 0.28))
+			sky.psShade:Show()
+		else
+			sky.psShade:SetColorTexture(0, 0, 0, 0)
+			if not on then sky.psShade:Hide() end
+		end
+	end
+end
+
+local EMBLEM_PAD = 12 / 128
+local function placeEmblem(sky)
+	local opt = type(sky.psEmblemOpt) == "table" and sky.psEmblemOpt or nil
+	local size = opt and opt.size or 108
+	local right = opt and opt.right or 56
+	local x = -(right - floor(size * EMBLEM_PAD + 0.5))
+	for _, t in ipairs({ sky.psEmblem, sky.psEmblemShadow }) do
+		t:ClearAllPoints()
+		t:SetSize(size, size)
+		t:SetPoint("RIGHT", sky, "RIGHT", x, 0)
+	end
+end
+
+function Theme.BandEmblem(sky, opt)
+	if not (sky and sky.psEmblem) then return end
+	sky.psEmblemOpt = opt
+	placeEmblem(sky)
+	paintBand(sky)
 end
 
 function Theme.Band(parent, layer, sub, art)
 	sub = sub or -5
-	local sky = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
-	sky:SetTexture(Theme.Media("band"))
-	local stars = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub + 1)
-	stars:SetTexture(Theme.Media("band-stars"))
-	stars:SetAllPoints(sky)
-	sky.psStars = stars
+	layer = layer or "BACKGROUND"
+	local sky = parent:CreateTexture(nil, layer, nil, sub)
+	local shade = parent:CreateTexture(nil, layer, nil, math.min(7, sub + 1))
+	shade:SetColorTexture(1, 1, 1, 1)
+	shade:SetAllPoints(sky)
+	local eshadow = parent:CreateTexture(nil, layer, nil, math.min(7, sub + 2))
+	local emblem = parent:CreateTexture(nil, layer, nil, math.min(7, sub + 3))
+	sky.psShade, sky.psEmblem, sky.psEmblemShadow = shade, emblem, eshadow
+	placeEmblem(sky)
 	sky.psArt = art and true or nil
-	for _, method in ipairs({ "SetTexCoord", "Show", "Hide", "SetShown", "SetAlpha" }) do
-		local own, theirs = sky[method], stars[method]
+	sky.psSetTexCoord = sky.SetTexCoord
+	sky.SetTexCoord = function(self, ...)
+		if self.psFaction then cropBand(self) else sky.psSetTexCoord(self, ...) end
+	end
+	for _, method in ipairs({ "Show", "Hide", "SetShown", "SetAlpha" }) do
+		local own = sky[method]
 		sky[method] = function(self, ...)
 			own(self, ...)
-			theirs(stars, ...)
+			shade[method](shade, ...)
+			emblem[method](emblem, ...)
+			eshadow[method](eshadow, ...)
 		end
 	end
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetAllPoints(sky)
+	holder:SetScript("OnSizeChanged", function() cropBand(sky) end)
 	bands[sky] = true
 	paintBand(sky)
 	return sky

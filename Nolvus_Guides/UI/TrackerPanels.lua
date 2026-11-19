@@ -119,6 +119,7 @@ local function newPanel(name, title, openKey)
 	p:SetSize(300, HEAD_H)
 	p.openKey = openKey
 	p.psLight = true
+	p.psGuide = true
 	Theme.Skin(p, "window")
 	local head = CreateFrame("Button", nil, p)
 	head:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
@@ -975,8 +976,6 @@ local function buildTab()
 	tab = CreateFrame("Button", "NolvusStatsTab", UIParent)
 	tab:SetSize(TAB_W, TAB_H)
 	tab:RegisterForClicks("LeftButtonUp")
-	tab.psLight = true
-	Theme.Skin(tab, "window")
 	local BARS_ICON = { { 0.35, 0.85, 0.45, 7 }, { 1, 0.78, 0.2, 12 }, { 0.35, 0.65, 1, 17 } }
 	tab.Bars = {}
 	for i, b in ipairs(BARS_ICON) do
@@ -1092,6 +1091,7 @@ local function build()
 	bp:EnableMouse(false)
 	bp:SetSize(300, 12)
 	bp.psLight = true
+	bp.psGuide = true
 	Theme.Skin(bp, "window")
 	bp.bars = {}
 	bp.onKey, bp.layout, bp.noHead = "ui.xpBar", layoutBars, true
