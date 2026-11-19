@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Guides (Alliance)
 ## Notes: Alliance guides of Nolvus Guides Guides. Loaded on demand for Alliance characters.
 ## Author: Nolvus Guides
-## Version: 2.0.6
+## Version: 2.0.7
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1
