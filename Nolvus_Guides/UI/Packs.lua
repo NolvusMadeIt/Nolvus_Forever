@@ -336,18 +336,14 @@ function P.Build(view)
 		end })
 	view.Source = source
 	local aboutH = W.SectionHeader(view)
-	W.SetSection(aboutH, L["About community guides"])
+	W.SetSection(aboutH, "")
+	aboutH:Hide()
 	local about = W.Text(view, "note", "textDim")
 	about:SetWordWrap(true)
 	about:SetSpacing(3)
 	about:SetJustifyH("LEFT")
 	about:SetJustifyV("TOP")
-	about:SetText(table.concat({
-		L["A community addon is a separate addon with someone else's guides for Nolvus Guides. It is not part of Nolvus Guides, and its guides are not Nolvus Guides' own routes."],
-		L["Get a community addon from wherever its author publishes it and install it like any addon, then restart the game. Its guides appear in the guide menu under Community guides, with the author's name. The switch on its row above turns it on or off."],
-		L["Each community addon is made and supported by its author: report its problems to them, not to Nolvus Guides. It is an addon like any other, so install community addons from authors you trust."],
-		L["Anyone can make a community addon with Nolvus Guides' own tools."],
-	}, "\n\n"))
+	about:SetText("")
 	local docsLabel = oneLine(W.Text(view, "note", "text"))
 	local docs = W.Link(view, "", function()
 		local url = guidePacksURL()
@@ -394,14 +390,8 @@ function P.Build(view)
 		source:Refresh()
 		y = y + W.LayoutRow(source, width) + 16
 
-		aboutH:ClearAllPoints()
-		aboutH:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
-		aboutH:SetWidth(width)
-		y = y + 44 + 4
-		about:SetWidth(width)
-		about:ClearAllPoints()
-		about:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
-		y = y + about:GetStringHeight() + 14
+		aboutH:Hide()
+		about:Hide()
 		local url = guidePacksURL()
 		docsLabel:ClearAllPoints()
 		docsLabel:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -(y + 3))
