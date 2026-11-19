@@ -2426,6 +2426,12 @@ function W.Shell(name, opts)
 	f.Wordmark = W.Tex(side, "ARTWORK", "wordmark-small", "text")
 	f.Wordmark:SetSize(256, 32)
 	f.Wordmark:SetPoint("TOPLEFT", side, "TOPLEFT", textX - WORD_INK, -WORD_TOP)
+	local function fitWord()
+		local room = math.floor((side:GetWidth() or 0) - (textX - WORD_INK) - 6)
+		if room > 40 and room < 256 then f.Wordmark:SetSize(room, room / 8) else f.Wordmark:SetSize(256, 32) end
+	end
+	side:HookScript("OnSizeChanged", fitWord)
+	fitWord()
 	f.Tagline = W.Text(side, "small", "textDim")
 	f.Tagline:SetPoint("TOPLEFT", side, "TOPLEFT", textX, -(WORD_TOP + 30))
 	f.Tagline:SetText(L["A community project"])

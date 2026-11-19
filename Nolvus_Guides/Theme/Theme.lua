@@ -176,8 +176,8 @@ SKIN_PALETTES.classic = gamePalette({
 	border = hex("696969"), windowEdge = hex("696969"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
 })
 Theme.SKIN_PALETTES = SKIN_PALETTES
-Theme.SKIN_ORDER = { "nolvus", "halo" }
-local HIDDEN_SKINS = { hearth = true, forever = true, blizzard = true, classic = true, warchiefs = true }
+Theme.SKIN_ORDER = { "nolvus", "halo", "forever" }
+local HIDDEN_SKINS = { hearth = true, blizzard = true, classic = true }
 Theme._testShowHidden = false
 local GAME_SKINS = { hearth = true, forever = true, blizzard = true, classic = true }
 Theme.GROUNDS = { "bg", "panel", "panelAlt", "sidebar", "footer", "sky" }
