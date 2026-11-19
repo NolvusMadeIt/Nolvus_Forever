@@ -12,6 +12,7 @@ ns.RegisterDefaults("ui", {
 	honorBar = false,
 	artifactBar = false,
 	npcPanelOpen = true,
+	npcDetached = false,
 	statsPanelOpen = true,
 	statsTab = true,
 })
@@ -453,8 +454,10 @@ local function setModel(p, info)
 			ok = pcall(m.SetUnit, m, info.unit)
 		end
 		if ok then
-			pcall(m.SetPortraitZoom, m, 1)
+			m.psFacing, m.psZoom = 0, 1
+			pcall(m.SetPortraitZoom, m, 0)
 			pcall(m.SetCamDistanceScale, m, 1)
+			pcall(m.SetFacing, m, 0)
 			shown = true
 		end
 	end
@@ -465,109 +468,108 @@ local function setModel(p, info)
 	return shown
 end
 
+local function detached(p) return p == panels[1] and ns.Get("ui.npcDetached") == true end
+
 local function layoutNpc(p, width)
 	local info = stepInfo() or unitInfo("target") or unitInfo("focus")
 		or { name = "", tips = {}, empty = true }
 	p.head.Title:SetText(L["NPC & Tips"])
 	for _, fs in ipairs(p.lines) do fs:Hide() end
 	if p.icons then for _, t in ipairs(p.icons) do t:Hide() end end
+	if p.BigIcon then p.BigIcon:Hide() end
 	wantNpc = not info.unit and info.npc or nil
-	if wantNpc then
-		meet("target")
-		local f = npcFacts[wantNpc]
-		if f then
-			local parts = {}
-			if f.sub then parts[#parts + 1] = f.sub end
-			if f.kind then parts[#parts + 1] = f.kind end
-			if #parts > 0 then info.kindText = table.concat(parts, "  ") end
-		end
-	end
+	if wantNpc then meet("target") end
 	local open = isOpen(p)
 	p.body:SetShown(open)
+	if p.Grip then p.Grip:SetShown(open and detached(p)) end
 	if not open then
 		pcall(p.Model.ClearModel, p.Model)
 		p.psModelKey = nil
 		return HEAD_H
 	end
 	local inner = max(60, width - PAD * 2)
-	local modelKey = info.npc and ("n" .. info.npc) or (info.unit and ("u" .. info.name)) or nil
-	local hasModel
-	if modelKey ~= p.psModelKey or not p.Model:IsShown() then
-		hasModel = setModel(p, info)
-		p.psModelKey = hasModel and modelKey or nil
-	else
-		hasModel = true
-	end
-	local textX = hasModel and (PORTRAIT + 8) or 0
-	local tw = inner - textX
-	local y, n = 0, 0
-	local function put(role, color, text, x, w)
+	local y, n, used = 0, 0, {}
+	local function put(role, color, text, w, center)
 		n = n + 1
 		local fs = line(p, n, role, color)
-		fs:ClearAllPoints()
-		fs:SetPoint("TOPLEFT", p.body, "TOPLEFT", x, -y)
 		fs:SetWidth(w)
+		fs:SetJustifyH(center and "CENTER" or "LEFT")
 		fs:SetText(text)
+		used[#used + 1] = { fs, y }
 		y = y + max(12, floor(fs:GetStringHeight() + 0.5)) + LINE_GAP
 	end
 	if info.empty then
-		put("small", "textDim", L["No NPC or tips for this step. Target an NPC to see it here."], 0, inner)
-		p.body:SetHeight(max(1, y))
-		return floor(HEAD_H + 2 + y + PAD - LINE_GAP + 0.5)
-	end
-	put("name", "npc", info.name or "", textX, tw)
-	if info.kindText then put("small", "textDim", info.kindText, textX, tw) end
-	if info.role then put("small", "text", info.role, textX, tw) end
-	local place = placeText(info)
-	if place then put("small", "textDim", place, textX, tw) end
-	if hasModel then y = max(y, PORTRAIT + 4) end
-	local C = ns.Compat
-	for i, it in ipairs(info.items or {}) do
-		y = y + 2
-		local icon = C and C.ItemIcon and C.ItemIcon(it.id)
-		local name = (ns.Names and ns.Names.Item and ns.Names.Item(it.id))
-			or (C_Item and C_Item.GetItemNameByID and plain(C_Item.GetItemNameByID(it.id)))
-		if name then
-			local q = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(it.id)
-			local hex = C and C.ItemQualityHex and type(q) == "number" and C.ItemQualityHex(q)
-			if hex then name = "|c" .. hex .. name .. "|r" end
-			local top = y
-			if icon then
-				local t = itemIcon(p, i)
-				t:SetTexture(icon)
-				t:ClearAllPoints()
-				t:SetPoint("TOPLEFT", p.body, "TOPLEFT", 0, -y)
-				t:Show()
-			end
-			local ix = icon and 20 or 0
-			put("body", "text", name, ix, inner - ix)
-			y = max(y, top + 16 + LINE_GAP)
-			local src = sourceWords(it.src)
-			if src then put("small", "textDim", src, ix, inner - ix) end
-			local facts = itemLines(it.id)
-			if facts then
-				for _, l in ipairs(facts.lines) do
-					if l[2] == "use" then
-						put("small", "success", l[1], ix, inner - ix)
-					elseif l[2] == "flavor" then
-						put("small", "quest", l[1], ix, inner - ix)
-					else
-						put("small", "textDim", l[1], ix, inner - ix)
-					end
-				end
-			end
-		else
-			itemLines(it.id)
+		put("small", "textDim", L["No NPC or tips for this step. Target an NPC to see it here."], inner)
+	else
+		local name = info.name
+		local first = info.items and info.items[1]
+		if (not name or name == "") and first then
+			name = (ns.Names and ns.Names.Item and ns.Names.Item(first.id)) or (C_Item and C_Item.GetItemNameByID and plain(C_Item.GetItemNameByID(first.id))) or ""
+		end
+		put("name", "npc", name or "", inner, true)
+		if #info.tips > 0 then
+			y = y + 2
+			local dash = "\226\128\162 "
+			for _, t in ipairs(info.tips) do put("note", "text", dash .. t, inner) end
 		end
 	end
-	if #info.tips > 0 then
-		y = y + 2
-		local dash = "\226\128\162 "
-		for _, t in ipairs(info.tips) do put("note", "text", dash .. t, 0, inner) end
+	local textH = y
+	local imgH = 0
+	local modelKey = info.npc and ("n" .. info.npc) or (info.unit and ("u" .. info.name)) or nil
+	local icon
+	if not modelKey and not info.empty and info.items and info.items[1] then
+		local C = ns.Compat
+		icon = C and C.ItemIcon and C.ItemIcon(info.items[1].id)
 	end
+	if modelKey or icon then
+		if detached(p) then
+			imgH = max(60, floor(p:GetHeight() - HEAD_H - 2 - PAD - textH - 6))
+		else
+			imgH = min(240, floor(inner * 0.8))
+		end
+	end
+	local m = p.Model
+	local hasModel = false
+	if modelKey then
+		if modelKey ~= p.psModelKey or not m:IsShown() then
+			hasModel = setModel(p, info)
+			p.psModelKey = hasModel and modelKey or nil
+		else
+			hasModel = true
+		end
+	else
+		pcall(m.ClearModel, m)
+		m:Hide()
+		p.psModelKey = nil
+	end
+	if hasModel then
+		m:ClearAllPoints()
+		m:SetPoint("TOP", p.body, "TOP", 0, 0)
+		m:SetSize(inner, imgH)
+	elseif icon then
+		if not p.BigIcon then
+			p.BigIcon = p.body:CreateTexture(nil, "ARTWORK")
+			p.BigIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		end
+		local sz = min(inner, imgH, 128)
+		p.BigIcon:SetTexture(icon)
+		p.BigIcon:SetSize(sz, sz)
+		p.BigIcon:ClearAllPoints()
+		p.BigIcon:SetPoint("TOP", p.body, "TOP", 0, -floor((imgH - sz) / 2))
+		p.BigIcon:Show()
+	else
+		imgH = 0
+	end
+	local off = imgH > 0 and (imgH + 6) or 0
+	for _, u in ipairs(used) do
+		u[1]:ClearAllPoints()
+		u[1]:SetPoint("TOPLEFT", p.body, "TOPLEFT", 0, -(u[2] + off))
+	end
+	y = textH + off
 	p.body:SetHeight(max(1, y))
 	return floor(HEAD_H + 2 + y + PAD - LINE_GAP + 0.5)
 end
+
 
 ---------------------------------------------------------------------------
 -- Statistics
@@ -1083,9 +1085,49 @@ local function build()
 	panels[1].onKey, panels[1].layout = "ui.npcPanel", layoutNpc
 	local m = CreateFrame("PlayerModel", nil, panels[1].body)
 	m:SetSize(PORTRAIT, PORTRAIT)
-	m:SetPoint("TOPLEFT", panels[1].body, "TOPLEFT", 0, 0)
+	m:SetPoint("TOP", panels[1].body, "TOP", 0, 0)
+	m:EnableMouse(true)
+	m:EnableMouseWheel(true)
+	m:SetScript("OnMouseDown", function(self) self.psDragX = GetCursorPosition() end)
+	m:SetScript("OnMouseUp", function(self) self.psDragX = nil end)
+	m:SetScript("OnHide", function(self) self.psDragX = nil end)
+	m:SetScript("OnUpdate", function(self)
+		if not self.psDragX then return end
+		local x = GetCursorPosition()
+		self.psFacing = ((self.psFacing or 0) + (x - self.psDragX) * 0.02) % (math.pi * 2)
+		self.psDragX = x
+		pcall(self.SetFacing, self, self.psFacing)
+	end)
+	m:SetScript("OnMouseWheel", function(self, d)
+		self.psZoom = math.max(0.4, math.min(2, (self.psZoom or 1) - d * 0.1))
+		pcall(self.SetCamDistanceScale, self, self.psZoom)
+	end)
 	m:Hide()
 	panels[1].Model = m
+	local np = panels[1]
+	np:SetMovable(true)
+	np:SetResizable(true)
+	if np.SetResizeBounds then np:SetResizeBounds(180, 160, 800, 900) elseif np.SetMinResize then np:SetMinResize(180, 160) end
+	np.head:RegisterForDrag("LeftButton")
+	local function save()
+		local l, t = np:GetLeft(), np:GetTop()
+		if l and t then
+			ns.Set("ui.npcX", floor(l + 0.5)); ns.Set("ui.npcY", floor(t + 0.5))
+			ns.Set("ui.npcW", floor(np:GetWidth() + 0.5)); ns.Set("ui.npcH", floor(np:GetHeight() + 0.5))
+		end
+	end
+	np.head:SetScript("OnDragStart", function() if detached(np) then np:StartMoving() end end)
+	np.head:SetScript("OnDragStop", function() np:StopMovingOrSizing(); if detached(np) then save() end end)
+	local grip = CreateFrame("Button", nil, np)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", np, "BOTTOMRIGHT", -2, 2)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetScript("OnMouseDown", function() np:StartSizing("BOTTOMRIGHT") end)
+	grip:SetScript("OnMouseUp", function() np:StopMovingOrSizing(); save(); TP.Mark() end)
+	grip:Hide()
+	np.Grip = grip
 	local bp = CreateFrame("Frame", "NolvusBarsPanel", UIParent)
 	bp:SetClampedToScreen(true)
 	bp:EnableMouse(false)
@@ -1145,13 +1187,38 @@ function TP.Refresh()
 		elseif p == statsP and p.inTab then
 			hideTab()
 		end
-		if host and on then
+		local free = detached(p) and on
+		if free then
+			if p:GetParent() ~= UIParent then p:SetParent(UIParent) end
+			p:SetFrameStrata("MEDIUM")
+			if not p.psFree then
+				p.psFree = true
+				p:ClearAllPoints()
+				local x, y = ns.Get("ui.npcX"), ns.Get("ui.npcY")
+				if type(x) == "number" and type(y) == "number" then
+					p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+				elseif host then
+					p:SetPoint("TOPRIGHT", host, "TOPLEFT", -GAP, 0)
+				else
+					p:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+				end
+				p:SetSize(type(ns.Get("ui.npcW")) == "number" and ns.Get("ui.npcW") or 260, type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340)
+			end
+			paintHead(p)
+			local ok, res = pcall(p.layout, p, p:GetWidth())
+			if not ok and geterrorhandler then geterrorhandler()(res) end
+			if ok and not isOpen(p) then p:SetHeight(HEAD_H) elseif ok and p:GetHeight() <= HEAD_H + 1 then p:SetHeight(type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340) end
+			p.psW = p:GetWidth()
+			p:Show()
+		elseif host and on then
+			if p.psFree then p.psFree = nil end
 			if p:GetParent() ~= host then p:SetParent(host) end
 			if not p.noHead then paintHead(p) end
 			local ok, res = pcall(p.layout, p, width)
 			if ok then h = res elseif geterrorhandler then geterrorhandler()(res) end
 		end
-		if h then
+		if free then
+		elseif h then
 			p:ClearAllPoints()
 			p:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -GAP)
 			p:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -GAP)
@@ -1199,7 +1266,7 @@ ns.RegisterEvent("ITEM_DATA_LOAD_RESULT", function(_, id)
 	end
 end)
 ns.On("SETTING_CHANGED", function(path)
-	if path == "ui.npcPanel" or path == "ui.statsPanel" or path == "ui.npcPanelOpen" or path == "ui.statsPanelOpen"
+	if path == "ui.npcPanel" or path == "ui.npcDetached" or path == "ui.statsPanel" or path == "ui.npcPanelOpen" or path == "ui.statsPanelOpen"
 		or path == "ui.xpBar" or path == "ui.repBar" or path == "ui.honorBar" or path == "ui.artifactBar"
 		or path == "ui" or path == "" or path == "ui.width" or path == "qol.hideQuestTracker" or path == "qol" or path == "qol.xpTracker"
 		or path == "ui.statsTab" or path == "ui.pos" or path == "ui.reduceMotion" then
