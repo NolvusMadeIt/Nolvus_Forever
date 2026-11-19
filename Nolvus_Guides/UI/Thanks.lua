@@ -15,7 +15,31 @@ UI.Thanks = T
 
 ns.RepoURL = (ns.Links and ns.Links.repo) or ""
 
-local function credits() return ns.Credits or { supporters = {}, contributors = {} } end
+local function appCredits()
+	local Q = rawget(_G, "NolvusModuleQueue")
+	local c = type(Q) == "table" and Q.credits
+	return type(c) == "table" and c or nil
+end
+
+local function credits()
+	local c = ns.Credits or { supporters = {}, contributors = {} }
+	local a = appCredits()
+	if a and type(a.contributors) == "table" and #a.contributors > 0 then
+		return { supporters = c.supporters, contributors = a.contributors }
+	end
+	return c
+end
+
+local function topNames()
+	local a = appCredits()
+	local out = {}
+	if a and type(a.top) == "table" then
+		for i = 1, math.min(5, #a.top) do
+			if type(a.top[i]) == "string" and a.top[i] ~= "" then out[#out + 1] = a.top[i] end
+		end
+	end
+	return #out > 0 and out or nil
+end
 
 local function entry(e)
 	if type(e) == "string" then return e, nil end
@@ -312,7 +336,7 @@ function T.Build(view)
 
 		local sup, con = T.Names()
 		fillPodium(topSup, sup, L["No names here yet."])
-		fillPodium(topCon, con, L["No names here yet."])
+		fillPodium(topCon, topNames() or con, L["No names here yet."])
 		for i, p in ipairs({ topSup, topCon }) do
 			p:ClearAllPoints()
 			p:SetPoint("TOPLEFT", view, "TOPLEFT", x0 + (i - 1) * (cw + GAP), -y)

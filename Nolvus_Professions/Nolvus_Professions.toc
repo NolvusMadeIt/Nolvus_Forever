@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Professions
 ## Notes: Part of Nolvus Guides: profession guides.
 ## Author: Nolvus Guides
-## Version: 2.0.4
+## Version: 2.0.5
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides, Nolvus_Pack

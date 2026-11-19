@@ -23,6 +23,9 @@ pub const SLOT_PREFIX: &str = "do local Q = NolvusModuleQueue or {}; NolvusModul
 /// The line in SLOT_FILE that hands the list of waiting updates to the addon (the addon reads NolvusModuleQueue.updates).
 pub const UPDATES_PREFIX: &str = "do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q; Q.updates = ";
 
+/// The line in SLOT_FILE with the credits (testers and top contributors) from the site.
+pub const CREDITS_PREFIX: &str = "do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q; Q.credits = ";
+
 /// Games whose addon gets the list of waiting updates written into it.
 pub const UPDATE_LIST_GAMES: &[&str] = &["forever"];
 

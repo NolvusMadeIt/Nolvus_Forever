@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Studio Writer
 ## Notes: Part of Nolvus Guides: the Studio Writer window for writing your own guides. Loaded on demand.
 ## Author: Nolvus Guides
-## Version: 2.0.4
+## Version: 2.0.5
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

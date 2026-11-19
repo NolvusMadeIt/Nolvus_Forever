@@ -139,7 +139,7 @@ pub fn normalize_slot(data: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(data);
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let lines: Vec<String> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l))
-        .filter(|l| !l.starts_with(crate::config::UPDATES_PREFIX))
+        .filter(|l| !l.starts_with(crate::config::UPDATES_PREFIX) && !l.starts_with(crate::config::CREDITS_PREFIX))
         .map(|l| if l.starts_with(crate::config::SLOT_PREFIX) { format!("{}nil end", crate::config::SLOT_PREFIX) } else { l.to_string() }).collect();
     lines.join(eol).into_bytes()
 }

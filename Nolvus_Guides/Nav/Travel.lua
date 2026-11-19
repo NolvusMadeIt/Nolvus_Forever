@@ -1238,7 +1238,7 @@ local function pricePaths()
 end
 
 local function walkDanger(pc, px, py, tc, tx, ty)
-	if not ns.Get("nav.navRouting") or Nav.HandedOff() then return nil end
+	if not ns.Get("nav.navRouting") or Nav.HandedOff() or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return nil end
 	local D = Nav.danger
 	local level = D and D.Level()
 	local danger = level and D.Table(level, D.ZoneAt(pc, px, py), D.ZoneAt(tc, tx, ty))

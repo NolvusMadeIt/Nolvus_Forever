@@ -7,7 +7,7 @@ local sqrt, huge, abs = math.sqrt, math.huge, math.abs
 local Walk = {}
 Nav.walk = Walk
 
-ns.RegisterDefaults("nav", { navRouting = true, routeStyle = "balanced" })
+ns.RegisterDefaults("nav", { navRouting = false, routeStyle = "balanced" })
 
 local PACK = "Nolvus_Nav"
 local STRAY = 25
@@ -41,7 +41,7 @@ local function load()
 end
 
 local function engine()
-	if not ns.Get("nav.navRouting") or Nav.HandedOff() then return nil end
+	if not ns.Get("nav.navRouting") or Nav.HandedOff() or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then return nil end
 	return Nav.Path
 end
 

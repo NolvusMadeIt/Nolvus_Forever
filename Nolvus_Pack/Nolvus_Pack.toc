@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Guides
 ## Notes: Leveling, profession, reputation and collectible guides for Nolvus Guides.
 ## Author: Nolvus Guides
-## Version: 2.0.4
+## Version: 2.0.5
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides

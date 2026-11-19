@@ -79,13 +79,16 @@ pub fn slot_line(items: &[Item], game: &str, at: i64) -> Option<String> {
 
 /// Writes (or removes) the update line in the slot file. Ok(false) when Nolvus Guides isn't installed.
 /// WoW only reads addon files at login or /reload, so writing while the game runs is safe.
-pub fn write_slot(addons: &Path, line: Option<&str>) -> Result<bool, String> {
+pub fn write_slot(addons: &Path, line: Option<&str>) -> Result<bool, String> { write_line(addons, crate::config::UPDATES_PREFIX, line) }
+
+/// Writes (or removes) the one line starting with `prefix` in the slot file.
+pub fn write_line(addons: &Path, prefix: &str, line: Option<&str>) -> Result<bool, String> {
     let file = addons.join(crate::config::SLOT_FILE);
     if !file.is_file() { return Ok(false); }
     let text = String::from_utf8_lossy(&std::fs::read(&file).map_err(|e| e.to_string())?).to_string();
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
-        .filter(|l| !l.starts_with(crate::config::UPDATES_PREFIX)).collect();
+        .filter(|l| !l.starts_with(prefix)).collect();
     if let Some(line) = line {
         if lines.last().map(|l| l.is_empty()).unwrap_or(false) { lines.pop(); lines.push(line.to_string()); lines.push(String::new()); }
         else { lines.push(line.to_string()); }
@@ -96,6 +99,23 @@ pub fn write_slot(addons: &Path, line: Option<&str>) -> Result<bool, String> {
     std::fs::write(&tmp, out.as_bytes()).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, &file).map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+/// The credits line from the site's /api/launcher/credits answer, or None when it has no names.
+pub fn credits_line(v: &Value) -> Option<String> {
+    let list = |k: &str, n: usize| -> Vec<String> { v[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).map(|s| s.chars().filter(|c| c.is_alphanumeric() || " ._-+()&'".contains(*c)).take(48).collect::<String>().trim().to_string()).filter(|s| !s.is_empty()).take(n).map(|s| lua_s(&s)).collect()).unwrap_or_default() };
+    let (con, top) = (list("contributors", 300), list("top", 5));
+    if con.is_empty() && top.is_empty() { return None; }
+    Some(format!("{}{{ contributors = {{ {} }}, top = {{ {} }} }} end", crate::config::CREDITS_PREFIX, con.join(", "), top.join(", ")))
+}
+
+/// Fetches the credits and writes them into every installed Nolvus Guides (read on login or /reload).
+pub async fn sync_credits() {
+    let Ok(v) = crate::api::get("/api/launcher/credits").await else { return };
+    let Some(line) = credits_line(&v) else { return };
+    for g in crate::worker::GAMES {
+        if let Some(a) = crate::wow::addons_dir(g) { let _ = write_line(&a, crate::config::CREDITS_PREFIX, Some(&line)); }
+    }
 }
 
 /// Called after every update check: keeps the list and the Forever addon's copy of it current.

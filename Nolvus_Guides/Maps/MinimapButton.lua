@@ -109,17 +109,17 @@ local function build()
 	ring:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
 	button.Border = ring
 	button:SetHighlightTexture(HIGHLIGHT, "ADD")
-	local upGlow = W.Tex(button, "BACKGROUND", "circle", "accent")
+	local upGlow = W.Tex(button, "OVERLAY", "circle", "accent")
 	upGlow:SetBlendMode("ADD")
-	upGlow:SetSize(SIZE + 4, SIZE + 4)
+	upGlow:SetSize(SIZE + 14, SIZE + 14)
 	upGlow:SetPoint("CENTER", button, "CENTER", 0, 0)
 	upGlow:Hide()
 	button.UpdateGlow = upGlow
 	local uag = upGlow:CreateAnimationGroup()
 	uag:SetLooping("BOUNCE")
 	local ua = uag:CreateAnimation("Alpha")
-	ua:SetFromAlpha(0.15)
-	ua:SetToAlpha(0.85)
+	ua:SetFromAlpha(0.35)
+	ua:SetToAlpha(1)
 	ua:SetDuration(0.8)
 	if ua.SetSmoothing then ua:SetSmoothing("IN_OUT") end
 	button.UpdatePulse = uag
@@ -272,7 +272,7 @@ function Notice.TipLines()
 	local out = {}
 	local list = Notice.Launcher()
 	if #list > 0 then
-		out[#out + 1] = { L["Updates waiting:"], 1, 0.82, 0 }
+		out[#out + 1] = { L["Updates waiting in the Nolvus app"], 1, 0.82, 0 }
 		for i = 1, #list do out[#out + 1] = { launcherLine(list[i]), 1, 1, 1 } end
 		out[#out + 1] = { L["Open the Nolvus launcher to update."], 1, 0.82, 0 }
 	end
