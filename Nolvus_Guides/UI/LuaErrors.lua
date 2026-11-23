@@ -3,7 +3,8 @@ local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
 
 local WIDTH, HEIGHT = 560, 420
-local PAD, HEAD_H, LIST_H, ROW_H, BTN_H = 16, 56, 132, 22, 28
+local PAD, HEAD_H, LIST_H, ROW_H, BTN_H, HINT_H = 16, 56, 132, 22, 28, 28
+local LOCALS_SHOW = 1500
 
 local E = {}
 UI.LuaErrors = E
@@ -37,12 +38,50 @@ local function dump(e)
 	}
 	if e.locals and e.locals ~= "" then
 		out[#out + 1] = L["Locals:"]
-		out[#out + 1] = e.locals
+		if #e.locals > LOCALS_SHOW then
+			out[#out + 1] = e.locals:sub(1, LOCALS_SHOW) .. "\n" .. L["Locals were cut short."]
+		else
+			out[#out + 1] = e.locals
+		end
 	end
 	if e.stopped then
 		out[#out + 1] = L["A repeating error was stopped so it would not freeze the game."]
 	end
 	return table.concat(out, "\n")
+end
+
+local function measureHeight(text, width)
+	if not F then return 16 end
+	local m = F.Measure
+	if not m then
+		m = F:CreateFontString(nil, "OVERLAY")
+		m:Hide()
+		Theme.Font(m, "label")
+		m:SetJustifyH("LEFT")
+		m:SetWordWrap(true)
+		F.Measure = m
+	end
+	m:SetWidth(math.max(1, (width or 1) - 20))
+	m:SetText(text or "")
+	return (m:GetStringHeight() or 16) + 16
+end
+
+local function fitDetail()
+	if not (F and F.Detail and F.Box) then return end
+	local view = F.Detail:GetHeight() or 1
+	local width = math.max(1, F.Detail:GetWidth() or (WIDTH - PAD * 2))
+	F.Detail.Child:SetWidth(width)
+	F.Box:SetWidth(width)
+	local h = math.max(view, measureHeight(F.Box.psText or F.Box:GetText() or "", width))
+	F.Box:SetHeight(h)
+	W.SetScrollContent(F.Detail, h, view)
+	W.ScrollTo(F.Detail, 0)
+end
+
+local function setDump(text)
+	if not (F and F.Box) then return end
+	W.SetCopyText(F.Box, text or "")
+	fitDetail()
 end
 
 local function layoutButtons()
@@ -71,7 +110,7 @@ local function selectRow(index, keepScroll)
 	end
 	local e = list[selected]
 	if F and F.Box then
-		W.SetCopyText(F.Box, e and dump(e) or "")
+		setDump(e and dump(e) or "")
 	end
 	if F and F.Status then
 		if e and e.stopped then
@@ -117,7 +156,7 @@ local function refreshList()
 	W.SetScrollContent(F.List, h, F.List:GetHeight() or LIST_H)
 	if #list == 0 then
 		selected = 0
-		W.SetCopyText(F.Box, L["No errors"])
+		setDump(L["No errors"])
 		F.Status.psShot = nil
 		F.Status:SetText(L["No errors"])
 	else
@@ -156,8 +195,33 @@ local function build()
 	F.Close = W.IconButton(head, "close", 28, L["Close"], function() F:Hide() end, 14)
 	F.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -14)
 	F.Title = W.Text(head, "title", "text")
+	F.Grab = CreateFrame("Button", nil, head)
+	F.Grab:SetSize(28, 28)
+	F.Grab:SetPoint("RIGHT", F.Close, "LEFT", -4, 0)
+	F.Grab:EnableMouse(true)
+	F.Grab:RegisterForDrag("LeftButton")
+	F.Grab:SetScript("OnDragStart", function() F:StartMoving() end)
+	F.Grab:SetScript("OnDragStop", function() F:StopMovingOrSizing() end)
+	F.Grab.Bars = {}
+	for i = 1, 3 do
+		local bar = F.Grab:CreateTexture(nil, "ARTWORK")
+		bar:SetTexture(Theme.Media("white"))
+		bar:SetSize(14, 2)
+		bar:SetPoint("CENTER", F.Grab, "CENTER", 0, 6 - (i - 1) * 6)
+		W.Color(bar, "textDim")
+		F.Grab.Bars[i] = bar
+	end
+	F.Grab:SetScript("OnEnter", function(self)
+		for _, bar in ipairs(self.Bars) do W.Color(bar, "iconHover") end
+		W.Tooltip(self, "ANCHOR_LEFT", L["Drag to move."])
+	end)
+	F.Grab:SetScript("OnLeave", function(self)
+		for _, bar in ipairs(self.Bars) do W.Color(bar, "textDim") end
+		W.HideTooltip(self)
+	end)
+
 	F.Title:SetPoint("LEFT", head, "LEFT", PAD, 0)
-	F.Title:SetPoint("RIGHT", F.Close, "LEFT", -8, 0)
+	F.Title:SetPoint("RIGHT", F.Grab, "LEFT", -8, 0)
 	F.Title:SetJustifyH("LEFT")
 	F.Title:SetWordWrap(false)
 	F.Title:SetText(L["Lua errors"])
@@ -167,11 +231,24 @@ local function build()
 	F.List:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -(HEAD_H + 8))
 	F.List:SetHeight(LIST_H)
 
-	F.Box = W.CopyBox(F, { lines = 10 })
-	F.Box:SetPoint("TOPLEFT", F.List, "BOTTOMLEFT", 0, -10)
-	F.Box:SetPoint("TOPRIGHT", F.List, "BOTTOMRIGHT", 0, -10)
-	F.Box:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", PAD, PAD + BTN_H + 22)
+	F.Detail = W.Scroll(F)
+	F.Detail:SetPoint("TOPLEFT", F.List, "BOTTOMLEFT", 0, -10)
+	F.Detail:SetPoint("TOPRIGHT", F.List, "BOTTOMRIGHT", 0, -10)
+	F.Detail:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", PAD, PAD + BTN_H + HINT_H + 8)
+	F.Detail:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -PAD, PAD + BTN_H + HINT_H + 8)
+	F.Detail:SetScript("OnSizeChanged", function() fitDetail() end)
+
+	F.Box = W.CopyBox(F.Detail.Child, { lines = 10 })
+	F.Box:ClearAllPoints()
+	F.Box:SetPoint("TOPLEFT", F.Detail.Child, "TOPLEFT", 0, 0)
+	F.Box:SetPoint("RIGHT", F.Detail.Child, "RIGHT", 0, 0)
+	if F.Box.SetMaxLetters then F.Box:SetMaxLetters(12000) end
 	F.Box:SetScript("OnEscapePressed", function() F:Hide() end)
+	F.Box:EnableMouseWheel(true)
+	F.Box:SetScript("OnMouseWheel", function(_, delta)
+		local wheel = F.Detail:GetScript("OnMouseWheel")
+		if wheel then wheel(F.Detail, delta) end
+	end)
 
 	F.Copy = W.Button(F, L["Copy and screenshot"], function()
 		if not F.Box then return end
@@ -199,8 +276,10 @@ local function build()
 	F.Status = W.Text(F, "note", "textDim")
 	F.Status:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", PAD, PAD + BTN_H + 4)
 	F.Status:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -PAD, PAD + BTN_H + 4)
+	F.Status:SetHeight(HINT_H)
 	F.Status:SetJustifyH("LEFT")
-	F.Status:SetWordWrap(false)
+	F.Status:SetJustifyV("TOP")
+	F.Status:SetWordWrap(true)
 
 	F:SetScript("OnShow", function(self)
 		Anim.To(self, "alpha", 0, 1, Anim.FAST, "out")
