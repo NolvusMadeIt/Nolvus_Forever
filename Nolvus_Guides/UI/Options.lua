@@ -465,6 +465,13 @@ for _, list in ipairs({
 end
 
 for _, spec in ipairs(BUILTIN) do add(spec, true) end
+
+ns.RegisterDefaults("collector", { enabled = false })
+add({ page = DISCOVERY, tab = L["World data"], section = L["World data"], controls = {
+	{ kind = "toggle", key = "collector.enabled", label = L["Help improve Nolvus data"],
+		help = L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."],
+		search = "collect, collector, contribute, upload, world data, npc location, vendor, privacy" },
+} }, true)
 add({ page = QOL, tab = L["Vendors"], section = L["Trainers"], controls = { trainReminder() } }, true)
 
 add({ page = L["Integrations"], key = "integrations", icon = "plug", order = 65,
@@ -1438,6 +1445,18 @@ local function paintNav(activeKey)
 		}, "Options")
 	end
 	W.ShellNav(win, list, query == "" and activeKey or nil, function(k) O.Select(k) end)
+	local pagesByKey = {}
+	for _, p in ipairs(pageList) do pagesByKey[p.key] = true end
+	for _, b in ipairs(win.navButtons or {}) do
+		if b:IsShown() and not b.psHeading and pagesByKey[b.psKey] then
+			local key = b.psKey
+			b:Enable()
+			b.psOnClick = function() O.Select(key) end
+		end
+	end
+	if win.NavScroll and win.Dock and win.NavScroll.SetFrameLevel and win.Dock.GetFrameLevel then
+		win.NavScroll:SetFrameLevel(win.Dock:GetFrameLevel() + 4)
+	end
 end
 
 function O.RefreshNav()
@@ -1507,11 +1526,16 @@ end
 function O.Select(key, tabName)
 	if not win then return end
 	local p, aliasTab = pageByKey(key)
-	p = p or pageList[1]
+	if not p then
+		if key ~= nil then return end
+		p = pageList[1]
+	end
+	if not p then return end
 	tabName = tabName or aliasTab
 	current = p
 	W.HideMenu()
 	hideViews()
+	if win.Content then win.Content:Show() end
 	if query ~= "" then
 		win.Search:SetText("")
 		query = ""
