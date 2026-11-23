@@ -842,6 +842,13 @@ local function renderCalendar(width, x, y, info, byDay)
 	return y
 end
 
+local searchQuery = ""
+
+local function matchesQuery(title)
+	if searchQuery == "" then return true end
+	return type(title) == "string" and title:lower():find(searchQuery, 1, true) and true or false
+end
+
 function EV.Render()
 	if not root then return end
 	local width = mainWidth()
@@ -892,13 +899,6 @@ function EV.Render()
 		y = renderEventList(width, x, y, list, view)
 	end
 	W.SetScrollContent(scroll, y + 24)
-end
-
-local searchQuery = ""
-
-local function matchesQuery(title)
-	if searchQuery == "" then return true end
-	return type(title) == "string" and title:lower():find(searchQuery, 1, true) and true or false
 end
 
 function EV.Search(text)

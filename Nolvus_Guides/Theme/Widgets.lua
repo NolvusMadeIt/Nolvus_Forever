@@ -2194,6 +2194,8 @@ local function layoutBody(f)
 	f.psViewH = f:GetHeight() - SHELL.header - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
 end
 
+local placeHeaderText
+
 function W.ShellLayout(f)
 	if not f then return end
 	local wd, sb = f:GetWidth(), f.psSidebar or SHELL.sidebar
@@ -2465,7 +2467,7 @@ local function headerRight(f)
 	return f.Header, "RIGHT", -(12 + 28 + 12)
 end
 
-local function placeHeaderText(f)
+function placeHeaderText(f)
 	placeHeaderCluster(f)
 	local title, head, crumb = f.Title, f.Header, rawget(f, "Crumb")
 	local right, edge, x = headerRight(f)
