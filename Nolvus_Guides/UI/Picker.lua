@@ -8,7 +8,8 @@ local readable = ns.Compat.Readable
 local SH = W.SHELL
 local WIN_W = 1120
 local DETAIL_W = 372
-local MID_W = WIN_W - SH.sidebar - 2 - DETAIL_W
+local MAIN_W = WIN_W - SH.sidebar - 2
+local MID_W = MAIN_W - DETAIL_W
 
 local SIDE_W = SH.sidebar
 
@@ -19,7 +20,8 @@ local function readSizes()
 	WIN_W = Theme.Metric("pickerW", 1120) + extra
 	DETAIL_W = Theme.Metric("pickerDetail", 372)
 	SIDE_W = side + extra
-	MID_W = WIN_W - SIDE_W - 2 - DETAIL_W
+	MAIN_W = WIN_W - SIDE_W - 2
+	MID_W = MAIN_W - DETAIL_W
 end
 
 local ROW_X = 12
@@ -28,6 +30,7 @@ local ROW_H, FOLDER_H, CARD_H, CARD_GAP = 28, 32, 78, 10
 local CARD_MIN_W = 220
 local LIST_H, LIST_GAP = 52, 8
 local ART_H = SH.top
+local DETAIL_HEAD = 52
 local DPAD = SH.side
 local FACT_W, FACT_GAP = 84, 10
 local RECENT_MAX = 10
@@ -525,6 +528,17 @@ local function rowDoubleClick(self)
 	P.LoadSelected()
 end
 
+local function setButtonWidth(b, w)
+	b.psFixedWidth = w
+	W.SetButtonText(b, b.Label:GetText())
+end
+
+local function setPrimary(b, on)
+	b.psPrimary = on
+	Theme.Repaint(b)
+	W.RepaintButton(b)
+end
+
 local function guideRow(i)
 	local r = rowPool[i]
 	if r then return r end
@@ -532,9 +546,9 @@ local function guideRow(i)
 	r:SetHeight(LIST_H)
 	Theme.Skin(r, "button")
 	r.Ring = W.Tex(r, "OVERLAY", "white", "accent")
-	r.Ring:SetHeight(1)
+	r.Ring:SetWidth(2)
 	r.Ring:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
-	r.Ring:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+	r.Ring:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 	r.Icon = r:CreateTexture(nil, "ARTWORK")
 	r.Icon:SetSize(14, 14)
 	r.Icon:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -10)
@@ -551,6 +565,13 @@ local function guideRow(i)
 	r.Group:Hide()
 	r.Step = W.Text(r, "small", "textDim")
 	r.Step:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -31)
+	r.Action = W.Button(r, L["Load guide"], function(self)
+		local row = self:GetParent()
+		if not row.psGuide then return end
+		uiState().pickerSelected = row.psGuide.id
+		P.LoadSelected()
+	end, { compact = true, primary = true })
+	r.Action:SetPoint("RIGHT", r, "RIGHT", -TEXT_X, 0)
 	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	r:SetScript("OnClick", rowClick)
 	r:SetScript("OnDoubleClick", rowDoubleClick)
@@ -583,10 +604,26 @@ local function paintRow(r, g, note, width)
 	end
 	r.Note:SetWidth(0)
 	r.Note:SetText(note or "")
-	local noteW = note and min(floor(r.Note:GetStringWidth() + 1), floor(width * 0.45)) or 0
+	local noteW = note and min(floor(r.Note:GetStringWidth() + 1), floor(width * 0.35)) or 0
 	r.Note:SetWidth(noteW)
-	local room = width - TEXT_X * 2 - 14 - 8 - (note and (noteW + 8) or 0) - groupW
+	local tabs, active = tabsInfo()
+	local open
+	for _, t in ipairs(tabs or {}) do if t.guideId == g.id then open = t end end
+	local act = done and L["Load guide"] or (open and L["Continue"] or L["Load guide"])
+	W.SetButtonText(r.Action, act)
+	setPrimary(r.Action, not done)
+	r.Action:SetShown(not newTabMode)
+	local actW = r.Action:IsShown() and (r.Action:GetWidth() + 10) or 0
+	local room = width - TEXT_X * 2 - 14 - 8 - (note and (noteW + 8) or 0) - groupW - actW
 	r.Title:SetWidth(max(40, min(room, floor(r.Title:GetStringWidth() + 1))))
+	if r.Action:IsShown() then
+		r.Note:ClearAllPoints()
+		r.Note:SetPoint("RIGHT", r.Action, "LEFT", -8, 17 - LIST_H / 2)
+		if groupW > 0 then r.Group:ClearAllPoints(); r.Group:SetPoint("RIGHT", r.Note, "LEFT", -8, 0) end
+	else
+		r.Note:ClearAllPoints()
+		r.Note:SetPoint("RIGHT", r, "TOPRIGHT", -TEXT_X, -17)
+	end
 	local parts = {}
 	local lv = UI.LevelRange(g.minLevel, g.maxLevel)
 	if lv then parts[#parts + 1] = lv end
@@ -641,36 +678,45 @@ local function card(i)
 	if c then return c end
 	c = CreateFrame("Button", nil, win.Body)
 	c.psCard = true
-	c:SetHeight(CARD_H)
+	c:SetHeight(LIST_H + 10)
 	Theme.Skin(c, "button")
 	c.Ring = W.Tex(c, "OVERLAY", "white", "accent")
 	c.Ring:SetHeight(1)
+	c.Ring:SetPoint("LEFT", c, "LEFT", 0, 0)
 	c.Ring:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-	c.Ring:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, 0)
+	c.Ring:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+	c.Ring:SetWidth(2)
 	c.Icon = c:CreateTexture(nil, "ARTWORK")
 	c.Icon:SetSize(14, 14)
-	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -13)
+	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -12)
 	c.Title = W.Text(c, "body", "text")
 	c.Title:SetPoint("LEFT", c.Icon, "RIGHT", 8, 0)
 	c.Note = W.Text(c, "small", "textMuted")
 	c.Note:SetJustifyH("RIGHT")
-	c.Note:SetPoint("RIGHT", c, "TOPRIGHT", -TEXT_X, -20)
+	c.Close = W.IconButton(c, "close", 16, L["Close tab"], function(self) closeCard(self:GetParent()) end, 9)
+	c.Close:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+	c.Close:SetAlpha(0)
+	c.Close.psOnEnter = function(b) b:SetAlpha(1) end
+	c.Close.psOnLeave = function(b) if not b:GetParent():IsMouseOver() then b:SetAlpha(0) end end
+	c.Action = W.Button(c, L["Continue"], function(self)
+		local row = self:GetParent()
+		if not row.psGuide then return end
+		uiState().pickerSelected = row.psGuide.id
+		P.LoadSelected()
+	end, { compact = true, primary = true })
+	c.Action:SetPoint("RIGHT", c.Close, "LEFT", -6, 0)
+	c.Note:SetPoint("RIGHT", c.Action, "LEFT", -8, 12)
 	c.Group = W.Chip(c)
 	c.Group:SetPoint("RIGHT", c.Note, "LEFT", -8, 0)
 	c.Group:Hide()
 	c.Step = W.Text(c, "small", "textDim")
-	c.Step:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -38)
+	c.Step:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -32)
 	c.Pct = W.Text(c, "number", "textDim")
 	c.Pct:SetJustifyH("RIGHT")
-	c.Pct:SetPoint("TOPRIGHT", c, "TOPRIGHT", -TEXT_X, -38)
+	c.Pct:SetPoint("RIGHT", c.Action, "LEFT", -8, -10)
 	c.Line = W.ProgressLine(c, 2)
-	c.Line:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", TEXT_X, 14)
-	c.Line:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -TEXT_X, 14)
-	c.Close = W.IconButton(c, "close", 16, L["Close tab"], function(self) closeCard(self:GetParent()) end, 9)
-	c.Close:SetPoint("TOPRIGHT", c, "TOPRIGHT", -2, -2)
-	c.Close:SetAlpha(0)
-	c.Close.psOnEnter = function(b) b:SetAlpha(1) end
-	c.Close.psOnLeave = function(b) if not b:GetParent():IsMouseOver() then b:SetAlpha(0) end end
+	c.Line:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", TEXT_X, 8)
+	c.Line:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -TEXT_X, 8)
 	c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	c:SetScript("OnClick", cardClick)
 	c:SetScript("OnDoubleClick", cardDoubleClick)
@@ -697,10 +743,11 @@ end
 
 local function layoutCards(tabs, active, byId, y)
 	local x0 = ROW_X
-	local per = max(2, floor((MID_W - x0 * 2 + CARD_GAP) / (CARD_MIN_W + CARD_GAP)))
-	local cw = floor((MID_W - x0 * 2 - CARD_GAP * (per - 1)) / per)
+	local preview = 4
+	local rowH = LIST_H + 10
+	local cw = MID_W - x0 * 2
 	local order = cardOrder(tabs, active)
-	local shown = allCards and #order or min(#order, per)
+	local shown = allCards and #order or min(#order, preview)
 	for n = 1, shown do
 		local i = order[n]
 		local t = tabs[i]
@@ -724,22 +771,24 @@ local function layoutCards(tabs, active, byId, y)
 		end
 		local frac = total > 0 and (t.done or 0) / total or 0
 		c.Pct:SetText(floor(frac * 100 + 0.5) .. "%")
+		W.SetButtonText(c.Action, L["Continue"])
+		setPrimary(c.Action, true)
 		c:SetWidth(cw)
 		W.SetProgress(c.Line, frac, cw - TEXT_X * 2)
 		c.Note:SetText(string.format(L["Tab %d"], i))
 		local groupW = c.psGuide.group == true and (W.SetChip(c.Group, L["Group"], "accent") + 8) or 0
 		c.Group:SetShown(groupW > 0)
-		local room = cw - TEXT_X * 2 - 14 - 8 - c.Note:GetStringWidth() - 8 - groupW
+		local actW = (c.Action:GetWidth() or 0) + 16 + 16
+		local room = cw - TEXT_X * 2 - 14 - 8 - c.Note:GetStringWidth() - 8 - groupW - actW
 		c.Title:SetWidth(max(40, floor(room)))
-		local col, line = (n - 1) % per, floor((n - 1) / per)
 		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0 + col * (cw + CARD_GAP), -(y + line * (CARD_H + CARD_GAP)))
+		c:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0, -(y + (n - 1) * (rowH + 6)))
 		c:Show()
 	end
 	for n = shown + 1, #cardPool do cardPool[n]:Hide() end
-	y = y + floor((shown + per - 1) / per) * (CARD_H + CARD_GAP)
+	y = y + shown * (rowH + 6)
 	local more = win.CardsMore
-	if #order > per then
+	if #order > preview then
 		W.SetButtonText(more, allCards and L["Show fewer"] or string.format(L["Show all (%d)"], #order))
 		more:ClearAllPoints()
 		more:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0 + TEXT_X - 8, -(y - 4))
@@ -898,8 +947,8 @@ local function buildDetails()
 	local d = CreateFrame("Frame", nil, win.Main)
 	details = d
 	P.details = d
-	d:SetPoint("TOPRIGHT", win.Main, "TOPRIGHT", 0, 0)
-	d:SetPoint("BOTTOMRIGHT", win.Main, "BOTTOMRIGHT", 0, 0)
+	d:SetPoint("TOPRIGHT", win.Content, "TOPRIGHT", 0, 0)
+	d:SetPoint("BOTTOMRIGHT", win.Content, "BOTTOMRIGHT", 0, 0)
 	d:SetWidth(DETAIL_W)
 	d:SetFrameLevel(win.Content:GetFrameLevel() + 6)
 	d:EnableMouse(true)
@@ -909,37 +958,17 @@ local function buildDetails()
 	rule:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
 	local inner = DETAIL_W - DPAD * 2
 
-	d.Art = ZoneArt.Create(d, DETAIL_W, ART_H, "panel")
-	d.Art.psZoom = 1.5
-	d.Art:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
-	d.Art:EnableMouse(true)
-	d.Art:RegisterForDrag("LeftButton")
-	d.Art:SetScript("OnDragStart", function() win:StartMoving() end)
-	d.Art:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
-	win.Close:SetParent(d.Art.Over)
-	win.Close:ClearAllPoints()
-	win.Close:SetPoint("TOPRIGHT", d.Art, "TOPRIGHT", -12, -12)
-	d.Star = W.IconButton(d.Art.Over, "star", 28, us("Add to favourites", "Add to favorites"), function()
+	d.Art = ZoneArt.Create(d, DETAIL_W, 1, "panel")
+	d.Art:Hide()
+	d.Title = W.Text(d, "display", "text")
+	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -16)
+	d.Title:SetWidth(inner - 32)
+	d.Star = W.IconButton(d, "star", 22, us("Add to favourites", "Add to favorites"), function()
 		P.ToggleFavorite(P.Selected())
-	end, 14)
-	d.Star:SetPoint("RIGHT", win.Close, "LEFT", -4, 0)
-	d.Scrim = W.Pill(d.Art.Over, 68, 32)
-	d.Scrim:SetPoint("TOPRIGHT", win.Close, "TOPRIGHT", 4, 2)
-	W.Painter(d.Scrim, function(p)
-		local r, g, b = Theme.Color("scrim")
-		p:SetColor(r, g, b, 0.6)
-	end)
-	d.Scrim:SetFrameLevel(d.Art.Over:GetFrameLevel())
-	win.Close:SetFrameLevel(d.Scrim:GetFrameLevel() + 2)
-	d.Star:SetFrameLevel(d.Scrim:GetFrameLevel() + 2)
-	d.Title = W.Text(d.Art.Over, "display", "text")
-	d.Title:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD, 14)
-	d.Title:SetWidth(inner)
-	W.Painter(d.Title, function(fs)
-		local r, g, b = Theme.Color("shade")
-		fs:SetShadowOffset(0, -1)
-		fs:SetShadowColor(r, g, b, 0.85)
-	end)
+	end, 12)
+	d.Star:SetPoint("TOPRIGHT", d, "TOPRIGHT", -DPAD + 2, -14)
+	d.Scrim = W.Pill(d, 1, 1)
+	d.Scrim:Hide()
 
 	d.Chips = {}
 	d.XP = UI.LevelTip.Chip(d, win)
@@ -967,15 +996,15 @@ local function buildDetails()
 	d.Pitch:SetWidth(inner)
 	d.Pros, d.Cons = {}, {}
 
-	d.Load = W.Button(d, L["Load guide"], function() load(P.Selected(), false) end, { primary = true, height = 32 })
-	d.NewTab = W.Button(d, L["Open in new tab"], function() load(P.Selected(), true) end, { height = 32, icon = "plus" })
+	d.Load = W.Button(d, L["Load guide"], function() load(P.Selected(), false) end, { primary = true, compact = true, height = 24 })
+	d.NewTab = W.Button(d, L["Open in new tab"], function() load(P.Selected(), true) end, { compact = true, height = 24, icon = "plus" })
 	d.NewTab:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
 	d.Load:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
-	d.Copy = W.Button(d, L["Copy to Studio"], function() P.CopyOrEdit(P.Selected()) end, { height = COPY_H })
-	d.Copy:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD + 32 + 8)
+	d.Copy = W.Button(d, L["Copy to Studio"], function() P.CopyOrEdit(P.Selected()) end, { compact = true, height = COPY_H })
+	d.Copy:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD + 24 + 8)
 
 	d.EmptyTitle = W.Text(d, "display", "text")
-	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 24))
+	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -16)
 	d.EmptyTitle:SetText(L["Choose a guide"])
 	d.EmptyNote = W.Text(d, "note", "textDim")
 	d.EmptyNote:SetWordWrap(true)
@@ -1067,16 +1096,6 @@ function P.RowMenu(r, g)
 	W.ShowMenu(r, items, { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = 0, y = -2 })
 end
 
-local function setButtonWidth(b, w)
-	b.psFixedWidth = w
-	W.SetButtonText(b, b.Label:GetText())
-end
-
-local function setPrimary(b, on)
-	b.psPrimary = on
-	Theme.Repaint(b)
-	W.RepaintButton(b)
-end
 
 function P.Credits(g)
 	if not g then return nil end
@@ -1103,7 +1122,7 @@ local function renderDetails(byId, tabs, active)
 	local E = ns.Engine
 	local parts = { d.Star, d.Title, d.ProgLabel, d.ProgPct, d.Prog, d.FactRule, d.Scroll, d.Load, d.NewTab, d.Credits, d.Source, d.Copy }
 	if not g then
-		d.psArt = ZoneArt.Paint(d.Art, nil, nil, nil, 1)
+		d.psArt = nil
 		for _, p in ipairs(parts) do p:Hide() end
 		for _, c in ipairs(d.Chips) do c:Hide() end
 		UI.LevelTip.Set(d.XP, nil)
@@ -1121,15 +1140,13 @@ local function renderDetails(byId, tabs, active)
 	d.EmptyTitle:Hide()
 	d.EmptyNote:Hide()
 	for _, p in ipairs(parts) do p:Show() end
-	local fx, fy
-	if E and E.GuideFocus then fx, fy = E.GuideFocus(g.id) end
-	d.psArt = ZoneArt.Paint(d.Art, g.zone, fx, fy, skyIndex(g.id))
+	d.psArt = nil
 	local fav = P.IsFavorite(g.id)
 	W.SetIconState(d.Star, fav)
 	d.Star.psTip = fav and us("Remove from favourites", "Remove from favorites") or us("Add to favourites", "Add to favorites")
 	d.Title:SetText(g.title or g.id)
 
-	local y = ART_H + 16
+	local y = max(DETAIL_HEAD, 16 + (d.Title:GetStringHeight() or 22) + 12)
 	local n, x, line, full = 0, DPAD, 0, false
 	local function place(c, w)
 		if full then
@@ -1302,7 +1319,7 @@ local function renderDetails(byId, tabs, active)
 			or L["Opens your copy in the Studio Writer."]
 	end
 
-	local bottom = DPAD + 32 + 16 + (d.Copy:IsShown() and (COPY_H + 8) or 0)
+	local bottom = DPAD + 24 + 16 + (d.Copy:IsShown() and (COPY_H + 8) or 0)
 	d.Scroll:ClearAllPoints()
 	d.Scroll:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -y)
 	d.Scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD + 10, bottom)
@@ -1530,11 +1547,11 @@ local function navTips(filter)
 end
 
 local function paintSegments(filter)
-	for _, b in ipairs(segButtons) do
-		local on = b.psKey == filter
-		b.Selected:SetShown(on)
-		W.Color(b.Label, on and "text" or "textMuted")
-	end
+	local b = win and win.FactionDrop
+	if not b then return end
+	local label = filter == "All" and L["All"] or ns.FactionName(filter)
+	b.Label:SetText(label or filter)
+	b:SetWidth(max(72, floor((b.Label:GetStringWidth() or 0) + 28 + 0.5)))
 end
 
 local GUIDES = { key = "Guides", label = L["Guides"], icon = "guides", order = 10, builtin = true }
@@ -1762,12 +1779,16 @@ local function sectionLayout(s)
 	for _, b in ipairs(segButtons) do b:SetShown(not on) end
 	win.Header:ClearAllPoints()
 	win.Header:SetPoint("TOPLEFT", win.Main, "TOPLEFT", 0, 0)
-	win.Header:SetPoint("TOPRIGHT", win.Main, "TOPRIGHT", on and 0 or -DETAIL_W, 0)
-	win.Band:SetTexCoord(Theme.BandCoords(on and (MID_W + DETAIL_W) or MID_W, SH.header))
-	win.Close:SetParent(on and win.Header or details.Art.Over)
+	win.Header:SetPoint("TOPRIGHT", win.Main, "TOPRIGHT", 0, 0)
+	win.Footer:ClearAllPoints()
+	win.Footer:SetPoint("BOTTOMLEFT", win.Main, "BOTTOMLEFT", 0, 0)
+	win.Footer:SetPoint("BOTTOMRIGHT", win.Main, "BOTTOMRIGHT", 0, 0)
+	win.Close:SetParent(win.Header)
 	win.Close:ClearAllPoints()
-	win.Close:SetPoint("TOPRIGHT", on and win.Header or details.Art, "TOPRIGHT", -12, -12)
-	if not on then win.Close:SetFrameLevel(details.Scrim:GetFrameLevel() + 2) end
+	win.Close:SetPoint("TOPRIGHT", win.Header, "TOPRIGHT", -10, -10)
+	win.Scroll:ClearAllPoints()
+	win.Scroll:SetPoint("TOPLEFT", win.Content, "TOPLEFT", 0, -4)
+	win.Scroll:SetPoint("BOTTOMRIGHT", win.Content, "BOTTOMRIGHT", on and -4 or -(DETAIL_W + 4), 4)
 	if win.PlaceThanks then win.PlaceThanks() end
 	W.SetSearchPlaceholder(win.Search, (s and s.searchPlaceholder) or (s and s.search and L["Search"]) or HUB_SEARCH)
 	win.Search:SetShown(not s or s.search ~= nil)
@@ -2232,8 +2253,7 @@ local function build()
 
 	win.Header:ClearAllPoints()
 	win.Header:SetPoint("TOPLEFT", main, "TOPLEFT", 0, 0)
-	win.Header:SetPoint("TOPRIGHT", main, "TOPRIGHT", -DETAIL_W, 0)
-	win.Band:SetTexCoord(Theme.BandCoords(MID_W, SH.header))
+	win.Header:SetPoint("TOPRIGHT", main, "TOPRIGHT", 0, 0)
 	win.BodyWidth = MID_W - SH.pad * 2
 	win.Empty = W.Text(win.Body, "note", "textMuted")
 	win.Empty:SetWordWrap(true)
@@ -2246,28 +2266,41 @@ local function build()
 	end, { ghost = true, height = 24 })
 	win.CardsMore.psTight = true
 	win.CardsMore:Hide()
-	win.Footer:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", -DETAIL_W, 0)
+	win.Footer:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", 0, 0)
 	W.ShellFooter(win, nil, nil)
 
-	local x = -(SH.pad - 12)
-	for i = #FACTIONS, 1, -1 do
-		local f = FACTIONS[i]
-		local b = CreateFrame("Button", nil, win.TabRow)
-		b:SetHeight(24)
-		b.psKey = f
-		W.Hover(b)
-		b.Selected = W.Fill(b, "panelAlt", "BACKGROUND", 0)
-		b.Label = W.Text(b, "small", "textMuted")
-		b.Label:SetPoint("CENTER", b, "CENTER", 0, 0)
-		b.Label:SetText(f == "All" and L["All"] or ns.FactionName(f))
-		b:SetWidth(floor(b.Label:GetStringWidth() + 20 + 0.5))
-		b:SetPoint("RIGHT", win.TabRow, "RIGHT", x, 0)
-		b:SetScript("OnClick", function(self) ns.Set("ui.pickerFaction", self.psKey) end)
-		b.psTip = L["Faction filter"]
-		x = x - b:GetWidth() - 2
-		segButtons[i] = b
-	end
+	local b = CreateFrame("Button", nil, win.TabRow)
+	b:SetHeight(22)
+	W.Hover(b)
+	Theme.Skin(b, "button")
+	b.Label = W.Text(b, "small", "text")
+	b.Label:SetPoint("LEFT", b, "LEFT", 8, 0)
+	b.Arrow = b:CreateTexture(nil, "ARTWORK")
+	b.Arrow:SetSize(10, 10)
+	b.Arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+	b.Arrow:SetTexture(Theme.Media("chevron-down"))
+	W.Color(b.Arrow, "textDim")
+	b:SetPoint("RIGHT", win.TabRow, "RIGHT", -(SH.pad - 12), 0)
+	b.psTip = L["Faction filter"]
+	b:SetScript("OnEnter", W.SimpleTip)
+	b:SetScript("OnLeave", W.HideTip)
+	b:SetScript("OnClick", function(self)
+		if W.MenuShown and W.MenuShown(self) then return W.HideMenu() end
+		local cur = factionFilter()
+		local items = {}
+		for _, f in ipairs(FACTIONS) do
+			items[#items + 1] = {
+				text = f == "All" and L["All"] or ns.FactionName(f),
+				checked = f == cur,
+				onClick = function() ns.Set("ui.pickerFaction", f) end,
+			}
+		end
+		W.ShowMenu(self, items, { point = "TOPRIGHT", relPoint = "BOTTOMRIGHT", x = 0, y = -4 })
+	end)
+	segButtons[1] = b
 	win.factionButtons = segButtons
+	win.FactionDrop = b
+	paintSegments(factionFilter())
 
 	buildDetails()
 	win:HookScript("OnShow", function() P.Render() end)

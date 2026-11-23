@@ -235,7 +235,7 @@ function AV.Build(parent, shell)
 	local restText = W.Text(foot, "small", "textDim")
 	restText:SetPoint("LEFT", restSwatch, "RIGHT", 6, 0)
 	restText:SetText(L["Rested, projected to now"])
-	foot.Forget = W.Button(foot, L["Forget"], nil, { height = 28 })
+	foot.Forget = W.Button(foot, L["Forget"], nil, { compact = true, height = 24 })
 	foot.Forget.psSetText = W.SetButtonText
 	W.Confirm(foot.Forget, L["Forget"], function() AV.Forget() end)
 	foot.Forget:SetPoint("RIGHT", foot, "RIGHT", -SH.pad, 0)

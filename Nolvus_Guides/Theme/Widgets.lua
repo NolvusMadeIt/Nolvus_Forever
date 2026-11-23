@@ -284,6 +284,11 @@ end
 function W.Button(parent, text, onClick, opts)
 	opts = opts or {}
 	local b = CreateFrame("Button", nil, parent)
+	if opts.compact then
+		b.psTight = true
+		b.psCompact = true
+		if not opts.height then opts.height = 22 end
+	end
 	b.psHeight = opts.height
 	b:SetHeight(opts.height or Theme.Metric("buttonH", 28))
 	local label = W.Text(b, "label", opts.danger and "danger" or "buttonText")
@@ -1677,12 +1682,12 @@ function W.Scroll(parent)
 	end)
 	sf:SetScript("OnSizeChanged", scrollUpdate)
 	local bar = CreateFrame("Button", nil, sf)
-	bar:SetWidth(6)
-	bar:SetPoint("TOPRIGHT", sf, "TOPRIGHT", -2, 0)
-	bar:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", -2, 0)
+	bar:SetWidth(8)
+	bar:SetPoint("TOPRIGHT", sf, "TOPRIGHT", -1, 0)
+	bar:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", -1, 0)
 	bar.Thumb = bar:CreateTexture(nil, "OVERLAY")
 	bar.Thumb:SetTexture(WHITE)
-	bar.Thumb:SetWidth(2)
+	bar.Thumb:SetWidth(3)
 	bar.psScroll = sf
 	bar.psThumb = bar.Thumb
 	bar:SetScript("OnMouseDown", function(self)
@@ -1693,8 +1698,8 @@ function W.Scroll(parent)
 	end)
 	bar:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
 	bar:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
-	bar:SetScript("OnEnter", function(self) if not Theme.Kit() then self.Thumb:SetWidth(4) end end)
-	bar:SetScript("OnLeave", function(self) if not Theme.Kit() then self.Thumb:SetWidth(2) end end)
+	bar:SetScript("OnEnter", function(self) if not Theme.Kit() then self.Thumb:SetWidth(5) end end)
+	bar:SetScript("OnLeave", function(self) if not Theme.Kit() then self.Thumb:SetWidth(3) end end)
 	bar:Hide()
 	sf.Bar = bar
 	Theme.Skin(bar, "scrollbar")
@@ -1813,7 +1818,7 @@ function W.Haze(parent, opts)
 		local w = opts.width or (parent:GetWidth() or 0) * 0.8
 		tex:SetSize(math.max(1, w), opts.height or 120)
 		tex:SetVertexColor(Theme.Color("haze"))
-		tex:SetShown(Theme.SkinKey() == "nolvus" and Theme.ShowsBand())
+		tex:SetShown((not tex.psHide) and Theme.SkinKey() == "nolvus" and Theme.ShowsBand())
 	end)
 	return t
 end
@@ -1936,7 +1941,7 @@ end
 ---------------------------------------------------------------------------
 
 local HOUSE_SHELL = {
-	width = 960, height = 680, sidebar = 240, header = 112, tabs = 40, footer = 56, pad = 32,
+	width = 960, height = 700, sidebar = 240, header = 92, tabs = 32, footer = 48, pad = 24,
 	side = 24,
 	top = 152,
 	rail = 88,
@@ -2165,6 +2170,13 @@ local function shellTab(f, i)
 	t.Label = W.Text(t, "label", "textDim")
 	t.Label:SetPoint("CENTER", t, "CENTER", 0, 0)
 	Theme.Skin(t, "tab")
+	t.Line = t:CreateTexture(nil, "ARTWORK")
+	t.Line:SetTexture(WHITE)
+	t.Line:SetHeight(2)
+	t.Line:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 2, 1)
+	t.Line:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", -2, 1)
+	W.Color(t.Line, "accent")
+	t.Line:Hide()
 	t:SetScript("OnClick", function(self) if f.psOnTab then f.psOnTab(self.psKey) end end)
 	f.tabButtons[i] = t
 	return t
@@ -2192,10 +2204,16 @@ function W.ShellTabs(f, tabs, active, onSelect)
 		local kit = Theme.KitTab(t, on, t.Label)
 		if not kit then
 			t.Label:ClearAllPoints()
-			t.Label:SetPoint("CENTER", t, "CENTER", 0, 0)
+			t.Label:SetPoint("CENTER", t, "CENTER", 0, 1)
+			local d = t.psSkin
+			if d and d.bg then d.bg:SetAlpha(0) end
+			if t.psBorder then for i = 1, 4 do t.psBorder[i]:Hide() end end
+			if rawget(t, "Line") then t.Line:SetShown(on) end
+		elseif rawget(t, "Line") then
+			t.Line:Hide()
 		end
 		Theme.Font(t.Label, kit and "small" or "label")
-		t:SetWidth(floor(t.Label:GetStringWidth() + (kit and 40 or 24) + 0.5))
+		t:SetWidth(floor(t.Label:GetStringWidth() + (kit and 40 or 20) + 0.5))
 		W.Color(t.Label, on and "text" or (kit and "tabRest" or "textDim"))
 		t:ClearAllPoints()
 		t:SetPoint("BOTTOMLEFT", f.TabRow, "BOTTOMLEFT", x, 0)
@@ -2212,8 +2230,8 @@ local function footerButton(f, side, i, ghost)
 	local b = list[i]
 	if b and (b.psGhost and true or false) == ghost then return b end
 	if b then b:Hide() end
-	b = W.Button(f.Footer, "", nil, { ghost = ghost })
-	b.psTight = ghost or nil
+	b = W.Button(f.Footer, "", nil, { ghost = ghost, compact = f.psCompact })
+	b.psTight = ghost or f.psCompact or nil
 	b.psSetText = W.SetButtonText
 	list[i] = b
 	return b
@@ -2303,15 +2321,15 @@ local function placeHeaderText(f)
 	local crumbOn = crumb and crumb:IsShown()
 	if crumbOn then
 		crumb:ClearAllPoints()
-		crumb:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -30)
+		crumb:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -36)
 		crumb:SetPoint("RIGHT", right, edge, x, 0)
 		title:ClearAllPoints()
-		title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -4)
+		title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -2)
 		title:SetPoint("RIGHT", crumb, "RIGHT", 0, 0)
 	else
 		title:ClearAllPoints()
-		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -32)
-		title:SetPoint("TOPRIGHT", right, "TOP" .. edge, x, right == head and -32 or -16)
+		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -28)
+		title:SetPoint("TOPRIGHT", right, "TOP" .. edge, x, right == head and -28 or -14)
 	end
 end
 
@@ -2357,7 +2375,7 @@ function W.HeaderScale(f, path)
 		if f.Close:IsShown() and inHeader then
 			t:SetPoint("RIGHT", f.Close, "LEFT", -14, 0)
 		else
-			t:SetPoint("TOPRIGHT", head, "TOPRIGHT", -SHELL.pad, -16)
+			t:SetPoint("TOPRIGHT", head, "TOPRIGHT", -SHELL.pad, -12)
 		end
 		placeHeaderText(f)
 	end
@@ -2411,6 +2429,7 @@ function W.Shell(name, opts)
 	Theme.Skin(f, "window")
 	f.navButtons, f.tabButtons, f.footerButtons, f.railButtons, f.dockButtons = {}, {}, { left = {}, right = {} }, {}, {}
 	f.psRail = 0
+	f.psCompact = true
 
 	local function draggable(frame)
 		frame:EnableMouse(true)
@@ -2492,22 +2511,29 @@ function W.Shell(name, opts)
 	f.Header = head
 	f.Band = Theme.Band(head, "BACKGROUND", -5)
 	f.Band:SetAllPoints(head)
-	f.Band:SetTexCoord(Theme.BandCoords(Wd - SB - 2, SHELL.header))
+	f.Band:Hide()
 	f.Haze = W.Haze(head, { width = (Wd - SB - 2) * 0.9, height = SHELL.header })
+	f.Haze.psHide = true
+	f.Haze:Hide()
+	f.Band.psOff = true
+	f.Band:Hide()
+	f.HeadRule = W.Divider(head)
+	f.HeadRule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", SHELL.pad, 0)
+	f.HeadRule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -SHELL.pad, 0)
 	f.Crumb = W.Text(head, "caption", "textMuted")
 	f.Crumb:SetWordWrap(false)
 	f.Crumb:Hide()
-	f.Title = W.Text(head, "hero", "text")
-	f.Title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -32)
-	f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -32)
+	f.Title = W.Text(head, "display", "text")
+	f.Title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -28)
+	f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -28)
 	f.Subtitle = W.Text(head, "note", "textDim")
-	f.Subtitle:SetPoint("TOPLEFT", f.Title, "BOTTOMLEFT", 0, -8)
+	f.Subtitle:SetPoint("TOPLEFT", f.Title, "BOTTOMLEFT", 0, -4)
 	f.Subtitle:SetHeight(SUBTITLE_H)
 	f.Subtitle:SetWordWrap(true)
 	f.Subtitle:SetJustifyV("TOP")
-	f.Subtitle:SetSpacing(2)
-	f.Close = W.IconButton(head, "close", 28, L["Close"], function() f:Hide() end, 14)
-	f.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
+	f.Subtitle:SetSpacing(1)
+	f.Close = W.IconButton(head, "close", 24, L["Close"], function() f:Hide() end, 12)
+	f.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -10, -10)
 	f.Close:SetShown(not Theme.Kit())
 	Theme.OnChanged(function()
 		f.Close:SetShown(not Theme.Kit())

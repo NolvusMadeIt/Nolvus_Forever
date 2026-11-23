@@ -656,7 +656,7 @@ local function paintBand(sky)
 		sky.psStars:Hide()
 		sky.psStars:SetAlpha(0)
 	end
-	local on = sky.psArt or Theme.ShowsBand()
+	local on = (not sky.psOff) and (sky.psArt or Theme.ShowsBand())
 	local fac = on and factionKey() or nil
 	sky.psFaction = fac
 	if fac then

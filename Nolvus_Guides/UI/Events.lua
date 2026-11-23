@@ -293,7 +293,7 @@ function EV.Build(parent, shell)
 	scroll:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -4)
 	scroll:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 8)
 	content = scroll.Child
-	parts.Open = W.Button(content, L["Open the guide"], function() if selected then EV.Open(selected) end end, { primary = true, height = 28 })
+	parts.Open = W.Button(content, L["Open the guide"], function() if selected then EV.Open(selected) end end, { primary = true, compact = true, height = 24 })
 	parts.Note = W.Text(content, "note", "textDim")
 	parts.Note:SetWordWrap(true)
 	parts.Note:SetJustifyV("TOP")

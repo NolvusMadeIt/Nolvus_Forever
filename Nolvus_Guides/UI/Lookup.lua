@@ -522,7 +522,7 @@ local function sourceRow(i)
 	r.Facts = W.Text(r, "small", "textMuted")
 	r.Facts:SetPoint("TOPLEFT", r, "TOPLEFT", 30, -43)
 	r.Why = W.Text(r, "small", "warning")
-	r.Guide = W.Button(r, L["Guide"], function(b) LK.Guide(b:GetParent().psIndex) end, { height = 24, icon = "icon-goto" })
+	r.Guide = W.Button(r, L["Guide"], function(b) LK.Guide(b:GetParent().psIndex) end, { compact = true, height = 24, icon = "icon-goto" })
 	r.Guide:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -8, 8)
 	r.Guide.psTip = L["Build a guide to this source and open it in a new tab."]
 	r:SetScript("OnClick", sourceRowClick)
@@ -546,17 +546,11 @@ local function buildDetails()
 	rule:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
 	rule:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
 
-	d.Art = ZoneArt.Create(d, DETAIL_W, ART_H, "panel")
-	d.Art.psZoom = 1.5
-	d.Art:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
-	d.Art:EnableMouse(true)
-	d.Art:RegisterForDrag("LeftButton")
-	d.Art:SetScript("OnDragStart", function() shell:StartMoving() end)
-	d.Art:SetScript("OnDragStop", function() shell:StopMovingOrSizing() end)
-	d.Well = CreateFrame("Frame", nil, d.Art.Over)
+	d.Art = ZoneArt.Create(d, DETAIL_W, 1, "panel")
+	d.Art:Hide()
+	d.Well = CreateFrame("Frame", nil, d)
 	d.Well:SetSize(ICON, ICON)
-	d.Well:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD, 16)
-	d.Well:SetFrameLevel(d.Art.Over:GetFrameLevel() + 2)
+	d.Well:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -16)
 	d.WellGround = d.Well:CreateTexture(nil, "BACKGROUND")
 	d.WellGround:SetTexture(Theme.Media("white"))
 	d.WellGround:SetAllPoints(d.Well)
@@ -565,22 +559,15 @@ local function buildDetails()
 		t:SetVertexColor(r, g, b, 0.72)
 	end)
 	d.Icon = d.Well:CreateTexture(nil, "ARTWORK")
-	d.Title = W.Text(d.Art.Over, "display", "text")
-	d.Title:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD + ICON + 12, 16 + 11 + 7)
+	d.Title = W.Text(d, "display", "text")
+	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD + ICON + 12, -16)
 	d.Title:SetWidth(INNER - ICON - 12)
 	d.Title:SetWordWrap(true)
 	d.Title:SetMaxLines(2)
 	d.Title:SetJustifyH("LEFT")
-	d.Sub = W.Text(d.Art.Over, "small", "textDim")
-	d.Sub:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD + ICON + 12, 17)
+	d.Sub = W.Text(d, "small", "textDim")
+	d.Sub:SetPoint("TOPLEFT", d.Title, "BOTTOMLEFT", 0, -2)
 	d.Sub:SetWidth(INNER - ICON - 12)
-	for _, fs in ipairs({ d.Title, d.Sub }) do
-		W.Painter(fs, function(t)
-			local r, g, b = Theme.Color("shade")
-			t:SetShadowOffset(0, -1)
-			t:SetShadowColor(r, g, b, 0.85)
-		end)
-	end
 
 	d.Facts = {}
 	d.Status = W.Chip(d)
@@ -599,14 +586,14 @@ local function buildDetails()
 	d.Note:SetWordWrap(true)
 	d.Note:SetJustifyV("BOTTOM")
 	d.Note:SetWidth(INNER)
-	d.Note:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD + 32 + 12)
-	d.Primary = W.Button(d, L["Guide me"], function() LK.Activate() end, { primary = true, height = 32 })
+	d.Note:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD + 24 + 12)
+	d.Primary = W.Button(d, L["Guide me"], function() LK.Activate() end, { primary = true, compact = true, height = 24 })
 	d.Primary:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
-	d.Secondary = W.Button(d, L["Show in Guides"], function(b) if b.psAction then b.psAction() end end, { height = 32 })
+	d.Secondary = W.Button(d, L["Show in Guides"], function(b) if b.psAction then b.psAction() end end, { compact = true, height = 24 })
 	d.Secondary:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
 
 	d.EmptyTitle = W.Text(d, "display", "text")
-	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 24))
+	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -16)
 	d.EmptyTitle:SetWidth(INNER)
 	d.EmptyNote = W.Text(d, "note", "textDim")
 	d.EmptyNote:SetWordWrap(true)
@@ -710,7 +697,7 @@ end
 
 local function emptyDetails(title, note)
 	local d = details
-	d.psArt = ZoneArt.Paint(d.Art, nil, nil, nil, 1)
+	d.psArt = nil
 	for _, p in ipairs({ d.Well, d.Title, d.Sub, d.Status, d.Head, d.Scroll, d.Note, d.Primary, d.Secondary }) do p:Hide() end
 	for _, f in ipairs(d.Facts) do
 		f.Label:Hide()
@@ -760,8 +747,7 @@ local function renderDetails(loaded, reason)
 	end
 	local blocked = STATUS_TEXT[status] ~= nil
 
-	local map, fx, fy = bandMap(s, entity, list)
-	d.psArt = ZoneArt.Paint(d.Art, map, fx, fy, skyIndex(keyOf(s.kind, s.id)))
+	d.psArt = nil
 	local icon = KIND[s.kind] and KIND[s.kind].item and itemIcon(s.id)
 	d.Icon:ClearAllPoints()
 	if icon then
@@ -797,15 +783,14 @@ local function renderDetails(loaded, reason)
 	if not sub and s.kind ~= "guide" and ns.Lookup and ns.Lookup.Subtitle then sub = ns.Lookup.Subtitle(s.kind, s.id) end
 	d.Sub:SetText(sub or "")
 	d.Sub:SetShown(sub ~= nil and sub ~= "")
-	local base = d.Sub:IsShown() and (16 + 11 + 7) or (d.Title:GetNumLines() > 1 and 16 or (16 + 9))
-	d.Title:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD + ICON + 12, base)
+	local headH = 16 + max(ICON, (d.Title:GetStringHeight() or 22) + (d.Sub:IsShown() and ((d.Sub:GetStringHeight() or 12) + 2) or 0)) + 14
 
-	local y = ART_H + 18
+	local y = headH
 	if blocked then
 		paintStatus(d.Status, status)
 		d.Status:ClearAllPoints()
-		d.Status:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 16))
-		y = ART_H + 16 + W.CHIP_H + 14
+		d.Status:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -y)
+		y = y + W.CHIP_H + 14
 	else
 		d.Status:Hide()
 	end
@@ -902,7 +887,7 @@ local function renderDetails(loaded, reason)
 		d.Secondary:Hide()
 	end
 	local noteH = d.Note:IsShown() and (d.Note:GetStringHeight() + 12) or 0
-	local bottom = DPAD + (primary and (32 + 12) or 0) + noteH + 4
+	local bottom = DPAD + (primary and (24 + 12) or 0) + noteH + 4
 
 	local rowsShown = {}
 	if list and s.kind ~= "zone" then

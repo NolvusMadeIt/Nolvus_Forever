@@ -10,8 +10,7 @@ local PAD = SH.pad
 local GUT = PAD / 2
 local CARD_X = PAD - 12
 local CARD_GAP = 16
-local CARD_ART = 72
-local CARD_H = CARD_ART + 40
+local CARD_H = 56
 local LABEL_W = 88
 local VALUE_X = PAD + LABEL_W
 local TILE_W, TILE_H, TILE_GAP = 200, 32, 8
@@ -355,20 +354,21 @@ end
 local function card(i)
 	local c = cards[i]
 	if c then return c end
-	local cw = floor((mainWidth() - CARD_X * 2 - CARD_GAP) / 2)
+	local cw = mainWidth() - CARD_X * 2
 	c = CreateFrame("Button", nil, home.Body)
 	c:SetSize(cw, CARD_H)
 	Theme.Skin(c, "button")
 	W.Hover(c)
-	c.Art = ZoneArt.Create(c, cw - 2, CARD_ART, "panel")
-	c.Art:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
-	c.Art.psZoom = 1.6
-	c.Name = textShadow(W.Text(c.Art.Over, "title", "text"))
-	c.Name:SetPoint("BOTTOMLEFT", c.Art, "BOTTOMLEFT", PAD - CARD_X - 1, 10)
-	c.Name:SetWidth(cw - (PAD - CARD_X) * 2)
+	c.Ring = W.Tex(c, "OVERLAY", "white", "accent")
+	c.Ring:SetWidth(2)
+	c.Ring:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+	c.Ring:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+	c.Name = W.Text(c, "body", "text")
+	c.Name:SetPoint("TOPLEFT", c, "TOPLEFT", PAD - CARD_X, -10)
+	c.Name:SetWidth(cw - (PAD - CARD_X) * 2 - 120)
 	c.Stats = W.Text(c, "small", "textDim")
 	c.Stats:SetSpacing(2)
-	c.Stats:SetPoint("LEFT", c, "TOPLEFT", PAD - CARD_X, -(CARD_ART + 20))
+	c.Stats:SetPoint("TOPLEFT", c, "TOPLEFT", PAD - CARD_X, -30)
 	c.Forever = W.Chip(c)
 	c.Yours = W.Chip(c)
 	c:SetScript("OnClick", function(self) DS.Open(self.psKey) end)
@@ -605,7 +605,7 @@ local function attHead(i)
 	h.Note:SetJustifyH("LEFT")
 	h.Note:SetPoint("TOPLEFT", h, "TOPLEFT", PAD, -66)
 	h.Owned = W.Text(h, "small", "textMuted")
-	h.Guide = W.Button(h, L["Guide me through it"], function(self) DS.Attune(self.psAtt) end, { height = 28, icon = "icon-goto" })
+	h.Guide = W.Button(h, L["Guide me through it"], function(self) DS.Attune(self.psAtt) end, { compact = true, height = 24, icon = "icon-goto" })
 	h.Guide:SetPoint("RIGHT", h, "TOPRIGHT", -(PAD - 12), -30)
 	h.Rule = W.Divider(h)
 	h.Rule:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", PAD, 0)
@@ -703,15 +703,16 @@ local function restoreHeader()
 	if not hub then return end
 	hub.Title:SetAlpha(1)
 	hub.Subtitle:SetAlpha(1)
-	hub.Band:Show()
+	if hub.Band then hub.Band:Hide() end
+	if hub.Haze then hub.Haze:Hide() end
 end
 
 local function segPaint(f)
-	for _, b in ipairs(segs) do
-		local on = b.psKey == f
-		b.Selected:SetShown(on)
-		W.Color(b.Label, on and "text" or "textMuted")
-	end
+	local b = segs and segs[1]
+	if not b then return end
+	local label = f == "All" and L["All"] or ns.FactionName(f)
+	b.Label:SetText(label or f)
+	b:SetWidth(max(72, floor((b.Label:GetStringWidth() or 0) + 28 + 0.5)))
 end
 
 function DS.Build(parent, shell)
@@ -747,7 +748,6 @@ function DS.Build(parent, shell)
 	pg = CreateFrame("Frame", nil, root)
 	pg:SetAllPoints(root)
 	pg.Scroll = W.Scroll(pg)
-	pg.Scroll:SetPoint("TOPLEFT", pg, "TOPLEFT", 0, 0)
 	pg.Scroll:SetPoint("BOTTOMRIGHT", pg, "BOTTOMRIGHT", -4, 4)
 	pg.Body = pg.Scroll.Child
 	pg.Body:SetWidth(MW)
@@ -760,41 +760,36 @@ function DS.Build(parent, shell)
 	pg.MeasureStart:SetWordWrap(true)
 	pg.MeasureStart:Hide()
 
-	local art = ZoneArt.Create(pg, MW, SH.header, "bg")
-	art.psZoom = 1.5
-	art:SetPoint("TOPLEFT", hub.Header, "TOPLEFT", 0, 0)
+	local art = ZoneArt.Create(pg, 1, 1, "bg")
+	art:Hide()
 	pg.Art = art
-	art.Rule:Hide()
-	art.Scrim = scrim(art.Over)
-	art.Scrim:SetPoint("TOPLEFT", art, "TOPLEFT", 0, 0)
-	art.Scrim:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", 0, 0)
-	art.Scrim:SetWidth(floor(MW * 0.62))
 	art.Entrance = entranceMarker(art)
-	art.Entrance:SetFrameLevel(art.Over:GetFrameLevel() + 1)
-	local over = CreateFrame("Frame", nil, art)
-	over:SetAllPoints(art)
-	over:SetFrameLevel(art.Over:GetFrameLevel() + 2)
+	art.Entrance:Hide()
+	local over = CreateFrame("Frame", nil, pg)
+	over:SetPoint("TOPLEFT", pg, "TOPLEFT", 0, 0)
+	over:SetPoint("TOPRIGHT", pg, "TOPRIGHT", 0, 0)
+	over:SetHeight(40)
 	pg.Over = over
-	pg.Back = W.IconButton(over, "chevron-left", 24, L["All dungeons"], function() DS.Home() end, 12)
-	pg.Back:SetPoint("CENTER", art, "TOPLEFT", GUT, -46)
-	pg.Title = textShadow(W.Text(over, "hero", "text"))
-	pg.Title:SetPoint("TOPLEFT", art, "TOPLEFT", PAD, -32)
+	pg.Back = W.IconButton(over, "chevron-left", 22, L["All dungeons"], function() DS.Home() end, 11)
+	pg.Back:SetPoint("LEFT", over, "LEFT", PAD - 8, 0)
+	pg.Title = W.Text(over, "body", "text")
+	pg.Title:Hide()
 	pg.Forever = W.Chip(over)
-	pg.Forever:SetPoint("LEFT", pg.Title, "RIGHT", 12, 0)
+	pg.Forever:SetPoint("LEFT", pg.Back, "RIGHT", 10, 0)
 	pg.XP = UI.LevelTip.Chip(over, hub)
-	pg.Sub = textShadow(W.Text(over, "note", "textDim"))
-	pg.Sub:SetSpacing(2)
-	pg.Sub:SetPoint("TOPLEFT", pg.Title, "BOTTOMLEFT", 0, -8)
-	pg.HandIn = W.Button(over, L["Hand in the quests"], function() DS.HandIn() end, { primary = true, height = 28, icon = "icon-turnin" })
-	pg.HandInQuiet = W.Button(over, L["Hand in the quests"], function() DS.HandIn() end, { height = 28, icon = "icon-turnin" })
-	pg.Pickup = W.Button(over, L["Pick up the quests"], function() DS.PickUp() end, { primary = true, height = 28, icon = "icon-accept" })
-	pg.PickupQuiet = W.Button(over, L["Pick up the quests"], function() DS.PickUp() end, { height = 28, icon = "icon-accept" })
-	pg.PickupNone = W.Button(over, L["Nothing to pick up"], function() DS.PickUp() end, { height = 28 })
-	pg.Go = W.Button(over, L["Guide me to the entrance"], function() DS.GuideThere() end, { primary = true, height = 28, icon = "icon-goto" })
+	pg.Sub = W.Text(over, "note", "textDim")
+	pg.Sub:Hide()
+	pg.HandIn = W.Button(over, L["Hand in the quests"], function() DS.HandIn() end, { primary = true, compact = true, height = 24, icon = "icon-turnin" })
+	pg.HandInQuiet = W.Button(over, L["Hand in the quests"], function() DS.HandIn() end, { compact = true, height = 24, icon = "icon-turnin" })
+	pg.Pickup = W.Button(over, L["Pick up the quests"], function() DS.PickUp() end, { primary = true, compact = true, height = 24, icon = "icon-accept" })
+	pg.PickupQuiet = W.Button(over, L["Pick up the quests"], function() DS.PickUp() end, { compact = true, height = 24, icon = "icon-accept" })
+	pg.PickupNone = W.Button(over, L["Nothing to pick up"], function() DS.PickUp() end, { compact = true, height = 24 })
+	pg.Go = W.Button(over, L["Guide me to the entrance"], function() DS.GuideThere() end, { primary = true, compact = true, height = 24, icon = "icon-goto" })
 	pg.Go.psTip = L["Set the arrow to the entrance."]
-	pg.GoQuiet = W.Button(over, L["Guide me to the entrance"], function() DS.GuideThere() end, { height = 28, icon = "icon-goto" })
+	pg.GoQuiet = W.Button(over, L["Guide me to the entrance"], function() DS.GuideThere() end, { compact = true, height = 24, icon = "icon-goto" })
 	pg.GoQuiet.psTip = pg.Go.psTip
-	pg.MapBtn = W.Button(over, L["Show on map"], function() DS.ShowOnMap() end, { height = 28 })
+	pg.MapBtn = W.Button(over, L["Show on map"], function() DS.ShowOnMap() end, { compact = true, height = 24 })
+	pg.Scroll:SetPoint("TOPLEFT", pg, "TOPLEFT", 0, -40)
 
 	pg.MapArt = ZoneArt.Create(pg.Body, MW - PAD * 2, MAP_H, "bg")
 	pg.MapArt.psZoom = 1
@@ -814,29 +809,37 @@ function DS.Build(parent, shell)
 	pg.EmptyNote:SetPoint("TOPLEFT", pg.EmptyTitle, "BOTTOMLEFT", 0, -10)
 
 	segs = {}
-	local order = { "Alliance", "Horde", "All" }
-	if UI.PlayerFaction() == "Horde" then order = { "Horde", "Alliance", "All" } end
-	local x = -(SH.pad - 12)
-	for i = #order, 1, -1 do
-		local f = order[i]
-		local b = CreateFrame("Button", nil, hub.TabRow)
-		b:SetHeight(24)
-		b.psKey = f
-		W.Hover(b)
-		b.Selected = W.Fill(b, "panelAlt", "BACKGROUND", 0)
-		b.Label = W.Text(b, "small", "textMuted")
-		b.Label:SetPoint("CENTER", b, "CENTER", 0, 0)
-		b.Label:SetText(f == "All" and L["All"] or ns.FactionName(f))
-		b:SetWidth(floor(b.Label:GetStringWidth() + 20 + 0.5))
-		b:SetPoint("RIGHT", hub.TabRow, "RIGHT", x, 0)
-		b:SetScript("OnClick", function(self) DS.SetFaction(self.psKey) end)
-		b.psTip = L["Faction filter"]
-		b:SetScript("OnEnter", W.SimpleTip)
-		b:SetScript("OnLeave", W.HideTip)
-		b:Hide()
-		x = x - b:GetWidth() - 2
-		segs[i] = b
-	end
+	local b = CreateFrame("Button", nil, hub.TabRow)
+	b:SetHeight(22)
+	W.Hover(b)
+	Theme.Skin(b, "button")
+	b.Label = W.Text(b, "small", "text")
+	b.Label:SetPoint("LEFT", b, "LEFT", 8, 0)
+	b.Arrow = b:CreateTexture(nil, "ARTWORK")
+	b.Arrow:SetSize(10, 10)
+	b.Arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+	b.Arrow:SetTexture(Theme.Media("chevron-down"))
+	W.Color(b.Arrow, "textDim")
+	b:SetPoint("RIGHT", hub.TabRow, "RIGHT", -(SH.pad - 12), 0)
+	b.psTip = L["Faction filter"]
+	b:SetScript("OnEnter", W.SimpleTip)
+	b:SetScript("OnLeave", W.HideTip)
+	b:SetScript("OnClick", function(self)
+		if W.MenuShown and W.MenuShown(self) then return W.HideMenu() end
+		local cur = factionKey()
+		local items = {}
+		for _, f in ipairs(FACTIONS) do
+			items[#items + 1] = {
+				text = f == "All" and L["All"] or ns.FactionName(f),
+				checked = f == cur,
+				onClick = function() DS.SetFaction(f) end,
+			}
+		end
+		W.ShowMenu(self, items, { point = "TOPRIGHT", relPoint = "BOTTOMRIGHT", x = 0, y = -4 })
+	end)
+	b:Hide()
+	segs[1] = b
+	hub.DungeonFaction = b
 
 	root:SetScript("OnHide", function()
 		restoreHeader()
@@ -861,12 +864,9 @@ function DS.PaintVisible()
 	for i = 1, (home.psCount or 0) do
 		local c = cards[i]
 		local key = c.psKey
-		if c.psPainted ~= key and c.psY < top + view + CARD_H and c.psY + CARD_H > top - CARD_H then
-			local d = c.psEntry
-			local e = d.entrance
-			c.psArt = ZoneArt.Paint(c.Art, e and e.map or d.zone, e and e.x, e and e.y, i)
+		if c.psPainted ~= key then
+			c.psArt = nil
 			c.psPainted = key
-			shown.painted = (shown.painted or 0) + 1
 		end
 	end
 end
@@ -947,7 +947,7 @@ local function paintCard(c, d, f, plevel, key)
 	if key ~= "level" and forYou(d, plevel) then
 		local w = W.SetChip(c.Yours, L["Your level"], "accent")
 		c.Yours:ClearAllPoints()
-		c.Yours:SetPoint("RIGHT", c, "TOPRIGHT", -right, -(CARD_ART + 20))
+		c.Yours:SetPoint("RIGHT", c, "RIGHT", -right, 0)
 		right = right + w + 6
 	else
 		c.Yours:Hide()
@@ -955,13 +955,14 @@ local function paintCard(c, d, f, plevel, key)
 	if d.forever then
 		local w = W.SetChip(c.Forever, L["Forever"])
 		c.Forever:ClearAllPoints()
-		c.Forever:SetPoint("RIGHT", c, "TOPRIGHT", -right, -(CARD_ART + 20))
+		c.Forever:SetPoint("RIGHT", c, "RIGHT", -right, 0)
 		right = right + w + 6
 	else
 		c.Forever:Hide()
 	end
 	local statsW = max(60, cw - (PAD - CARD_X) - right - 6)
 	c.Stats:SetWidth(statsW)
+	c.Name:SetWidth(max(40, statsW))
 	local text = factLines(c.Stats, facts, statsW)
 	local warn = enemyWarning(d, f)
 	if warn then text = text .. "\n" .. warn end
@@ -1000,15 +1001,13 @@ local function renderHome(plevel)
 	home.Watermark:SetShown(#rows == 0)
 
 	local MW = mainWidth()
-	local cw = floor((MW - CARD_X * 2 - CARD_GAP) / 2)
+	local cw = MW - CARD_X * 2
 	local y = 20
-	local nh, col, lastBand = 0, 0, nil
+	local nh, lastBand = 0, nil
 	for i, d in ipairs(rows) do
 		if key == "all" and filter == "" then
 			local b = bandOf(d.minLevel) or "other"
 			if b ~= lastBand then
-				if col == 1 then y = y + CARD_H + CARD_GAP end
-				col = 0
 				nh = nh + 1
 				local h = head(nh)
 				h:ClearAllPoints()
@@ -1021,19 +1020,14 @@ local function renderHome(plevel)
 			end
 		end
 		local c = card(i)
+		c:SetWidth(cw)
 		paintCard(c, d, f, plevel, filter ~= "" and "search" or key)
 		c.psY = y
 		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", home.Body, "TOPLEFT", CARD_X + col * (cw + CARD_GAP), -y)
+		c:SetPoint("TOPLEFT", home.Body, "TOPLEFT", CARD_X, -y)
 		c:Show()
-		if col == 1 then
-			y = y + CARD_H + CARD_GAP
-			col = 0
-		else
-			col = 1
-		end
+		y = y + CARD_H + 6
 	end
-	if col == 1 then y = y + CARD_H + CARD_GAP end
 	home.psCount = #rows
 	hidePool(cards, #rows + 1)
 	hidePool(heads, nh + 1)
@@ -1056,19 +1050,9 @@ end
 
 local function pageHeader(d)
 	local art = pg.Art
+	art:Hide()
+	if art.Entrance then art.Entrance:Hide() end
 	local e = d.entrance
-	local painted = ZoneArt.Paint(art, e and e.map or d.zone, e and e.x, e and e.y, 1)
-	if painted and e and e.map then
-		placeOn(art.Entrance, art, e.x, e.y)
-		art.Entrance:Show()
-	else
-		art.Entrance:Hide()
-	end
-	art:Show()
-	hub.Band:Hide()
-	hub.Title:SetAlpha(0)
-	hub.Subtitle:SetAlpha(0)
-	hub.Close:SetFrameLevel(pg.Over:GetFrameLevel() + 2)
 	local facts = {}
 	local lv = UI.LevelRange(d.minLevel, d.maxLevel)
 	if lv then facts[#facts + 1] = format(L["Levels %s"], lv) end
@@ -1092,7 +1076,7 @@ local function pageHeader(d)
 		if d.forever then
 			pg.XP:SetPoint("LEFT", pg.Forever, "RIGHT", 6, 0)
 		else
-			pg.XP:SetPoint("LEFT", pg.Title, "RIGHT", 12, 0)
+			pg.XP:SetPoint("LEFT", pg.Back, "RIGHT", 10, 0)
 		end
 	end
 	local go = e ~= nil and ns.Nav ~= nil
@@ -1148,7 +1132,7 @@ local function pageHeader(d)
 				b:SetPoint("RIGHT", prev, "LEFT", -8, 0)
 				used = used + 8
 			else
-				b:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -(PAD - 12), 14)
+				b:SetPoint("RIGHT", pg.Over, "RIGHT", -(PAD - 12), 0)
 			end
 			used = used + b:GetWidth()
 			prev = b
