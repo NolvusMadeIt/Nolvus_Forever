@@ -143,3 +143,10 @@ URL: https://everfor.gg/data/quests/ (described at https://everfor.gg/quests/dat
 Revision: build 71037, forever-db tag data-v2026.11.2 (sha256 43157067315537a8b95e5c517e30a1b6d55e117022f89094f039e9e6eb6438ad), updated 2026-11-23
 License: GPL-3.0 (LICENSE); titles and objective sentences (c) Blizzard Entertainment
 Used as facts: who starts and ends each quest (NPC or object id and name) and map positions, to correct leftover leveling guide goals.
+
+World of Warcraft: Forever client tables (QuestV2, ItemSparse) read from the installed client
+-------------------------------------------------------------------------------------------------------
+Revision: wowf 1.60.1.71037 (CDN + local DBCache.bin hotfixes)
+License: Blizzard Entertainment game client data; factual quest IDs and item start-quest ids only
+World of Warcraft (c) Blizzard Entertainment, Inc.
+Used as facts: quest 7632 is started by item 18703 (Ancient Petrified Leaf).
