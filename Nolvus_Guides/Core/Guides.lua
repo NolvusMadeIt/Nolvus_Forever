@@ -1419,6 +1419,8 @@ end
 
 ns.OnLogin(function()
 	loggedIn = true
+	if ns.Access and ns.Access.Evaluate then ns.Access.Evaluate() end
+	if ns.Modules and ns.Modules.Retry then ns.Modules.Retry() end
 	for name in pairs(partsWaiting) do loadParts(name) end
 	Own.loadForSaved()
 	Guides.ScanInstalled()

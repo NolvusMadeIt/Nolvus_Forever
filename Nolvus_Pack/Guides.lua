@@ -1,5 +1,5 @@
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.class", own = true, n = 28, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.class", n = 28, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -2986,7 +2986,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.collectibles", own = true, n = 4, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.collectibles", n = 4, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -3231,7 +3231,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.class", own = true, n = 2, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.class", n = 2, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -3497,7 +3497,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.collectibles", own = true, n = 23, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.collectibles", n = 23, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -4430,7 +4430,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.exploration", own = true, n = 7, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.exploration", n = 7, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -6375,7 +6375,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.legacy", own = true, n = 1, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.legacy", n = 1, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -6689,7 +6689,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.miscellaneous", own = true, n = 2, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.miscellaneous", n = 2, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -7255,7 +7255,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.reputation", own = true, n = 17, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.reputation", n = 17, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({

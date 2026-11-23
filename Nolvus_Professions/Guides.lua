@@ -1,5 +1,5 @@
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.professions", own = true, n = 12, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.professions", n = 12, wm = false, run = function()
 do
 	local function register()
 		local candidateRecords = {

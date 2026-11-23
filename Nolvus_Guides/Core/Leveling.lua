@@ -904,9 +904,20 @@ do
 		return f.charSet[who] == true
 	end
 
+	local function accessTier()
+		local A = ns.Access
+		if not (A and A.IsUnlocked and A.IsUnlocked()) then return nil end
+		return (A.Tier and A.Tier()) or "tester"
+	end
+
 	function Mod.Allowed(e)
 		if type(e) ~= "table" or type(e.m) ~= "string" then return false end
 		if e.free and not e.own then return true end
+		local tier = accessTier()
+		if tier then
+			if e.own and tier ~= "owner" then return false end
+			return true
+		end
 		local f = license
 		if not f or not (f.status == "ok" or f.status == "grace") or not charOk(f) then return false end
 		if not (f.modSet["*"] or f.modSet[e.m]) then return false end
@@ -916,6 +927,7 @@ do
 
 	local ready = false
 	local stores = {}
+	local held = {}
 
 	local function report(err)
 		if ns.Debug then ns.Debug("module: " .. tostring(err)) end
@@ -926,12 +938,13 @@ do
 	local function runEntry(e)
 		local id = type(e) == "table" and e.m or "?"
 		local run = type(e) == "table" and e.run
-		if type(e) == "table" then e.run = nil end
 		if type(run) ~= "function" then return end
 		if not Mod.Allowed(e) then
 			Mod.hidden[id] = (Mod.hidden[id] or 0) + (tonumber(e.n) or 0)
+			held[#held + 1] = e
 			return
 		end
+		e.run = nil
 		local ok, err
 		if e.kind == "store" then
 			local T = {}
@@ -989,6 +1002,15 @@ do
 		note()
 	end
 
+	function Mod.Retry()
+		if not ready or #held == 0 then return end
+		local again = held
+		held, Mod.hidden = {}, {}
+		for i = 1, #again do runEntry(again[i]) end
+		mergeStores()
+		note()
+	end
+
 	function Mod.Loaded(id) return (Mod.loaded[id] or 0) > 0 end
 	function Mod.Marks() return Mod.marks end
 	function Mod.License() return license end
@@ -1001,6 +1023,8 @@ do
 	end)
 
 	ns.OnLogin(function()
+		if ns.Access and ns.Access.Evaluate then ns.Access.Evaluate() end
+		Mod.Retry()
 		if next(Mod.hidden) == nil then return end
 		local L = ns.L or {}
 		local msg
@@ -1008,6 +1032,8 @@ do
 			msg = "Your Nolvus guide license has expired. Open the Nolvus launcher to refresh it."
 		elseif Mod.state == "grace" then
 			msg = "Your Nolvus guide license needs a refresh soon. Open the Nolvus launcher."
+		else
+			msg = "Levels 21+ are locked. Get a code at https://nolvusaddons.vercel.app, then type /nolvus unlock CODE."
 		end
 		if msg and ns.Print then ns.Print(L[msg] or msg) end
 	end)

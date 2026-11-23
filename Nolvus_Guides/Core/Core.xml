@@ -32,4 +32,6 @@
 	<Script file="Unlocks.lua"/>
 	<Script file="Automation.lua"/>
 	<Script file="Commands.lua"/>
+	<Script file="Ed25519.lua"/>
+	<Script file="Access.lua"/>
 </Ui>
