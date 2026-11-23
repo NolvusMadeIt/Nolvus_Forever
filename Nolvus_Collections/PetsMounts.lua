@@ -46,6 +46,9 @@ local CREATURE = {
 	["Gray Ent Pet"] = 271891,
 	["Orange Ent Pet"] = 271892,
 	["Yellow Ent Pet"] = 271893,
+	["Blossoming Ancient"] = 71488,
+	["Gill'el"] = 230834,
+	["Pinky"] = 266912,
 	["Black Warden Saber Mount"] = 271804,
 	["Brown Warden Saber Mount"] = 271805,
 	["Gray Warden Saber Mount"] = 271806,
@@ -61,8 +64,134 @@ local CREATURE = {
 	["Gray Druid Moose Mount"] = 271858,
 }
 
+-- These FileDataIDs are in the journal/spell/item tables but not in
+-- ManifestInterfaceData, so SetTexture draws a green square.
+local BADICON = {
+	[874857] = true,
+	[5834819] = true,
+	[7889090] = true,
+	[7959843] = true, [7959844] = true, [7959845] = true, [7959846] = true, [7959847] = true,
+	[7929458] = true, [7929459] = true, [7929460] = true, [7929461] = true, [7929462] = true, [7929463] = true,
+	[7962715] = true, [7962716] = true, [7962717] = true, [7962718] = true, [7962719] = true,
+	[7949967] = true, [7949968] = true, [7949969] = true, [7949972] = true,
+	[7967612] = true, [7967613] = true, [7967614] = true, [7967615] = true,
+	[8426877] = true,
+	[8408196] = true,
+	[8517112] = true,
+}
+
+-- Replacements from ManifestInterfaceData (Interface\ICONS) in the Forever client.
+local ICON = {
+	m = {
+		[3120] = 236192,
+		[3121] = 6105005,
+		[3122] = 6105006,
+		[3123] = 236192,
+		[3124] = 236192,
+		[3126] = 2481368,
+		[3127] = 1504874,
+		[3128] = 1129627,
+		[3129] = 1390637,
+		[3115] = 132225,
+		[3116] = 132242,
+		[3117] = 132267,
+		[3118] = 132267,
+		[3168] = 132227,
+		[3169] = 464162,
+		[3167] = 4498800,
+		[2978] = 132144,
+		[2971] = 135736,
+		[3112] = 7749905,
+		[3113] = 132242,
+		[3114] = 7749907,
+	},
+	p = {
+		[1248] = 136036,
+		[4630] = 294472,
+		[5080] = 656557,
+		[5140] = 4901296,
+		[5141] = 4901296,
+		[5142] = 4901296,
+		[5143] = 4901296,
+		[5144] = 4901296,
+		[5145] = 136036,
+		[5146] = 136036,
+		[5147] = 136036,
+		[5148] = 136036,
+		[5149] = 136036,
+		[5150] = 136036,
+	},
+}
+
+local DISPLAY = {
+	m = {
+		[2971] = 143889,
+		[2978] = 144186,
+		[3112] = 146776,
+		[3113] = 146777,
+		[3114] = 146778,
+		[3115] = 146780,
+		[3116] = 146781,
+		[3117] = 146782,
+		[3118] = 146783,
+		[3120] = 146825,
+		[3121] = 146826,
+		[3122] = 146827,
+		[3123] = 146828,
+		[3124] = 146829,
+		[3126] = 146832,
+		[3127] = 146833,
+		[3128] = 146835,
+		[3129] = 146836,
+		[3167] = 148664,
+		[3168] = 148665,
+		[3169] = 148666,
+	},
+	p = {
+		[1248] = 48934,
+		[4630] = 120330,
+		[5080] = 144924,
+		[5140] = 146842,
+		[5141] = 146843,
+		[5142] = 146844,
+		[5143] = 146845,
+		[5144] = 146846,
+		[5145] = 146849,
+		[5146] = 146850,
+		[5147] = 146851,
+		[5148] = 146852,
+		[5149] = 146853,
+		[5150] = 146854,
+	},
+}
+
+local FALLBACK_MOUNT = 132261
+local FALLBACK_PET = 132599
+
 local function goodIcon(icon)
-	return type(icon) == "number" and icon > 0 or type(icon) == "string" and icon ~= ""
+	if type(icon) == "string" then return icon ~= "" end
+	return type(icon) == "number" and icon > 0 and not BADICON[icon]
+end
+
+local function iconFor(kind, id, icon)
+	local own = kind == "pet" and ICON.p[id] or ICON.m[id]
+	if own then return own end
+	if type(icon) == "string" and icon ~= "" then return icon end
+	if type(icon) == "number" and icon > 0 and not BADICON[icon] then
+		local T = C_Texture
+		if T and type(T.GetFilenameFromFileDataID) == "function" then
+			local name = call(T.GetFilenameFromFileDataID, icon)
+			if type(name) == "string" and name ~= "" then return icon end
+			return kind == "pet" and FALLBACK_PET or FALLBACK_MOUNT
+		end
+		return icon
+	end
+	return kind == "pet" and FALLBACK_PET or FALLBACK_MOUNT
+end
+
+local function displayFor(kind, id, display)
+	if type(display) == "number" and display > 0 then return display end
+	return kind == "pet" and DISPLAY.p[id] or DISPLAY.m[id]
 end
 
 local ownedBySpecies
@@ -93,7 +222,7 @@ function PM.Mounts(fresh)
 	for _, id in ipairs(type(ids) == "table" and ids or {}) do
 		local name, spellID, icon, _, _, _, _, _, _, hide, collected = call(J.GetMountInfoByID, id)
 		if str(name) then
-			out[#out + 1] = { kind = "mount", id = id, name = name, icon = goodIcon(icon) and icon or nil, spell = spellID, collected = collected == true, other = hide == true, creature = CREATURE[name] }
+			out[#out + 1] = { kind = "mount", id = id, name = name, icon = iconFor("mount", id, icon), spell = spellID, collected = collected == true, other = hide == true, creature = CREATURE[name], display = DISPLAY.m[id] }
 		end
 	end
 	table.sort(out, function(a, b) return a.name < b.name end)
@@ -111,7 +240,7 @@ function PM.Pets(fresh)
 			local name, icon, _, _, _, _, _, _, _, _, obtainable = call(P.GetPetInfoBySpeciesID, sid)
 			if str(name) and obtainable then
 				local owned = ownedCount(sid)
-				out[#out + 1] = { kind = "pet", id = sid, name = name, icon = goodIcon(icon) and icon or nil, collected = type(owned) == "number" and owned > 0, creature = CREATURE[name] }
+				out[#out + 1] = { kind = "pet", id = sid, name = name, icon = iconFor("pet", sid, icon), collected = type(owned) == "number" and owned > 0, creature = CREATURE[name], display = DISPLAY.p[sid] }
 			end
 		end
 	end
@@ -174,18 +303,18 @@ end
 
 function PM.Details(e)
 	if not e then return nil end
-	local d = { kind = e.kind, id = e.id, name = e.name, icon = goodIcon(e.icon) and e.icon or nil, collected = e.collected, other = e.other, creature = e.creature or CREATURE[e.name] }
+	local d = { kind = e.kind, id = e.id, name = e.name, icon = iconFor(e.kind, e.id, e.icon), collected = e.collected, other = e.other, creature = e.creature or CREATURE[e.name] }
 	local source, desc
 	if e.kind == "mount" then
 		local J = C_MountJournal
 		local display, description, src = call(J and J.GetMountInfoExtraByID, e.id)
-		d.display, desc, source = display, description, src
+		d.display, desc, source = displayFor("mount", e.id, display), description, src
 		local _, _, _, _, _, _, _, _, _, hide, collected = call(J and J.GetMountInfoByID, e.id)
 		if collected ~= nil then d.collected = collected == true end
 	else
 		local P = C_PetJournal
 		local _, _, _, _, src, description, _, _, _, _, _, display = call(P and P.GetPetInfoBySpeciesID, e.id)
-		d.display, desc, source = display, description, src
+		d.display, desc, source = displayFor("pet", e.id, display), description, src
 		local owned = ownedCount(e.id)
 		if type(owned) == "number" then d.collected = owned > 0 end
 	end
@@ -311,7 +440,7 @@ local function paintVisible()
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", list.Child, "TOPLEFT", 12, -(TOP + (i - 1) * ROW_H))
 		r:SetPoint("RIGHT", list, "RIGHT", -12, 0)
-		r.Icon:SetTexture(e.icon or Theme.Media(e.kind == "pet" and "icon-collect" or "icon-mount"))
+		r.Icon:SetTexture(e.icon or iconFor(e.kind, e.id, e.icon))
 		r.Title:SetText(e.name)
 		W.Color(r.Title, e.collected and "text" or "textMuted")
 		r.Sub:SetText(e.collected and L["Collected"] or (e.other and L["Not for this character"] or ""))
@@ -642,7 +771,7 @@ if Lk then
 		local id, sid = PM.UnitMountID(unit)
 		if not id then return nil end
 		local name, _, icon = call(C_MountJournal.GetMountInfoByID, id)
-		return { spell = sid, name = name, icon = icon, mountID = id }
+		return { spell = sid, name = name, icon = iconFor("mount", id, icon), mountID = id }
 	end
 end
 if ns.RegisterCommand then
