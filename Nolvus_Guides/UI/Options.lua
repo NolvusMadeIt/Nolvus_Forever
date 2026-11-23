@@ -1411,39 +1411,30 @@ local function navItems()
 	return items
 end
 
+local function optionsDock()
+	local P = UI.Picker
+	local items = {
+		{ key = "Guides", label = L["Guides"], icon = "guides", tip = L["Guides"], onClick = function() if UI.ShowPicker then UI.ShowPicker() end end },
+	}
+	if P and P.DockItems then
+		for _, it in ipairs(P.DockItems()) do items[#items + 1] = it end
+	else
+		items[#items + 1] = { key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"] }
+		items[#items + 1] = { key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() O.Select("thanks") end }
+	end
+	return items
+end
+
 local function paintNav(activeKey)
 	if not win then return end
-	local extra = {}
-	for _, it in ipairs(navItems()) do
-		if not it.separator then
-			it.indent = true
-			if not it.heading then
-				local key = it.key
-				it.onClick = function() O.Select(key) end
-			end
+	local list = navItems()
+	for _, it in ipairs(list) do
+		if not it.separator and not it.heading then
+			local key = it.key
+			it.onClick = function() O.Select(key) end
 		end
-		extra[#extra + 1] = it
 	end
-	local list
-	local P = UI.Picker
-	if P and P.HubItems then
-		list = P.HubItems({
-			onSection = function(key)
-				if P.ShowSection then P.ShowSection(key) end
-				UI.ShowPicker()
-			end,
-			extraHeading = { key = "h:options", label = L["Options"] },
-			extra = extra,
-		})
-	else
-		list = navItems()
-	end
-	if W.ShellDock then
-		W.ShellDock(win, P and P.DockItems and P.DockItems() or {
-			{ key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"] },
-			{ key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() O.Select("thanks") end },
-		}, "Options")
-	end
+	if W.ShellDock then W.ShellDock(win, optionsDock(), "Options") end
 	W.ShellNav(win, list, query == "" and activeKey or nil, function(k) O.Select(k) end)
 	local pagesByKey = {}
 	for _, p in ipairs(pageList) do pagesByKey[p.key] = true end
@@ -1606,6 +1597,22 @@ local function build()
 		end,
 	})
 	O.frame = win
+	win.psOnLayout = function()
+		if not (win and win:IsShown()) then return end
+		if query ~= "" then
+			renderSearch()
+			return
+		end
+		local view = O.view
+		if view and view:IsShown() and view.Refresh then
+			local h = view.Refresh()
+			view:SetHeight(h)
+			W.ShellBody(win, h)
+		end
+	end
+	if W.ShellResize then
+		W.ShellResize(win, { widthKey = "ui.pickerW", heightKey = "ui.pickerH", minW = 900, minH = 540 })
+	end
 	UI.Report.SidebarLink(win)
 	UI.Thanks.HeaderLink(win)
 	if ns.Gamepad and ns.Gamepad.Register then

@@ -416,8 +416,13 @@ local function nextFact(g, byId)
 	local function named(id)
 		local h = byId[id]
 		if not h then return nil end
+		local title = h.title or id
 		local lv = UI.LevelRange(h.minLevel, h.maxLevel)
-		return (h.title or id) .. (lv and (" (" .. lv .. ")") or "")
+		if lv then
+			local suffix = " (" .. lv .. ")"
+			if title:sub(-#suffix) ~= suffix then title = title .. suffix end
+		end
+		return title
 	end
 	if type(g.nextChoices) == "table" then
 		local ids = {}
@@ -958,15 +963,20 @@ local function buildDetails()
 	rule:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
 	local inner = DETAIL_W - DPAD * 2
 
-	d.Art = ZoneArt.Create(d, DETAIL_W, 1, "panel")
-	d.Art:Hide()
+	d.Art = ZoneArt.Create(d, DETAIL_W, ART_H, "panel")
+	d.Art.psZoom = 1.5
+	d.Art:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
+	d.Art:EnableMouse(true)
+	d.Art:RegisterForDrag("LeftButton")
+	d.Art:SetScript("OnDragStart", function() win:StartMoving() end)
+	d.Art:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
 	d.Title = W.Text(d, "display", "text")
-	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -16)
+	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 16))
 	d.Title:SetWidth(inner - 32)
 	d.Star = W.IconButton(d, "star", 22, us("Add to favourites", "Add to favorites"), function()
 		P.ToggleFavorite(P.Selected())
 	end, 12)
-	d.Star:SetPoint("TOPRIGHT", d, "TOPRIGHT", -DPAD + 2, -14)
+	d.Star:SetPoint("TOPRIGHT", d, "TOPRIGHT", -DPAD + 2, -(ART_H + 14))
 	d.Scrim = W.Pill(d, 1, 1)
 	d.Scrim:Hide()
 
@@ -996,15 +1006,15 @@ local function buildDetails()
 	d.Pitch:SetWidth(inner)
 	d.Pros, d.Cons = {}, {}
 
-	d.Load = W.Button(d, L["Load guide"], function() load(P.Selected(), false) end, { primary = true, compact = true, height = 24 })
-	d.NewTab = W.Button(d, L["Open in new tab"], function() load(P.Selected(), true) end, { compact = true, height = 24, icon = "plus" })
+	d.Load = W.Button(d, L["Load guide"], function() load(P.Selected(), false) end, { primary = true, compact = true, height = COPY_H })
+	d.NewTab = W.Button(d, L["Open in new tab"], function() load(P.Selected(), true) end, { compact = true, height = COPY_H, icon = "plus" })
 	d.NewTab:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
-	d.Load:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
+	d.Load:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
 	d.Copy = W.Button(d, L["Copy to Studio"], function() P.CopyOrEdit(P.Selected()) end, { compact = true, height = COPY_H })
-	d.Copy:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD + 24 + 8)
+	d.Copy:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
 
 	d.EmptyTitle = W.Text(d, "display", "text")
-	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -16)
+	d.EmptyTitle:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 16))
 	d.EmptyTitle:SetText(L["Choose a guide"])
 	d.EmptyNote = W.Text(d, "note", "textDim")
 	d.EmptyNote:SetWordWrap(true)
@@ -1122,7 +1132,8 @@ local function renderDetails(byId, tabs, active)
 	local E = ns.Engine
 	local parts = { d.Star, d.Title, d.ProgLabel, d.ProgPct, d.Prog, d.FactRule, d.Scroll, d.Load, d.NewTab, d.Credits, d.Source, d.Copy }
 	if not g then
-		d.psArt = nil
+		d.psArt = ZoneArt.Paint(d.Art, nil, nil, nil, 1)
+		d.Art:Show()
 		for _, p in ipairs(parts) do p:Hide() end
 		for _, c in ipairs(d.Chips) do c:Hide() end
 		UI.LevelTip.Set(d.XP, nil)
@@ -1140,13 +1151,20 @@ local function renderDetails(byId, tabs, active)
 	d.EmptyTitle:Hide()
 	d.EmptyNote:Hide()
 	for _, p in ipairs(parts) do p:Show() end
-	d.psArt = nil
+	local fx, fy
+	if E and E.GuideFocus then fx, fy = E.GuideFocus(g.id) end
+	d.psArt = ZoneArt.Paint(d.Art, g.zone, fx, fy, skyIndex(g.id))
+	d.Art:Show()
 	local fav = P.IsFavorite(g.id)
 	W.SetIconState(d.Star, fav)
 	d.Star.psTip = fav and us("Remove from favourites", "Remove from favorites") or us("Add to favourites", "Add to favorites")
 	d.Title:SetText(g.title or g.id)
+	d.Title:ClearAllPoints()
+	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -(ART_H + 16))
+	d.Star:ClearAllPoints()
+	d.Star:SetPoint("TOPRIGHT", d, "TOPRIGHT", -DPAD + 2, -(ART_H + 14))
 
-	local y = max(DETAIL_HEAD, 16 + (d.Title:GetStringHeight() or 22) + 12)
+	local y = max(ART_H + DETAIL_HEAD, ART_H + 16 + (d.Title:GetStringHeight() or 22) + 12)
 	local n, x, line, full = 0, DPAD, 0, false
 	local function place(c, w)
 		if full then
@@ -1310,16 +1328,25 @@ local function renderDetails(byId, tabs, active)
 	local copyable = P.CanCopy(g.id)
 	local copyKey = not copyable and draftOf(g.id) or nil
 	local studio = hasStudio()
-	d.Copy:SetShown(studio and (copyable or copyKey ~= nil))
-	if d.Copy:IsShown() then
+	local copyOn = studio and (copyable or copyKey ~= nil)
+	d.Copy:SetShown(copyOn)
+	d.Copy:ClearAllPoints()
+	d.Load:ClearAllPoints()
+	if copyOn then
 		W.SetButtonText(d.Copy, copyable and L["Copy to Studio"] or L["Edit in Studio"])
-		setButtonWidth(d.Copy, inner)
+		local gap = 8
+		local bw = floor((inner - gap) / 2)
+		setButtonWidth(d.Copy, bw)
+		d.Copy:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
+		d.Load:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD, DPAD)
 		d.Copy.psTip = builtin and L["Built-in guide: copy it to edit. The copy is yours; the original stays as it is."]
 			or copyable and L["Community guide: copy it to make a version of your own; the original stays as it is."]
 			or L["Opens your copy in the Studio Writer."]
+	else
+		d.Load:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", DPAD, DPAD)
 	end
 
-	local bottom = DPAD + 24 + 16 + (d.Copy:IsShown() and (COPY_H + 8) or 0)
+	local bottom = DPAD + COPY_H + 16
 	d.Scroll:ClearAllPoints()
 	d.Scroll:SetPoint("TOPLEFT", d, "TOPLEFT", DPAD, -y)
 	d.Scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -DPAD + 10, bottom)
@@ -1388,7 +1415,13 @@ local function renderDetails(byId, tabs, active)
 		or (hasTabs and L["Opens in a tab of its own; the guide you are on keeps its tab and step."] or L["Load into the current tab."])
 	do
 		d.NewTab:Hide()
-		setButtonWidth(d.Load, inner)
+		if d.Copy:IsShown() then
+			local gap = 8
+			local bw = floor((inner - gap) / 2)
+			setButtonWidth(d.Load, inner - gap - bw)
+		else
+			setButtonWidth(d.Load, inner)
+		end
 		setPrimary(d.Load, true)
 	end
 	P.detail = { id = g.id, art = d.psArt, state = state, tab = tabIndex, label = label, frac = frac, facts = shownFacts,
@@ -1461,7 +1494,24 @@ local function decorateNav(items)
 			b.psNavItem = item
 			if item.heading then
 				if b.psToggle then b.psToggle:Hide() end
+				local g = b.psGroupGlyph
+				if item.group then
+					if not g then
+						g = b:CreateTexture(nil, "OVERLAY")
+						b.psGroupGlyph = g
+					end
+					g:ClearAllPoints()
+					g:SetPoint("RIGHT", b, "RIGHT", -(SH.side - 2), 0)
+					g:SetTexture(Theme.Media(item.open and "chevron-down" or "chevron-right"))
+					g:SetTexCoord(0, 1, 0, 1)
+					g:SetSize(10, 10)
+					W.Color(g, "textMuted")
+					g:Show()
+				elseif g then
+					g:Hide()
+				end
 			else
+				if b.psGroupGlyph then b.psGroupGlyph:Hide() end
 			b.Label:SetWordWrap(false)
 			b.Label:SetMaxLines(1)
 			b.Icon:ClearAllPoints()
@@ -1517,6 +1567,7 @@ local function decorateNav(items)
 	for j = i + 1, #win.navButtons do
 		local b = win.navButtons[j]
 		if b.psToggle then b.psToggle:Hide() end
+		if b.psGroupGlyph then b.psGroupGlyph:Hide() end
 		b.psNavItem = nil
 	end
 end
@@ -1841,6 +1892,21 @@ local function groupLabel(key)
 	return L["Tools"]
 end
 
+local function groupOpen()
+	local u = uiState()
+	if type(u.groupOpen) ~= "table" then u.groupOpen = {} end
+	return u.groupOpen
+end
+function P.IsGroupOpen(which)
+	return groupOpen()[which] and true or false
+end
+function P.SetGroupOpen(which, on)
+	groupOpen()[which] = on and true or false
+	if win and win:IsShown() then P.Render() end
+	if UI.Options and UI.Options.RefreshNav then UI.Options.RefreshNav() end
+end
+function P.ToggleGroup(which) P.SetGroupOpen(which, not P.IsGroupOpen(which)) end
+
 function P.HubItems(opts)
 	opts = opts or {}
 	local onSection = opts.onSection
@@ -1854,18 +1920,25 @@ function P.HubItems(opts)
 	for _, gk in ipairs(GROUP_KEYS) do
 		local list = groups[gk]
 		if #list > 0 then
-			items[#items + 1] = { heading = true, key = "h:" .. gk, label = groupLabel(gk) }
-			for _, s in ipairs(list) do
-				items[#items + 1] = {
-					key = s.key, label = s.label or s.key, icon = s.icon,
-					onClick = function()
-						if onSection then onSection(s.key, s)
-						elseif s.open then s.open()
-						else P.ShowSection(s.key) end
-					end,
-				}
-				if subOf == s.key then
-					for _, it in ipairs(subItems) do items[#items + 1] = it end
+			local open = P.IsGroupOpen(gk)
+			items[#items + 1] = {
+				heading = true, key = "h:" .. gk, label = groupLabel(gk),
+				group = gk, open = open,
+				onClick = function() P.ToggleGroup(gk) end,
+			}
+			if open then
+				for _, s in ipairs(list) do
+					items[#items + 1] = {
+						key = s.key, label = s.label or s.key, icon = s.icon,
+						onClick = function()
+							if onSection then onSection(s.key, s)
+							elseif s.open then s.open()
+							else P.ShowSection(s.key) end
+						end,
+					}
+					if subOf == s.key then
+						for _, it in ipairs(subItems) do items[#items + 1] = it end
+					end
 				end
 			end
 		end
@@ -2232,6 +2305,30 @@ local function build()
 		onSearch = onSearch,
 	})
 	P.frame = win
+	win.psOnLayout = function()
+		if not win or win.psLaying then return end
+		WIN_W = win:GetWidth()
+		MAIN_W = WIN_W - SIDE_W - 2
+		MID_W = MAIN_W - DETAIL_W
+		win.BodyWidth = MID_W - SH.pad * 2
+		if win.Empty then win.Empty:SetWidth(win.BodyWidth) end
+		if details then
+			details:SetWidth(DETAIL_W)
+			if details.Art and details.Art.SetWidth then details.Art:SetWidth(DETAIL_W) end
+		end
+		if not win:IsShown() then return end
+		local grip = rawget(win, "ResizeGrip")
+		local dragging = grip and grip:GetScript("OnUpdate")
+		sectionLayout(activeSection())
+		if not dragging then
+			win.psLaying = true
+			P.Render()
+			win.psLaying = nil
+		end
+	end
+	if W.ShellResize then
+		W.ShellResize(win, { widthKey = "ui.pickerW", heightKey = "ui.pickerH", minW = SIDE_W + DETAIL_W + 280 + 2, minH = 540 })
+	end
 	UI.Report.SidebarLink(win)
 	UI.Thanks.HeaderLink(win)
 	P._BuildHistory()

@@ -2049,9 +2049,13 @@ local function navButton(f, i)
 	W.Color(b.Dot, "warning")
 	b.Dot:Hide()
 	b:SetScript("OnClick", function(self)
-		if self.psHeading then return end
-		if self.psOnClick then self.psOnClick(self.psKey)
-		elseif f.psOnNav then f.psOnNav(self.psKey) end
+		if self.psOnClick then
+			self.psOnClick(self.psKey)
+		elseif self.psHeading then
+			return
+		elseif f.psOnNav then
+			f.psOnNav(self.psKey)
+		end
 	end)
 	f.navButtons[i] = b
 	return b
@@ -2092,12 +2096,12 @@ local function navRow(b, item, on)
 		Theme.Font(b.Label, "caption")
 		b.Label:SetText(item.label and item.label:upper() or "")
 		b.Label:SetPoint("LEFT", b, "LEFT", SHELL.side, 0)
-		b.Label:SetPoint("RIGHT", b, "RIGHT", -SHELL.side, 0)
+		b.Label:SetPoint("RIGHT", b, "RIGHT", -(SHELL.side + (item.group and 16 or 0)), 0)
 		W.Color(b.Label, "textMuted")
 		b:SetAlpha(1)
 		b.Selected:Hide()
 		b.Bar:Hide()
-		b:Disable()
+		if item.onClick then b:Enable() else b:Disable() end
 	else
 		b:SetHeight(NAV_ROW)
 		Theme.Font(b.Label, "body")
@@ -2188,6 +2192,112 @@ local function layoutBody(f)
 	f.Content:SetPoint("TOPLEFT", tabs and f.TabRow or f.Header, "BOTTOMLEFT", 0, 0)
 	f.Content:SetPoint("BOTTOMRIGHT", f.Footer, foot and "TOPRIGHT" or "BOTTOMRIGHT", 0, 0)
 	f.psViewH = f:GetHeight() - SHELL.header - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
+end
+
+function W.ShellLayout(f)
+	if not f then return end
+	local wd, sb = f:GetWidth(), f.psSidebar or SHELL.sidebar
+	f.BodyWidth = wd - sb - 2 - SHELL.pad * 2
+	if f.Subtitle then f.Subtitle:SetWidth(f.BodyWidth) end
+	layoutBody(f)
+	local sf = rawget(f, "NavScroll")
+	if sf then
+		sf.Child:SetWidth((f.psSidebar or SHELL.sidebar) - 1)
+		W.SetScrollContent(sf, sf.Child:GetHeight() or 0, W.ShellNavHeight(f))
+	end
+	if f.psOnLayout then f.psOnLayout(f) end
+end
+
+function W.ShellResize(f, opts)
+	opts = opts or {}
+	local wKey, hKey = opts.widthKey or "ui.pickerW", opts.heightKey or "ui.pickerH"
+	local minW, minH = opts.minW or 900, opts.minH or 540
+	local function limits()
+		local maxW, maxH = 1800, 1200
+		if UIParent and UIParent.GetWidth then
+			maxW = math.min(maxW, math.floor((UIParent:GetWidth() or maxW) - 40))
+			maxH = math.min(maxH, math.floor((UIParent:GetHeight() or maxH) - 40))
+		end
+		if maxW < minW then maxW = minW end
+		if maxH < minH then maxH = minH end
+		return minW, minH, maxW, maxH
+	end
+	local function clamp(w, h)
+		local mnW, mnH, mxW, mxH = limits()
+		if w then w = math.min(mxW, math.max(mnW, math.floor(w + 0.5))) end
+		if h then h = math.min(mxH, math.max(mnH, math.floor(h + 0.5))) end
+		return w, h
+	end
+	local function apply(w, h)
+		w, h = clamp(w, h)
+		if w then f:SetWidth(w) end
+		if h then f:SetHeight(h) end
+		W.ShellLayout(f)
+	end
+	local function load()
+		local w, h = ns.Get(wKey), ns.Get(hKey)
+		if type(w) == "number" and w > 0 then apply(w, nil) end
+		if type(h) == "number" and h > 0 then apply(nil, h) end
+		W.ShellLayout(f)
+	end
+	local grip = rawget(f, "ResizeGrip")
+	if not grip then
+		grip = CreateFrame("Button", nil, f)
+		grip:SetSize(22, 22)
+		grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+		grip:SetFrameLevel(f:GetFrameLevel() + 20)
+		grip.Icon = grip:CreateTexture(nil, "OVERLAY")
+		grip.Icon:SetTexture(Theme.Media("resize"))
+		grip.Icon:SetSize(15, 15)
+		grip.Icon:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -2, 2)
+		W.Color(grip.Icon, "textDim", 0.95)
+		grip:SetScript("OnEnter", function(self)
+			W.Color(self.Icon, "accent")
+			if W.Tooltip then
+				W.Tooltip(self, "ANCHOR_RIGHT", L["Resize"], { L["Drag to make the window wider or taller."] })
+			end
+		end)
+		grip:SetScript("OnLeave", function(self)
+			W.Color(self.Icon, "textDim", 0.95)
+			if W.HideTooltip then W.HideTooltip(self) end
+		end)
+		local function resizeUpdate(self)
+			local cx, cy = GetCursorPosition()
+			local s = f:GetEffectiveScale()
+			local x, y = cx / s, cy / s
+			local w = self.psStartW + (x - self.psStartX)
+			local h = self.psStartH + (self.psStartY - y)
+			w, h = clamp(w, h)
+			local curW, curH = math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5)
+			if w ~= curW or h ~= curH then apply(w, h) end
+		end
+		local function resizeStart(self)
+			local l, t = f:GetLeft(), f:GetTop()
+			if l and t then
+				f:ClearAllPoints()
+				f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+			end
+			local cx, cy = GetCursorPosition()
+			local s = f:GetEffectiveScale()
+			self.psStartX, self.psStartY = cx / s, cy / s
+			self.psStartW, self.psStartH = f:GetWidth(), f:GetHeight()
+			self:SetScript("OnUpdate", ns.Safe(resizeUpdate))
+		end
+		local function resizeStop(self)
+			if not self:GetScript("OnUpdate") then return end
+			self:SetScript("OnUpdate", nil)
+			ns.Set(wKey, math.floor(f:GetWidth() + 0.5))
+			ns.Set(hKey, math.floor(f:GetHeight() + 0.5))
+			W.ShellLayout(f)
+		end
+		grip:SetScript("OnMouseDown", resizeStart)
+		grip:SetScript("OnMouseUp", resizeStop)
+		grip:SetScript("OnHide", resizeStop)
+		f.ResizeGrip = grip
+	end
+	f:HookScript("OnShow", function() load() end)
+	load()
+	return grip
 end
 
 function W.ShellTabs(f, tabs, active, onSelect)

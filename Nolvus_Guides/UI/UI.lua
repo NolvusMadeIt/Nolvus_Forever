@@ -47,6 +47,8 @@ ns.RegisterDefaults("ui", {
 	band = true,
 	shadow = true,
 	pickerFaction = "auto",
+	pickerW = 0,
+	pickerH = 0,
 })
 
 UI.MIN_WIDTH, UI.MAX_WIDTH = 260, 560
