@@ -2250,8 +2250,8 @@ R("quests", 3628, 5235, [[
 4488	'Summon Felsteed;40;40;;;1;461;6251
 4489	'Summon Felsteed;40;40;;;2;4563;6251
 4490	'Summon Felsteed;40;40;;;;6251;6251;;{3631,4487,4488,4489
-4491	'A Little Help From My Friends;55;50;;;;;9997;;4492;;;1449
-4492	'Lost!;55;50;;;;9997;;;;;;1449
+4491	'A Little Help From My Friends;55;50;;;;{9999,9997;9997;;4492;;;1449
+4492	'Lost!;55;50;;;;9997;9999;;;;;1449
 4493	'March of the Silithid;53;50;;;1;7740;5594;;162;;;1457
 4494	'March of the Silithid;53;50;;;2;7010;5594;;{32,7732;;;1454
 4495	'A Good Friend;4;2;;;1;8583;8584;;;;;1438
@@ -3028,8 +3028,8 @@ R("quests", 7162, 8279, [[
 7181	'The Legend of Korrak;60;51;;;2;13840;13840;;;;{1,12159,1;1459
 7201	'The Last Element;54;48;;;2;9078;9078;;3906;;{2,11129,10;;;;;;;11129
 7202	'Korrak the Bloodrager;60;51;;;1;13841;13841;;;;{1,12159,1;1459
-7221	'Speak with Prospector Stonehewer;60;51;;;1;;13816;;;;;1459
-7222	'Speak with Voggah Deathgrip;60;51;;;2;;13817;;;;;1459
+7221	'Speak with Prospector Stonehewer;60;51;;;1;13816;13816;;;;;1459
+7222	'Speak with Voggah Deathgrip;60;51;;;2;13817;13817;;;;;1459
 7223	'Armor Scraps;60;51;;;1;13257;13257;;;;{2,17422,20;1459;;;;;;17422
 7224	'Enemy Booty;60;51;;;2;13176;13176;;;;{2,17422,20;1459;;;;;;17422
 7241	'In Defense of Frostwolf;60;51;;;2;13842;13840;;;;;1459
@@ -3526,12 +3526,12 @@ R("quests", 8280, 8834, [[
 8287	'A Terrible Purpose;60;54;;;;15194;15181;;8279;;{2,20405,1;1451;;;;;;20405
 8288	'Only One May Rise;60;60;;;;15180;15180;;8286;;{2,20383,1;;;;;;;20383
 8289	'Talismans of Merit;15;10;;;;14733;14733;;;;{2,19213,1;;;;;;;19213
-8290	'Vanquish the Invaders;15;10;;;1;;;;;;{2,20558,1;1460;;;;;;20558
+8290	'Vanquish the Invaders;15;10;;;1;14733;14733;;;;{2,20558,1;1460;;;;;;20558
 8291	'Vanquish the Invaders!;60;60;;;1;14733;14733;;;;{2,20558,1;1460;;;;;;20558
 8292	'Talismans of Merit;60;60;;;;14733;14733;;;;{2,19213,1;;;;;;;19213
 8293	'Mark of Honor;60;60;;;;14781;14781;;;;{2,19322,1;;;;;;;19322
 8294	'Quell the Silverwing Usurpers;60;60;;;2;14781;14781;;;;{2,20558,1;1460;;;;;;20558
-8295	'Quell the Silverwing Usurpers;15;10;;;2;;;;;;{2,20558,1;1460;;;;;;20558
+8295	'Quell the Silverwing Usurpers;15;10;;;2;14781;14781;;;;{2,20558,1;1460;;;;;;20558
 8296	'Mark of Honor;15;10;;;;14733;14733;;;;{2,19322,1;;;;;;;19322
 8297	'Arathi Basin Resources!;60;60;;;1;14984;14984;;;;{2,20559,1;1461;;;;;;20559
 8298	'More Resource Crates;60;60;;;;14984;14984;;;;{2,19725,1;;;;;;;19725
@@ -4052,7 +4052,7 @@ R("quests", 8835, 79946, [[
 8866	'Bronzebeard the Elder;60;1;;;;15871;15871
 8867	'Lunar Fireworks;60;1;;;;15895;15895;;;;{3,180771,8,1,15893,8,3,180772,2,1,15894,2;;;;;{8870,8871,8872,8873,8874,8875
 8868	'Elune's Blessing;60;40;;;;15864;15864
-8869	'Sweet Serenity;60;50;;;;;;;;;{2,13351,1;;;;;;;13351
+8869	'Sweet Serenity;60;50;;;;11191;11191;;;;{2,13351,1;;;;;;;13351
 8870	'The Lunar Festival;60;1;;;1;15892;15895
 8871	'The Lunar Festival;60;1;;;1;15892;15895
 8872	'The Lunar Festival;60;1;;;1;15892;15895
@@ -4533,14 +4533,14 @@ R("quests", 79947, 92819, [[
 79975	'Eagle's Fist;32;14;;;;-424007;-406918;;79974;;;1432
 79976	'This Must Be The Place;32;14;;;;-406918;-424006;;79975
 79980	'Scramble;24;14;;;;-424005;-424012;;79192;;;1442
-80001	'Rekindle;40;1;;;;;-424082;;;;;1442
-80241	'The Origins of Smithing;40;40
-80324	'The Mad King;40;40;;;;;;;;;;1426
+80001	'Rekindle;40;1;;;;-424082;-424082;;;;;1442
+80241	'The Origins of Smithing;40;40;;;;7798;7798
+80324	'The Mad King;40;40;;;;;7937;;;;;1426
 80325	'The Mad King;40;40;;;2;;3412;;;;;1426
 80411	'The Talisman of Kazdor;50;45;;;;6707;6707;;80526;;{2,217609,1;;;;;;;217609
-80453	'Best Laid Plans;50;45
-80454	'One Last Drop;50;45
-80455	'Biding Our Time;50;45
+80453	'Best Laid Plans;50;45;;;;6707;6777
+80454	'One Last Drop;50;45;;;;6777
+80455	'Biding Our Time;50;45;;;;;6707
 80526	'Fool Me Twice;50;45;;;;6707;6707
 81570	'Jarl Needs a Blade;35;30;;;;4792;4792;;;;{2,217281,1;1445;;;;;;217281
 81730	'Duskwood Mission I: Defeat Worgen;27;23;;;;221471;221471;;;;{1,221171,10,1,221172,10;1431
@@ -4583,49 +4583,49 @@ R("quests", 79947, 92819, [[
 81783	'Ashenvale Mission XVI: Rescue Alyssian Windcaller;42;37;;;;;;;;;;1440
 81784	'Ashenvale Mission XVII: Rescue Doran Dreambough;42;37;;;;;;;;;;1440
 81785	'Ashenvale Mission XVIII: Rescue Maseara Autumnmoon;42;37;;;;;;;;;;1440
-81786	'Hinterlands Mission I: Defeat Moonkin;52;47;;;;;;;;;;1425
-81787	'Hinterlands Mission II: Defeat Giant Turtles;52;47;;;;;;;;;;1425
-81788	'Hinterlands Mission III: Defeat Dragonkin;52;47;;;;;;;;;;1425
-81789	'Hinterlands Mission IV: Dragon Intelligence;52;47;;;;;;;;;;1425
+81786	'Hinterlands Mission I: Defeat Moonkin;52;47;;;;221479;221479;;;;;1425
+81787	'Hinterlands Mission II: Defeat Giant Turtles;52;47;;;;221479;221479;;;;;1425
+81788	'Hinterlands Mission III: Defeat Dragonkin;52;47;;;;221479;221479;;;;;1425
+81789	'Hinterlands Mission IV: Dragon Intelligence;52;47;;;;221479;221479;;;;;1425
 81790	'Materials of Significance;53;45;;;1;221636;221636;;;;{2,220166,0,2,220167,0,2,220168,0,2,220169,0;;;;;;;{220166,220167,220168,220169
-81817	'Hinterlands Mission V: Turtle Intelligence;52;47;;;;;;;;;;1425
-81820	'Hinterlands Mission VI: Moonkin Intelligence;52;47;;;;;;;;;;1425
-81826	'Hinterlands Mission VII: Recover Star-Touched Dragonegg;52;47;;;;;;;;;;1425
-81830	'Hinterlands Mission VIII: Recover Elunar Relic;52;47;;;;;;;;;;1425
-81832	'Hinterlands Mission IX: Recover Dreampearl;52;47;;;;;;;;;;1425
-81833	'Hinterlands Mission X: Star Lotus;52;47;;;;;;;;;;1425
-81834	'Hinterlands Mission XI: Starsilver Ore;52;47;;;;;;;;;;1425
-81835	'Hinterlands Mission XII: Starshells;52;47;;;;;;;;;;1425
-81837	'Hinterlands Mission XIII: Defeat Florius;52;47;;;;;;;;;;1425
-81838	'Hinterlands Mission XIV: Defeat Doomkin;52;47;;;;;;;;;;1425
-81839	'Hinterlands Mission XV: Defeat Ghamoo-Raja;52;47;;;;;;;;;;1425
-81850	'Hinterlands Mission XVI: Rescue Elianar Shadowdrinker;52;47;;;;;;;;;;1425
-81851	'Hinterlands Mission XVII: Rescue Serlina Starbright;52;47;;;;;;;;;;1425
-81852	'Hinterlands Mission XVIII: Rescue Veanna Cloudsleeper;52;47;;;;;;;;;;1425
-81855	'Feralas Mission I: Defeat Children of Cenarius;52;47;;;;;;;;;;1444
-81856	'Feralas Mission II: Defeat Harpies;52;47;;;;;;;;;;1444
-81857	'Feralas Mission III: Defeat Dragonkin;52;47;;;;;;;;;;1444
-81858	'Feralas Mission IV: Dragon Intelligence;52;47;;;;;;;;;;1444
-81859	'Feralas Mission V: Cenarion Intelligence;52;47;;;;;;;;;;1444
-81860	'Feralas Mission VI: Harpy Intelligence;52;47;;;;;;;;;;1444
-81861	'Feralas Mission VII: Recover Moonglow Dragonegg;52;47;;;;;;;;;;1444
-81863	'Feralas Mission VIII: Recover Keeper's Notes;52;47;;;;;;;;;;1444
-81864	'Feralas Mission IX: Recover Harpy Screed;52;47;;;;;;;;;;1444
-81865	'Feralas Mission X: Moonroot;52;47;;;;;;;;;;1444
-81866	'Feralas Mission XI: Greater Moonstone;52;47;;;;;;;;;;1444
-81867	'Feralas Mission XII: Greater Moondragon Scales;52;47;;;;;;;;;;1444
-81868	'Feralas Mission XIII: Defeat Tyrannikus;52;47;;;;;;;;;;1444
-81870	'Feralas Mission XIV: Defeat Alondrius;52;47;;;;;;;;;;1444
-81871	'Feralas Mission XV: Defeat Slirena;52;47;;;;;;;;;;1444
-81872	'Feralas Mission XVI: Rescue Mellias Earthtender;52;47;;;;;;;;;;1444
-81873	'Feralas Mission XVII: Rescue Nerene Brooksinger;52;47;;;;;;;;;;1444
-81874	'Feralas Mission XVIII: Rescue Jamniss Treemender;52;47;;;;;;;;;;1444
-81885	'The Ritual;53;45
+81817	'Hinterlands Mission V: Turtle Intelligence;52;47;;;;221479;221479;;;;;1425
+81820	'Hinterlands Mission VI: Moonkin Intelligence;52;47;;;;221479;221479;;;;;1425
+81826	'Hinterlands Mission VII: Recover Star-Touched Dragonegg;52;47;;;;221479;221479;;;;;1425
+81830	'Hinterlands Mission VIII: Recover Elunar Relic;52;47;;;;221479;221479;;;;;1425
+81832	'Hinterlands Mission IX: Recover Dreampearl;52;47;;;;221479;221479;;;;;1425
+81833	'Hinterlands Mission X: Star Lotus;52;47;;;;221479;221479;;;;;1425
+81834	'Hinterlands Mission XI: Starsilver Ore;52;47;;;;221479;221479;;;;;1425
+81835	'Hinterlands Mission XII: Starshells;52;47;;;;221479;221479;;;;;1425
+81837	'Hinterlands Mission XIII: Defeat Florius;52;47;;;;221479;221479;;;;;1425
+81838	'Hinterlands Mission XIV: Defeat Doomkin;52;47;;;;221479;221479;;;;;1425
+81839	'Hinterlands Mission XV: Defeat Ghamoo-Raja;52;47;;;;221479;221479;;;;;1425
+81850	'Hinterlands Mission XVI: Rescue Elianar Shadowdrinker;52;47;;;;221479;221479;;;;;1425
+81851	'Hinterlands Mission XVII: Rescue Serlina Starbright;52;47;;;;221479;221479;;;;;1425
+81852	'Hinterlands Mission XVIII: Rescue Veanna Cloudsleeper;52;47;;;;221479;221479;;;;;1425
+81855	'Feralas Mission I: Defeat Children of Cenarius;52;47;;;;221480;221480;;;;;1444
+81856	'Feralas Mission II: Defeat Harpies;52;47;;;;221480;221480;;;;;1444
+81857	'Feralas Mission III: Defeat Dragonkin;52;47;;;;221480;221480;;;;;1444
+81858	'Feralas Mission IV: Dragon Intelligence;52;47;;;;221480;221480;;;;;1444
+81859	'Feralas Mission V: Cenarion Intelligence;52;47;;;;221480;221480;;;;;1444
+81860	'Feralas Mission VI: Harpy Intelligence;52;47;;;;221480;221480;;;;;1444
+81861	'Feralas Mission VII: Recover Moonglow Dragonegg;52;47;;;;221480;221480;;;;;1444
+81863	'Feralas Mission VIII: Recover Keeper's Notes;52;47;;;;221480;221480;;;;;1444
+81864	'Feralas Mission IX: Recover Harpy Screed;52;47;;;;221480;221480;;;;;1444
+81865	'Feralas Mission X: Moonroot;52;47;;;;221480;221480;;;;;1444
+81866	'Feralas Mission XI: Greater Moonstone;52;47;;;;221480;221480;;;;;1444
+81867	'Feralas Mission XII: Greater Moondragon Scales;52;47;;;;221480;221480;;;;;1444
+81868	'Feralas Mission XIII: Defeat Tyrannikus;52;47;;;;221480;221480;;;;;1444
+81870	'Feralas Mission XIV: Defeat Alondrius;52;47;;;;221480;221480;;;;;1444
+81871	'Feralas Mission XV: Defeat Slirena;52;47;;;;221480;221480;;;;;1444
+81872	'Feralas Mission XVI: Rescue Mellias Earthtender;52;47;;;;221480;221480;;;;;1444
+81873	'Feralas Mission XVII: Rescue Nerene Brooksinger;52;47;;;;221480;221480;;;;;1444
+81874	'Feralas Mission XVIII: Rescue Jamniss Treemender;52;47;;;;221480;221480;;;;;1444
+81885	'The Ritual;53;45;;;;221587;221587
 81900	'The Burning Beast;54;45;;;;-441061;7506;;;;;1418
 81917	'Chains That Bind;54;45;;;;7506;7506;;81900;;{2,220214,5;1419;;;;;;220214
 81919	'Brought to Heel;54;45;;;;7506;7506;;;;{2,220213,1;1419;;;;;;220213
 81924	'Wisdom of the Guardians;50;40;;;;221985;221985
-81944	'A Newly Discovered Purpose...;53;45;;;1;;214529
+81944	'A Newly Discovered Purpose...;53;45;;;1;214529;214529
 81947	'Sanguine Sorcery;45;1;;;;{211022,211033,-441247;{211022,211033;220345;;;{2,220345,1;;;;;;;220345
 81949	'Legends of the Tidesages;45;1;;;;{211022,211033,-441248;{211022,211033;220346;;;{2,220346,1;;;;;;;220346
 81951	'The Liminal and the Arcane;45;1;;;;{211022,211033,-441249;{211022,211033;;;;{2,220347,0;;;;;;;220347
@@ -4635,28 +4635,28 @@ R("quests", 79947, 92819, [[
 81955	'A Mind of Metal;45;1;;;;{211022,211033,-441253;{211022,211033;220352;;;{2,220352,1;;;;;;;220352
 81956	'Conjurer's Codex;45;1;;;;{211022,211033,-441254;{211022,211033;220353;;;{2,220353,1;;;;;;;220353
 82060	'Clandestine Chemistry;58;52;;;;;;;;;;1428
-82062	'Ever After;56;48
-82068	'Fight the Nightmare Incursions;52;47
+82062	'Ever After;56;48;;;;;222530
+82068	'Fight the Nightmare Incursions;52;47;;;;{221479,221480;{221479,221480
 82084	'A Lesson in Literacy;45;42;;;;{211022,211033;{211022,211033;;;;{2,221359,0,2,221361,0,2,221360,0;;;;;;;{221359,221361,221360
-82135	'The Price of Hope;53;44
+82135	'The Price of Hope;53;44;;;;221587;5492
 82208	'Greater Friend of the Library;45;35;;;;{211033,211022;{211022,211033;;79536
-82656	'Wild Leather Vest;45;30
-82657	'Wild Leather Vest;45;30
-82662	'The Way of the Weaponsmith;40;40
+82656	'Wild Leather Vest;45;30;;;;7854;7854
+82657	'Wild Leather Vest;45;30;;;;7852;7852
+82662	'The Way of the Weaponsmith;40;40;;;;11146;11146
 82665	'The Way of the Weaponsmith;40;40
 83934	'Show Me the Money!;60;55;;;;227853;227853;;;;;1434
 84124	'Legacy of Valor;60;55
 84135	'Beach Bot;60;55;;;;;;;;;;1446
-84137	'Mechanical Romance;60;55;;;;;;;;;;1446
-84138	'Frosty Favors;60;55;;;;;;;;;;1446
-84146	'Red Bag Blues;60;55;;;;;;;;;;1452
-84147	'An Earnest Proposition;60;58;;;;;;;;;;1455
+84137	'Mechanical Romance;60;55;;;;;228956;;;;;1446
+84138	'Frosty Favors;60;55;;;;228956;228216;;;;;1446
+84146	'Red Bag Blues;60;55;;;;228216;{218236,-457056;;;;;1452
+84147	'An Earnest Proposition;60;58;;;;230319;230319;;;;;1455
 84148	'An Earnest Proposition;60;58;;;1;230319;230319;;;;;1455
 84149	'An Earnest Proposition;60;58;;;1;230319;230319;;;;;1455
-84150	'An Earnest Proposition;60;58;;;;;;;;;;1455
-84151	'An Earnest Proposition;60;58;;;;;;;;;;1455
-84152	'An Earnest Proposition;60;58;;;;;;;;;;1455
-84153	'An Earnest Proposition;60;58;;;;;;;;;;1455
+84150	'An Earnest Proposition;60;58;;;;230319;230319;;;;;1455
+84151	'An Earnest Proposition;60;58;;;;230319;230319;;;;;1455
+84152	'An Earnest Proposition;60;58;;;;230319;230319;;;;;1455
+84153	'An Earnest Proposition;60;58;;;;230319;230319;;;;;1455
 84154	'An Earnest Proposition;60;58;;;1;230319;230319;;;;;1455
 84155	'An Earnest Proposition;60;58;;;2;230317;230317;;;;;1454
 84156	'An Earnest Proposition;60;58;;;2;230317;230317;;;;;1454
@@ -4666,63 +4666,63 @@ R("quests", 79947, 92819, [[
 84160	'An Earnest Proposition;60;58;;;2;230317;230317;;;;;1454
 84161	'An Earnest Proposition;60;58;;;2;230317;230317;;;;;1454
 84162	'An Earnest Proposition;60;58;;;2;230317;230317;;;;{2,22381,15,2,16735,1;1454;;;;;;{22381,16735
-84163	'Just Compensation;60;58;;;;;;;;;;1455
-84164	'Just Compensation;60;58;;;;;;;;;;1455
-84165	'Just Compensation;60;58;;;;;;;;;;1455
-84166	'Just Compensation;60;58;;;;;;;;;;1455
-84167	'Just Compensation;60;58;;;;;;;;;;1455
-84168	'Just Compensation;60;58;;;;;;;;;;1455
-84169	'Just Compensation;60;58;;;;;;;;;;1455
-84170	'Just Compensation;60;58;;;;;;;;;;1455
-84171	'Just Compensation;60;58;;;;;;;;;;1454
-84172	'Just Compensation;60;58;;;;;;;;;;1454
-84173	'Just Compensation;60;58;;;;;;;;;;1454
-84174	'Just Compensation;60;58;;;;;;;;;;1454
-84175	'Just Compensation;60;58;;;;;;;;;;1454
-84176	'Just Compensation;60;58;;;;;;;;;;1454
-84177	'Just Compensation;60;58;;;;;;;;;;1454
-84178	'Just Compensation;60;58;;;;;;;;;;1454
-84179	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84180	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84181	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84182	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84183	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84184	'Anthion's Parting Words;60;58;;;;;;;;;;1455
+84163	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84164	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84165	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84166	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84167	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84168	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84169	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84170	'Just Compensation;60;58;;;;230319;230319;;;;;1455
+84171	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84172	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84173	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84174	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84175	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84176	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84177	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84178	'Just Compensation;60;58;;;;230317;230317;;;;;1454
+84179	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
+84180	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
+84181	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
+84182	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
+84183	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
+84184	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
 84185	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84186	'Anthion's Parting Words;60;58;;;;;;;;;;1455
-84187	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84188	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84189	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84190	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84191	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84192	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84193	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84194	'Anthion's Parting Words;60;58;;;;;;;;;;1454
-84195	'Saving the Best for Last;60;58;;;;;;;;;;1455
-84196	'Saving the Best for Last;60;58;;;;;;;;;;1455
+84186	'Anthion's Parting Words;60;58;;;;16016;230319;;;;;1455
+84187	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84188	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84189	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84190	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84191	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84192	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84193	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84194	'Anthion's Parting Words;60;58;;;;16016;230317;;;;;1454
+84195	'Saving the Best for Last;60;58;;;;230319;230319;;;;;1455
+84196	'Saving the Best for Last;60;58;;;;230319;230319;;;;;1455
 84197	'Saving the Best for Last;60;58;;;;;;;;;;1455
 84198	'Saving the Best for Last;60;58;;;;;;;;;;1455
 84199	'Saving the Best for Last;60;58;;;;;;;;;;1455
-84200	'Saving the Best for Last;60;58;;;;;;;;;;1455
+84200	'Saving the Best for Last;60;58;;;;230319;230319;;;;;1455
 84201	'Saving the Best for Last;60;58;;;;;;;;;;1455
-84202	'Saving the Best for Last;60;58;;;;;;;;;;1455
-84203	'Saving the Best for Last;60;58;;;;;;;;;;1454
+84202	'Saving the Best for Last;60;58;;;;230319;230319;;;;;1455
+84203	'Saving the Best for Last;60;58;;;;230317;230317;;;;;1454
 84204	'Saving the Best for Last;60;58;;;;;;;;;;1454
 84205	'Saving the Best for Last;60;58;;;;;;;;;;1454
 84206	'Saving the Best for Last;60;58;;;;;;;;;;1454
 84207	'Saving the Best for Last;60;58;;;;;;;;;;1454
-84208	'Saving the Best for Last;60;58;;;;;;;;;;1454
+84208	'Saving the Best for Last;60;58;;;;230317;230317;;;;;1454
 84209	'Saving the Best for Last;60;58;;;;;;;;;;1454
-84210	'Saving the Best for Last;60;58;;;;;;;;;;1454
-84211	'Poacher's Den;60;58;;;;;;;;;;1428
-84212	'Bookin' it Back;60;58;;;;;;;;;;1452
-84213	'Rift Away;62;58;;;;;;;;;;1446
+84210	'Saving the Best for Last;60;58;;;;230317;230317;;;;;1454
+84211	'Poacher's Den;60;58;;;;{218236,-457056;228216;;;;;1428
+84212	'Bookin' it Back;60;58;;;;228216;228956;;;;;1452
+84213	'Rift Away;62;58;;;;228956;;;;;;1446
 84318	'Oi!;57;54;;;;228619;228619;;;;{2,227686,0;;;;;;;227686
-84319	'Oh No Ye Don't!;58;54;;;;;;;;;{2,227689,0;;;;;;;227689
+84319	'Oh No Ye Don't!;58;54;;;;228619;228619;;;;{2,227689,0;;;;;;;227689
 84330	'A Wee Bit O' Necromancy;59;54;;;1;228619;229018;;;;{2,227690,1;;;;;;;227690
 84332	'A Thane's Gratitude;59;54
-84377	'End of the Dark Horde;60;60;;;;;;227911;;;;1453
-84394	'Greater Friend of the Library;58;50
+84377	'End of the Dark Horde;60;60;;;;;{332,466;227911;;;;1453
+84394	'Greater Friend of the Library;58;50;;;;5497;{5497,7825
 84395	'Undead Potatoes;60;1;;;;{5497,7825,-463213;{5497,7825;;;;{2,228132,1;;;;;;;228132
 84396	'Magma or Lava?;60;1;;;;{5497,7825,-463206;{5497,7825;;;;{2,228133,1;;;;;;;228133
 84397	'Northern Kalimdor - A Comprehensive Guide;60;1;;;;{5497,7825,-463209;{5497,7825;;;;{2,228134,1;;;;;;;228134
@@ -4731,13 +4731,13 @@ R("quests", 79947, 92819, [[
 84400	'The Knight and the Lady;60;1;;;;{5497,7825,-463208;{5497,7825;;;;{2,228138,1;;;;;;;228138
 84401	'Scourge: Undead Menace or Misunderstood?;60;1;;;;{5497,7825,-463212;{5497,7825;;;;{2,228140,1;;;;;;;228140
 84402	'Necromancy 101;60;1;;;;{5497,7825,-463211;{5497,7825;;;;{2,228141,1;;;;;;;228141
-84414	'Send Me On Me Way;59;54
+84414	'Send Me On Me Way;59;54;;;;229018
 84548	'Garona: A Study on Stealth and Treachery;60;54
 84549	'The Arcanist's Cookbook;60;54
 84550	'Codex of Defense;60;54
-84555	'Nostro's Compendium;60;60
-85712	'The Art of the Armorsmith;40;40
-85713	'The Art of the Armorsmith;40;40
+84555	'Nostro's Compendium;60;60;;;;;14368
+85712	'The Art of the Armorsmith;40;40;;;;11177;11177
+85713	'The Art of the Armorsmith;40;40;;;;5164;5164
 86326	'Desert Power;60;55
 86574	'Stonetalon Supply Run;24;20;;;1;268925;16458;;;;{2,277917,6;1442;;;;;;277917
 86576	'Bloodfury Trinkets;26;18;;;2;11860;11861;;;;{2,277936,15;1442;;;;;;277936
@@ -4752,33 +4752,33 @@ R("quests", 79947, 92819, [[
 86620	'Fledgling Rescue;51;40;;;1;5636;5636;;;;{2,279229,6;1425;;;;;;279229
 86667	'Snowbound;10;10;;;1;49808;258043;;;;{2,279379,1;1432;;;;;;279379
 86746	'The Legashi Threat;53;47;;;;235903;235903;;;;{1,6200,5,1,6201,5,1,6202,5;1447
-86752	'Report to Rageroar;53;47;;;;;;;;;;1447
+86752	'Report to Rageroar;53;47;;;;235903;236573;;;;;1447
 86757	'Slowing the Orc Advance;30;25;;;1;3955;3955;;;;{2,279505,6,2,279507,4;1440;;;;;;{279505,279507
 86758	'Twisting the Knife;16;12;;;1;1154;1154;;;;{2,279591,1;1432;;;;;;279591
 86776	'Ingredients for the Forge;30;15;;;1;167;167;;;;{2,2841,10;1432;;;;;;2841
-86777	'Master Feardred;53;47;;;;;;;;;;1447
+86777	'Master Feardred;53;47;;;;236770;236770;;;;;1447
 86784	'Sticks and Bones;7;4;;;2;1742;265812;;;;{2,279991,6;1420;;;;;;279991
-86791	'Missing Blackmaw Scouts;53;47;;;;;;;;;;1447
-86792	'Thinning Their Forces;54;47;;;;;;;;;;1447
-86796	'Later%2C Satyr;54;47;;;;;;;;;;1447
-86797	'Return to Rageroar;53;47;;;;;;;;;;1447
-86798	'Timbermaw Reinforcements;55;47;;;;;;;;;;1448
-86799	'Encroaching Corruption;53;47;;;;;;;;;;1447
-86804	'An Unlikely Source;53;47;;;;;;;;;;1447
-86812	'Transmuted Tincture;53;47;;;;;;;;;;1447
-86813	'Potential Panacea;53;47;;;;;;;;;;1447
-86814	'Blackmaw Counter-Offensive;55;47;;;;;;;;;;1447
+86791	'Missing Blackmaw Scouts;53;47;;;;236573;236770;;;;;1447
+86792	'Thinning Their Forces;54;47;;;;236770;236770;;;;;1447
+86796	'Later%2C Satyr;54;47;;;;237007;236770;;;;;1447
+86797	'Return to Rageroar;53;47;;;;236770;236573;;;;;1447
+86798	'Timbermaw Reinforcements;55;47;;;;236573;11555;;;;;1448
+86799	'Encroaching Corruption;53;47;;;;235909;235906;;;;;1447
+86804	'An Unlikely Source;53;47;;;;235906;;;;;;1447
+86812	'Transmuted Tincture;53;47;;;;235906;235906;;;;;1447
+86813	'Potential Panacea;53;47;;;;235906;235906;;;;;1447
+86814	'Blackmaw Counter-Offensive;55;47;;;;11555;236573;;;;;1447
 86925	'Toil and Trouble;53;47;;;;;;;;;{2,235645,1;1447;;;;;;235645
 86926	'Felfire Burn%2C Cauldron Bubble;53;47;;;;;;;;;;1447
-86927	'Running Firewater;53;47;;;;;;;;;;1447
+86927	'Running Firewater;53;47;;;;;235906;;;;;1447
 87288	'Soft Saber Pelts;7;4;;;1;3608;3608;;;;{2,280087,6;1438;;;;;;280087
 87295	'Deflective Surface;52;46;;;1;3546;3546;;;;{2,280181,10;1419;;;;;;280181
 87318	'Hearts of the Lost;33;28;;;1;5683;271322;;;;;1437
-87346	'Chieftain Bloodmaw;55;47;;;;;;;;;;1447
-87451	'Memories of Rockard;55;45;;;2;;;;;;;1419
+87346	'Chieftain Bloodmaw;55;47;;;;11555;11555;;;;;1447
+87451	'Memories of Rockard;55;45;;;2;;7623;;;;;1419
 87491	'Spark of Freedom;30;25;;;1;271481;1072;;;;;1437
 87492	'Uncanny Crystal;55;50;;;;9619;9619;;;;{2,280417,1;1449;;;;;;280417
-87494	'Microcrystal Contamination;55;45;;;;;9619;;;;{2,280459,1;1449;;;;;;280459
+87494	'Microcrystal Contamination;55;45;;;;9619;9619;;;;{2,280459,1;1449;;;;;;280459
 87760	'Holy Diver;20;15;;;1;10219;10219;;;;{2,280686,1;1439;;;;{4722,4723,4725,4727,4732,4733;;280686
 88756	'Bring Back a Bang;31;25;;;1;1073;1073;;;;{2,280806,3;1437;;;;;;280806
 88757	'Accessories of the Lost;33;28;;;1;271322;271322;;;;{2,284705,1,2,284150,1,2,284146,1;1437;;;;;;{284705,284150,284146
@@ -4803,8 +4803,8 @@ R("quests", 79947, 92819, [[
 90647	'The Staff of the Mountain;57;54;;;;256222;40833;;;;;2482;;;;{92317,92335,92500
 90702	'Disturbed Grave;58;54;;;1;-651262;244517;;;;{2,273642,1;2482;;;;;;273642
 90750	'More Work?;55;54;;;1;244517;264521;;{92449,95026;;;2482
-90789	'Scalebeard;60;60
-90813	'Pay Dirt!;53;50;;;1;;;;;;{2,243203,1;1447;;;;;;243203
+90789	'Scalebeard;60;60;;;;8379;8379
+90813	'Pay Dirt!;53;50;;;1;;240482;;;;{2,243203,1;1447;;;;;;243203
 90854	'Leather for Inclement Weather;57;54;;;2;244511;244511;;{92449,95026;;{2,15564,2,2,15407,1;2482;;;;;;{15564,15407
 90865	'Eyes of the Watchers;58;54;;;;264089;264089;;;;{2,273322,8;2482;;;;94782;;273322
 90902	'Rediscovering the Light;2;2;;;2;244808;244808;;364;;{1,259377,5
@@ -4822,10 +4822,10 @@ R("quests", 79947, 92819, [[
 91538	'Sin'dorei Tome of Summoning;55;44;;;2;247449;8587;;91497;;;1447
 91547	'Sin'dorei Tome of Summoning;55;44;;;2;8587;3326;;91538;;;1447
 91548	'Vek'zol;55;44;;;2;3326;3326;;91547;;{2,246780,1;1419;;;;;;246780
-91564	'Itching for a Fixing;57;54;;;;;;;;;;2482
+91564	'Itching for a Fixing;57;54;;;;249968;249968;;;;;2482
 91568	'Long Walks on the Beach;51;45;;;2;247473;247473;;;;{2,246684,10;1447;;;;;;246684
 91569	'Blue Gold;53;45;;;2;247473;247473;;;;{2,246680,1;1447;;;;;;246680
-91607	'Pay Dirt!;53;50;;;2;;;;;;{2,246888,1;1447;;;;;;246888
+91607	'Pay Dirt!;53;50;;;2;;247473;;;;{2,246888,1;1447;;;;;;246888
 91608	'Gettin' Buzzed;48;45;;;2;3621;3621;;{89001,91488;;{2,238503,5;1447;;;;;;238503
 91610	'Winter Frontier Fishery;48;45;;;2;3621;3621;;{89001,91488;;{2,13755,10;1447;;;;;;13755
 91611	'Deadliest Catch;56;50;;;2;3621;3621;;;;{2,238507,1;1447;;;;;;238507
@@ -4865,18 +4865,18 @@ R("quests", 79947, 92819, [[
 91860	'A Grim Fate;22;18;;;2;259611;-566037;;91859;;{3,566037,0
 91861	'Into Fenris Keep;22;18;;;2;-566037;248755;;91860
 91862	'Lumina Windsinger;22;18;;;2;248755;248755;;91861;;{2,267412,1;;;;;;;267412
-91877	'Demon Hunter's Hunter;55;55;;;;7783;;;;;;1447
+91877	'Demon Hunter's Hunter;55;55;;;;7783;267097;;;;;1447
 91881	'The Western Post;57;54;;;1;257753;244517;;95316;;;2482
 91882	'The Grand Alliance;55;55;;;;7826;244517;;;;;1419
 91883	'Spear of the Skylord;59;55;;;;254131;254131;;;;{2,268998,1;2482;;;;;;268998
 91899	'A Sealed Crate;60;1;;;;256386;256386;;;;{2,248765,1;;;;;;;248765
 91900	'A Sealed Crate;60;1;;;;{256386,256390;{256386,256390;;;;{2,248766,1;;;;;;;248766
 91901	'A Sealed Crate;60;1;;;;{256386,256390;{256386,256390
-91902	'A Sealed Crate;60;0
+91902	'A Sealed Crate;60;0;;;;{256386,256390;{256386,256390
 91904	'A Sealed Crate;60;;;;;{256386,256390;{256386,256390;;;;{2,248770,1;;;;;;;248770
 91905	'A Sealed Crate;60;0;;;;256390;{256386,256390;;;;{2,248771,1;;;;;;;248771
-91906	'A Sealed Crate;60;0
-91907	'A Sealed Crate;60;0
+91906	'A Sealed Crate;60;0;;;;{256386,256390;{256386,256390
+91907	'A Sealed Crate;60;0;;;;{256386,256390;{256386,256390
 91920	'Wild Eyes;11;10;;;2;1951;1937;;430;;{2,730,3;1421;;;;;;730
 91921	'Return to Quinn (Again);11;10;;;2;1937;1951;;;;{2,248930,1;1421;;;;{430,91920;;248930
 91923	'Celastrus the Bitter;57;54;;;;265586;265586;;;;{2,282028,1;2482;;;;;;282028
@@ -4890,10 +4890,10 @@ R("quests", 79947, 92819, [[
 92017	'Cleansing Winds;59;56;;;;264795;264795;;;;{2,274287,5,2,274288,3;2482;;;;;;{274287,274288
 92020	'Hol'anyee's Big Book of Big Lizards;55;55;;;;9271;40833;;;;;1449
 92064	'Tree Free;56;54;;;1;249549;249549;;92702;;{1,254501,1;2482
-92065	'Blackmaw Reclamation;60;47
-92066	'The Twin Bears;55;47
+92065	'Blackmaw Reclamation;60;47;;;;236573;236573
+92066	'The Twin Bears;55;47;;;;249853;249853
 92069	'Claws That Rend%2C Tusks that Gore;58;45;;;;8405;8405;;;;{2,249697,1,2,249696,1;;;;;;;{249697,249696
-92070	'A Lost Memento;55;47;;;;;;;;;{2,249698,1;;;;;;;249698
+92070	'A Lost Memento;55;47;;;;;249855;;;;{2,249698,1;;;;;;;249698
 92094	'Rocket Gnomes;57;52;;;;;;;;;;2482
 92100	'Anywhere But Here;58;54;;;;255009;-654121;;;;;2482
 92101	'Lifted by Legacy;58;54;;;;255038;-652438;;96550;;;2482
@@ -4905,12 +4905,12 @@ R("quests", 79947, 92819, [[
 92147	'Highfeather Helper;58;55;;;;260825;260825;;;;{2,268997,18;2482;;;;;;268997
 92169	'Paying Back the Pact;59;54;;;;40833;40833;;90647;;;2482
 92171	'Taking to New Heights;58;54;;;;256222;254131;;93773;;;2482
-92189	'Back to the Grind;57;54;;;;;;;;;;2482
+92189	'Back to the Grind;57;54;;;;265866;265866;;;;;2482
 92317	'Stolen Life;58;54;;;;267113;256222;;96939;;{2,272973,1;2482;;;;;;272973
 92328	'Siegecraft;56;54;;;;249235;249235;;92011;;;2482
 92329	'Drum Up Trouble;60;54;;;;249235;249235;;92328;;;2482
 92335	'Ashes of the Legion Ascent;59;54;;;;259695;256222;;96964;;{2,253239,1;2482;;;;;;253239
-92343	'Get to the Roots of It;55;45;;;2;5770;;;{92345,92346;;{2,250773,10;;;;;;;250773
+92343	'Get to the Roots of It;55;45;;;2;5770;5770;;{92345,92346;;{2,250773,10;;;;;;;250773
 92344	'Get to the Roots of It;55;45;;;1;4217;4217;;{92345,92346;;{2,250773,10;;;;;;;250773
 92345	'Beneath Nordrassil;55;45;;;1;239822;4217;;;;;1447
 92346	'Beneath Nordrassil;55;45;;;2;8587;5770;;;;;1447
@@ -5012,7 +5012,7 @@ R("quests", 79947, 92819, [[
 92751	'Detonation at a Distance;16;9;;;1;1325;11026;;92750;;{2,254552,1;1436;;;;;;254552
 92752	'Explosive Consultation;16;9;;;1;11026;253092;;;;{2,254553,1;1436;;;;{92749,92751;;254553
 92753	'Destruction in Deadmines;18;9;;;1;253092;253279;;92752;;{1,253370,1
-92754	'A New Need for Shadow Protection;35;30;;;;253097;;;1369;;{2,13459,3;1443;;;;;;13459
+92754	'A New Need for Shadow Protection;35;30;;;;253097;253097;;1369;;{2,13459,3;1443;;;;;;13459
 92755	'Mysterious Mysticism;35;30;;;;253096;253096;;1370;;{2,11135,3;1443;;;;;;11135
 92811	'Economic Warfare;60;1;;;;253139;253139;;;;{2,254432,1;;;;;;;254432
 92812	'Economic Warfare;60;1;;;;253140;253140;;;;{2,254432,1;;;;;;;254432
@@ -5052,7 +5052,7 @@ R("quests", 92833, 95126, [[
 92959	'The Dying Ancients;56;55;;;;248366;248366;;91770;;{1,248709,1;2482
 92960	'Siphoned Ephemeral Essence;59;54;;;;263406;263406;;;;{2,271220,6;2482;;;;;;271220
 93016	'A Brief History Lesson;43;35;;;;253471;253471;;96018;;;2652
-93030	'The Knight of Mourning;58;50;;;2;;;;;;;1420
+93030	'The Knight of Mourning;58;50;;;2;276110;276110;;;;;1420
 93034	'Valley of Bones;38;35;;;;5397;253177;;1373;;;2652
 93035	'Ravaging Ravagers;38;35;;;;253177;253177;;93034;;{1,11561,6;2652
 93036	'Infiltrating the Cult;8;5;;;;251523;251904;;92517;;;2521
@@ -5113,11 +5113,11 @@ R("quests", 92833, 95126, [[
 93521	'Challenger of the Gods;60;57;;;;-710894;40833;;;;;2482
 93546	'Spectral Iron Ore;42;35;;;;254717;254717;;93450;;{2,259226,10;2652;;;;;;259226
 93547	'A Thorny Solution;60;57;;;;40833;40833;;93407;;;2482
-93551	'Praise;58;54;;;;255305;;;;;;2482
+93551	'Praise;58;54;;;;255305;265375;;;;;2482
 93552	'Harvesting Windstones;4;2;;;;251363;251363;;92461;;{2,258772,15;2521;;;;;;258772
 93567	'Ends Meet;58;56;;;;265375;265375;;;;;2482
 93568	'Partially Digested Collar;45;35;;;;;255385;;;;{2,259461,1;2652;;;;;;259461
-93572	'To Serve The Draenei;55;45;;;;;;;;;;1419
+93572	'To Serve The Draenei;55;45;;;;7363;7363;;;;;1419
 93574	'Corpsefeeder's Carapace;45;35;;;;;253527;;;;{2,259893,0;2652;;;;;;259893
 93584	'Cult Closure;60;56;;;;254915;254915;;;;{1,249551,10,1,264570,10;2482
 93585	'This Light of Mine;34;30;;;1;255597;{255597,1776;;;;;1435
@@ -5157,13 +5157,13 @@ R("quests", 92833, 95126, [[
 93828	'Herbs of the Hollow;57;54;;;;256626;256626;;;;;2482
 93830	'Water of Hyjal;57;54;;;;256626;256626;;;;;2482
 93831	'Sweetpaw Jam;57;54;;;;256646;256646;;92111;;{2,262818,30;2482;;;;;;262818
-93832	'Shatter the Stonewatchers;58;54;;;;;;;;;;2482
+93832	'Shatter the Stonewatchers;58;54;;;;256627;256627;;;;;2482
 93833	'Wicked Wisdom;57;54;;;;256650;256650;;;;{2,262816,5;2482;;;;{93825,93826,93827;;262816
 93834	'Burrow Beetles;57;54;;;;256629;256629;;;;{2,262803,6;2482;;;;;;262803
 93835	'Confront Lorthuna;12;7;;;1;253590;252475;;93958;;{1,256634,1;2521
 93836	'The Fate of Zephras;12;7;;;2;251968;252476;;92646;;{1,252476,1;2521
 93848	'Work Well Done;60;54;;;;40833;256222;;92833;;;2482
-93862	'Crate Return;60;1;;;;;;;;;{2,262917,1;;;;;;;262917
+93862	'Crate Return;60;1;;;;{256386,256390;{256386,256390;;;;{2,262917,1;;;;;;;262917
 93926	'The Western Watch;8;5;;;;251523;252155;;92528;;{1,252155,1;2521
 93927	'A Last Request;8;5;;;;252155;251523;;93926;;{2,254871,1,1,256966,1,2,263415,1,2,263418,1;2521;;;;;;{254871,263415,263418
 93928	'Of Mice and Milk;15;15;;;1;6271;715;;;;;1436
@@ -5174,7 +5174,7 @@ R("quests", 92833, 95126, [[
 93958	'The Inner Sanctum;12;7;;;;253576;253590;;92947;;;2521
 93963	'Exploring the Alliance;13;7;;;1;1748;1748;;94947;;{1,275491,1,1,7937,1,1,2784,1,1,7999,1;1453
 93971	'Farholde Scouting Report;45;36;;;2;;256418;;;;;2548
-93976	'The Goblin Trader;36;36;;;2;;;;93788;;;2548
+93976	'The Goblin Trader;36;36;;;2;256657;255897;;93788;;;2548
 94003	'The Skybreaker Bulwark;10;10;;;;252377;252377;;;;{2,263993,1;;;;;;;263993
 94004	'Craftsman's Writ: Elixir of Ogre's Strength;60;1;;;;;257281;264011;;;{2,264011,1,2,3391,1;;;;;;;{264011,3391
 94006	'The Great Ursera Spirit;10;10;;;;252359;255853
@@ -5240,27 +5240,27 @@ R("quests", 92833, 95126, [[
 94268	'Craftsman's Writ: Steel Plate Helm;60;1;;;;;257429;264068;;;{2,264068,1,2,7922,1;;;;;;;{264068,7922
 94269	'Craftsman's Writ: Inlaid Mithril Cylinder;60;1;;;;;11438;264069;;;{2,264069,1,2,9060,1;;;;;;;{264069,9060
 94270	'Craftsman's Writ: Steel Weapon Chain;60;1;;;;;270919;264070;;;{2,264070,1,2,6041,1;;;;;;;{264070,6041
-94271	'Craftsman's Writ: Ornate Mithril Shoulders;60;1;;;;;;264071;;;{2,264071,1,2,7928,1;;;;;;;{264071,7928
+94271	'Craftsman's Writ: Ornate Mithril Shoulders;60;1;;;;;10921;264071;;;{2,264071,1,2,7928,1;;;;;;;{264071,7928
 94272	'Craftsman's Writ: Blue Glittering Axe;60;1;;;;;262143;264072;;;{2,264072,1,2,7942,1;;;;;;;{264072,7942
 94273	'Craftsman's Writ: Moonsteel Broadsword;60;1;;;;;12024;264073;;;{2,264073,1,2,3853,1;;;;;;;{264073,3853
 94274	'Craftsman's Writ: Golden Scale Coif;60;1;;;;;262284;264074;;;{2,264074,1,2,3837,1;;;;;;;{264074,3837
 94275	'Craftsman's Writ: Solid Sharpening Stone;60;1;;;;;14624;264075;;;{2,264075,1,2,7964,1;;;;;;;{264075,7964
-94276	'Craftsman's Writ: Wicked Mithril Blade;60;1;;;;;;264076;;;{2,264076,1,2,7943,1;;;;;;;{264076,7943
+94276	'Craftsman's Writ: Wicked Mithril Blade;60;1;;;;;262306;264076;;;{2,264076,1,2,7943,1;;;;;;;{264076,7943
 94277	'Craftsman's Writ: Truesilver Rod;60;1;;;;;7408;264077;;;{2,264077,1,2,11144,1;;;;;;;{264077,11144
-94278	'Craftsman's Writ: Golden Scale Gauntlets;60;1;;;;;;264078;;;{2,264078,1,2,9366,1;;;;;;;{264078,9366
-94279	'Craftsman's Writ: Heavy Mithril Axe;60;1;;;;;;264079;;;{2,264079,1,2,7941,1;;;;;;;{264079,7941
+94278	'Craftsman's Writ: Golden Scale Gauntlets;60;1;;;;;7801;264078;;;{2,264078,1,2,9366,1;;;;;;;{264078,9366
+94279	'Craftsman's Writ: Heavy Mithril Axe;60;1;;;;;9619;264079;;;{2,264079,1,2,7941,1;;;;;;;{264079,7941
 94280	'Craftsman's Writ: Mechanical Dragonling;60;1;;;;;257437;264080;;;{2,264080,1,2,4396,1;;;;;;;{264080,4396
 94281	'Craftsman's Writ: Advanced Target Dummy;60;1;;;;;11438;264081;;;{2,264081,1,2,4392,1;;;;;;;{264081,4392
 94282	'Craftsman's Writ: Craftsman's Monocle;60;1;;;;;262072;264082;;;{2,264082,1,2,4393,1;;;;;;;{264082,4393
 94283	'Craftsman's Writ: Goblin Land Mine;60;1;;;;;11019;264083;;;{2,264083,1,2,4395,1;;;;;;;{264083,4395
-94284	'Craftsman's Writ: Catseye Ultra Goggles;60;1;;;;;;264084;;;{2,264084,1,2,10501,1;;;;;;;{264084,10501
+94284	'Craftsman's Writ: Catseye Ultra Goggles;60;1;;;;;262143;264084;;;{2,264084,1,2,10501,1;;;;;;;{264084,10501
 94285	'Craftsman's Writ: Unstable Trigger;60;1;;;;;12029;264085;;;{2,264085,1,2,10560,1;;;;;;;{264085,10560
 94286	'Craftsman's Writ: Flash Bomb;60;1;;;;;262284;264086;;;{2,264086,1,2,4852,1;;;;;;;{264086,4852
-94287	'Craftsman's Writ: Fire Goggles;60;1;;;;;;264087;;;{2,264087,1,2,10500,1;;;;;;;{264087,10500
+94287	'Craftsman's Writ: Fire Goggles;60;1;;;;;262294;264087;;;{2,264087,1,2,10500,1;;;;;;;{264087,10500
 94288	'Craftsman's Writ: Mithril Frag Bomb;60;1;;;;;262379;264088;;;{2,264088,1,2,10514,1;;;;;;;{264088,10514
 94289	'Craftsman's Writ: Gyromatic Micro-Adjuster;60;1;;;;;14743;264089;;;{2,264089,1,2,10498,1;;;;;;;{264089,10498
 94290	'Craftsman's Writ: Mechanical Repair Kit;60;1;;;;;5634;264090;;;{2,264090,1,2,11590,1;;;;;;;{264090,11590
-94291	'Craftsman's Writ: Dark Iron Bomb;60;1;;;;;;264091;;;{2,264091,1,2,16005,1;;;;;;;{264091,16005
+94291	'Craftsman's Writ: Dark Iron Bomb;60;1;;;;;3000;264091;;;{2,264091,1,2,16005,1;;;;;;;{264091,16005
 94292	'Craftsman's Writ: Comfortable Leather Hat;60;1;;;;;2888;264092;;;{2,264092,1,2,8174,1;;;;;;;{264092,8174
 94293	'Craftsman's Writ: Guardian Cloak;60;1;;;;;11863;264093;;;{2,264093,1,2,5965,1;;;;;;;{264093,5965
 94294	'Craftsman's Writ: Dusky Bracers;60;1;;;;;262072;264094;;;{2,264094,1,2,7378,1;;;;;;;{264094,7378
@@ -5274,62 +5274,62 @@ R("quests", 92833, 95126, [[
 94302	'Craftsman's Writ: Turtle Scale Breastplate;60;1;;;;;262388;264102;;;{2,264102,1,2,8189,1;;;;;;;{264102,8189
 94303	'Craftsman's Writ: Thick Leather Ammo Pouch;60;1;;;;;12959;264103;;;{2,264103,1,2,8218,1;;;;;;;{264103,8218
 94304	'Craftsman's Writ: Mageweave Bag;60;1;;;;;2817;264104;;;{2,264104,1,2,10050,1;;;;;;;{264104,10050
-94305	'Craftsman's Writ: Shadoweave Gloves;60;1;;;;;;264105;;;{2,264105,1,2,10023,1;;;;;;;{264105,10023
+94305	'Craftsman's Writ: Shadoweave Gloves;60;1;;;;;13656;264105;;;{2,264105,1,2,10023,1;;;;;;;{264105,10023
 94306	'Craftsman's Writ: Crimson Silk Robe;60;1;;;;;6546;264106;;;{2,264106,1,2,7063,1;;;;;;;{264106,7063
 94307	'Craftsman's Writ: Shadoweave Robe;60;1;;;;;9116;264107;;;{2,264107,1,2,10004,1;;;;;;;{264107,10004
 94308	'Craftsman's Writ: Enchanted Mageweave Pouch;60;1;;;;;14470;264108;;;{2,264108,1,2,22246,1;;;;;;;{264108,22246
-94309	'Craftsman's Writ: Star Belt;60;1;;;;;;264109;;;{2,264109,1,2,4329,1;;;;;;;{264109,4329
+94309	'Craftsman's Writ: Star Belt;60;1;;;;;11795;264109;;;{2,264109,1,2,4329,1;;;;;;;{264109,4329
 94310	'Craftsman's Writ: Black Mageweave Vest;60;1;;;;;262284;264110;;;{2,264110,1,2,9998,1;;;;;;;{264110,9998
 94311	'Craftsman's Writ: Red Mageweave Pants;60;1;;;;;14634;264111;;;{2,264111,1,2,10009,1;;;;;;;{264111,10009
 94312	'Craftsman's Writ: Orange Martial Shirt;60;1;;;;;262379;264112;;;{2,264112,1,2,10052,1;;;;;;;{264112,10052
 94313	'Craftsman's Writ: White Bandit Mask;60;1;;;;;6568;264113;;;{2,264113,1,2,10008,1;;;;;;;{264113,10008
 94314	'Craftsman's Writ: Cindercloth Robe;60;1;;;;;5598;264114;;;{2,264114,1,2,10042,1;;;;;;;{264114,10042
 94315	'Craftsman's Writ: Earthen Silk Belt;60;1;;;;;9273;264115;;;{2,264115,1,2,7061,1;;;;;;;{264115,7061
-94316	'Craftsman's Writ: Potion of Demonslaying;60;1;;;;8379;;264116;;;{2,264116,1,2,9224,1;;;;;;;{264116,9224
-94317	'Craftsman's Writ: Dreamless Sleep Potion;60;1;;;;;;264117;;;{2,264117,1,2,12190,1;;;;;;;{264117,12190
-94318	'Craftsman's Writ: Greater Fire Protection Potion;60;1;;;;;;264118;;;{2,264118,1,2,13457,1;;;;;;;{264118,13457
-94319	'Craftsman's Writ: Draught of Detect Demon;60;1;;;;;;264119;;;{2,264119,1,2,9233,1;;;;;;;{264119,9233
-94320	'Craftsman's Writ: Gift of Arthas;60;1;;;;;;264120;;;{2,264120,1,2,9088,1;;;;;;;{264120,9088
+94316	'Craftsman's Writ: Potion of Demonslaying;60;1;;;;8379;8379;264116;;;{2,264116,1,2,9224,1;;;;;;;{264116,9224
+94317	'Craftsman's Writ: Dreamless Sleep Potion;60;1;;;;;7363;264117;;;{2,264117,1,2,12190,1;;;;;;;{264117,12190
+94318	'Craftsman's Writ: Greater Fire Protection Potion;60;1;;;;;14437;264118;;;{2,264118,1,2,13457,1;;;;;;;{264118,13457
+94319	'Craftsman's Writ: Draught of Detect Demon;60;1;;;;;257743;264119;;;{2,264119,1,2,9233,1;;;;;;;{264119,9233
+94320	'Craftsman's Writ: Gift of Arthas;60;1;;;;;11706;264120;;;{2,264120,1,2,9088,1;;;;;;;{264120,9088
 94321	'Craftsman's Writ: Flask of Chromatic Resistance;60;1;;;;;;264121;;;{2,264121,1,2,13513,1;;;;;;;{264121,13513
-94322	'Craftsman's Writ: Limited Invulnerability Potion;60;1;;;;;;264122;;;{2,264122,1,2,3387,1;;;;;;;{264122,3387
-94323	'Craftsman's Writ: Major Rejuvenation Potion;60;1;;;;;;264123;;;{2,264123,1,2,18253,1;;;;;;;{264123,18253
-94324	'Craftsman's Writ: Distilled Firewater;60;1;;;;;;264124;;;{2,264124,1,2,246948,1;;;;;;;{264124,246948
+94322	'Craftsman's Writ: Limited Invulnerability Potion;60;1;;;;;11805;264122;;;{2,264122,1,2,3387,1;;;;;;;{264122,3387
+94323	'Craftsman's Writ: Major Rejuvenation Potion;60;1;;;;;262024;264123;;;{2,264123,1,2,18253,1;;;;;;;{264123,18253
+94324	'Craftsman's Writ: Distilled Firewater;60;1;;;;;262041;264124;;;{2,264124,1,2,246948,1;;;;;;;{264124,246948
 94325	'Craftsman's Writ: Radiant Circlet;60;1;;;;;;264125;;;{2,264125,1,2,12417,1;;;;;;;{264125,12417
-94326	'Craftsman's Writ: Radiant Belt;60;1;;;;;;264126;;;{2,264126,1,2,12416,1;;;;;;;{264126,12416
+94326	'Craftsman's Writ: Radiant Belt;60;1;;;;;7363;264126;;;{2,264126,1,2,12416,1;;;;;;;{264126,12416
 94327	'Craftsman's Writ: Orcish War Leggings;60;1;;;;;;264127;;;{2,264127,1,2,7929,1;;;;;;;{264127,7929
-94328	'Craftsman's Writ: Mithril Spurs;60;1;;;;;;264128;;;{2,264128,1,2,7969,1;;;;;;;{264128,7969
+94328	'Craftsman's Writ: Mithril Spurs;60;1;;;;;257750;264128;;;{2,264128,1,2,7969,1;;;;;;;{264128,7969
 94329	'Craftsman's Writ: Imperial Plate Chest;60;1;;;;;;264129;;;{2,264129,1,2,12422,1;;;;;;;{264129,12422
 94330	'Craftsman's Writ: Darkrune Gauntlets;60;1;;;;;;264130;;;{2,264130,1,2,20549,1;;;;;;;{264130,20549
 94331	'Craftsman's Writ: Huge Thorium Battleaxe;60;1;;;;;;264131;;;{2,264131,1,2,12775,1;;;;;;;{264131,12775
 94332	'Craftsman's Writ: Arcanite Skeleton Key;60;1;;;;;;264132;;;{2,264132,1,2,15872,1;;;;;;;{264132,15872
-94333	'Craftsman's Writ: Ebon Shiv;60;1;;;;;;264133;;;{2,264133,1,2,7947,1;;;;;;;{264133,7947
-94334	'Craftsman's Writ: Masterwork Target Dummy;60;1;;;;;;264134;;;{2,264134,1,2,16023,1;;;;;;;{264134,16023
-94335	'Craftsman's Writ: Green Lens;60;1;;;;;;264135;;;{2,264135,1,2,10504,1;;;;;;;{264135,10504
-94336	'Craftsman's Writ: Lifelike Mechanical Toad;60;1;;;;;;264136;;;{2,264136,1,2,15996,1;;;;;;;{264136,15996
-94337	'Craftsman's Writ: Gnomish Alarm-O-Bot;60;1;;;;;;264137;;;{2,264137,1,2,18645,1;;;;;;;{264137,18645
+94333	'Craftsman's Writ: Ebon Shiv;60;1;;;;;11185;264133;;;{2,264133,1,2,7947,1;;;;;;;{264133,7947
+94334	'Craftsman's Writ: Masterwork Target Dummy;60;1;;;;;11705;264134;;;{2,264134,1,2,16023,1;;;;;;;{264134,16023
+94335	'Craftsman's Writ: Green Lens;60;1;;;;;7363;264135;;;{2,264135,1,2,10504,1;;;;;;;{264135,10504
+94336	'Craftsman's Writ: Lifelike Mechanical Toad;60;1;;;;;257673;264136;;;{2,264136,1,2,15996,1;;;;;;;{264136,15996
+94337	'Craftsman's Writ: Gnomish Alarm-O-Bot;60;1;;;;;257743;264137;;;{2,264137,1,2,18645,1;;;;;;;{264137,18645
 94338	'Craftsman's Writ: Goblin Jumper Cables XL;60;1;;;;;;264138;;;{2,264138,1,2,18587,1;;;;;;;{264138,18587
 94339	'Craftsman's Writ: Field Repair Bot 74A;60;1;;;;;;264139;;;{2,264139,1,2,18232,1;;;;;;;{264139,18232
-94340	'Craftsman's Writ: Truesilver Transformer;60;1;;;;;;264140;;;{2,264140,1,2,18631,1;;;;;;;{264140,18631
-94341	'Craftsman's Writ: Sniper Scope;60;1;;;;;;264141;;;{2,264141,1,2,10548,1;;;;;;;{264141,10548
+94340	'Craftsman's Writ: Truesilver Transformer;60;1;;;;;15175;264140;;;{2,264140,1,2,18631,1;;;;;;;{264140,18631
+94341	'Craftsman's Writ: Sniper Scope;60;1;;;;;262033;264141;;;{2,264141,1,2,10548,1;;;;;;;{264141,10548
 94342	'Craftsman's Writ: Tranquil Mechanical Yeti;60;1;;;;;;264142;;;{2,264142,1,2,21277,1;;;;;;;{264142,21277
 94343	'Craftsman's Writ: Wicked Leather Pants;60;1;;;;;;264143;;;{2,264143,1,2,15087,1;;;;;;;{264143,15087
 94344	'Craftsman's Writ: Gordok Ogre Suit;60;1;;;;;;264144;;;{2,264144,1,2,18258,1;;;;;;;{264144,18258
 94345	'Craftsman's Writ: Volcanic Breastplate;60;1;;;;;;264145;;;{2,264145,1,2,15053,1;;;;;;;{264145,15053
-94346	'Craftsman's Writ: Runic Leather Headband;60;1;;;;;;264146;;;{2,264146,1,2,15094,1;;;;;;;{264146,15094
-94347	'Craftsman's Writ: Wicked Leather Bracers;60;1;;;;;;264147;;;{2,264147,1,2,15084,1;;;;;;;{264147,15084
-94348	'Craftsman's Writ: Chimeric Vest;60;1;;;;;;264148;;;{2,264148,1,2,15075,1;;;;;;;{264148,15075
+94346	'Craftsman's Writ: Runic Leather Headband;60;1;;;;;257743;264146;;;{2,264146,1,2,15094,1;;;;;;;{264146,15094
+94347	'Craftsman's Writ: Wicked Leather Bracers;60;1;;;;;11536;264147;;;{2,264147,1,2,15084,1;;;;;;;{264147,15084
+94348	'Craftsman's Writ: Chimeric Vest;60;1;;;;;14348;264148;;;{2,264148,1,2,15075,1;;;;;;;{264148,15075
 94349	'Craftsman's Writ: Heavy Scorpid Helm;60;1;;;;;;264149;;;{2,264149,1,2,15080,1;;;;;;;{264149,15080
-94350	'Craftsman's Writ: Runic Leather Bracers;60;1;;;;;;264150;;;{2,264150,1,2,15092,1;;;;;;;{264150,15092
-94351	'Craftsman's Writ: Frostsaber Boots;60;1;;;;;;264151;;;{2,264151,1,2,15071,1;;;;;;;{264151,15071
+94350	'Craftsman's Writ: Runic Leather Bracers;60;1;;;;;262016;264150;;;{2,264150,1,2,15092,1;;;;;;;{264150,15092
+94351	'Craftsman's Writ: Frostsaber Boots;60;1;;;;;11183;264151;;;{2,264151,1,2,15071,1;;;;;;;{264151,15071
 94352	'Craftsman's Writ: Wizardweave Turban;60;1;;;;;;264152;;;{2,264152,1,2,14130,1;;;;;;;{264152,14130
-94353	'Craftsman's Writ: Runecloth Bag;60;1;;;;;;264153;;;{2,264153,1,2,14046,1;;;;;;;{264153,14046
-94354	'Craftsman's Writ: Runecloth Boots;60;1;;;;;;264154;;;{2,264154,1,2,13864,1;;;;;;;{264154,13864
-94355	'Craftsman's Writ: Tuxedo Jacket;60;1;;;;;;264155;;;{2,264155,1,2,10036,1;;;;;;;{264155,10036
+94353	'Craftsman's Writ: Runecloth Bag;60;1;;;;;7363;264153;;;{2,264153,1,2,14046,1;;;;;;;{264153,14046
+94354	'Craftsman's Writ: Runecloth Boots;60;1;;;;;14437;264154;;;{2,264154,1,2,13864,1;;;;;;;{264154,13864
+94355	'Craftsman's Writ: Tuxedo Jacket;60;1;;;;;257743;264155;;;{2,264155,1,2,10036,1;;;;;;;{264155,10036
 94356	'Craftsman's Writ: Felcloth Boots;60;1;;;;;;264156;;;{2,264156,1,2,14108,1;;;;;;;{264156,14108
 94357	'Craftsman's Writ: Cenarion Herb Bag;60;1;;;;;;264157;;;{2,264157,1,2,22251,1;;;;;;;{264157,22251
-94358	'Craftsman's Writ: Shadoweave Mask;60;1;;;;;;264158;;;{2,264158,1,2,10025,1;;;;;;;{264158,10025
+94358	'Craftsman's Writ: Shadoweave Mask;60;1;;;;;15194;264158;;;{2,264158,1,2,10025,1;;;;;;;{264158,10025
 94359	'Craftsman's Writ: Ghostweave Vest;60;1;;;;;;264159;;;{2,264159,1,2,14141,1;;;;;;;{264159,14141
-94360	'Craftsman's Writ: Soul Pouch;60;1;;;;;;264160;;;{2,264160,1,2,21340,1;;;;;;;{264160,21340
+94360	'Craftsman's Writ: Soul Pouch;60;1;;;;;262044;264160;;;{2,264160,1,2,21340,1;;;;;;;{264160,21340
 94369	'The Fate of Zephras;12;7;;;1;252475;252476;;93835;;{1,252476,1;2521
 94373	'Call of Earth;4;4;;;1;257446;257446;;;;{2,264356,2;;;;;;;264356
 94374	'Call of Earth;4;4;;;1;257446;5891;;94373
@@ -5352,8 +5352,8 @@ R("quests", 92833, 95126, [[
 94472	'Earth Sapta;4;4;;;;257446;257446
 94473	'Fire Sapta;13;10;;;;257808;257808
 94479	'One Person's Trash;56;54;;;;-650234;256222;;;;;2482
-94480	'A Gift From Our Enemies;36;36;;;2;;256655;;93787;;;2548
-94481	'A Serving of Strength;38;36;;;2;;;;94480;;{1,256749,8;2548
+94480	'A Gift From Our Enemies;36;36;;;2;256418;256655;;93787;;;2548
+94481	'A Serving of Strength;38;36;;;2;256655;256655;;94480;;{1,256749,8;2548
 94483	'Show Them How It's Done;39;36;;;2;256418;256418;;;;{1,270667,8,1,257926,12;2548;;;;{93786,93787
 94484	'Unnerving Silence;11;8;;;;252359;257944;;;;;2521
 94485	'Tears of the Lady;12;8;;;;257944;257944;;{94484,94493;;{2,265105,8;2521;;;;;;265105
@@ -5374,38 +5374,38 @@ R("quests", 92833, 95126, [[
 94503	'Call of Water;23;20;;;1;-619896;5895;;94502
 94504	'Barkskin Beginnings;57;54;;;;256627;256627;;;;;2482
 94505	'Call of Water;23;20;;;1;5895;258043;;94503;;{2,7813,1;;;;;;;7813
-94532	'Gnoll Infestation;38;36;;;2;;258031;;96109;;{1,255770,8,1,255772,8,1,255769,6;2548
-94533	'Snargl's Snout;40;36;;;2;;258031;;96109;;{2,265357,1;2548;;;;;;265357
-94535	'Bristle Hills Bandits;38;36;;;2;;256657;;96109;;{2,265358,40;2548;;;;;;265358
-94556	'Jom-jom's Escape;42;36;;;2;;255829;;;;;2548
+94532	'Gnoll Infestation;38;36;;;2;258031;258031;;96109;;{1,255770,8,1,255772,8,1,255769,6;2548
+94533	'Snargl's Snout;40;36;;;2;258031;258031;;96109;;{2,265357,1;2548;;;;;;265357
+94535	'Bristle Hills Bandits;38;36;;;2;256657;256657;;96109;;{2,265358,40;2548;;;;;;265358
+94556	'Jom-jom's Escape;42;36;;;2;258048;255829;;;;;2548
 94559	'UNUSED;11;6;;;;;;;;;;2521
 94568	'The Cult's True Plans;11;6;;;;252476;252476;;92644;;{1,264712,1;2521
-94613	'My Kingdom for a Horse;38;36;;;1;;258317;;;;;2548
+94613	'My Kingdom for a Horse;38;36;;;1;257558;258317;;;;;2548
 94614	'Freshwater Fiends;38;36;;;1;258317;258317;;;;{1,258574,8,1,258573,8;2548
 94615	'Foal Play;38;36;;;1;258317;258317;;94613;;{2,267223,1;2548;;;;;;267223
 94616	'Water Sapta;20;20;;;;258043;258043
 94617	'Coyote Huntin';38;36;;;1;258317;258317;;94615;;{2,265738,1;2548;;;;;;265738
 94618	'Wheeler's Fleeing Steeds;38;36;;;1;258317;259254;;94615;;;2548
 94638	'Strength and Mercy;10;10;;;;255853;255853;;94006;;{1,258443,1
-94668	'Bloodmaster's Ring;41;36;;;2;;;;;;;2548;;;;{95424,95425
-94669	'Pay to Play;41;36;;;2;;;;94668;;;2548
-94670	'Bloodmaster's Ring;41;36;;;2;;;;94669;;;2548
-94672	'Encroaching Twilight;41;36;;;2;;256710;;94483;;{1,256952,8,1,254560,8,1,256798,8;2548
-94678	'Gnoll Infestation;38;36;;;1;;259353;;;;{1,255770,8,1,255772,8,1,255769,6;2548
-94679	'Snargl's Snout;40;36;;;1;;259353;;;;{2,265357,1;2548;;;;;;265357
-94680	'Twilight Missives;41;36;;;2;;256710;;94483;;{2,265745,3;2548;;;;;;265745
-94727	'Digging for Answers;40;36;;;2;;;;;;;2548;;;;{94672,94680
-94733	'Our Ogre Friend;41;36;;;2;;257058;;94964;;;2548
-94734	'A Boar's Delight;41;36;;;2;;257058;;94733;;{2,265808,8,2,265806,12;2548;;;;;;{265808,265806
-94737	'A Treat for a Friend;41;36;;;2;;257062;;94734;;;2548
-94739	'Bloodmaster's Ring;42;36;;;2;;;;94670;;;2548
-94744	'The Wayward Warrior;43;38;;;2;;258570;;95428;;;2548
-94745	'Carving a Path;44;38;;;2;;258570;;94744;;{1,256795,8,1,256797,8,1,256799,8;2548
-94748	'Break Their Chains;44;38;;;2;;258570;;94744;;;2548
-94768	'Bring Me His Head;46;38;;;2;;258570;;;;{2,265837,1;2548;;;;{94745,94748;;265837
+94668	'Bloodmaster's Ring;41;36;;;2;255829;257062;;;;;2548;;;;{95424,95425
+94669	'Pay to Play;41;36;;;2;257062;257062;;94668;;;2548
+94670	'Bloodmaster's Ring;41;36;;;2;257062;257062;;94669;;;2548
+94672	'Encroaching Twilight;41;36;;;2;256710;256710;;94483;;{1,256952,8,1,254560,8,1,256798,8;2548
+94678	'Gnoll Infestation;38;36;;;1;259353;259353;;;;{1,255770,8,1,255772,8,1,255769,6;2548
+94679	'Snargl's Snout;40;36;;;1;259353;259353;;;;{2,265357,1;2548;;;;;;265357
+94680	'Twilight Missives;41;36;;;2;256710;256710;;94483;;{2,265745,3;2548;;;;;;265745
+94727	'Digging for Answers;40;36;;;2;256710;260931;;;;;2548;;;;{94672,94680
+94733	'Our Ogre Friend;41;36;;;2;257062;257058;;94964;;;2548
+94734	'A Boar's Delight;41;36;;;2;257058;257058;;94733;;{2,265808,8,2,265806,12;2548;;;;;;{265808,265806
+94737	'A Treat for a Friend;41;36;;;2;257058;257062;;94734;;;2548
+94739	'Bloodmaster's Ring;42;36;;;2;257062;257062;;94670;;;2548
+94744	'The Wayward Warrior;43;38;;;2;256418;258570;;95428;;;2548
+94745	'Carving a Path;44;38;;;2;258570;258570;;94744;;{1,256795,8,1,256797,8,1,256799,8;2548
+94748	'Break Their Chains;44;38;;;2;258570;258570;;94744;;;2548
+94768	'Bring Me His Head;46;38;;;2;258570;258570;;;;{2,265837,1;2548;;;;{94745,94748;;265837
 94773	'Divine Grace;10;10;;;1;376;376
 94774	'Divine Grace;10;10;;;1;377;376
-94775	'Divine Grace;10;10;;;1
+94775	'Divine Grace;10;10;;;1;3600;376
 94776	'Divine Grace;10;10;;;1;1226;376
 94777	'Divine Grace;10;10;;;1;11397;376
 94778	'Divine Grace;10;10;;;1
@@ -5431,24 +5431,24 @@ R("quests", 92833, 95126, [[
 94843	'From Seed to Sprout;38;36;;;1;256438;256438;;94842;;;2548
 94857	'If a Tree Falls%2C and No One Hears...;39;36;;;1;258935;258963;;;;;2548
 94858	'All That's Left;40;36;;;1;258697;258697;;94829;;{2,266251,1,2,266252,1;2548;;;;;;{266251,266252
-94861	'Helping Hands;39;36;;;1;;;;94857;;;2548
+94861	'Helping Hands;39;36;;;1;258963;256438;;94857;;;2548
 94863	'Taming the Beast;10;10;;;1;251507;251507;;94792;;{1,1922,1,2,266253,1;;;;;;;266253
 94864	'Taming the Beast;10;10;;;1;251507;251507;;94863;;{1,822,1,2,266254,1;;;;;;;266254
 94872	'Buying Friendship: Magram;45;30;;;2;5412;253139;;{93224,93225;;;1443
 94873	'Buying Friendship: Gelkis;45;30;;;2;5412;253140;;{93224,93225;;;1443
-94877	'Saving Sunnyglade;40;36;;;1;;257558;;;;{1,256952,8,1,254560,8,1,256798,8;2548
+94877	'Saving Sunnyglade;40;36;;;1;257558;257558;;;;{1,256952,8,1,254560,8,1,256798,8;2548
 94879	'Scraps of Knowledge;40;36;;;1;257591;257591;;;;{2,266424,5;2548;;;;;;266424
 94881	'Curious Trinkets;38;36;;;1;257591;257591;;;;{2,266425,25;2548;;;;;;266425
 94884	'An Unsettling Discovery;41;36;;;1;256831;257591;;;;;2548;;;;{95562,95642,95643
 94885	'Field Marshal's Log;40;36;;;1;;257558;266427;;;{2,266427,1;2548;;;;;;266427
-94886	'The Western Front;44;38;;;1;;258023;;94879;;;2548
-94887	'Saving Marshal Ryan;47;36;;;1;;257250;;94885;;;2548
-94888	'No Soldier Left Behind;44;38;;;1;;258023;;94886;;;2548
-94889	'Carving a Path;44;38;;;1;;258023;;94886;;{1,256795,8,1,256797,8,1,256799,8;2548
+94886	'The Western Front;44;38;;;1;257558;258023;;94879;;;2548
+94887	'Saving Marshal Ryan;47;36;;;1;257558;257250;;94885;;;2548
+94888	'No Soldier Left Behind;44;38;;;1;258023;258023;;94886;;;2548
+94889	'Carving a Path;44;38;;;1;258023;258023;;94886;;{1,256795,8,1,256797,8,1,256799,8;2548
 94890	'Bring Me His Head;46;38;;;1;258023;258023;;;;{2,265837,1;2548;;;;{94888,94889;;265837
 94891	'News to Farholde;46;38;;;1;258023;257591;;94890;;;2548
-94892	'Dying Wish;47;36;;;1;;257558;;94887;;;2548
-94893	'Delivering Closure;47;36;;;1;;278088;;94892;;;2548
+94892	'Dying Wish;47;36;;;1;257250;257558;;94887;;;2548
+94893	'Delivering Closure;47;36;;;1;257558;278088;;94892;;;2548
 94894	'The Twilight Threat;45;38;;;1;257558;1748;;94891;;;2548
 94895	'Lost Shipping Crate;38;36;;;2;-658115;255897;;;;;1443
 94896	'Aid For The Refugees;11;8;;;;259012;259012;;;;{2,266433,8;2521;;;;;;266433
@@ -5456,32 +5456,32 @@ R("quests", 92833, 95126, [[
 94898	'Violent Winds (Temp Disabled);11;8;;;;;;;;;;2521
 94901	'Hopping Helpers;11;8;;;;;;;;;;2521
 94902	'Valanaar Vintages;11;8;;;;;;;;;;2521
-94907	'A Small Favor;44;36;;;1;;;;94881;;{1,258652,1;2548
+94907	'A Small Favor;44;36;;;1;257591;257591;;94881;;{1,258652,1;2548
 94911	'Child of Nature;10;10;;;2;259118;3033
 94912	'Child of Nature;10;10;;;1;{2543,270459;5504
 94913	'Moonglade;10;10;;;2;3033;11802
 94914	'Moonglade;10;10;;;1;5504;11802
-94923	'Hats Off;38;36;;;1;;;;;;{2,266884,1;2548;;;;;;266884
-94924	'Hunting the Hunters;39;36;;;1;;259352;;;;{1,259052,12;2548
-94925	'A Fur Trade;39;36;;;1;;;;;;{2,266888,8;2548;;;;;;266888
+94923	'Hats Off;38;36;;;1;259049;259049;;;;{2,266884,1;2548;;;;;;266884
+94924	'Hunting the Hunters;39;36;;;1;259352;259352;;;;{1,259052,12;2548
+94925	'A Fur Trade;39;36;;;1;259352;259352;;;;{2,266888,8;2548;;;;;;266888
 94926	'Drop the Hammer;45;38;;;1;;257558;;;;{2,266889,0;2548;;;;;;266889
-94927	'Dunston Checks Out;44;38;;;1;;259352;;96126;;;2548
-94928	'A Few Furs for Friz;39;36;;;1;;255897;;94925;;;2548
+94927	'Dunston Checks Out;44;38;;;1;259057;259352;;96126;;;2548
+94928	'A Few Furs for Friz;39;36;;;1;259352;255897;;94925;;;2548
 94929	'Deliver the Second Shipment;38;36;;;1;5476;257558;;1398;;;1435
 94930	'Lost Shipping Crate;38;36;;;2;-658117;255897;;;;;1441
 94931	'Stolen Saws;38;36;;;1;256438;256438;;;;{2,266897,8;2548;;;;;;266897
 94946	'The Magical City of Dalaran;13;7;;;1;252475;259084;;93089;;;2521
 94947	'Welcome to Azeroth;13;7;;;1;259084;1748;;;;;1453
-94961	'Biting the Hand;40;36;;;;;;;;;;2548
-94962	'Bloodmaster's Ring;42;36;;;2;;;;94739;;;2548
+94961	'Biting the Hand;40;36;;;;259158;259158;;;;;2548
+94962	'Bloodmaster's Ring;42;36;;;2;257062;257062;;94739;;;2548
 94963	'Biting the Hand;40;36;;;;259158;-625582;;94961;;;2548
-94964	'Bloodmaster's Ring;43;36;;;2;;;;94962;;;2548
-94965	'Bloodmaster's Ring;44;36;;;2;;;;;;;2548;;;;{94734,94737
+94964	'Bloodmaster's Ring;43;36;;;2;257062;257062;;94962;;;2548
+94965	'Bloodmaster's Ring;44;36;;;2;257062;257062;;;;;2548;;;;{94734,94737
 94968	'Eye of Mugg;45;40;;;2;256418;256418;;95278;;{2,267086,1;;;;;;;267086
 94969	'Krol'dok No More!;42;40;;;1
 94971	'A Paladin's Steed;40;40;;;2;246378;246378;;;;;;;;;97022
 94972	'Tome of Twilight;44;39;;;2;256710;256710;;;;{2,267104,1;;;;;{94672,94680,94727,94744,94745,94748,94768,95278,95417,95418,95420,95424,95425,95427,95428,95431,95432,95601,95602;;267104
-94973	'Krol'dok Moulding;41;38;;;2
+94973	'Krol'dok Moulding;41;38;;;2;;256657
 94974	'Key Ingredients;41;38;;;2;256657;256657;;94973;;{2,4304,4,2,3575,12;;;;;;;{4304,3575
 94975	'A Token of Vengeance;42;38;;;2;258570;258570;;94768;;{2,267091,15;;;;;;;267091
 94978	'Taming the Beast;10;10;;;;252389;252389;;;;{1,254588,1,2,267272,1;;;;;;;267272
@@ -5490,15 +5490,15 @@ R("quests", 92833, 95126, [[
 94981	'Key Ingredients;41;38;;;1;259250;259250;;94980;;{2,4304,4,2,3575,12;;;;;;;{4304,3575
 94982	'Eye of Mugg;45;40;;;1;257558;257558;;;;{2,267086,1;;;;;94890;;267086
 94983	'Twilight Mementos;42;38;;;1;258023;258023;;94890;;{2,267234,8;;;;;;;267234
-94984	'Tome of Twilight;44;39;;;1;;;;94907;;{2,267104,1;;;;;;;267104
-94992	'Rescue Roundup;38;36;;;1;259254;;;94618;;;2548
+94984	'Tome of Twilight;44;39;;;1;257591;257591;;94907;;{2,267104,1;;;;;;;267104
+94992	'Rescue Roundup;38;36;;;1;259254;258317;;94618;;;2548
 94997	'Lingering Essence;42;38;;;1;258023;257591;;94983
 94998	'Curios of Curiosity;42;38;;;1;257591;259287;;94997
-94999	'Eyes for the Watchman;36;36;;;1;;259051;;;;;2548
+94999	'Eyes for the Watchman;36;36;;;1;259050;259051;;;;;2548
 95006	'Stolen Power;58;54;;;;216289;11802;;96209;;;1450
 95026	'Blight No More;58;54;;;2;244511;244511;;;;{1,249247,3,1,249228,12;2482
 95027	'Feathers in Flight;57;54;;;1;249968;249968;;;;{2,253341,9;2482;;;;;;253341
-95033	'On the Other Side;41;40;;;2;;8115;;;;;2548
+95033	'On the Other Side;41;40;;;2;263190;8115;;;;;2548
 95034	'The Debt;24;18;;;2;259620;259620;;96204;;{1,259620,1
 95036	'A Moon-Kissed Blade;25;20;;;2;259620;248840;;95034;;{2,267454,1,2,6994,1,2,267361,1,2,272448,1;;;;;;;{267454,6994,267361,272448
 95041	'Data Hoarders;10;7;;;1;11028;11028;;;;{2,267413,7;1426;;;;;;267413
@@ -5506,16 +5506,16 @@ R("quests", 92833, 95126, [[
 95056	'Krol'dok No More!;42;40
 95059	'Frazzlespark's Crate;36;36;;;1;255897;257558;;;;;2548
 95062	'Frazzlespark's Crate;36;36;;;2;255897;256418;;;;;2548
-95063	'Bloodmaster's Ring;45;36;;;2;;255829;;;;;2548;;;;{94734,94737,94965
-95064	'Preventative Measures;39;36;;;1;;259352;;94924;;{1,256749,12;2548
+95063	'Bloodmaster's Ring;45;36;;;2;257062;255829;;;;;2548;;;;{94734,94737,94965
+95064	'Preventative Measures;39;36;;;1;259352;259352;;94924;;{1,256749,12;2548
 95065	'Fishin' Time;12;7;;;1;267118;267118;;;;{2,6529,1,2,6530,3;1453;;;;;;{6529,6530
-95066	'The Rog'mar Situation;39;36;;;1;;257558;;;;;2548;;;;{95064,95426
-95107	'Deeproar Down;58;54;;;;;;;;;;2482
-95108	'Mystic Mix;58;54;;;;;;;;;;2482
+95066	'The Rog'mar Situation;39;36;;;1;259352;257558;;;;;2548;;;;{95064,95426
+95107	'Deeproar Down;58;54;;;;256627;256650;;;;;2482
+95108	'Mystic Mix;58;54;;;;256650;256627;;;;;2482
 95111	'An Underrated Talent;25;20;;;2;248840;3539;;95036;;{2,268192,1;;;;;;;268192
 95118	'Saltwater Savages;41;36;;;;259961;259961;;;;{1,256801,8,1,255898,8;2548
 95119	'Unfriendly Competition;43;38;;;;259961;259961;;;;{1,257901,10,1,257910,10;2548
-95120	'WANTED: Old Rot-Chum;42;36;;;;;;;;;;2548
+95120	'WANTED: Old Rot-Chum;42;36;;;;-628948;259961;;;;;2548
 95121	'A Taste of the Sea;40;36;;;;259962;259962;;;;{2,268344,12,2,268345,6;2548;;;;;;{268344,268345
 95122	'Unchecked Expansion;44;38;;;;259961;259961;;95119;;{1,257915,8,1,257916,8;2548
 95123	'A Blast Ye Scurvy Dogs!;44;38;;;;259961;259961;;95119;;{2,268346,5;2548;;;;;;268346
@@ -5528,15 +5528,15 @@ R("quests", 95140, 97914, [[
 95141	'Report to Rog'mar;38;36;;;2;2464;256418;;;;;1434
 95143	'Finding Tan'jani;38;36;;;2;2706;263190;;;;;1417
 95144	'Overseas Delivery;38;36;;;;7733;255897;;;;;1446
-95147	'The Lost Scout;37;36;;;1;;;;;;;2548
-95148	'Southern Watch Gnoll Report;37;36;;;1;;;;95147;;;2548
+95147	'The Lost Scout;37;36;;;1;260026;259353;;;;;2548
+95148	'Southern Watch Gnoll Report;37;36;;;1;259353;257558;;95147;;;2548
 95156	'Stuff 'Em and Stick 'Em;37;36;;;1;260080;260080;;;;{2,268536,3;2548;;;;;;268536
 95161	'Remember That I Love You;22;15;;;1;14450;228;;92415;;{2,251522,1;1431;;;;;;251522
-95162	'Paletusk Harvesting;41;38;;;2;;256728;;;;{2,769,10;2548;;;;;;769
-95163	'Drive Them Back;40;38;;;2;;256728;;;;;2548
+95162	'Paletusk Harvesting;41;38;;;2;256728;256728;;;;{2,769,10;2548;;;;;;769
+95163	'Drive Them Back;40;38;;;2;256728;256728;;;;;2548
 95165	'See Ya%2C Scallywags!;44;38;;;;259961;259961;;95123;;;2548
 95181	'Twilight Scouting Report;42;36;;;2;;;;;;;2548
-95183	'Step One: Rock;41;38;;;2;;263440;;;;{2,271892,10;2548;;;;{95424,95425;;271892
+95183	'Step One: Rock;41;38;;;2;{259988,263440;263440;;;;{2,271892,10;2548;;;;{95424,95425;;271892
 95184	'The Sharpest of Blades;38;36;;;1;260080;260080;;95156;;{2,7964,8;2548;;;;;;7964
 95189	'Crest of Lordaeron;22;15;;;1;;15991;268579;;;{2,268579,1;;;;;;;268579
 95194	'Our Man in Theramore;53;48;;;1;332;260146;;;;;1445
@@ -5555,23 +5555,23 @@ R("quests", 95140, 97914, [[
 95250	'Abominable Creatures;21;15;;;1;265701;265701;;;;{2,268518,1;;;;;;;268518
 95254	'WANTED: Trapclaw;42;36;;;;-628948;259962;;;;{2,268586,1;2548;;;;;;268586
 95260	'Terrors From the Deep;42;38;;;;-629761;260231;;;;;2548
-95261	'It Takes Guts;42;38;;;;;;;95260;;;2548
+95261	'It Takes Guts;42;38;;;;260231;260231;;95260;;;2548
 95262	'The Secret Prison;53;48;;;1;260271;;;95198;;{1,255702,1
 95263	'Somber News;53;48;;;1;;260271;;95262
 95264	'Shaw Needs To Know;53;48;;;1;260271;332;;95263;;;1453
 95267	'The Monster Surfaces;42;38;;;;260231;260231;;95261;;{2,268633,1;2548;;;;;;268633
-95273	'Water of Hyjal;59;54;;;;;;;;;;2482
-95278	'It Is Time%2C Brother...;45;38;;;2;;256418;;94768;;;2548
+95273	'Water of Hyjal;59;54;;;;256626;256626;;;;;2482
+95278	'It Is Time%2C Brother...;45;38;;;2;258570;256418;;94768;;;2548
 95283	'The Missing Kor'kron;53;48;;;2;3144;4791;;;;;1445
 95284	'The Elite of the Elite;53;48;;;2;4791;260383;;;;;1445
 95285	'Right Place%2C Wrong Time;53;48;;;2;260383;260383;;95284;;;1445
 95288	'Smuggler's Paradise;43;38;;;;255897;255897;;;;{2,268796,8;2548;;;;;;268796
 95293	'Smuggler's Special;42;38;;;;255897;260390;;95288;;;2548
-95294	'Smuggler's Bargain;42;38;;;;;;;95293;;;2548
+95294	'Smuggler's Bargain;42;38;;;;260391;255897;;95293;;;2548
 95295	'I Know a Guy;40;36;;;;255897;3945;;95294;;;2548
 95296	'Shipping and Handling;40;36;;;;255897;260405;;95294;;;2548
 95309	'No Orc Left Behind;53;48;;;2;260383;;;95285;;{1,257016,1
-95312	'Coming to Collect;40;36;;;;;;;95383;;;2548
+95312	'Coming to Collect;40;36;;;;260857;220984;;95383;;;2548
 95314	'That Shadowvale Green Elixir;10;7;;;2;2132;2132;;;;{2,268801,8;1420;;;;;;268801
 95315	'The Riverglades Report;38;36;;;1;2700;257558;;;;;1417
 95316	'The Experimental Method;57;54;;;;257753;257753;;;;{1,260422,1,1,264306,1;2482;;;;{95380,96262
@@ -5579,35 +5579,35 @@ R("quests", 95140, 97914, [[
 95318	'Taste of Ash;57;54;;;;263757;263757;;95320;;{1,260422,12;2482
 95319	'Crystalline Collection;57;54;;;;263757;263757;;95318;;{2,274412,8,2,268990,1;2482;;;;;;{274412,268990
 95320	'A Curious Question;57;54;;;;257753;263757;;;;;2482
-95321	'Tazzik's Dues;40;36;;;;;;;95312;;;2548
+95321	'Tazzik's Dues;40;36;;;;220984;260857;;95312;;;2548
 95322	'Get the Goods;40;36;;;;3945;3945;;95295;;;2548
 95325	'We've Been Robbed!;40;36;;;;3945;-630887;;95322;;;2548
 95326	'The Big Payback;39;36;;;;-630887;3945;;95325;;{2,268810,0;2548;;;;;;268810
 95327	'All's Well That Ends Well;40;36;;;;3945;255897;;95326;;;2548
 95328	'Whispering Horror Residue;13;7;;;2;;4607;268812;;;{2,268812,1;1420;;;;;;268812
-95329	'Out in the Field;38;36;;;1;;259352;;94877;;;2548
+95329	'Out in the Field;38;36;;;1;257558;259352;;94877;;;2548
 95330	'Love Thy Neighbor;37;36;;;1;259863;256438;;;;;2548
 95349	'The Earthen Ring;13;7;;;2;251968;259119;;93090;;;2521
 95350	'Welcome to Azeroth;13;7;;;2;259119;4949;;;;;1454
 95378	'The Hydra's Head;58;54;;;;263757;263757;;95319;;{2,273291,1,2,273292,1,2,273290,1;2482;;;;;;{273291,273292,273290
 95379	'A Revenge So Sweet;58;54;;;;263757;263757;;95319;;{1,260440,1;2482
 95380	'A Prolific Source;57;54;;;;257753;257753;;95317;;{2,273008,8;2482;;;;;;273008
-95383	'Shipping and Handling;40;36;;;;;;;95296;;;2548
+95383	'Shipping and Handling;40;36;;;;260405;260857;;95296;;;2548
 95384	'Partial Mystical Notes;40;32;;;;;260873;;;;{2,213127,1;1434;;;;;;213127
 95385	'Torn Mystical Scroll;43;35;;;;;260873;;;;;1434
-95417	'The Purple Ones;40;36;;;2;;;;94727;;;2548
-95418	'Spread the Word;40;36;;;2;;256710;;95427;;;2548
-95420	'Land of Giants;40;36;;;2;;;;;;;2548;;;;{94672,94680,94727,95417,95418,95427,95601,95602
-95424	'Might Makes Right;41;36;;;2;;255829;;95420;;{1,260968,7,1,261497,7;2548
-95425	'Unworthy Champion;42;36;;;2;;255829;;95420;;{2,269257,1;2548;;;;;;269257
-95426	'Rog'mar Supplies;39;36;;;1;;;;94924;;{2,274975,8;2548;;;;;;274975
-95427	'Twilight No More!;41;36;;;2;;260931;;;;{2,265751,1,2,265750,1;2548;;;;{95601,95602;;{265751,265750
+95417	'The Purple Ones;40;36;;;2;260931;261208;;94727;;;2548
+95418	'Spread the Word;40;36;;;2;260931;256710;;95427;;;2548
+95420	'Land of Giants;40;36;;;2;256710;255829;;;;;2548;;;;{94672,94680,94727,95417,95418,95427,95601,95602
+95424	'Might Makes Right;41;36;;;2;255829;255829;;95420;;{1,260968,7,1,261497,7;2548
+95425	'Unworthy Champion;42;36;;;2;255829;255829;;95420;;{2,269257,1;2548;;;;;;269257
+95426	'Rog'mar Supplies;39;36;;;1;259352;259352;;94924;;{2,274975,8;2548;;;;;;274975
+95427	'Twilight No More!;41;36;;;2;260931;260931;;;;{2,265751,1,2,265750,1;2548;;;;{95601,95602;;{265751,265750
 95428	'Clugfist's Decree;41;36;;;2;255829;256418;;;;;2548;;;;{95424,95425
-95431	'Rumblings of Discontent;41;38;;;2;;;;94744;;;2548
-95432	'Rise Up!;43;36;;;2;;;;95431;;;2548
-95433	'Death to the Executioner;46;36;;;2;;255829;;95432;;{2,269351,1;2548;;;;;;269351
+95431	'Rumblings of Discontent;41;38;;;2;258570;260993;;94744;;;2548
+95432	'Rise Up!;43;36;;;2;260993;260993;;95431;;;2548
+95433	'Death to the Executioner;46;36;;;2;260993;255829;;95432;;{2,269351,1;2548;;;;;;269351
 95454	'The Honor of the Kor'kron;53;48;;;2;;;;95309;;{1,255702,1
-95472	'Consolation Prize;40;36;;;1;;;;95321;;;2548
+95472	'Consolation Prize;40;36;;;1;260857;255897;;95321;;;2548
 95483	'Thrall Needs to Know;53;48;;;2;;4949
 95494	'Bruised Pride and Lion Hides;18;14;;;2;3682;3682;;;;{2,269715,6;1413;;;;;;269715
 95495	'The Hermit Tanner;18;14;;;2;3682;261366;;;;{2,269718,1;1413;;;;{95494,95507;;269718
@@ -5621,8 +5621,8 @@ R("quests", 95140, 97914, [[
 95568	'Seeds for a New Season;56;54;;;;256222;256222;;;;{2,260176,10;2482;;;;;;260176
 95569	'Hope for Hatchlings;56;54;;;;256222;256222;;;;{2,269920,12;2482;;;;;;269920
 95599	'The Old Key;42;35;;;;;;;;;;1444
-95601	'The Purple Ones;40;36;;;2;;260931;;95417;;{1,261711,5,1,262169,10;2548
-95602	'Sickening Lights;40;36;;;2;;;;94727;;;2548
+95601	'The Purple Ones;40;36;;;2;261208;260931;;95417;;{1,261711,5,1,262169,10;2548
+95602	'Sickening Lights;40;36;;;2;260931;260931;;94727;;;2548
 95603	'Bats in the Belfry;38;36;;;1;262031;262031;;;;{1,262037,5;2548
 95611	'Rites of Respect;56;54;;;;256222;256222;;93759;;;2482
 95613	'Keeping the Light On;38;36;;;1;262031;262031;;95603;;{2,17028,5;2548;;;;;;17028
@@ -5640,7 +5640,7 @@ R("quests", 95140, 97914, [[
 95748	'The Gurubashi Legends of Old;40;30;;;2;2519;2519;;629;;{2,2007,1;1434;;;;;;2007
 95753	'Challenge of the Desert Wolf;45;37;;;;222856;222857
 95766	'Fine Feathered Friend;56;54;;;;248366;257753;;91770;;;2482
-95769	'Threading a Solution;57;54;;;;;;;;;{2,14048,6;2482;;;;;;14048
+95769	'Threading a Solution;57;54;;;;265788;265788;;;;{2,14048,6;2482;;;;;;14048
 95770	'Locating the Lost City;40;30;;;2;2519;2519;;95748;;;1434
 95771	'A Taste of Darkness;10;6;;;;;;;;;;1429
 95772	'Songblade Search;31;24;;;1;956;{956,262465
@@ -5652,9 +5652,9 @@ R("quests", 95140, 97914, [[
 95787	'Take Two With Water;40;30;;;1;2277;2277;;95786;;{2,270308,1,2,270309,1,2,270310,1,2,270311,1;;;;;;;{270308,270309,270310,270311
 95788	'Magics of the Drowned City;40;30;;;1;2277;2277;;95786;;{2,270343,5;;;;;;;270343
 95789	'Shady Saltseers;40;34;;;;773;773;;;;{2,270333,10;;;;;;;270333
-95790	'Digestible Research;60;55;;;1;;;;;;{2,271972,15;1449;;;;;;271972
+95790	'Digestible Research;60;55;;;1;;8256;;;;{2,271972,15;1449;;;;;;271972
 95791	'The Saltseer Captain;40;34;;;;773;773;;;;{1,260042,1,1,260353,3
-95792	'Clear 'em Out;42;36;;;;;;;;;;2548
+95792	'Clear 'em Out;42;36;;;;262399;262399;;;;;2548
 95793	'Stemming the Demon Tide;59;54;;;;249052;249052;;;;{1,249229,12;2482
 95795	'Fallen in the Fen;31;24;;;1;262465;956;;95772
 95798	'The Web of Magic;40;30;;;1;2277;252019;;95788;;;1416
@@ -5673,27 +5673,27 @@ R("quests", 95140, 97914, [[
 95883	'The Tortured Soul;23;20;;;2;-645153;-645153;;95884;;{2,271350,1;1421;;;;;;271350
 95884	'The Offering Stone;23;20;;;2;;-645153;271343;;;{2,271343,1;1421;;;;;;271343
 95885	'The Offering of Blood;23;20;;;2;-645153;-645153;;95883;;{1,212753,1;1421
-95912	'WANTED: Blademaster Kaijo;42;38;;;1;;260080;;;;{2,271425,1;2548;;;;;;271425
+95912	'WANTED: Blademaster Kaijo;42;38;;;1;-707245;260080;;;;{2,271425,1;2548;;;;;;271425
 95913	'Fit for a Princess;38;36;;;1;263089;263089;;95561;;{2,271432,3;2548;;;;;;271432
-95924	'Panic at the Digsite;60;55;;;1;8256;;;;;{1,261813,0,1,253215,6,1,261786,9;1449
-95925	'Mapping the Way Forward;60;55;;;1;8256;;;;;;1449
-95926	'The Dark Crystal;60;55;;;2;2055;;;;;{2,271771,0;1449;;;;;;271771
-95928	'Crystalline Elements;60;55;;;2;263445;;;;;{2,271894,1,2,271898,1,2,271902,1,2,271912,1;1449;;;;;;{271894,271898,271902,271912
-95934	'Proof of Profit;42;36;;;;;;;;;;2548
+95924	'Panic at the Digsite;60;55;;;1;8256;8256;;;;{1,261813,0,1,253215,6,1,261786,9;1449
+95925	'Mapping the Way Forward;60;55;;;1;8256;8256;;;;;1449
+95926	'The Dark Crystal;60;55;;;2;2055;2055;;;;{2,271771,0;1449;;;;;;271771
+95928	'Crystalline Elements;60;55;;;2;263445;263445;;;;{2,271894,1,2,271898,1,2,271902,1,2,271912,1;1449;;;;;;{271894,271898,271902,271912
+95934	'Proof of Profit;42;36;;;;262399;262399;;;;;2548
 95935	'Hail the Dragonslayer;43;36;;;1;;259353;;;;{2,271612,1;2548;;;;;;271612
 95936	'Hail the Dragonslayer;43;36;;;2;;256418;;;;{2,271613,1;2548;;;;;;271613
 95943	'Foreman's Plight;38;36;;;1;260070;260070;;;;{2,271620,1;2548;;;;;;271620
 95951	'Fetch 'n' Fletch;38;36;;;2;263190;263190;;;;{2,271630,20;2548;;;;;;271630
 95955	'Stick 'Em;39;36;;;2;263190;263190;;95951;;{1,259046,10;2548
-95957	'Drink Up!;38;36;;;1;;263120;;95988;;;2548
+95957	'Drink Up!;38;36;;;1;255894;263120;;95988;;;2548
 95961	'Stepped Out;38;36;;;1;263089;263120;;95913;;;2548
-95975	'Her World;41;36;;;1;;263089;;;;{2,271823,20;2548;;;;{95957,95988;;271823
+95975	'Her World;41;36;;;1;263120;263089;;;;{2,271823,20;2548;;;;{95957,95988;;271823
 95981	'Watching the Roads;20;10;;;2;2121;2121;;482;;{1,1888,8,1,1889,8;1421
 95982	'Not My Circus;38;36;;;;260540;260540;;;;{2,274971,10;2548;;;;;;274971
-95983	'A Feast for Buzzards;38;36;;;1;;259352;;;;;2548
-95984	'Song of the Strider;39;36;;;1;;259352;;95983;;{2,271778,1;2548;;;;;;271778
-95986	'King of the Wild Plains;41;36;;;1;;259352;;95984;;{2,281052,1;2548;;;;;;281052
-95988	'Goes Down Smooth;38;36;;;1;;255894;;;;{2,271650,3,2,271657,1,2,271653,1,2,271654,1;2548;;;;{95913,95961;;{271650,271657,271653,271654
+95983	'A Feast for Buzzards;38;36;;;1;263316;259352;;;;;2548
+95984	'Song of the Strider;39;36;;;1;259352;259352;;95983;;{2,271778,1;2548;;;;;;271778
+95986	'King of the Wild Plains;41;36;;;1;259352;259352;;95984;;{2,281052,1;2548;;;;;;281052
+95988	'Goes Down Smooth;38;36;;;1;255894;255894;;;;{2,271650,3,2,271657,1,2,271653,1,2,271654,1;2548;;;;{95913,95961;;{271650,271657,271653,271654
 95991	'WANTED: Ghostmaw;42;38;;;1;-645166;259859;;;;{2,271828,1;2548;;;;;;271828
 95992	'WANTED: Ghostmaw;42;38;;;2;-645164;263190;;;;{2,271828,1;2548;;;;;;271828
 95998	'The Great Outdoors;6;4;;;1;263399;263399;;96627
@@ -5701,12 +5701,12 @@ R("quests", 95140, 97914, [[
 96003	'Drawing Down the Malevolent;60;54;;;;263406;263406;;92960;;{1,263394,1,1,252457,1;2482
 96009	'High Stakes;38;36;;;1;260070;260070;;95943;;{2,271877,10;2548;;;;;;271877
 96010	'Fragments of the Pylons;41;35;;;;253471;253471;;92914;;{2,255656,1,2,255657,1;2652;;;;;;{255656,255657
-96015	'A Miner Problem;43;38;;;1;;258023;;94886;;{1,260995,5,1,260996,5;2548
+96015	'A Miner Problem;43;38;;;1;258023;258023;;94886;;{1,260995,5,1,260996,5;2548
 96016	'The Tempest's Weapons;40;30;;;1;259023;6176;;{79366,96135;;{2,212792,1;;;;;;;212792
 96018	'Powering the Pylons;43;35;;;;253471;253471;;96010;;;2652
 96020	'Playing with Fire;35;29
 96025	'As the Crow Flies;59;54;;;;263406;254915;;96003;;;2482
-96026	'Step Two: More Rock;41;38;;;2;;263440;;95183;;{2,3241,10;2548;;;;;;3241
+96026	'Step Two: More Rock;41;38;;;2;263440;263440;;95183;;{2,3241,10;2548;;;;;;3241
 96027	'Might Over Magic;41;38;;;;;;;;;;2548
 96028	'Magic Over Might;40;38;;;;;;;;;;2548
 96031	'Camping 101: Leatherworking;6;4;;;1;265813;1466;;{95998,96101,96604,96605,96606,96607,96608
@@ -5721,29 +5721,29 @@ R("quests", 95140, 97914, [[
 96058	'Camping 101: Engineering;6;4;;;1;265813;1702;;{95998,96101,96604,96605,96606,96607,96608
 96059	'Camping 101: Enchanting;6;4;;;1;11065;11065;;{95998,96101,96604,96605,96606,96607,96608
 96060	'Tempered Expectations;42;35;;;;254717;254717;;93546;;;2652
-96063	'Gaseous Gold;38;36;;;;;;;;;;2548
-96067	'Rock 'em and Sock 'em;40;36;;;;;;;96063;;;2548
-96075	'In Demand - Blackrock Legal Records;60;60;;;;;;;;;;1434
+96063	'Gaseous Gold;38;36;;;;263367;263367;;;;;2548
+96067	'Rock 'em and Sock 'em;40;36;;;;263367;263367;;96063;;;2548
+96075	'In Demand - Blackrock Legal Records;60;60;;;;227853;227853;;;;;1434
 96076	'In Demand - Ancient Elven Curiosities;60;60;;;;227853;227853;;;;{2,272020,1,2,272022,1,2,272021,1;1434;;;;;;{272020,272022,272021
 96077	'Belle's Ring;58;54;;;1;264521;2329;;94832;;;2482
 96078	'A Tale Spun Around the Fire;40;30;;;2;2519;3188;;95775;;;1434
 96081	'Wound Dressings;40;36;;;1;263613;263613;;94877;;{2,4338,20;2548;;;;;;4338
-96082	'Doctor's Orderly;40;36;;;1;;263613;;96081;;{1,263614,3;2548
-96083	'Clerical Quarantine;40;36;;;1;;262031;;96082;;;2548
+96082	'Doctor's Orderly;40;36;;;1;263613;263613;;96081;;{1,263614,3;2548
+96083	'Clerical Quarantine;40;36;;;1;263613;262031;;96082;;;2548
 96084	'Something's in the Water;40;36;;;1;262031;262031;;96083;;{2,281228,1;2548;;;;;;281228
 96085	'Upstream Contamination;42;36;;;1;262031;262031;;96084;;{1,263615,1;2548
 96087	'In Demand - Plague Records;60;60;;;;;;;;;;1434
 96088	'In Demand - Titan Relics;60;60;;;;;;;;;;1434
 96101	'The Great Outdoors;6;4;;;;263664;263664;;96638
 96102	'Camping 101: Tailoring;6;4;;;2;265809;2855;;{2161,95998,96101,96604,96605,96606,96607,96608,96655
-96103	'A Feast for Buzzards;38;36;;;2;;258031;;;;;2548
-96104	'Song of the Strider;39;36;;;2;;258031;;96103;;{2,271778,1;2548;;;;;;271778
-96105	'King of the Wild Plains;41;36;;;2;;258031;;96104;;{2,281052,1;2548;;;;;;281052
+96103	'A Feast for Buzzards;38;36;;;2;263316;258031;;;;;2548
+96104	'Song of the Strider;39;36;;;2;258031;258031;;96103;;{2,271778,1;2548;;;;;;271778
+96105	'King of the Wild Plains;41;36;;;2;258031;258031;;96104;;{2,281052,1;2548;;;;;;281052
 96107	'Feathers for Fletching;40;36;;;2;258031;258031;;;;{2,271793,6;2548;;;;;;271793
 96108	'Poison Tips;40;36;;;2;258031;258031;;96107;;{2,271776,4;2548;;;;;;271776
-96109	'A Hunter's Quiver;40;36;;;2;;258031;;96108;;{2,266888,6;2548;;;;;;266888
+96109	'A Hunter's Quiver;40;36;;;2;258031;258031;;96108;;{2,266888,6;2548;;;;;;266888
 96125	'In Need of Relief;43;38;;;1;259352;259057;;;;;2548;;;;{94924,94925
-96126	'An Ogre's Captive;44;38;;;1;;;;96125;;{2,272190,1;2548;;;;;;272190
+96126	'An Ogre's Captive;44;38;;;1;259057;259057;;96125;;{2,272190,1;2548;;;;;;272190
 96130	'Chakuyak;5;4;;;2;3065;3065;;757;;{2,270302,1;1412;;;;;;270302
 96131	'An Oldstone But An Old Friend;58;54;;;;257753;256222;;96321;;;2482
 96135	'Heed My Call;40;30;;;1;259023;259023;;79358;;{2,212792,1;;;;;;;212792
@@ -5794,14 +5794,14 @@ R("quests", 95140, 97914, [[
 96435	'A Fitting End;58;54;;;;263757;-652449;;95378;;;2482
 96438	'Battle at the Mannoroc Coven;40;35;;;1;5492;-423703
 96449	'Aeonas's Secret Refuge;40;35;;;1;3179;217957
-96476	'In Search of Aeonas;53;45;;;1
+96476	'In Search of Aeonas;53;45;;;1;5492;221587
 96494	'Gathering Storm;59;54;;;1;249234;249234;;;;;2482;;;;{92593,92960,95793,96959,96964,96992
 96529	'A Shaw Deal;59;54;;;1;249234;332;;96494;;;2482
 96550	'Battle Recall;58;54;;;;-654121;255038;;92100;;;2482
 96558	'Soldier's Solace;60;56;;;;265375;-613848;;;;;2482;;;;93567
 96559	'Supply Drop;57;54;;;1;249549;254644;;92064;;;2482
 96561	'Last Wishes;60;56;;;;;-654150;;;;{2,274800,0;2482;;;;;;274800
-96602	'More Unstable Magic;58;48
+96602	'More Unstable Magic;58;48;;;;252085;252085
 96603	'Unstable Magic;60;48;;;1;252085;252085;;;;{2,274964,10;;;;;;;274964
 96604	'The Great Outdoors;6;4;;;2;265809;265809;;96652
 96605	'The Great Outdoors;6;4;;;2;265810;265810;;96659
@@ -5827,7 +5827,7 @@ R("quests", 95140, 97914, [[
 96661	'Camping 101: Cooking;6;4;;;2;265810;3067;;{95998,96101,96604,96605,96606,96607,96608
 96666	'Burrow Bonding;57;54;;;;256650;256650;;;;;2482;;;;{93825,93826,93827
 96674	'Ewe Wandered Off;56;54;;;1;248419;248419;;;;{1,265962,6;2482
-96676	'Unsealing Blackthorne Pact;59;54;;;1;332;;;;;;2482
+96676	'Unsealing Blackthorne Pact;59;54;;;1;332;249234;;;;;2482
 96735	'Toast!?;0;0
 96770	'The Witch Doctor's Head;46;39;;;1;20735;20735;;;;{2,277112,1;;;;;;;277112
 96771	'Vengeance of the Highborne;45;37;;;1;268425;268425;;;;{1,268423,1
@@ -5865,9 +5865,9 @@ R("quests", 95140, 97914, [[
 96897	'The Cult of the Damned;12;10;;;2;267009;267009;;96895;;{1,267006,8,1,275437,8;1420
 96898	'Remnants of War;12;10;;;2;267009;267009;;96895;;{2,275851,12;1420;;;;;;275851
 96899	'Bandarion Keep;12;10;;;2;267009;267008;;;;;1420;;;;{96897,96898
-96912	'Field of Honor: Week 1;60;60;;;;267525;;;;;;1446
-96913	'Field of Honor: Week 2;60;60;;;;;;;;;;1460
-96914	'Field of Honor: Week 3;60;60;;;;;;;;;;1460
+96912	'Field of Honor: Week 1;60;60;;;;267525;267525;;;;;1446
+96913	'Field of Honor: Week 2;60;60;;;;267525;267525;;;;;1460
+96914	'Field of Honor: Week 3;60;60;;;;267525;267525;;;;;1460
 96930	'The Capricious Corvid;58;54;;;;256222;257753;;93773;;;2482
 96931	'Heading Up the Mountain;58;54;;;;257753;267158;;96930;;;2482
 96939	'The Balance of Life and Death;58;54;;;;267158;267113;;96931;;;2482
@@ -5892,17 +5892,17 @@ R("quests", 95140, 97914, [[
 96998	'Tribal Colors;58;54;;;2;-656786;244511;;;;;2482
 96999	'Wrap Return;58;54;;;2;244511;3187;;96998;;;2482
 97000	'Grain of Memory;57;54;;;2;4604;;;;;;2482
-97001	'Sawyer's Legacy;57;54;;;2;;;;;;;2482
+97001	'Sawyer's Legacy;57;54;;;2;;4604;;;;;2482
 97003	'Chol'aruk the Ravener;21;15;;;2;267310;267310;;;;{2,276070,1;1413;;;;;;276070
 97005	'Chol'aruk the Ravener;21;15;;;1;267309;267309;;;;{2,276070,1;1413;;;;;;276070
-97006	'Notarized Claim;60;54;;;2;;;;;;;2482
-97007	'Wood Remains;57;54;;;2;;;;;;;2482
+97006	'Notarized Claim;60;54;;;2;4604;10781;;;;;2482
+97007	'Wood Remains;57;54;;;2;10781;4604;;;;;2482
 97009	'Maerion's Misery;59;56;;;;267097;267097;;;;{2,276100,12;2482;;;;;;276100
 97010	'Blind Vengeance;59;56;;;;267097;267097;;97009;;{1,1412,1;2482
 97017	'Your First Riding Ram;40;40;;;1;1261;1261;;;;;1426
 97018	'Learning to Ride;40;40;;;1;4772;1261;;;;;1426
 97022	'Report to Danitha;40;40;;;2;{246344,260093;246378
-97029	'Eluvi'ana;60;1;;;;;;;;;;2521
+97029	'Eluvi'ana;60;1;;;;259012;259012;;;;;2521
 97045	'Your First Horse;40;40;;;1;384;384;;;;;1429
 97046	'Your First Mechanostrider;40;40;;;1;7955;7955;;;;;1426
 97047	'The Cook in the Cage;38;30;;;;218230;218230;;;;{2,216616,1,2,216617,1;1434;;;;;;{216616,216617
@@ -5912,25 +5912,25 @@ R("quests", 95140, 97914, [[
 97066	'Tip the Scales - Brownell's Blue Striped Racer;60;1;;;;267806;267806
 97067	'Tip the Scales - Dezian Queenfish;60;1;;;;267806;267806
 97074	'Learning to Ride;40;40;;;1;4753;4730;;;;;1457
-97119	'Now We're Cooking;57;54;;;2;;244512;;;;{2,250065,6;2482;;;;;;250065
+97119	'Now We're Cooking;57;54;;;2;244512;244512;;;;{2,250065,6;2482;;;;;;250065
 97130	'Ancient Gurubashi Secrets;40;34;;;1;31439;31439;;;;{2,276894,1;;;;;;;276894
-97168	'Material Assistance;60;58;;;1;258098;;;;;{2,12800,1,2,18335,1;;;;;;;{12800,18335
-97169	'The Darkreaver Menace;60;58
+97168	'Material Assistance;60;58;;;1;258098;258098;;;;{2,12800,1,2,18335,1;;;;;;;{12800,18335
+97169	'The Darkreaver Menace;60;58;;;;258098;258098
 97170	'Learning to Ride;40;40;;;1;4732;384;;;;;1429
 97171	'Your First Horse;40;40;;;1;1460;1460;;;;;1437
 97173	'Blackmaw Magic;59;52;;;1;31439;31439;;;;{2,276893,1;;;;;;;276893
-97174	'A Worthy Endeavor;60;60;;;2
-97175	'Due Sacrifice;60;60;;;2
-97176	'Exorcising Terrordale;60;60
-97177	'Acts of Mercy;60;60;;;2
-97178	'Ott of Tarren Mill;60;60
-97179	'Collection of Goods;60;60;;;2
-97180	'Ott's Finest Work;60;60
-97182	'An Offering of Vengeance;60;60
-97183	'Blessed Arcanite Barding;60;60
-97184	'The Divination Scryer;60;60
-97185	'Justice and Retribution;60;60
-97186	'Manna-Enriched Horse Feed;60;60
+97174	'A Worthy Endeavor;60;60;;;2;{246344,246349,260093;246378
+97175	'Due Sacrifice;60;60;;;2;246378;5994
+97176	'Exorcising Terrordale;60;60;;;;246378;246378
+97177	'Acts of Mercy;60;60;;;2;5994;246378
+97178	'Ott of Tarren Mill;60;60;;;;246378;3539
+97179	'Collection of Goods;60;60;;;2;3539;3539
+97180	'Ott's Finest Work;60;60;;;;3539;246378
+97182	'An Offering of Vengeance;60;60;;;;246378
+97183	'Blessed Arcanite Barding;60;60;;;;;246378
+97184	'The Divination Scryer;60;60;;;;246378;246378
+97185	'Justice and Retribution;60;60;;;;246378
+97186	'Manna-Enriched Horse Feed;60;60;;;;11878;11878
 97188	'Learning to Ride;40;40;;;1;7954;7955;;;;;1426
 97194	'Learning to Ride;40;40;;;2;4752;3362;;;;;1454
 97196	'The Coldbringer's Eye;41;34;;;2;264078;264078;;;;{2,276916,1;;;;;;;276916
@@ -5957,9 +5957,9 @@ R("quests", 95140, 97914, [[
 97253	'Parts and Pieces;15;9;;;;7161;7161;;;;{2,277331,5;1413;;;;;;277331
 97257	'Call of Fire;10;10;;;2;268592;252382;;97245;;{1,268762,0,2,277329,1,1,268764,1,1,268679,1;;;;;;;277329
 97263	'Your Package Has Arrived;2;1;;;1;-660964;258098;;;;{2,277505,1;1455;;;;;;277505
-97264	'Shardtooth Pulling;58;55;;;2;;;;;;{1,7445,12;1452
+97264	'Shardtooth Pulling;58;55;;;2;11718;11718;;;;{1,7445,12;1452
 97265	'Hate the Hatefury;33;28;;;2;268705;268705;;;;{1,4671,2,1,4675,2,1,4674,2,1,4672,2,1,4670,2;1443
-97270	'Brawl at the Maul;60;55;;;;;;;;;;1444
+97270	'Brawl at the Maul;60;55;;;;;14395;;;;;1444
 97275	'Whuut's the Rush;15;9;;;2;3347;11046;;97242;;{2,277566,1;1454;;;;;;277566
 97277	'Grund and Gozwin;6;4;;;1;2756;2756;;;;{2,277976,1,1,269075,1;1426;;;;;;277976
 97279	'Wayward Weapons;2;1;;;2;3143;3159;;;;{2,277653,6;1411;;;;;;277653
@@ -5982,16 +5982,16 @@ R("quests", 95140, 97914, [[
 97332	'Twice Misplaced Trust;41;36;;;2;4631;259961;;;;;1434;;;;{97328,97331
 97378	'Mirrorscale;50;45;;;2;3441;3441;;1205;;{2,277972,0;1444;;;;;;277972
 97386	'The Offense of Grom'gol;44;38;;;2;2464;2464;;569;;{1,710,3,1,709,3,1,678,3,1,679,3;1434
-97403	'Two-Headed Ravagers;59;55;;;2;;;;;;{1,7449,15;1452
-97404	'Too Bad to Bear;59;55;;;2;;;;;;{2,278097,0,2,278098,0;1452;;;;;;{278097,278098
+97403	'Two-Headed Ravagers;59;55;;;2;11751;11751;;;;{1,7449,15;1452
+97404	'Too Bad to Bear;59;55;;;2;11718;11718;;;;{2,278097,0,2,278098,0;1452;;;;;;{278097,278098
 97405	'Noise Complaints;44;38;;;1;8679;8679;;;;{1,710,3,1,709,3,1,678,3,1,679,3;1434
-97411	'An Earnest Proposition;60;58;;;2;;;;;;;1454
-97412	'Just Compensation;60;58;;;;;;;;;;1454
+97411	'An Earnest Proposition;60;58;;;2;230317;230317;;;;;1454
+97412	'Just Compensation;60;58;;;;230317;230317;;;;;1454
 97413	'Anthion's Parting Words;60;58;;;;;;;;;;1454
 97414	'Saving the Best for Last;60;58;;;;;;;;;;1454
 97420	'Reduce%2C Reuse%2C Reconcile;36;31;;;1;2687;2687;;;;{2,277986,4;1434;;;;;;277986
-97446	'Your First Riding Kodo;40;40;;;2;;;;;;;1442
-97447	'An Earnest Proposition;60;58;;;1;;;;;;;1455
+97446	'Your First Riding Kodo;40;40;;;2;269152;269152;;;;;1442
+97447	'An Earnest Proposition;60;58;;;1;230319;230319;;;;;1455
 97448	'Just Compensation;60;58;;;;;;;;;;1455
 97449	'Anthion's Parting Words;60;58;;;;;;;;;;1455
 97450	'Saving the Best for Last;60;58;;;;;;;;;;1455
@@ -6009,8 +6009,8 @@ R("quests", 95140, 97914, [[
 97617	'Safety Checks;40;35;;;1;269577;269577;;;;{2,278402,8,2,278403,1,2,278404,1;1418;;;;;;{278402,278403,278404
 97663	'Supplies and Studies;40;34;;;2;269647;269647;;;;;1418
 97821	'Mirage Mirror;42;37;;;;;{269577,269647;;;;{2,278744,0;1418;;;;;;278744
-97883	'End of the Dark Horde;60;60;;;;;;;;;;1453
-97884	'Armory of Sunnyglade;40;36;;;2;;5819;;;;{2,278868,1;2548;;;;;;278868
+97883	'End of the Dark Horde;60;60;;;;332;14394;;;;;1453
+97884	'Armory of Sunnyglade;40;36;;;2;5819;5819;;;;{2,278868,1;2548;;;;;;278868
 97891	'Prompt Potion Runner;16;9;;;2;7683;11044;;;;;1458
 97894	'Business in Auberdine;17;13;;;1;7232;6301;;;;;1439
 97899	'Camping 101: Alchemy;6;4;;;2;265809;11046;;{95998,96101,96604,96605,96606,96607,96608
@@ -6085,8 +6085,8 @@ R("quests", 97915, 99670, [[
 97979	'The Goddess Provides;1;1;;;1;3595;3595;;456
 97985	'Thundering Hearts;33;25;;;2;270038;270038;;;;{2,279186,1;1458;;;;;;279186
 97986	'Argent Arbiter;57;;;;;16284;2614
-97987	'Stormwind's High Order;57;53;;;1;11706;;;98109;;;1423
-97988	'Orgrimmar's Windshapers;57;53;;;2;;;;;;;1423
+97987	'Stormwind's High Order;57;53;;;1;11706;270112;;98109;;;1423
+97988	'Orgrimmar's Windshapers;57;53;;;2;11706;255679;;;;;1423
 98013	'Swelling Forces;20;12;;;1;270269;270269;;950;;{1,2181,12,1,2182,8,1,2183,6;1439
 98021	'Journey to Sentinel Hill;13;7;;;1;1748;234;;94947;;;1436
 98024	'Journey to the Crossroads;13;7;;;2;4949;3429;;95350;;;1413
@@ -6109,7 +6109,7 @@ R("quests", 97915, 99670, [[
 98109	'Bleeding Edge;57;53;;;;2614;11706;;97986;;;1423
 98155	'Pristine Pesterhide Pelts;29;24;;;1;11826;11826;;;;{2,279472,5;1441;;;;;;279472
 98156	'Packaged Pristine Pelts;29;24;;;1;11826;11827;;98155;;;1441
-98166	'Your First Horse;40;40;;;1;;;;;;;1437
+98166	'Your First Horse;40;40;;;1;4885;;;;;;1437
 98189	'Return the Statuette;25;20;;;1;1242;2104;;286;;{2,279589,1;1437;;;;;;279589
 98190	'A Friend of the Family;25;20;;;1;2104;1748;;98189;;{2,279595,1;1453;;;;;;279595
 98191	'A Friend of the Family;25;20;;;1;1748;928;;98190;;{2,279598,1;1453;;;;;;279598
@@ -6206,7 +6206,7 @@ R("quests", 97915, 99670, [[
 98887	'Conflict at Darkspear Islands;39;30;;;2;15350;15350;;;;{2,274895,3;2524;;;;;;274895
 98888	'Conflict at Darkspear Islands;39;30;;;;15350;15350;;;;{2,274895,3;2524;;;;;;274895
 98889	'Conflict at Darkspear Islands;49;40;;;2;15350;15350;;;;{2,274895,3;2524;;;;;;274895
-98890	'Conflict at Darkspear Islands;49;40;;;;;;;;;;2524
+98890	'Conflict at Darkspear Islands;49;40;;;;15350;15350;;;;;2524
 98891	'Conflict at Darkspear Islands;59;50;;;2;15350;15350;;;;{2,274895,3;2524;;;;;;274895
 98893	'Conflict at Darkspear Islands;60;60;;;2;15350;15350;;;;{2,274895,3;2524;;;;;;274895
 98895	'Darkspear Islands Clash;39;30;;;1;15351;15351;;;;{2,274895,3;2524;;;;;;274895
@@ -6265,33 +6265,33 @@ R("quests", 97915, 99670, [[
 99160	'Rime's Wrath;8;5;;;1;1253;1253;;99159;;{1,276003,10;1426
 99161	'Rime's Wrath;8;5;;;1;1253;1253;;99160;;{2,286325,1;1426;;;;;;286325
 99162	'Treacherous Cold;8;5;;;1;1253;1253;;99159;;{2,286360,1,2,286359,1,2,286358,1;1426;;;;;;{286360,286359,286358
-99187	'The Reliquary of Tyr;58;50;;;2;;;;;;{2,286415,1;;;;;;;286415
+99187	'The Reliquary of Tyr;58;50;;;2;276110;276110;;;;{2,286415,1;;;;;;;286415
 99191	'A Donation of Wool;60;12;;;1;276170;276170;;;;{2,2592,60;1416;;;;;;2592
-99192	'A Donation of Silk;60;26;;;1;276170;;;;;{2,4306,60;1416;;;;;;4306
+99192	'A Donation of Silk;60;26;;;1;276170;276170;;;;{2,4306,60;1416;;;;;;4306
 99193	'A Donation of Mageweave;60;40;;;1;276170;276170;;;;{2,4338,0;1416;;;;;;4338
 99194	'A Donation of Runecloth;60;50;;;1;276170;276170;;;;{2,14047,0;1416;;;;{99191,99192,99193;;14047
 99196	'A Donation of Wool;60;12;;;2;276171;276171;;;;{2,2592,60;1412;;;;;;2592
-99197	'A Donation of Silk;60;26;;;2;276171;;;;;{2,4306,60;1412;;;;;;4306
+99197	'A Donation of Silk;60;26;;;2;276171;276171;;;;{2,4306,60;1412;;;;;;4306
 99198	'A Donation of Mageweave;60;40;;;2;276171;276171;;;;{2,4338,0;1412;;;;;;4338
 99199	'A Donation of Runecloth;60;50;;;1;276171;276171;;;;{2,14047,0;1412;;;;{99196,99197,99198;;14047
-99200	'Additional Runecloth;60;50;;;;;;;;;;1412
-99201	'Swift as the Wind;60;60;;;;;;;;;;1454
-99202	'Swift as the Wind;60;60;;;;;;;;;;1412
-99203	'Swift as the Wind;60;60;;;;;;;;;;2521
-99204	'Swift as the Wind;60;60;;;;;;;;;;1454
-99205	'Swift as the Wind;60;60;;;1;4753;;;;;;1457
+99200	'Additional Runecloth;60;50;;;;276171;276171;;;;;1412
+99201	'Swift as the Wind;60;60;;;;7953;;;;;;1454
+99202	'Swift as the Wind;60;60;;;;3690;3685;;;;;1412
+99203	'Swift as the Wind;60;60;;;;265756;265756;;;;;2521
+99204	'Swift as the Wind;60;60;;;;4752;3362;;;;;1454
+99205	'Swift as the Wind;60;60;;;1;4753;4730;;;;;1457
 99206	'Swift as the Wind;60;60;;;;;;;;;;1429
 99207	'Swift as the Wind;60;60;;;1;;;;;;;1426
-99208	'Swift as the Wind;60;60;;;2;;;;;;;1420
+99208	'Swift as the Wind;60;60;;;2;4773;4731;;;;;1420
 99209	'Swift as the Wind;60;60;;;1;;;;;;;1426
 99210	'An Epic Ride;60;60;;;;;;;;;;1426
 99211	'An Epic Ride;60;60;;;;;;;;;;1420
 99213	'An Epic Ride;60;60;;;;;;;;;;1429
-99214	'An Epic Ride;60;60;;;;;;;;;;1457
+99214	'An Epic Ride;60;60;;;;4730;4730;;;;;1457
 99216	'An Epic Ride;60;60;;;;;;;;;;2521
-99217	'An Epic Ride;60;60;;;;;;;;;;1412
+99217	'An Epic Ride;60;60;;;;3685;3685;;;;;1412
 99218	'An Epic Ride;60;60;;;;;;;;;;1411
-99233	'Brawl at the Maul;60;55;;;;;;;;;;1444
+99233	'Brawl at the Maul;60;55;;;;;14395;;;;;1444
 99234	'Brawl at the Maul;60;55;;;;;;;;;;1444
 99257	'A Heart of Crystal;43;35;;;;255486;255486;;93394;;{2,286647,1;2652;;;;;;286647
 99258	'Mana Mania;43;35;;;;255486;255486;;99257;;{1,276401,1;2652
@@ -6301,6 +6301,6 @@ R("quests", 97915, 99670, [[
 99366	'An Epic Ride;60;60;;;;;;;;;;1429
 99367	'An Epic Ride;60;60;;;;;;;;;;1429
 99411	'Kyle's Gone Missing!;7;5;;;2;277182;277182;;;;{1,277154,1;1412
-99435	'The Great Masquerade;60;50;;;1;17804;;;;;;1453
+99435	'The Great Masquerade;60;50;;;1;17804;1748;;;;;1453
 99670	'Return to Jereman;60;54;;;;40833;267158;;;;;2482;;;;92833
 ]])

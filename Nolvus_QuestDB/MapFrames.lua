@@ -2,7 +2,7 @@ local Q = Nolvus and Nolvus.QuestDB
 if not (Q and Q.SetMeta) then return end
 
 Q.SetMeta({
-	items=2737,npcs=13330,objects=12440,quests=6277,
+	items=8151,npcs=13330,objects=12440,quests=6277,
 	schema=2,build="1.60.1.71037",source="forever-catalog",
 })
 
