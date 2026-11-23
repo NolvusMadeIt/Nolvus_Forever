@@ -147,6 +147,32 @@ function QoL.SetData(d)
 	QoL.data = { spiritHealers = d.spiritHealers or {}, flightMasters = fm, reagentVendors = reagents }
 end
 
+-- Nolvus_WorldData may add catalog entries. Never replace the list in Data.lua;
+-- only fill in flight-master IDs that are not already present.
+function QoL.MergeWorldData(d)
+	if type(d) ~= "table" then return end
+	local data = QoL.data
+	local fm = data and data.flightMasters
+	if type(fm) ~= "table" then return end
+	local added = d.flightMasters
+	if type(added) ~= "table" then return end
+	if added[1] ~= nil then
+		for _, id in ipairs(added) do
+			if type(id) == "number" and fm[id] == nil then fm[id] = true end
+		end
+	else
+		for id in pairs(added) do
+			if type(id) == "number" and fm[id] == nil then fm[id] = true end
+		end
+	end
+end
+
+ns.OnInit(function()
+	if type(_G.NolvusWorldData) == "table" then QoL.MergeWorldData(_G.NolvusWorldData) end
+	local Data = ns.Data
+	if Data and Data.Pack then Data.Pack("Nolvus_WorldData") end
+end)
+
 local queued = {}
 
 local function inLockdown()

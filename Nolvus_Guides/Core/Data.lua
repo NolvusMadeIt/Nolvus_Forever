@@ -70,7 +70,7 @@ function Data.Info(name)
 	return info
 end
 
-local COMPANIONS = { "Nolvus_Pack", "Nolvus_Codex", "Nolvus_Nav", "Nolvus_QuestDB", "Nolvus_ItemDB" }
+local COMPANIONS = { "Nolvus_Pack", "Nolvus_Codex", "Nolvus_Nav", "Nolvus_QuestDB", "Nolvus_ItemDB", "Nolvus_WorldData" }
 local REQUIRED = { Nolvus_Pack = true, Nolvus_Codex = true }
 local FACTION_PARTS = { "Nolvus_Pack", "Nolvus_Professions" }
 
