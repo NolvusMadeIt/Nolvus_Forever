@@ -6689,7 +6689,7 @@ end
 end }
 if Q.drain then Q.drain() end end
 do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q
-Q[#Q + 1] = { m = "forever.miscellaneous", n = 2, wm = false, run = function()
+Q[#Q + 1] = { m = "forever.miscellaneous", n = 9, wm = false, run = function()
 do
 	local function register()
 		Nolvus.RegisterGuide({
@@ -7244,6 +7244,446 @@ do
 					only = { factions = { "Horde" } },
 					goals = {
 						{ t = "talk", npc = 7825, npcName = "Oran Snakewrithe", map = 1458, x = 73.06, y = 32.85, z = -62.1, f = "e" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-elwynn",
+			pack = "guides",
+			title = "{item:279978} ({zone:1429})",
+			faction = "Alliance",
+			races = { "Human" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Sam Sarsaparilla", "Tomas", "Adele Fielder", "Basic Campfire", "Boosted Rest", "Goldshire", "Elwynn Forest", "Light Leather" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:1429} camping chain: sit for {spell:1229451}, learn {skill:185} for a campfire, then {skill:165} 20 and 5 {item:2318} for the {item:279978}.",
+			zone = 1429,
+			zoneName = "Elwynn Forest",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:24"] = "Northshire Abbey", ["area:87"] = "Goldshire", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:1430"] = "Tomas", ["npc:1632"] = "Adele Fielder", ["npc:197"] = "Marshal McBride", ["npc:263399"] = "Sam Sarsaparilla", ["quest:95998"] = "The Great Outdoors", ["quest:96626"] = "Camping 101: Cooking", ["quest:96627"] = "The Adventurer", ["quest:97922"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:1429"] = "Elwynn Forest" },
+			steps = {
+				{
+					title = "{quest:96627}",
+					note = "After {quest:21}, {npc:197} in {area:24} sends you to {npc:263399}, who camps north-east of the inn in {area:87}.",
+					goals = {
+						{ t = "accept", quest = 96627, title = "The Adventurer", npc = 197, npcName = "Marshal McBride", minLevel = 4, qlvl = 6, pre = { 21 }, closedBy = { 95998, 96628, 96630, 96638, 96652, 96656, 96659 }, preTitles = { [21] = "Skirmish at Echo Ridge", [95998] = "The Great Outdoors", [96628] = "The Adventurer", [96630] = "The Adventurer", [96638] = "The Adventurer", [96652] = "The Adventurer", [96656] = "The Adventurer", [96659] = "The Adventurer" }, map = 1429, x = 48.92, y = 41.61, z = 82, f = "e" },
+					},
+				},
+				{
+					title = "{npc:263399}",
+					note = "{npc:263399} camps north-east of the inn in {area:87}. Sit (/sit) by his campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96627, title = "The Adventurer", npc = 263399, npcName = "Sam Sarsaparilla", map = 1429, x = 44.9, y = 63.36, z = 64.2, f = "e" },
+						{ t = "accept", quest = 95998, title = "The Great Outdoors", npc = 263399, npcName = "Sam Sarsaparilla", minLevel = 4, qlvl = 6, pre = { 96627 }, closedBy = { 96101, 96604, 96605, 96606, 96607, 96608 }, preTitles = { [96627] = "The Adventurer", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors" }, map = 1429, x = 44.9, y = 63.36, z = 64.2, f = "e" },
+						{ t = "complete", quest = 95998, title = "The Great Outdoors", map = 1429, x = 44.9, y = 63.2, f = "e", note = "Sit (/sit) by his campfire until you have {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 95998, title = "The Great Outdoors", npc = 263399, npcName = "Sam Sarsaparilla", map = 1429, x = 44.9, y = 63.36, z = 64.2, f = "e" },
+						{ t = "accept", quest = 96626, title = "Camping 101: Cooking", npc = 263399, npcName = "Sam Sarsaparilla", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96629, 96634, 96646, 96655, 96658, 96661 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96629] = "Camping 101: Cooking", [96634] = "Camping 101: Cooking", [96646] = "Camping 101: Cooking", [96655] = "Camping 101: Cooking", [96658] = "Camping 101: Cooking", [96661] = "Camping 101: Cooking" }, map = 1429, x = 44.9, y = 63.36, z = 64.2, f = "e" },
+						{ t = "accept", quest = 97922, title = "Camping 101: Leatherworking", npc = 263399, npcName = "Sam Sarsaparilla", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96031, 97906, 97946, 97934, 97958, 97969 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96031] = "Camping 101: Leatherworking", [97906] = "Camping 101: Leatherworking", [97946] = "Camping 101: Leatherworking", [97934] = "Camping 101: Leatherworking", [97958] = "Camping 101: Leatherworking", [97969] = "Camping 101: Leatherworking" }, map = 1429, x = 44.9, y = 63.36, z = 64.2, f = "e" },
+					},
+				},
+				{
+					title = "{quest:96626}",
+					note = "{npc:1430} cooks in the inn's kitchen, below ground. Camping 101 asks you to learn {skill:185}; a cook can make a Basic Campfire.",
+					goals = {
+						{ t = "train", npc = 1430, npcName = "Tomas", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 1429, x = 44.37, y = 65.99, z = 57, f = "e", note = "{npc:1430}: Camping 101 asks you to learn it; below ground" },
+						{ t = "complete", quest = 96626, title = "Camping 101: Cooking", map = 1429, x = 44.4, y = 66, f = "e", objs = { { text = "Tomas", count = 1 } } },
+						{ t = "turnin", quest = 96626, title = "Camping 101: Cooking", npc = 1430, npcName = "Tomas", map = 1429, x = 44.37, y = 65.99, z = 57, f = "e" },
+					},
+				},
+				{
+					title = "{quest:97922}",
+					note = "{npc:1632} stands in {area:87}. She teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 97922, title = "Camping 101: Leatherworking", map = 1429, x = 46.38, y = 62.05, z = 64.5, f = "e", objs = { { text = "Adele Fielder", count = 1 } } },
+						{ t = "turnin", quest = 97922, title = "Camping 101: Leatherworking", npc = 1632, npcName = "Adele Fielder", map = 1429, x = 46.38, y = 62.05, z = 64.5, f = "e", note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-dun-morogh",
+			pack = "guides",
+			title = "{item:279978} ({zone:1426})",
+			faction = "Alliance",
+			races = { "Dwarf", "Gnome" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Eric Brighthammer", "Mountaineer Thalos", "Gremlock Pilsnor", "Gretta Finespindle", "Kharanos", "Dun Morogh", "Ironforge", "Light Leather", "Supply Bundle" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:1426} camping chain: sit for {spell:1229451}, learn {skill:185} in {area:131}, then {skill:165} 20 with {npc:1466} in {zone:1455} for the {item:279978}.",
+			zone = 1426,
+			zoneName = "Dun Morogh",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:131"] = "Kharanos", ["area:2102"] = "Thunderbrew Distillery", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:1466"] = "Gretta Finespindle", ["npc:1699"] = "Gremlock Pilsnor", ["npc:1965"] = "Mountaineer Thalos", ["npc:265813"] = "Eric Brighthammer", ["quest:96608"] = "The Great Outdoors", ["quest:96628"] = "The Adventurer", ["quest:96629"] = "Camping 101: Cooking", ["quest:96031"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:1426"] = "Dun Morogh", ["zone:1455"] = "Ironforge" },
+			steps = {
+				{
+					title = "{quest:96628}",
+					note = "{npc:1965} gives you the Supply Bundle when you accept. Don't delete it: it is the item you hand in to {npc:265813} just outside {area:131}.",
+					goals = {
+						{ t = "accept", quest = 96628, title = "The Adventurer", npc = 1965, npcName = "Mountaineer Thalos", minLevel = 4, qlvl = 6, pre = { 282 }, closedBy = { 96608, 96627, 96630, 96638, 96652, 96656, 96659 }, preTitles = { [282] = "Senir's Observations", [96608] = "The Great Outdoors", [96627] = "The Adventurer", [96630] = "The Adventurer", [96638] = "The Adventurer", [96652] = "The Adventurer", [96656] = "The Adventurer", [96659] = "The Adventurer" }, map = 1426, x = 33.48, y = 71.84, z = 428.4, f = "e" },
+					},
+				},
+				{
+					title = "{npc:265813}",
+					note = "{npc:265813} camps just outside {area:131}. Sit by his campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96628, title = "The Adventurer", npc = 265813, npcName = "Eric Brighthammer", map = 1426, x = 46.7, y = 53.94, z = 396.6, f = "e", note = "{npc:265813}: {quest:96628}" },
+						{ t = "accept", quest = 96608, title = "The Great Outdoors", npc = 265813, npcName = "Eric Brighthammer", minLevel = 4, qlvl = 6, pre = { 96628 }, closedBy = { 95998, 96101, 96604, 96605, 96606, 96607 }, preTitles = { [96628] = "The Adventurer", [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors" }, map = 1426, x = 46.7, y = 53.94, z = 396.6, f = "e" },
+						{ t = "complete", quest = 96608, title = "The Great Outdoors", note = "Sit by his campfire until you have {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 96608, title = "The Great Outdoors", npc = 265813, npcName = "Eric Brighthammer", map = 1426, x = 46.7, y = 53.94, z = 396.6, f = "e" },
+						{ t = "accept", quest = 96629, title = "Camping 101: Cooking", npc = 265813, npcName = "Eric Brighthammer", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96626, 96634, 96646, 96655, 96658, 96661 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96626] = "Camping 101: Cooking", [96634] = "Camping 101: Cooking", [96646] = "Camping 101: Cooking", [96655] = "Camping 101: Cooking", [96658] = "Camping 101: Cooking", [96661] = "Camping 101: Cooking" }, map = 1426, x = 46.7, y = 53.94, z = 396.6, f = "e" },
+						{ t = "accept", quest = 96031, title = "Camping 101: Leatherworking", npc = 265813, npcName = "Eric Brighthammer", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 97922, 97906, 97946, 97934, 97958, 97969 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [97922] = "Camping 101: Leatherworking", [97906] = "Camping 101: Leatherworking", [97946] = "Camping 101: Leatherworking", [97934] = "Camping 101: Leatherworking", [97958] = "Camping 101: Leatherworking", [97969] = "Camping 101: Leatherworking" }, map = 1426, x = 46.7, y = 53.94, z = 396.6, f = "e" },
+					},
+				},
+				{
+					title = "{quest:96629}",
+					note = "{npc:1699} is below ground in the {area:2102}. Camping 101 asks you to learn {skill:185}.",
+					goals = {
+						{ t = "train", npc = 1699, npcName = "Gremlock Pilsnor", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 1426, x = 47.67, y = 52.31, z = 398.9, f = "e", note = "{npc:1699}: Camping 101 asks you to learn it; below ground" },
+						{ t = "complete", quest = 96629, title = "Camping 101: Cooking", map = 1426, x = 47.7, y = 52.3, f = "e", objs = { { text = "Gremlock Pilsnor", count = 1 } } },
+						{ t = "turnin", quest = 96629, title = "Camping 101: Cooking", npc = 1699, npcName = "Gremlock Pilsnor", map = 1426, x = 47.67, y = 52.31, z = 398.9, f = "e" },
+					},
+				},
+				{
+					title = "{npc:1466}",
+					note = "{npc:1466} is in {zone:1455}. She teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 96031, title = "Camping 101: Leatherworking", map = 1455, x = 38.82, y = 32.86, objs = { { text = "Gretta Finespindle", count = 1 } } },
+						{ t = "turnin", quest = 96031, title = "Camping 101: Leatherworking", npc = 1466, npcName = "Gretta Finespindle", map = 1455, x = 38.82, y = 32.86, note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-teldrassil",
+			pack = "guides",
+			title = "{item:279978} ({zone:1438})",
+			faction = "Alliance",
+			races = { "NightElf" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Lyreena Duskblade", "Lost Journal", "Zarrin", "Nadyia Maneweaver", "Dolanaar", "Teldrassil", "Light Leather" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:1438} camping chain: sit for {spell:1229451}, learn {skill:185} in {area:186}, then {skill:165} 20 with {npc:3605} for the {item:279978}.",
+			zone = 1438,
+			zoneName = "Teldrassil",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:186"] = "Dolanaar", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:265811"] = "Lyreena Duskblade", ["npc:3514"] = "Tenaron Stormgrip", ["npc:3605"] = "Nadyia Maneweaver", ["npc:6286"] = "Zarrin", ["object:654846"] = "Lost Journal", ["quest:96606"] = "The Great Outdoors", ["quest:96630"] = "The Adventurer", ["quest:96634"] = "Camping 101: Cooking", ["quest:97946"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:1438"] = "Teldrassil" },
+			steps = {
+				{
+					title = "{quest:96630}",
+					note = "The {object:654846} lies upstairs, beside {npc:3514}.",
+					goals = {
+						{ t = "accept", quest = 96630, title = "The Adventurer", object = 654846, objName = "Lost Journal", minLevel = 4, qlvl = 6, pre = { 921 }, closedBy = { 96606, 96627, 96628, 96638, 96652, 96656, 96659 }, preTitles = { [921] = "Crown of the Earth", [96606] = "The Great Outdoors", [96627] = "The Adventurer", [96628] = "The Adventurer", [96638] = "The Adventurer", [96652] = "The Adventurer", [96656] = "The Adventurer", [96659] = "The Adventurer" }, map = 1438, x = 59.07, y = 39.55, z = 1399, f = "e", note = "{object:654846}, upstairs" },
+					},
+				},
+				{
+					title = "{npc:265811}",
+					note = "{npc:265811} camps by the fire near {area:186}. Sit (/sit) by her campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96630, title = "The Adventurer", npc = 265811, npcName = "Lyreena Duskblade", map = 1438, x = 57.58, y = 56.64, f = "e", note = "{npc:265811}, by the campfire" },
+						{ t = "accept", quest = 96606, title = "The Great Outdoors", npc = 265811, npcName = "Lyreena Duskblade", minLevel = 4, qlvl = 6, pre = { 96630 }, closedBy = { 95998, 96101, 96604, 96605, 96607, 96608 }, preTitles = { [96630] = "The Adventurer", [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors" }, map = 1438, x = 57.58, y = 56.64, f = "e" },
+						{ t = "complete", quest = 96606, title = "The Great Outdoors", map = 1438, x = 57.7, y = 56.7, f = "e", note = "/sit by {npc:265811}'s campfire until you get {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 96606, title = "The Great Outdoors", npc = 265811, npcName = "Lyreena Duskblade", map = 1438, x = 57.58, y = 56.64, f = "e" },
+						{ t = "accept", quest = 96634, title = "Camping 101: Cooking", npc = 265811, npcName = "Lyreena Duskblade", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96626, 96629, 96646, 96655, 96658, 96661 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96626] = "Camping 101: Cooking", [96629] = "Camping 101: Cooking", [96646] = "Camping 101: Cooking", [96655] = "Camping 101: Cooking", [96658] = "Camping 101: Cooking", [96661] = "Camping 101: Cooking" }, map = 1438, x = 57.58, y = 56.64, f = "e" },
+						{ t = "accept", quest = 97946, title = "Camping 101: Leatherworking", npc = 265811, npcName = "Lyreena Duskblade", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96031, 97922, 97906, 97934, 97958, 97969 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96031] = "Camping 101: Leatherworking", [97922] = "Camping 101: Leatherworking", [97906] = "Camping 101: Leatherworking", [97934] = "Camping 101: Leatherworking", [97958] = "Camping 101: Leatherworking", [97969] = "Camping 101: Leatherworking" }, map = 1438, x = 57.58, y = 56.64, f = "e" },
+					},
+				},
+				{
+					title = "{quest:96634}",
+					note = "{npc:6286} is south of the inn in {area:186}. Camping 101 asks you to learn {skill:185}.",
+					goals = {
+						{ t = "train", npc = 6286, npcName = "Zarrin", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 1438, x = 57.12, y = 61.3, z = 1295.6, f = "e", note = "{npc:6286}, south of the inn: Camping 101 asks you to learn it" },
+						{ t = "complete", quest = 96634, title = "Camping 101: Cooking", map = 1438, x = 57.1, y = 61.3, f = "e", objs = { { text = "Zarrin", count = 1 } } },
+						{ t = "turnin", quest = 96634, title = "Camping 101: Cooking", npc = 6286, npcName = "Zarrin", map = 1438, x = 57.12, y = 61.3, z = 1295.6, f = "e" },
+					},
+				},
+				{
+					title = "{quest:97946}",
+					note = "{npc:3605} stands on the road from {area:186} toward Darnassus. She teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 97946, title = "Camping 101: Leatherworking", map = 1438, x = 41.88, y = 49.44, z = 1326.1, f = "e", objs = { { text = "Nadyia Maneweaver", count = 1 } } },
+						{ t = "turnin", quest = 97946, title = "Camping 101: Leatherworking", npc = 3605, npcName = "Nadyia Maneweaver", map = 1438, x = 41.88, y = 49.44, z = 1326.1, f = "e", note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-zephras",
+			pack = "guides",
+			title = "{item:279978} ({zone:2521})",
+			races = { "Skyborne" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Raan Wildwind", "Aetheen of the Gales", "Zerril Softbreeze", "Indari Sunseam", "Shen'dar Village", "Zephras Isle", "Light Leather" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:2521} camping chain: sit for {spell:1229451}, learn {skill:185} in {area:16624}, then {skill:165} 20 with {npc:251993} for the {item:279978}.",
+			zone = 2521,
+			zoneName = "Zephras Isle",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:16624"] = "Shen'dar Village", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:251366"] = "Aetheen of the Gales", ["npc:251905"] = "Zerril Softbreeze", ["npc:251993"] = "Indari Sunseam", ["npc:263664"] = "Raan Wildwind", ["quest:96101"] = "The Great Outdoors", ["quest:96638"] = "The Adventurer", ["quest:96646"] = "Camping 101: Cooking", ["quest:97969"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:2521"] = "Zephras Isle" },
+			steps = {
+				{
+					title = "{quest:96638}",
+					note = "{npc:251366} sends you to {npc:263664}, who has made camp outside {area:16624}, along the road leading southwest out of Thendal Grove.",
+					goals = {
+						{ t = "accept", quest = 96638, title = "The Adventurer", npc = 251366, npcName = "Aetheen of the Gales", minLevel = 4, qlvl = 6, pre = { 92470 }, closedBy = { 96101, 96627, 96628, 96630, 96652, 96656, 96659 }, preTitles = { [92470] = "Foul Matriarch", [96101] = "The Great Outdoors", [96627] = "The Adventurer", [96628] = "The Adventurer", [96630] = "The Adventurer", [96652] = "The Adventurer", [96656] = "The Adventurer", [96659] = "The Adventurer" }, map = 2521, x = 42.76, y = 23.66, z = 977.3 },
+					},
+				},
+				{
+					title = "{npc:263664}",
+					note = "{npc:263664} camps outside {area:16624}. Sit (/sit) by his campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96638, title = "The Adventurer", npc = 263664, npcName = "Raan Wildwind", map = 2521, x = 41.66, y = 44.8, z = 837.6 },
+						{ t = "accept", quest = 96101, title = "The Great Outdoors", npc = 263664, npcName = "Raan Wildwind", minLevel = 4, qlvl = 6, pre = { 96638 }, closedBy = { 95998, 96604, 96605, 96606, 96607, 96608 }, preTitles = { [96638] = "The Adventurer", [95998] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors" }, map = 2521, x = 41.66, y = 44.8, z = 837.6 },
+						{ t = "complete", quest = 96101, title = "The Great Outdoors", map = 2521, x = 41.73, y = 44.78, note = "/sit by {npc:263664}'s campfire until you get {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 96101, title = "The Great Outdoors", npc = 263664, npcName = "Raan Wildwind", map = 2521, x = 41.66, y = 44.8, z = 837.6 },
+						{ t = "accept", quest = 96646, title = "Camping 101: Cooking", npc = 263664, npcName = "Raan Wildwind", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96626, 96629, 96634, 96655, 96658, 96661 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96626] = "Camping 101: Cooking", [96629] = "Camping 101: Cooking", [96634] = "Camping 101: Cooking", [96655] = "Camping 101: Cooking", [96658] = "Camping 101: Cooking", [96661] = "Camping 101: Cooking" }, map = 2521, x = 41.66, y = 44.8, z = 837.6 },
+						{ t = "accept", quest = 97969, title = "Camping 101: Leatherworking", npc = 263664, npcName = "Raan Wildwind", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96031, 97922, 97906, 97946, 97934, 97958 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96031] = "Camping 101: Leatherworking", [97922] = "Camping 101: Leatherworking", [97906] = "Camping 101: Leatherworking", [97946] = "Camping 101: Leatherworking", [97934] = "Camping 101: Leatherworking", [97958] = "Camping 101: Leatherworking" }, map = 2521, x = 41.66, y = 44.8, z = 837.6 },
+					},
+				},
+				{
+					title = "{quest:96646}",
+					note = "{npc:251905} is in {area:16624}. Camping 101 asks you to learn {skill:185}.",
+					goals = {
+						{ t = "train", npc = 251905, npcName = "Zerril Softbreeze", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 2521, x = 43.85, y = 43.84, z = 827.7, note = "{npc:251905}: Camping 101 asks you to learn it" },
+						{ t = "complete", quest = 96646, title = "Camping 101: Cooking", map = 2521, x = 43.85, y = 43.9, objs = { { text = "Zerril Softbreeze", count = 1 } } },
+						{ t = "turnin", quest = 96646, title = "Camping 101: Cooking", npc = 251905, npcName = "Zerril Softbreeze", map = 2521, x = 43.85, y = 43.84, z = 827.7 },
+					},
+				},
+				{
+					title = "{quest:97969}",
+					note = "{npc:251993} is in {area:16624}. She teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 97969, title = "Camping 101: Leatherworking", map = 2521, x = 44.68, y = 44.52, z = 823.4, objs = { { text = "Indari Sunseam", count = 1 } } },
+						{ t = "turnin", quest = 97969, title = "Camping 101: Leatherworking", npc = 251993, npcName = "Indari Sunseam", map = 2521, x = 44.68, y = 44.52, z = 823.4, note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-durotar",
+			pack = "guides",
+			title = "{item:279978} ({zone:1411})",
+			faction = "Horde",
+			races = { "Orc", "Troll" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Brakk", "Lost Journal", "Cook Torka", "Karolek", "Razor Hill", "Durotar", "Orgrimmar", "Light Leather" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:1411} camping chain: sit for {spell:1229451}, learn {skill:185} in {area:362}, then {skill:165} 20 with {npc:3365} in {zone:1454} for the {item:279978}.",
+			zone = 1411,
+			zoneName = "Durotar",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:362"] = "Razor Hill", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:265809"] = "Brakk", ["npc:3191"] = "Cook Torka", ["npc:3365"] = "Karolek", ["object:654925"] = "Lost Journal", ["quest:96604"] = "The Great Outdoors", ["quest:96652"] = "The Adventurer", ["quest:96655"] = "Camping 101: Cooking", ["quest:97906"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:1411"] = "Durotar", ["zone:1454"] = "Orgrimmar" },
+			steps = {
+				{
+					title = "{quest:96652}",
+					note = "Click the {object:654925} on the ground in the Valley of Trials to start the quest; the journal item is given to you. Take it to {npc:265809} near {area:362}.",
+					goals = {
+						{ t = "accept", quest = 96652, title = "The Adventurer", object = 654925, objName = "Lost Journal", minLevel = 4, qlvl = 6, pre = { 794 }, closedBy = { 96604, 96627, 96628, 96630, 96638, 96656, 96659 }, preTitles = { [794] = "Burning Blade Medallion", [96604] = "The Great Outdoors", [96627] = "The Adventurer", [96628] = "The Adventurer", [96630] = "The Adventurer", [96638] = "The Adventurer", [96656] = "The Adventurer", [96659] = "The Adventurer" }, map = 1411, x = 42.79, y = 69.12, z = 39.3, f = "e", note = "the {object:654925} on the ground beside her" },
+					},
+				},
+				{
+					title = "{npc:265809}",
+					note = "{npc:265809} camps near {area:362}. Sit by his campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96652, title = "The Adventurer", npc = 265809, npcName = "Brakk", map = 1411, x = 51.98, y = 47.27, f = "e" },
+						{ t = "accept", quest = 96604, title = "The Great Outdoors", npc = 265809, npcName = "Brakk", minLevel = 4, qlvl = 6, pre = { 96652 }, closedBy = { 95998, 96101, 96605, 96606, 96607, 96608 }, preTitles = { [96652] = "The Adventurer", [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors" }, map = 1411, x = 51.98, y = 47.27, f = "e" },
+						{ t = "complete", quest = 96604, title = "The Great Outdoors", map = 1411, x = 52.1, y = 47.4, f = "e", note = "Sit by his campfire until you have {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 96604, title = "The Great Outdoors", npc = 265809, npcName = "Brakk", map = 1411, x = 51.98, y = 47.27, f = "e" },
+						{ t = "accept", quest = 96655, title = "Camping 101: Cooking", npc = 265809, npcName = "Brakk", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96626, 96629, 96634, 96646, 96658, 96661 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96626] = "Camping 101: Cooking", [96629] = "Camping 101: Cooking", [96634] = "Camping 101: Cooking", [96646] = "Camping 101: Cooking", [96658] = "Camping 101: Cooking", [96661] = "Camping 101: Cooking" }, map = 1411, x = 51.98, y = 47.27, f = "e" },
+						{ t = "accept", quest = 97906, title = "Camping 101: Leatherworking", npc = 265809, npcName = "Brakk", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96031, 97922, 97946, 97934, 97958, 97969 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96031] = "Camping 101: Leatherworking", [97922] = "Camping 101: Leatherworking", [97946] = "Camping 101: Leatherworking", [97934] = "Camping 101: Leatherworking", [97958] = "Camping 101: Leatherworking", [97969] = "Camping 101: Leatherworking" }, map = 1411, x = 51.98, y = 47.27, f = "e" },
+					},
+				},
+				{
+					title = "{quest:96655}",
+					note = "{npc:3191} is in {area:362}. Camping 101 asks you to learn {skill:185}.",
+					goals = {
+						{ t = "train", npc = 3191, npcName = "Cook Torka", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 1411, x = 51.11, y = 42.45, z = 16.4, f = "e", note = "{npc:3191}: Camping 101 asks you to learn it" },
+						{ t = "complete", quest = 96655, title = "Camping 101: Cooking", map = 1411, x = 51.1, y = 42.5, f = "e", objs = { { text = "Cook Torka", count = 1 } } },
+						{ t = "turnin", quest = 96655, title = "Camping 101: Cooking", npc = 3191, npcName = "Cook Torka", map = 1411, x = 51.11, y = 42.45, z = 16.4, f = "e" },
+					},
+				},
+				{
+					title = "{npc:3365}",
+					note = "{npc:3365} is in {zone:1454}. He teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 97906, title = "Camping 101: Leatherworking", map = 1454, x = 62.81, y = 44.15, z = 24.8, f = "e", objs = { { text = "Karolek", count = 1 } } },
+						{ t = "turnin", quest = 97906, title = "Camping 101: Leatherworking", npc = 3365, npcName = "Karolek", map = 1454, x = 62.81, y = 44.15, z = 24.8, f = "e", note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-tirisfal",
+			pack = "guides",
+			title = "{item:279978} ({zone:1420})",
+			faction = "Horde",
+			races = { "Scourge" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Eleanor Shackleton", "Executor Arren", "William Pickman", "Shelene Rhobart", "Brill", "Tirisfal Glades", "Light Leather" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:1420} camping chain: sit for {spell:1229451}, learn {skill:185} in {area:159}, then {skill:165} 20 with {npc:3549} for the {item:279978}.",
+			zone = 1420,
+			zoneName = "Tirisfal Glades",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:154"] = "Deathknell", ["area:159"] = "Brill", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:1570"] = "Executor Arren", ["npc:265812"] = "Eleanor Shackleton", ["npc:265944"] = "William Pickman", ["npc:3549"] = "Shelene Rhobart", ["quest:96607"] = "The Great Outdoors", ["quest:96656"] = "The Adventurer", ["quest:96658"] = "Camping 101: Cooking", ["quest:97958"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:1420"] = "Tirisfal Glades" },
+			steps = {
+				{
+					title = "{quest:96656}",
+					note = "After {quest:382}, {npc:1570} in {area:154} sends you to {npc:265812}, down the road by {area:159}.",
+					goals = {
+						{ t = "accept", quest = 96656, title = "The Adventurer", npc = 1570, npcName = "Executor Arren", minLevel = 4, qlvl = 6, pre = { 382 }, closedBy = { 96607, 96627, 96628, 96630, 96638, 96652, 96659 }, preTitles = { [382] = "The Red Messenger", [96607] = "The Great Outdoors", [96627] = "The Adventurer", [96628] = "The Adventurer", [96630] = "The Adventurer", [96638] = "The Adventurer", [96652] = "The Adventurer", [96659] = "The Adventurer" }, map = 1420, x = 32.15, y = 66.01, z = 94.7, f = "e" },
+					},
+				},
+				{
+					title = "{npc:265812}",
+					note = "{npc:265812} camps near {area:159}. Sit (/sit) by her campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96656, title = "The Adventurer", npc = 265812, npcName = "Eleanor Shackleton", map = 1420, x = 57.28, y = 55.49, z = 67.8, f = "e" },
+						{ t = "accept", quest = 96607, title = "The Great Outdoors", npc = 265812, npcName = "Eleanor Shackleton", minLevel = 4, qlvl = 6, pre = { 96656 }, closedBy = { 95998, 96101, 96604, 96605, 96606, 96608 }, preTitles = { [96656] = "The Adventurer", [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96608] = "The Great Outdoors" }, map = 1420, x = 57.28, y = 55.49, z = 67.8, f = "e" },
+						{ t = "complete", quest = 96607, title = "The Great Outdoors", map = 1420, x = 57.2, y = 55.5, f = "e", note = "/sit by her campfire until you get {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 96607, title = "The Great Outdoors", npc = 265812, npcName = "Eleanor Shackleton", map = 1420, x = 57.28, y = 55.49, z = 67.8, f = "e" },
+						{ t = "accept", quest = 96658, title = "Camping 101: Cooking", npc = 265812, npcName = "Eleanor Shackleton", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96626, 96629, 96634, 96646, 96655, 96661 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96626] = "Camping 101: Cooking", [96629] = "Camping 101: Cooking", [96634] = "Camping 101: Cooking", [96646] = "Camping 101: Cooking", [96655] = "Camping 101: Cooking", [96661] = "Camping 101: Cooking" }, map = 1420, x = 57.28, y = 55.49, z = 67.8, f = "e" },
+						{ t = "accept", quest = 97958, title = "Camping 101: Leatherworking", npc = 265812, npcName = "Eleanor Shackleton", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96031, 97922, 97906, 97946, 97934, 97969 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96031] = "Camping 101: Leatherworking", [97922] = "Camping 101: Leatherworking", [97906] = "Camping 101: Leatherworking", [97946] = "Camping 101: Leatherworking", [97934] = "Camping 101: Leatherworking", [97969] = "Camping 101: Leatherworking" }, map = 1420, x = 57.28, y = 55.49, z = 67.8, f = "e" },
+					},
+				},
+				{
+					title = "{quest:96658}",
+					note = "{npc:265944} is in {area:159}. Camping 101 asks you to learn {skill:185}.",
+					goals = {
+						{ t = "train", npc = 265944, npcName = "William Pickman", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 1420, x = 61.75, y = 51.44, z = 34.3, f = "e", note = "{npc:265944}: Camping 101 asks you to learn it" },
+						{ t = "complete", quest = 96658, title = "Camping 101: Cooking", map = 1420, x = 61.8, y = 51.5, f = "e", objs = { { text = "William Pickman", count = 1 } } },
+						{ t = "turnin", quest = 96658, title = "Camping 101: Cooking", npc = 265944, npcName = "William Pickman", map = 1420, x = 61.75, y = 51.44, z = 34.3, f = "e" },
+					},
+				},
+				{
+					title = "{quest:97958}",
+					note = "{npc:3549} stands on the road from {area:159} toward Undercity. She teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 97958, title = "Camping 101: Leatherworking", map = 1420, x = 65.43, y = 60.12, z = 35.5, f = "e", objs = { { text = "Shelene Rhobart", count = 1 } } },
+						{ t = "turnin", quest = 97958, title = "Camping 101: Leatherworking", npc = 3549, npcName = "Shelene Rhobart", map = 1420, x = 65.43, y = 60.12, z = 35.5, f = "e", note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
+					},
+				},
+			},
+		})
+	end
+	register()
+end
+
+do
+	local function register()
+		Nolvus.RegisterGuide({
+			id = "forever/miscellaneous/camp-tent-mulgore",
+			pack = "guides",
+			title = "{item:279978} ({zone:1412})",
+			faction = "Horde",
+			races = { "Tauren" },
+			minLevel = 4,
+			maxLevel = 12,
+			category = "Miscellaneous",
+			keywords = { "Camp Tent", "The Adventurer", "The Great Outdoors", "Camping 101", "Cooking", "Leatherworking", "Kaga Wildhoof", "Chief Hawkwind", "Pyall Silentstride", "Chaw Stronghide", "Bloodhoof Village", "Mulgore", "Light Leather", "Supply Bundle" },
+			collects = { 279978 },
+			reward = { { item = 279978, itemName = "Camp Tent" } },
+			why = "The {zone:1412} camping chain: sit for {spell:1229451}, learn {skill:185} in {area:222}, then {skill:165} 20 with {npc:3069} for the {item:279978}.",
+			zone = 1412,
+			zoneName = "Mulgore",
+			author = "Nolvus Guides",
+			version = 1,
+			names = { ["area:221"] = "Camp Narache", ["area:222"] = "Bloodhoof Village", ["item:2318"] = "Light Leather", ["item:279978"] = "Camp Tent", ["npc:265810"] = "Kaga Wildhoof", ["npc:2981"] = "Chief Hawkwind", ["npc:3067"] = "Pyall Silentstride", ["npc:3069"] = "Chaw Stronghide", ["quest:96605"] = "The Great Outdoors", ["quest:96659"] = "The Adventurer", ["quest:96661"] = "Camping 101: Cooking", ["quest:97934"] = "Camping 101: Leatherworking", ["skill:165"] = "Leatherworking", ["skill:185"] = "Cooking", ["spell:1229451"] = "Boosted Rest", ["spell:1229432"] = "Camp Tent", ["zone:1412"] = "Mulgore" },
+			steps = {
+				{
+					title = "{quest:96659}",
+					note = "Accept from {npc:2981} in {area:221}; he gives you the Supply Bundle. Don't delete it: take it to {npc:265810}, who has camped just outside {area:222}.",
+					goals = {
+						{ t = "accept", quest = 96659, title = "The Adventurer", npc = 2981, npcName = "Chief Hawkwind", minLevel = 4, qlvl = 6, pre = { 757 }, closedBy = { 96605, 96627, 96628, 96630, 96638, 96652, 96656 }, preTitles = { [757] = "Rite of Strength", [96605] = "The Great Outdoors", [96627] = "The Adventurer", [96628] = "The Adventurer", [96630] = "The Adventurer", [96638] = "The Adventurer", [96652] = "The Adventurer", [96656] = "The Adventurer" }, map = 1412, x = 43.89, y = 76.66, z = 54.9 },
+					},
+				},
+				{
+					title = "{npc:265810}",
+					note = "{npc:265810} camps just outside {area:222}. Sit (/sit) by her campfire until you have {spell:1229451}.",
+					goals = {
+						{ t = "turnin", quest = 96659, title = "The Adventurer", npc = 265810, npcName = "Kaga Wildhoof", map = 1412, x = 46.16, y = 67.3 },
+						{ t = "accept", quest = 96605, title = "The Great Outdoors", npc = 265810, npcName = "Kaga Wildhoof", minLevel = 4, qlvl = 6, pre = { 96659 }, closedBy = { 95998, 96101, 96604, 96606, 96607, 96608 }, preTitles = { [96659] = "The Adventurer", [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors" }, map = 1412, x = 46.16, y = 67.3 },
+						{ t = "complete", quest = 96605, title = "The Great Outdoors", map = 1412, x = 46.2, y = 67.3, note = "/sit by Kaga's campfire until you get {spell:1229451}", objs = { { text = "Sit near the campfire (Optional)", count = 1 }, { text = "Gain the Boosted Rest buff", count = 1 } } },
+						{ t = "turnin", quest = 96605, title = "The Great Outdoors", npc = 265810, npcName = "Kaga Wildhoof", map = 1412, x = 46.16, y = 67.3 },
+						{ t = "accept", quest = 96661, title = "Camping 101: Cooking", npc = 265810, npcName = "Kaga Wildhoof", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96626, 96629, 96634, 96646, 96655, 96658 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96626] = "Camping 101: Cooking", [96629] = "Camping 101: Cooking", [96634] = "Camping 101: Cooking", [96646] = "Camping 101: Cooking", [96655] = "Camping 101: Cooking", [96658] = "Camping 101: Cooking" }, map = 1412, x = 46.16, y = 67.3 },
+						{ t = "accept", quest = 97934, title = "Camping 101: Leatherworking", npc = 265810, npcName = "Kaga Wildhoof", minLevel = 4, qlvl = 6, pre = { 95998, 96101, 96604, 96605, 96606, 96607, 96608 }, closedBy = { 96031, 97922, 97906, 97946, 97958, 97969 }, preTitles = { [95998] = "The Great Outdoors", [96101] = "The Great Outdoors", [96604] = "The Great Outdoors", [96605] = "The Great Outdoors", [96606] = "The Great Outdoors", [96607] = "The Great Outdoors", [96608] = "The Great Outdoors", [96031] = "Camping 101: Leatherworking", [97922] = "Camping 101: Leatherworking", [97906] = "Camping 101: Leatherworking", [97946] = "Camping 101: Leatherworking", [97958] = "Camping 101: Leatherworking", [97969] = "Camping 101: Leatherworking" }, map = 1412, x = 46.16, y = 67.3 },
+					},
+				},
+				{
+					title = "{quest:96661}",
+					note = "{npc:3067} is in {area:222}. Camping 101 asks you to learn {skill:185}.",
+					goals = {
+						{ t = "train", npc = 3067, npcName = "Pyall Silentstride", skill = "Cooking", skillLine = 185, rank = 1, rankMax = 75, map = 1412, x = 44.92, y = 61.67, z = -9.3, note = "{npc:3067}: Camping 101 asks you to learn it" },
+						{ t = "complete", quest = 96661, title = "Camping 101: Cooking", map = 1412, x = 44.92, y = 61.67, objs = { { text = "Pyall Silentstride", count = 1 } } },
+						{ t = "turnin", quest = 96661, title = "Camping 101: Cooking", npc = 3067, npcName = "Pyall Silentstride", map = 1412, x = 44.92, y = 61.67, z = -9.3 },
+					},
+				},
+				{
+					title = "{quest:97934}",
+					note = "{npc:3069} is in {area:222}. He teaches {spell:1229432} once you have shown proficiency. You need {skill:165} 20 to place the tent, and 5 {item:2318} to craft one.",
+					goals = {
+						{ t = "complete", quest = 97934, title = "Camping 101: Leatherworking", map = 1412, x = 44.94, y = 61.46, z = -9.3, objs = { { text = "Chaw Stronghide", count = 1 } } },
+						{ t = "turnin", quest = 97934, title = "Camping 101: Leatherworking", npc = 3069, npcName = "Chaw Stronghide", map = 1412, x = 44.94, y = 61.46, z = -9.3, note = "Learn {spell:1229432}: {skill:165} 20 to place, 5 {item:2318} to craft" },
 					},
 				},
 			},
