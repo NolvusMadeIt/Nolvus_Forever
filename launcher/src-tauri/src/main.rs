@@ -8,6 +8,7 @@ mod install;
 mod license;
 mod modules;
 mod feedback;
+mod collect;
 mod paths;
 mod secure_store;
 mod selftest;
@@ -142,8 +143,11 @@ fn set_play_exe(game: String, exe: String) -> Result<Value, String> {
 #[tauri::command]
 fn get_settings() -> Value {
     let s = settings::load();
+    let c = collect::status();
     json!({ "closeToTray": s.close_to_tray, "startWithWindows": s.start_with_windows, "autoUpdate": s.auto_update, "seenNews": s.seen_news,
-            "updateToasts": s.update_toasts, "toastMinutes": s.toast_minutes, "toastChoices": settings::TOAST_MINUTES })
+            "updateToasts": s.update_toasts, "toastMinutes": s.toast_minutes, "toastChoices": settings::TOAST_MINUTES,
+            "collectData": s.collect_data,
+            "collectStatus": { "lastUpload": c.last_upload, "npcs": c.npcs, "vendors": c.vendors, "givers": c.givers, "quests": c.quests, "error": c.error } })
 }
 
 #[tauri::command]
@@ -160,11 +164,18 @@ fn set_setting(key: String, value: Value) -> Result<Value, String> {
             if !settings::TOAST_MINUTES.contains(&m) { return Err("Bad value".into()); }
             s.toast_minutes = m;
         }
+        "collectData" => s.collect_data = value.as_bool().ok_or("Bad value")?,
         _ => return Err("Unknown setting".into()),
     }
     settings::save(&s)?;
     updates::settings_changed();
     Ok(get_settings())
+}
+
+#[tauri::command]
+async fn collect_now() -> Result<Value, String> {
+    let st = collect::send_new().await?;
+    Ok(json!({ "lastUpload": st.last_upload, "npcs": st.npcs, "vendors": st.vendors, "givers": st.givers, "quests": st.quests, "error": st.error }))
 }
 
 /// What is waiting to be updated (the same list the Forever addon gets).
@@ -332,7 +343,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             session, login, logout, games, releases, last_status, update, module_get, module_remove, renew_license, modules, feed,
             set_game_dir, set_play_exe, get_settings, set_setting, play, add_character, open_link,
-            check_self_update, wow_running, check_now, quit, pending_updates, test_toast
+            check_self_update, wow_running, check_now, quit, pending_updates, test_toast, collect_now
         ])
         .setup(move |app| {
             if let Ok(e) = std::env::current_exe() { let _ = std::fs::remove_file(e.with_extension("exe.old")); }

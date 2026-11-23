@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Quest Database
 ## Notes: Quest, NPC, object and item data for Nolvus Guides's quest markers and tooltips. Loaded on demand.
 ## Author: Nolvus Guides
-## Version: 2.0.8
+## Version: 2.0.9
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

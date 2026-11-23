@@ -218,7 +218,7 @@ pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async {
         tokio::time::sleep(std::time::Duration::from_secs(20)).await;
         loop {
-            if crate::secure_store::load_token().is_some() { let _ = crate::feedback::send_new().await; }
+            if crate::secure_store::load_token().is_some() { let _ = crate::feedback::send_new().await; if crate::settings::load().collect_data { let _ = crate::collect::send_new().await; } }
             tokio::time::sleep(std::time::Duration::from_secs(600)).await;
         }
     });

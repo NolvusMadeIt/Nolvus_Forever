@@ -2546,3 +2546,7 @@ L["looted %s, which starts %s"] = "%s 획득, 이 아이템으로 %s 시작"
 
 L["Faction banner"] = "진영 깃발"
 L["Your faction's banner across the top of every window. Off: the plain background."] = "모든 창 위쪽에 진영 깃발. 끄면 일반 배경."
+
+L["World data"] = "세계 데이터"
+L["Help improve Nolvus data"] = "Nolvus 데이터 개선에 참여"
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "켜면 게임 클라이언트가 이미 보는 NPC 위치, 상인 목록, 퀘스트 제공자를 기록합니다. Nolvus 런처는 그쪽에서도 이 설정을 켠 경우에만 전송합니다. 직접 켜기 전까지는 꺼져 있습니다."

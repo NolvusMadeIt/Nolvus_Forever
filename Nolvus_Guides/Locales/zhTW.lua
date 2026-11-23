@@ -2546,3 +2546,7 @@ L["looted %s, which starts %s"] = "拾取了 %s，可開始任務 %s"
 
 L["Faction banner"] = "陣營旗幟"
 L["Your faction's banner across the top of every window. Off: the plain background."] = "每個視窗頂端顯示你的陣營旗幟。關閉：純色背景。"
+
+L["World data"] = "世界資料"
+L["Help improve Nolvus data"] = "協助完善 Nolvus 資料"
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "開啟後，會記錄你的遊戲客戶端已經看到的 NPC 位置、商人貨物和任務給予者。只有你在 Nolvus 啟動器裡也開啟此項時，啟動器才會傳送這些資料。預設關閉，需你親自開啟。"

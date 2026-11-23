@@ -2263,3 +2263,7 @@ L["looted %s, which starts %s"] = "ha conseguido %s, que inicia %s"
 
 L["Faction banner"] = "Estandarte de facción"
 L["Your faction's banner across the top of every window. Off: the plain background."] = "El estandarte de tu facción en la parte superior de cada ventana. Desactivado: el fondo liso."
+
+L["World data"] = "Datos del mundo"
+L["Help improve Nolvus data"] = "Ayudar a mejorar los datos de Nolvus"
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "Si está activado, se registran ubicaciones de PNJ, listas de vendedores y asignadores de misiones que tu cliente de juego ya ve. El Nolvus Launcher lo envía solo si también lo activas allí. Desactivado hasta que lo enciendas."

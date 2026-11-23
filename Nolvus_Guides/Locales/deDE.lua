@@ -2768,3 +2768,7 @@ L["your next stop"] = "deinem nächsten Halt"
 
 L["Faction banner"] = "Fraktionsbanner"
 L["Your faction's banner across the top of every window. Off: the plain background."] = "Das Banner deiner Fraktion am oberen Rand jedes Fensters. Aus: der einfache Hintergrund."
+
+L["World data"] = "Weltdaten"
+L["Help improve Nolvus data"] = "Nolvus-Daten verbessern helfen"
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "Wenn eingeschaltet, werden NPC-Orte, Händlerlisten und Questgeber festgehalten, die dein Spielclient schon sieht. Der Nolvus Launcher sendet das nur, wenn du es auch dort einschaltest. Aus, bis du es einschaltest."

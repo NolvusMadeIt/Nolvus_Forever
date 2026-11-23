@@ -36,10 +36,13 @@ pub struct Settings {
     /// Modules the player picked, per game (absent = keep what is installed).
     #[serde(default)]
     pub modules: BTreeMap<String, Vec<String>>,
+    /// Opt-in: upload Nolvus_Collector SavedVariables to the site. Off by default.
+    #[serde(default)]
+    pub collect_data: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { game_dirs: HashMap::new(), play_exe: HashMap::new(), close_to_tray: true, start_with_windows: false, auto_update: true, update_toasts: true, toast_minutes: 20, seen_news: String::new(), modules: BTreeMap::new() }
+        Settings { game_dirs: HashMap::new(), play_exe: HashMap::new(), close_to_tray: true, start_with_windows: false, auto_update: true, update_toasts: true, toast_minutes: 20, seen_news: String::new(), modules: BTreeMap::new(), collect_data: false }
     }
 }
 

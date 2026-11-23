@@ -200,6 +200,16 @@ function renderSettings() {
   sel.innerHTML = mins.map((m) => `<option value="${m}">${m < 60 ? m + " minutes" : m === 60 ? "1 hour" : m / 60 + " hours"}</option>`).join("");
   sel.value = String(s.toastMinutes || 20);
   sel.disabled = s.updateToasts === false;
+  const cs = s.collectStatus || {};
+  const el = $("#collect-status");
+  if (el) {
+    const when = cs.lastUpload ? (Number(cs.lastUpload) > 1000000000 ? new Date(Number(cs.lastUpload) * 1000) : new Date(cs.lastUpload)) : null;
+    const whenTxt = when && !isNaN(when) ? when.toLocaleString() : "never";
+    const err = cs.error ? ` Last error: ${cs.error}` : "";
+    el.textContent = s.collectData
+      ? `Last upload: ${whenTxt}. Sent: ${cs.npcs || 0} NPC/object locations, ${cs.vendors || 0} vendor lists, ${cs.givers || 0} quest givers, ${cs.quests || 0} quest accept/turn-ins.${err}`
+      : "Off. Nothing is sent.";
+  }
 }
 function renderStatus() {
   $("#st-wow").textContent = state.wowRunning ? (state.pending.length ? "WoW running · update waits until it closes" : "WoW running") : "WoW closed";
@@ -263,7 +273,11 @@ $$("[data-set]").forEach((b) => b.onclick = async () => {
   try { state.settings = await call("set_setting", { key: b.dataset.set, value: b.dataset.val === "true" }); renderSettings(); } catch {}
 });
 $$("[data-toggle]").forEach((i) => i.onchange = async () => {
-  try { state.settings = await call("set_setting", { key: i.dataset.toggle, value: i.checked }); } catch {} renderSettings();
+  try { state.settings = await call("set_setting", { key: i.dataset.toggle, value: i.checked }); } catch {}
+  if (i.dataset.toggle === "collectData" && i.checked && state.me) {
+    try { const st = await call("collect_now"); if (state.settings) state.settings.collectStatus = st; } catch (e) { if (state.settings) state.settings.collectStatus = { ...(state.settings.collectStatus || {}), error: String(e) }; }
+  }
+  renderSettings();
 });
 $("#toast-minutes").onchange = async (e) => {
   try { state.settings = await call("set_setting", { key: "toastMinutes", value: Number(e.target.value) }); } catch {} renderSettings();
