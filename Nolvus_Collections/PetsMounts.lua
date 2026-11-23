@@ -34,6 +34,37 @@ local function str(v) return type(v) == "string" and not secret(v) and v ~= "" a
 -- Data
 ---------------------------------------------------------------------------
 
+local CREATURE = {
+	["Black Furbolg Pet"] = 271874,
+	["Brown Furbolg Pet"] = 271875,
+	["Gray Furbolg Pet"] = 271876,
+	["Tan Furbolg Pet"] = 271877,
+	["White Furbolg Pet"] = 271878,
+	["Purple Ent Pet"] = 271888,
+	["Red Ent Pet"] = 271889,
+	["Blue Ent Pet"] = 271890,
+	["Gray Ent Pet"] = 271891,
+	["Orange Ent Pet"] = 271892,
+	["Yellow Ent Pet"] = 271893,
+	["Black Warden Saber Mount"] = 271804,
+	["Brown Warden Saber Mount"] = 271805,
+	["Gray Warden Saber Mount"] = 271806,
+	["White Warden Saber Mount"] = 271807,
+	["Black Devilsaur Mount"] = 271845,
+	["Blue Devilsaur Mount"] = 271846,
+	["Green Devilsaur Mount"] = 271847,
+	["Purple Devilsaur Mount"] = 271848,
+	["White Devilsaur Mount"] = 271849,
+	["Black Druid Moose Mount"] = 271855,
+	["White Druid Moose Mount"] = 271856,
+	["Green Druid Moose Mount"] = 271857,
+	["Gray Druid Moose Mount"] = 271858,
+}
+
+local function goodIcon(icon)
+	return type(icon) == "number" and icon > 0 or type(icon) == "string" and icon ~= ""
+end
+
 local ownedBySpecies
 local function readOwned()
 	local P = C_PetJournal
@@ -62,7 +93,7 @@ function PM.Mounts(fresh)
 	for _, id in ipairs(type(ids) == "table" and ids or {}) do
 		local name, spellID, icon, _, _, _, _, _, _, hide, collected = call(J.GetMountInfoByID, id)
 		if str(name) then
-			out[#out + 1] = { kind = "mount", id = id, name = name, icon = icon, spell = spellID, collected = collected == true, other = hide == true }
+			out[#out + 1] = { kind = "mount", id = id, name = name, icon = goodIcon(icon) and icon or nil, spell = spellID, collected = collected == true, other = hide == true, creature = CREATURE[name] }
 		end
 	end
 	table.sort(out, function(a, b) return a.name < b.name end)
@@ -80,7 +111,7 @@ function PM.Pets(fresh)
 			local name, icon, _, _, _, _, _, _, _, _, obtainable = call(P.GetPetInfoBySpeciesID, sid)
 			if str(name) and obtainable then
 				local owned = ownedCount(sid)
-				out[#out + 1] = { kind = "pet", id = sid, name = name, icon = icon, collected = type(owned) == "number" and owned > 0 }
+				out[#out + 1] = { kind = "pet", id = sid, name = name, icon = goodIcon(icon) and icon or nil, collected = type(owned) == "number" and owned > 0, creature = CREATURE[name] }
 			end
 		end
 	end
@@ -143,7 +174,7 @@ end
 
 function PM.Details(e)
 	if not e then return nil end
-	local d = { kind = e.kind, id = e.id, name = e.name, icon = e.icon, collected = e.collected, other = e.other }
+	local d = { kind = e.kind, id = e.id, name = e.name, icon = goodIcon(e.icon) and e.icon or nil, collected = e.collected, other = e.other, creature = e.creature or CREATURE[e.name] }
 	local source, desc
 	if e.kind == "mount" then
 		local J = C_MountJournal
@@ -323,7 +354,13 @@ end
 local function paintModel()
 	local m = details and details.Model
 	if not m then return end
-	if info and type(info.display) == "number" and info.display > 0 then
+	if info and type(info.creature) == "number" and info.creature > 0 then
+		m:Show()
+		call(m.ClearModel, m)
+		call(m.SetCreature, m, info.creature)
+		call(m.SetPortraitZoom, m, 0)
+		call(m.SetCamDistanceScale, m, 1.4)
+	elseif info and type(info.display) == "number" and info.display > 0 then
 		m:Show()
 		call(m.ClearModel, m)
 		call(m.SetDisplayInfo, m, info.display)
