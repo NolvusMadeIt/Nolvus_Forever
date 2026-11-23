@@ -128,3 +128,18 @@ gives permission to distribute guide packs produced by the compiler, including
 the parts of Polestar's reference data placed in them, under terms of your
 choice. It does not cover guide text copied from Polestar's own guides, or
 Polestar's code.
+
+EG Link output: World of Warcraft: Forever
+------------------------------------------
+URL: https://github.com/JIVESCORP/eg-link-output-wowf
+Revision: 423d6c9645cd102406782e7400805a7c738e2d69; dataset data/wowf/1.60.1.71037, collected through 2026-11-23
+License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Attribution: Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0.
+Used as facts: Forever client quest race masks, titles and whether a quest is in build 71037, as a cross-check when leftover leveling goals were corrected. No prose or images from the dataset were copied into the guides.
+
+Everfor / Polestar forever-db quest facts
+-----------------------------------------
+URL: https://everfor.gg/data/quests/ (described at https://everfor.gg/quests/data/)
+Revision: build 71037, forever-db tag data-v2026.11.2 (sha256 43157067315537a8b95e5c517e30a1b6d55e117022f89094f039e9e6eb6438ad), updated 2026-11-23
+License: GPL-3.0 (LICENSE); titles and objective sentences (c) Blizzard Entertainment
+Used as facts: who starts and ends each quest (NPC or object id and name) and map positions, to correct leftover leveling guide goals.
