@@ -12,7 +12,7 @@ ns.RegisterDefaults("ui", {
 	honorBar = false,
 	artifactBar = false,
 	npcPanelOpen = true,
-	npcDetached = false,
+	npcDetached = true,
 	statsPanelOpen = true,
 	statsTab = true,
 })
@@ -23,6 +23,7 @@ UI.TrackerPanels = TP
 local PAD, HEAD_H, GAP, LINE_GAP, PORTRAIT = 10, 24, 3, 3, 56
 local PAIR_GAP, COL_GAP = 8, 14
 local BAR_H, BAR_GAP, BAR_PAD = 4, 3, 4
+local NPC_MIN_W, NPC_MIN_H, NPC_MAX_W, NPC_MAX_H = 180, 160, 800, 900
 
 local function textWidth(fs)
 	local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
@@ -36,6 +37,7 @@ local SLIDE = 0.2
 local LINGER = 0.35
 
 local panels = {}
+local detached
 local statsP
 local hostFrame
 local queued = false
@@ -107,6 +109,24 @@ local function paintHead(p)
 	head.Min:SetShown(kit and not p.inTab)
 	head.Toggle:SetShown(not kit and not p.inTab)
 	head:EnableMouse(not p.inTab)
+	local grab = head.Grab
+	if grab then
+		local free = detached(p)
+		grab:SetShown(free)
+		grab:ClearAllPoints()
+		if kit then
+			grab:SetPoint("RIGHT", head.Min, "LEFT", -2, 0)
+		else
+			grab:SetPoint("RIGHT", head.Toggle, "LEFT", -2, 0)
+		end
+		head.Title:ClearAllPoints()
+		head.Title:SetPoint("LEFT", head, "LEFT", PAD, 0)
+		if free then
+			head.Title:SetPoint("RIGHT", grab, "LEFT", -6, 0)
+		else
+			head.Title:SetPoint("RIGHT", head, "RIGHT", -30, 0)
+		end
+	end
 end
 
 local function toggle(p)
@@ -468,7 +488,44 @@ local function setModel(p, info)
 	return shown
 end
 
-local function detached(p) return p == panels[1] and ns.Get("ui.npcDetached") == true end
+function detached(p) return p == panels[1] and ns.Get("ui.npcDetached") == true end
+
+local function npcClamp(w, h)
+	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+	local maxW, maxH = NPC_MAX_W, NPC_MAX_H
+	if sw and sw > 0 then maxW = min(maxW, floor(sw - 20)) end
+	if sh and sh > 0 then maxH = min(maxH, floor(sh - 20)) end
+	w = min(maxW, max(NPC_MIN_W, floor((w or 260) + 0.5)))
+	h = min(maxH, max(NPC_MIN_H, floor((h or 340) + 0.5)))
+	return w, h
+end
+
+local function npcSave(np)
+	if not np or not detached(np) then return end
+	local l, t = np:GetLeft(), np:GetTop()
+	if not (l and t) then return end
+	ns.Set("ui.npcX", floor(l + 0.5))
+	ns.Set("ui.npcY", floor(t + 0.5))
+	if isOpen(np) then
+		ns.Set("ui.npcW", floor(np:GetWidth() + 0.5))
+		ns.Set("ui.npcH", floor(np:GetHeight() + 0.5))
+	end
+end
+
+local function npcPlace(np, host)
+	np:ClearAllPoints()
+	local x, y = ns.Get("ui.npcX"), ns.Get("ui.npcY")
+	if type(x) == "number" and type(y) == "number" then
+		np:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+	elseif host then
+		np:SetPoint("TOPRIGHT", host, "TOPLEFT", -GAP, 0)
+	else
+		np:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	end
+	local w, h = ns.Get("ui.npcW"), ns.Get("ui.npcH")
+	w, h = npcClamp(type(w) == "number" and w or 260, type(h) == "number" and h or 340)
+	np:SetSize(w, h)
+end
 
 local function layoutNpc(p, width)
 	local info = stepInfo() or unitInfo("target") or unitInfo("focus")
@@ -481,7 +538,7 @@ local function layoutNpc(p, width)
 	if wantNpc then meet("target") end
 	local open = isOpen(p)
 	p.body:SetShown(open)
-	if p.Grip then p.Grip:SetShown(open and detached(p)) end
+	if p.Grip then p.Grip:SetShown(open and detached(p) and not ns.Get("ui.locked")) end
 	if not open then
 		pcall(p.Model.ClearModel, p.Model)
 		p.psModelKey = nil
@@ -1106,28 +1163,103 @@ local function build()
 	panels[1].Model = m
 	local np = panels[1]
 	np:SetMovable(true)
-	np:SetResizable(true)
-	if np.SetResizeBounds then np:SetResizeBounds(180, 160, 800, 900) elseif np.SetMinResize then np:SetMinResize(180, 160) end
+	local function dragStart()
+		if not detached(np) or ns.Get("ui.locked") then return end
+		np:StartMoving()
+	end
+	local function dragStop()
+		np:StopMovingOrSizing()
+		if detached(np) then npcSave(np) end
+	end
 	np.head:RegisterForDrag("LeftButton")
-	local function save()
-		local l, t = np:GetLeft(), np:GetTop()
-		if l and t then
-			ns.Set("ui.npcX", floor(l + 0.5)); ns.Set("ui.npcY", floor(t + 0.5))
-			ns.Set("ui.npcW", floor(np:GetWidth() + 0.5)); ns.Set("ui.npcH", floor(np:GetHeight() + 0.5))
+	np.head:SetScript("OnDragStart", dragStart)
+	np.head:SetScript("OnDragStop", dragStop)
+	local grab = CreateFrame("Button", nil, np.head)
+	grab:SetSize(22, 22)
+	grab:EnableMouse(true)
+	grab:RegisterForDrag("LeftButton")
+	grab:SetScript("OnDragStart", dragStart)
+	grab:SetScript("OnDragStop", dragStop)
+	grab.Bars = {}
+	for i = 1, 3 do
+		local bar = grab:CreateTexture(nil, "ARTWORK")
+		bar:SetTexture(Theme.Media("white"))
+		bar:SetSize(12, 2)
+		bar:SetPoint("CENTER", grab, "CENTER", 0, 5 - (i - 1) * 5)
+		W.Color(bar, "textDim")
+		grab.Bars[i] = bar
+	end
+	grab:SetScript("OnEnter", function(self)
+		for _, bar in ipairs(self.Bars) do W.Color(bar, "iconHover") end
+		W.Tooltip(self, "ANCHOR_LEFT", L["Drag to move."])
+	end)
+	grab:SetScript("OnLeave", function(self)
+		for _, bar in ipairs(self.Bars) do W.Color(bar, "textDim") end
+		if W.HideTooltip then W.HideTooltip(self) end
+	end)
+	grab:Hide()
+	np.head.Grab = grab
+	local function resizeUpdate(self)
+		local cx, cy = GetCursorPosition()
+		local s = np:GetEffectiveScale()
+		local x, y = cx / s, cy / s
+		local w, h = npcClamp(self.psStartW + (x - self.psStartX), self.psStartH + (self.psStartY - y))
+		local curW, curH = floor(np:GetWidth() + 0.5), floor(np:GetHeight() + 0.5)
+		if w ~= curW or h ~= curH then
+			np.psSizing = true
+			np:SetSize(w, h)
+			local ok, res = pcall(layoutNpc, np, w)
+			if not ok and geterrorhandler then geterrorhandler()(res) end
+			np.psW, np.psH = w, h
+			np.psSizing = nil
 		end
 	end
-	np.head:SetScript("OnDragStart", function() if detached(np) then np:StartMoving() end end)
-	np.head:SetScript("OnDragStop", function() np:StopMovingOrSizing(); if detached(np) then save() end end)
+	local function resizeStart(self)
+		if ns.Get("ui.locked") or not detached(np) or not isOpen(np) then return end
+		local l, t = np:GetLeft(), np:GetTop()
+		if l and t then
+			np:ClearAllPoints()
+			np:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+		end
+		local cx, cy = GetCursorPosition()
+		local s = np:GetEffectiveScale()
+		self.psStartX, self.psStartY = cx / s, cy / s
+		self.psStartW, self.psStartH = np:GetWidth(), np:GetHeight()
+		self:SetScript("OnUpdate", ns.Safe(resizeUpdate))
+	end
+	local function resizeStop(self)
+		if not self:GetScript("OnUpdate") then return end
+		self:SetScript("OnUpdate", nil)
+		npcSave(np)
+	end
 	local grip = CreateFrame("Button", nil, np)
-	grip:SetSize(16, 16)
-	grip:SetPoint("BOTTOMRIGHT", np, "BOTTOMRIGHT", -2, 2)
-	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	grip:SetScript("OnMouseDown", function() np:StartSizing("BOTTOMRIGHT") end)
-	grip:SetScript("OnMouseUp", function() np:StopMovingOrSizing(); save(); TP.Mark() end)
+	grip:SetSize(22, 22)
+	grip:SetPoint("BOTTOMRIGHT", np, "BOTTOMRIGHT", -1, 1)
+	grip:SetFrameLevel(np:GetFrameLevel() + 10)
+	grip.Icon = grip:CreateTexture(nil, "OVERLAY")
+	grip.Icon:SetTexture(Theme.Media("resize"))
+	grip.Icon:SetSize(15, 15)
+	grip.Icon:SetPoint("BOTTOMRIGHT", grip, "BOTTOMRIGHT", -2, 2)
+	W.Color(grip.Icon, "textDim", 0.95)
+	grip:SetScript("OnEnter", function(self)
+		W.Color(self.Icon, "accent")
+		W.Tooltip(self, "ANCHOR_RIGHT", L["Resize"], { L["Drag to make the window wider or taller."] })
+	end)
+	grip:SetScript("OnLeave", function(self)
+		W.Color(self.Icon, "textDim", 0.95)
+		if W.HideTooltip then W.HideTooltip(self) end
+	end)
+	grip:SetScript("OnMouseDown", resizeStart)
+	grip:SetScript("OnMouseUp", resizeStop)
+	grip:SetScript("OnHide", resizeStop)
 	grip:Hide()
 	np.Grip = grip
+	np:SetScript("OnSizeChanged", function(self, w, h)
+		if self.psSizing or not self.psW then return end
+		if math.abs((w or 0) - self.psW) > 0.5 or (detached(self) and math.abs((h or 0) - (self.psH or 0)) > 0.5) then
+			TP.Mark()
+		end
+	end)
 	local bp = CreateFrame("Frame", "NolvusBarsPanel", UIParent)
 	bp:SetClampedToScreen(true)
 	bp:EnableMouse(false)
@@ -1187,28 +1319,24 @@ function TP.Refresh()
 		elseif p == statsP and p.inTab then
 			hideTab()
 		end
-		local free = detached(p) and on
+		local free = detached(p) and on and host
 		if free then
 			if p:GetParent() ~= UIParent then p:SetParent(UIParent) end
 			p:SetFrameStrata("MEDIUM")
 			if not p.psFree then
 				p.psFree = true
-				p:ClearAllPoints()
-				local x, y = ns.Get("ui.npcX"), ns.Get("ui.npcY")
-				if type(x) == "number" and type(y) == "number" then
-					p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-				elseif host then
-					p:SetPoint("TOPRIGHT", host, "TOPLEFT", -GAP, 0)
-				else
-					p:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-				end
-				p:SetSize(type(ns.Get("ui.npcW")) == "number" and ns.Get("ui.npcW") or 260, type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340)
+				npcPlace(p, host)
 			end
 			paintHead(p)
 			local ok, res = pcall(p.layout, p, p:GetWidth())
 			if not ok and geterrorhandler then geterrorhandler()(res) end
-			if ok and not isOpen(p) then p:SetHeight(HEAD_H) elseif ok and p:GetHeight() <= HEAD_H + 1 then p:SetHeight(type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340) end
-			p.psW = p:GetWidth()
+			if ok and not isOpen(p) then
+				p:SetHeight(HEAD_H)
+			elseif ok and p:GetHeight() <= HEAD_H + 1 then
+				local _, h = npcClamp(p:GetWidth(), type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340)
+				p:SetHeight(h)
+			end
+			p.psW, p.psH = p:GetWidth(), p:GetHeight()
 			p:Show()
 		elseif host and on then
 			if p.psFree then p.psFree = nil end
@@ -1269,7 +1397,7 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "ui.npcPanel" or path == "ui.npcDetached" or path == "ui.statsPanel" or path == "ui.npcPanelOpen" or path == "ui.statsPanelOpen"
 		or path == "ui.xpBar" or path == "ui.repBar" or path == "ui.honorBar" or path == "ui.artifactBar"
 		or path == "ui" or path == "" or path == "ui.width" or path == "qol.hideQuestTracker" or path == "qol" or path == "qol.xpTracker"
-		or path == "ui.statsTab" or path == "ui.pos" or path == "ui.reduceMotion" then
+		or path == "ui.statsTab" or path == "ui.pos" or path == "ui.reduceMotion" or path == "ui.locked" then
 		mark()
 	end
 end)
@@ -1286,7 +1414,7 @@ local function hook(f)
 	hooksecurefunc(f, "StopMovingOrSizing", function() checkSide() end)
 	hooksecurefunc(f, "SetPoint", function() if C_Timer then C_Timer.After(0, checkSide) end end)
 	f:HookScript("OnSizeChanged", function(self, w)
-		if hostFrame == self and panels[1] and math.abs((panels[1].psW or 0) - (w or 0)) > 0.5 then mark() end
+		if hostFrame == self and panels[1] and not detached(panels[1]) and math.abs((panels[1].psW or 0) - (w or 0)) > 0.5 then mark() end
 	end)
 end
 
