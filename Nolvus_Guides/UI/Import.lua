@@ -78,9 +78,33 @@ function IV.Check(value)
 	local trimmed = value and value:gsub("%s+", "") or ""
 	if not I or trimmed == "" then
 		preview, refusal = nil, nil
-	else
-		preview, refusal = I.Preview(value)
+		relayout()
+		return
 	end
+	if trimmed:find("^!NLVG1!") and I.DecodeLocked then
+		preview, refusal = nil, L["Checking your import string..."] or "Checking your import string..."
+		relayout()
+		I.DecodeLocked(value, function(pack, err)
+			if pack then
+				local title = pack.env.data and pack.env.data.title or pack.env.id
+				preview = {
+					locked = true,
+					pack = pack,
+					entry = pack,
+					id = pack.env.id,
+					title = title,
+					state = "new",
+					expires = pack.env.exp,
+				}
+				refusal = nil
+			else
+				preview, refusal = nil, err
+			end
+			relayout()
+		end)
+		return
+	end
+	preview, refusal = I.Preview(value)
 	relayout()
 end
 
@@ -94,7 +118,21 @@ function IV.Apply()
 	local I = Import()
 	if not (I and preview and (preview.state == "new" or preview.state == "update")) then return end
 	local info = preview
-	local ok, why = I.Save(info.entry)
+	local ok, why
+	if info.locked and I.SaveLocked then
+		ok, why = I.SaveLocked(info.pack or info.entry)
+		if ok then
+			done = format(L["Imported %s. Find it with your other members-only guides."] or "Imported %s. Find it with your other members-only guides.", info.title)
+			preview, refusal = nil, nil
+			if parts.Box then parts.Box:SetText("") end
+			relayout()
+			return
+		end
+		preview, refusal = nil, why
+		relayout()
+		return
+	end
+	ok, why = I.Save(info.entry)
 	if ok then
 		done = format(info.state == "update" and L["Updated %s."] or L["Imported %s. Find it in the guide menu under Community guides."], info.title)
 		preview, refusal = nil, nil
@@ -115,7 +153,7 @@ end
 -- Building
 ---------------------------------------------------------------------------
 
-local PASTE_BOX_BYTES = 2500
+local PASTE_BOX_BYTES = 400000
 local PASTE_MIN = 20
 
 local function pasteBox(parent)
@@ -152,7 +190,7 @@ local function pasteBox(parent)
 	e.Hint = oneLine(W.Text(e, "label", "textMuted"))
 	e.Hint:SetPoint("LEFT", e, "LEFT", 10, 0)
 	e.Hint:SetPoint("RIGHT", e, "RIGHT", -10, 0)
-	e.Hint:SetText(L["Paste an import string here (Ctrl+V)"])
+	e.Hint:SetText(L["Paste an import string here (Ctrl+V). Official locked strings from your account page, or a community share string."])
 	e:SetScript("OnEditFocusGained", function(self) Theme.SetFocused(self, true) end)
 	e:SetScript("OnEditFocusLost", function(self) Theme.SetFocused(self, false) end)
 	e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -391,7 +429,7 @@ end
 
 function IV.Render()
 	if not root then return end
-	if hub then W.ShellTitle(hub, L["Import"], L["Guides someone shared with you, as an import string or a community addon."]) end
+	if hub then W.ShellTitle(hub, L["Import"], L["Paste an official locked string from your account page, or a community share string."]) end
 	W.SetScrollContent(scroll, layout())
 end
 

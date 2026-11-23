@@ -814,7 +814,7 @@ function ns.RegisterGuide(def)
 		return false, "no pack"
 	end
 	if loadingRefused and loadingRefused.id == packId then return dropGuide(loadingRefused, id) end
-	if packId == "guides" and def.category == "Leveling" and ns.Leveling then
+	if packId == "guides" and def.category == "Leveling" and ns.Leveling and not def.signedImport then
 		Own.hiddenLeveling[id] = true
 		ns.RetireGuides(ns.Leveling.PACK, { id })
 		return false, "hidden"

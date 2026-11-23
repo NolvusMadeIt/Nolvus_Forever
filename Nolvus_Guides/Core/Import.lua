@@ -603,6 +603,7 @@ function Import.List()
 end
 
 function Import.Load()
+	if Import.LoadLocked then Import.LoadLocked() end
 	local t = store(false)
 	if not t then return end
 	local ids = {}
@@ -620,6 +621,344 @@ function Import.Load()
 		problems[id] = reason
 		if reason then ns.Debug(("import %s: %s"):format(id, reason)) end
 	end
+end
+
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local B64I = {}
+for i = 1, 64 do B64I[sub(B64, i, i)] = i - 1 end
+
+local function decodeBase64(s)
+	s = gsub(s, "%s+", "")
+	if s == "" or #s % 4 ~= 0 then return nil end
+	local out, acc, bits, n = {}, 0, 0, 0
+	for i = 1, #s do
+		local ch = sub(s, i, i)
+		if ch ~= "=" then
+			local v = B64I[ch]
+			if v == nil then return nil end
+			acc = acc * 64 + v
+			bits = bits + 6
+			if bits >= 8 then
+				bits = bits - 8
+				n = n + 1
+				out[n] = char(floor(acc / 2 ^ bits) % 256)
+				acc = acc % 2 ^ bits
+			end
+		end
+	end
+	return concat(out)
+end
+
+local function inflateZlib(packed)
+	local enc = C_EncodingUtil
+	if type(enc) == "table" and type(enc.DecompressString) == "function" then
+		local method = Enum and Enum.CompressionMethod and Enum.CompressionMethod.Zlib
+		local ok, raw = pcall(enc.DecompressString, packed, method)
+		if ok and type(raw) == "string" then return raw end
+		return nil
+	end
+	if ns.TestCodec and type(ns.TestCodec.inflate) == "function" then
+		local ok, raw = pcall(ns.TestCodec.inflate, packed)
+		if ok and type(raw) == "string" then return raw end
+	end
+	return nil
+end
+
+local function escJson(s)
+	s = gsub(s, "\\", "\\\\")
+	s = gsub(s, "\"", "\\\"")
+	s = gsub(s, "\b", "\\b")
+	s = gsub(s, "\f", "\\f")
+	s = gsub(s, "\n", "\\n")
+	s = gsub(s, "\r", "\\r")
+	s = gsub(s, "\t", "\\t")
+	s = gsub(s, "[\1-\31]", function(c) return format("\\u%04x", byte(c)) end)
+	return "\"" .. s .. "\""
+end
+
+local function canonicalJson(v)
+	local tv = type(v)
+	if v == nil then return "null" end
+	if tv == "boolean" then return v and "true" or "false" end
+	if tv == "number" then
+		if v ~= v or v == huge or v == -huge then return nil end
+		if v % 1 == 0 and v >= -1e15 and v <= 1e15 then return format("%.0f", v) end
+		return format("%.16g", v)
+	end
+	if tv == "string" then return escJson(v) end
+	if tv ~= "table" then return nil end
+	local n = #v
+	local isArr = true
+	local count = 0
+	for k in pairs(v) do
+		count = count + 1
+		if type(k) ~= "number" or k < 1 or k % 1 ~= 0 or k > n then isArr = false end
+	end
+	if isArr and (n == count) then
+		local parts = {}
+		for i = 1, n do
+			local e = canonicalJson(v[i])
+			if not e then return nil end
+			parts[i] = e
+		end
+		return "[" .. concat(parts, ",") .. "]"
+	end
+	local keys = {}
+	for k in pairs(v) do
+		if type(k) ~= "string" then return nil end
+		keys[#keys + 1] = k
+	end
+	table.sort(keys)
+	local parts = {}
+	for i = 1, #keys do
+		local e = canonicalJson(v[keys[i]])
+		if not e then return nil end
+		parts[i] = escJson(keys[i]) .. ":" .. e
+	end
+	return "{" .. concat(parts, ",") .. "}"
+end
+
+local bitlib = bit or bit32
+local function sha256(msg)
+	local band, bxor, rshift, lshift, bnot = bitlib.band, bitlib.bxor, bitlib.rshift, bitlib.lshift, bitlib.bnot
+	local function ror(x, n) return band(rshift(x, n) + lshift(x, 32 - n), 0xFFFFFFFF) end
+	local K = {
+		0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+		0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+		0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+		0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+		0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+		0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+		0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+		0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+	}
+	local h = { 0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19 }
+	local len = #msg
+	local pad = 64 - ((len + 9) % 64)
+	if pad == 64 then pad = 0 end
+	local bits = len * 8
+	local tail = { "\128", string.rep("\0", pad), char(0,0,0,0) }
+	for i = 3, 0, -1 do tail[#tail + 1] = char(floor(bits / 2 ^ (i * 8)) % 256) end
+	msg = msg .. concat(tail)
+	for off = 1, #msg, 64 do
+		local w = {}
+		for i = 0, 15 do
+			local j = off + i * 4
+			w[i] = byte(msg, j) * 16777216 + byte(msg, j + 1) * 65536 + byte(msg, j + 2) * 256 + byte(msg, j + 3)
+		end
+		for i = 16, 63 do
+			local v = w[i - 15]
+			local s0 = bxor(ror(v, 7), ror(v, 18), rshift(v, 3))
+			v = w[i - 2]
+			local s1 = bxor(ror(v, 17), ror(v, 19), rshift(v, 10))
+			w[i] = band(w[i - 16] + s0 + w[i - 7] + s1, 0xFFFFFFFF)
+		end
+		local a, b, c, d, e, f, g, hh = h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8]
+		for i = 0, 63 do
+			local S1 = bxor(ror(e, 6), ror(e, 11), ror(e, 25))
+			local ch = bxor(band(e, f), band(bnot(e), g))
+			local t1 = band(hh + S1 + ch + K[i + 1] + w[i], 0xFFFFFFFF)
+			local S0 = bxor(ror(a, 2), ror(a, 13), ror(a, 22))
+			local maj = bxor(band(a, b), band(a, c), band(b, c))
+			local t2 = band(S0 + maj, 0xFFFFFFFF)
+			hh, g, f, e, d, c, b, a = g, f, e, band(d + t1, 0xFFFFFFFF), c, b, a, band(t1 + t2, 0xFFFFFFFF)
+		end
+		h[1] = band(h[1] + a, 0xFFFFFFFF)
+		h[2] = band(h[2] + b, 0xFFFFFFFF)
+		h[3] = band(h[3] + c, 0xFFFFFFFF)
+		h[4] = band(h[4] + d, 0xFFFFFFFF)
+		h[5] = band(h[5] + e, 0xFFFFFFFF)
+		h[6] = band(h[6] + f, 0xFFFFFFFF)
+		h[7] = band(h[7] + g, 0xFFFFFFFF)
+		h[8] = band(h[8] + hh, 0xFFFFFFFF)
+	end
+	local hex = {}
+	for i = 1, 8 do
+		local v = h[i] % 4294967296
+		hex[i] = format("%04x%04x", floor(v / 65536), v % 65536)
+	end
+	return concat(hex)
+end
+
+local function hexbytes(h)
+	return (gsub(h, "%x%x", function(c) return char(tonumber(c, 16)) end))
+end
+
+local function lockedStore(make)
+	local s = ns.CharState and ns.CharState()
+	if type(s) ~= "table" then return nil end
+	if type(s.lockedGuides) ~= "table" then
+		if not make then return nil end
+		s.lockedGuides = {}
+	end
+	return s.lockedGuides
+end
+
+local function lockedReason(kind)
+	if kind == "bad" then return L["This is not a valid Nolvus guide string."] or "This is not a valid Nolvus guide string." end
+	if kind == "damaged" then return L["This import string is damaged or incomplete. Copy the whole string again."] end
+	if kind == "expired" then return L["This import string has expired. Export a new one from your account page."] or "This import string has expired. Export a new one from your account page." end
+	if kind == "character" then return L["This string is locked to a different character."] or "This string is locked to a different character." end
+	if kind == "game" then return L["This string is for a different game."] or "This string is for a different game." end
+	if kind == "sig" then return L["This import string failed its signature check."] or "This import string failed its signature check." end
+	if kind == "player" then return L["Your character is still loading. Try again in a moment."] end
+	return L["This is not a valid Nolvus guide string."] or "This is not a valid Nolvus guide string."
+end
+
+local function unpackLocked(text)
+	if type(text) ~= "string" then return nil, "bad" end
+	local s = gsub(text, "%s+", "")
+	if not find(s, "^!NLVG1!") then return nil, "bad" end
+	local body = sub(s, 8)
+	local packed = decodeBase64(body)
+	if not packed then return nil, "damaged" end
+	local raw = inflateZlib(packed)
+	if not raw then return nil, "damaged" end
+	local ok, env = pcall(parseJSON, raw)
+	if not ok or type(env) ~= "table" then return nil, "damaged" end
+	if env.v ~= 1 or env.kind ~= "locked" or (env.game ~= "F" and env.game ~= "R") or type(env.id) ~= "string" or type(env.key) ~= "string" or type(env.exp) ~= "number" or type(env.sig) ~= "string" or type(env.data) ~= "table" then
+		return nil, "damaged"
+	end
+	local canon = canonicalJson(env.data)
+	if not canon then return nil, "damaged" end
+	local digest = sha256(canon)
+	local msg = "NLVG1|" .. tostring(env.v) .. "|locked|" .. env.game .. "|" .. env.id .. "|" .. env.key .. "|" .. format("%.0f", env.exp) .. "|" .. digest
+	local sig = decodeBase64(env.sig)
+	if not sig or #sig ~= 64 then return nil, "damaged" end
+	return { env = env, msg = msg, sig = sig, text = s }
+end
+
+local function afterFrame(fn)
+	if C_Timer and C_Timer.After then
+		C_Timer.After(0, fn)
+	elseif ns.After then
+		ns.After(0, fn)
+	else
+		fn()
+	end
+end
+
+local function verifyLockedSig(pack, done)
+	local A = ns.Access
+	local pubHex = A and A.PublicKey and A.PublicKey(1)
+	local Ed = ns.Ed25519
+	if not (type(pubHex) == "string" and Ed and Ed.Verify) then return done(false) end
+	local pub = hexbytes(pubHex)
+	local co = coroutine.create(function(tick) return Ed.Verify(pack.sig, pack.msg, pub, tick) end)
+	local start = 0
+	local clock = debugprofilestop or function() return (os.clock and os.clock() or 0) * 1000 end
+	local function tick() if clock() - start > 8 then coroutine.yield() end end
+	local function step()
+		start = clock()
+		local ok, res = coroutine.resume(co, tick)
+		if not ok then return done(false) end
+		if coroutine.status(co) == "dead" then return done(res == true) end
+		afterFrame(step)
+	end
+	step()
+end
+
+local function lockOk(env)
+	local A = ns.Access
+	local now = (A and A.Now and A.Now()) or (GetServerTime and GetServerTime()) or time()
+	if env.exp <= now then return nil, "expired" end
+	local game = (A and GAME) or "F"
+	if env.game ~= "F" then return nil, "game" end
+	local key = A and A.CharKey and A.CharKey()
+	if not key then return nil, "player" end
+	if key ~= env.key then return nil, "character" end
+	return true
+end
+
+local function registerLocked(env)
+	local lua = env.data and env.data.lua
+	if type(lua) ~= "string" or lua == "" then return false, lockedReason("damaged") end
+	local captured
+	local prev = ns.RegisterGuide
+	ns.RegisterGuide = function(def)
+		captured = def
+	end
+	local fn, err = loadstring(lua, "=" .. tostring(env.id))
+	local ok
+	if fn then ok, err = pcall(fn) else ok = false end
+	ns.RegisterGuide = prev
+	if not ok or type(captured) ~= "table" then
+		return false, lockedReason("damaged")
+	end
+	captured.signedImport = true
+	captured.pack = "guides"
+	if type(captured.id) ~= "string" then captured.id = env.id end
+	local ok2, why = ns.RegisterGuide(captured)
+	if not ok2 then return false, (L["Guide %s was refused: %s."]):format(escape(tostring(captured.id)), escape(tostring(why))) end
+	return true, captured
+end
+
+function Import.DecodeLocked(text, done)
+	local pack, why = unpackLocked(text)
+	if not pack then
+		done(nil, lockedReason(why))
+		return
+	end
+	verifyLockedSig(pack, function(ok)
+		if not ok then
+			done(nil, lockedReason("sig"))
+			return
+		end
+		local good, reason = lockOk(pack.env)
+		if not good then
+			done(nil, lockedReason(reason))
+			return
+		end
+		done(pack, nil)
+	end)
+end
+
+function Import.SaveLocked(pack)
+	if type(pack) ~= "table" or type(pack.env) ~= "table" then return false, lockedReason("bad") end
+	local good, reason = lockOk(pack.env)
+	if not good then return false, lockedReason(reason) end
+	local ok, cap = registerLocked(pack.env)
+	if not ok then return false, cap end
+	local t = lockedStore(true)
+	if t then
+		t[pack.env.id] = { text = pack.text, exp = pack.env.exp, id = pack.env.id, title = (cap and cap.title) or (pack.env.data and pack.env.data.title) or pack.env.id }
+	end
+	ns.Fire("PACKS_CHANGED", "guides")
+	return true, cap
+end
+
+function Import.LoadLocked()
+	local t = lockedStore(false)
+	if not t then return end
+	local A = ns.Access
+	local now = (A and A.Now and A.Now()) or (GetServerTime and GetServerTime()) or time()
+	local key = A and A.CharKey and A.CharKey()
+	local ids = {}
+	for id, rec in pairs(t) do
+		if type(id) == "string" then ids[#ids + 1] = id end
+	end
+	table.sort(ids)
+	local i = 0
+	local function nextOne()
+		i = i + 1
+		local id = ids[i]
+		if not id then return end
+		local rec = t[id]
+		if type(rec) ~= "table" or type(rec.text) ~= "string" or (type(rec.exp) == "number" and rec.exp <= now) or not key then
+			t[id] = nil
+			afterFrame(nextOne)
+			return
+		end
+		Import.DecodeLocked(rec.text, function(pack, err)
+			if pack then
+				registerLocked(pack.env)
+			else
+				t[id] = nil
+			end
+			afterFrame(nextOne)
+		end)
+	end
+	afterFrame(nextOne)
 end
 
 ns.RegisterCommand("import", function(rest)
@@ -646,6 +985,38 @@ ns.RegisterCommand("import", function(rest)
 			ns.Print((L["No imported guide with id %s."]):format(escape(id)))
 		end
 	else
+		local s = rest and rest:gsub("%s+", "") or ""
+		if find(s, "^!NLVG1!") or find(s, "^!PS1!") then
+			if find(s, "^!NLVG1!") then
+				ns.Print(L["Checking your import string..."] or "Checking your import string...")
+				Import.DecodeLocked(rest, function(pack, err)
+					if not pack then
+						ns.Print(err)
+						return
+					end
+					local ok, cap = Import.SaveLocked(pack)
+					if ok then
+						local title = type(cap) == "table" and cap.title or pack.env.id
+						ns.Print((L["Imported %s. Find it with your other members-only guides."] or "Imported %s. Find it with your other members-only guides."):format(title))
+					else
+						ns.Print(cap)
+					end
+				end)
+			else
+				local entry, reason = Import.Decode(rest)
+				if not entry then
+					ns.Print(reason or lockedReason("bad"))
+					return
+				end
+				local ok, why = Import.Save(entry)
+				if ok then
+					ns.Print((L["Imported %s. Find it in the guide menu under Community guides."]):format(escape(entry.guide.title or entry.guide.id)))
+				else
+					ns.Print(why or lockedReason("bad"))
+				end
+			end
+			return
+		end
 		ns.Fire("SHOW_IMPORT")
 	end
-end, L["Open the Import page; import clear / import delete <id>: remove imports"])
+end, L["Open the Import page, or paste a string: /nolvus import <string>"])

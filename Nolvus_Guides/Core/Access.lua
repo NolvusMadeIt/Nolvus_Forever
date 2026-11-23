@@ -62,6 +62,15 @@ end
 
 local function now() return (GetServerTime and GetServerTime()) or time() end
 
+function Access.PublicKey(version)
+	return PUBKEYS[version]
+end
+
+function Access.Now()
+	return now()
+end
+
+
 ---------------------------------------------------------------------------
 -- Code format: "NLV-" + Crockford base32 of 76 bytes:
 --   [1] key version  [2] game 'R'/'F'  [3..6] expiry (unix, big-endian)
