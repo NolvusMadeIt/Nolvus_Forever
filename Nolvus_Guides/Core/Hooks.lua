@@ -9,8 +9,6 @@ local secret = ns.Compat.IsSecret
 
 local function report(err)
 	ns.NoteError(err)
-	local handler = geterrorhandler and geterrorhandler()
-	if handler then pcall(handler, err) end
 end
 
 local lists = { item = {}, unit = {}, object = {}, click = {} }

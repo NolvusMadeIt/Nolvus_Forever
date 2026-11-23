@@ -18,7 +18,6 @@ local function fire(view, what, elapsed)
 			if not ok then
 				muted[fn] = true
 				ns.NoteError(err)
-				geterrorhandler()(err)
 			end
 		end
 	end

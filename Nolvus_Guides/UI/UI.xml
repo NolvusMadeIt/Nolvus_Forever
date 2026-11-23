@@ -29,6 +29,7 @@
 	<Script file="QuestRoom.lua"/>
 	<Script file="GearScales.lua"/>
 	<Script file="Report.lua"/>
+	<Script file="LuaErrors.lua"/>
 	<Script file="Feedback.lua"/>
 	<Script file="Packs.lua"/>
 	<Script file="Import.lua"/>

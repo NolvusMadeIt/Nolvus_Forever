@@ -44,6 +44,10 @@ end
 local function showTip(self)
 	local lines = { L["Click: show or hide the guide"], L["Right-click: menu"] }
 	if self == button then lines[#lines + 1] = L["Drag: move it around the minimap"] end
+	local n = ns.ErrorUnread and ns.ErrorUnread() or 0
+	if n > 0 then
+		lines[#lines + 1] = n == 1 and L["A Lua error is waiting in the menu."] or L["%d Lua errors"]:format(n)
+	end
 	local up = Notice.TipLines and Notice.TipLines()
 	if up then
 		for i = 1, #up do lines[#lines + 1] = up[i] end
@@ -56,14 +60,19 @@ function Maps.ShowMenu(anchor)
 	if not (W and W.ShowMenu and anchor) then return end
 	if W.MenuShown(anchor) then return W.HideMenu() end
 	local shown = ns.GuideShown()
-	W.ShowMenu(anchor, {
+	local menu = {
 		{ text = shown and L["Hide window"] or L["Show window"], icon = "window", onClick = function() ns.Fire("TOGGLE_FRAME") end },
 		{ text = L["Guides"], icon = "guides", onClick = function() ns.Fire("SHOW_PICKER") end },
 		{ text = L["Lookup"], icon = "search", onClick = function() ns.Fire("SHOW_LOOKUP") end },
 		{ text = L["Options"], icon = "sliders", onClick = function() ns.Fire("SHOW_OPTIONS") end },
 		{ separator = true },
 		{ text = L["Report a problem"], icon = "bug", onClick = function() ns.Fire("SHOW_REPORT") end },
-	}, { point = "TOPRIGHT", relPoint = "BOTTOMLEFT", x = 4, y = 4 })
+	}
+	local errs = ns.Errors and ns.Errors() or {}
+	if #errs > 0 then
+		menu[#menu + 1] = { text = #errs == 1 and L["Open Lua errors"] or L["%d Lua errors"]:format(#errs), icon = "bug", onClick = function() ns.Fire("SHOW_LUA_ERRORS") end }
+	end
+	W.ShowMenu(anchor, menu, { point = "TOPRIGHT", relPoint = "BOTTOMLEFT", x = 4, y = 4 })
 end
 
 function Nolvus_OnAddonCompartmentClick(_, which, row)
@@ -125,6 +134,17 @@ local function build()
 	ua:SetDuration(1.2)
 	if ua.SetSmoothing then ua:SetSmoothing("IN_OUT") end
 	button.UpdatePulse = uag
+	local badge = button:CreateTexture(nil, "OVERLAY")
+	badge:SetColorTexture(0.55, 0.08, 0.08, 0.95)
+	badge:SetSize(14, 14)
+	badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, 1)
+	badge:Hide()
+	button.ErrorBadge = badge
+	local badgeText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	badgeText:SetPoint("CENTER", badge, "CENTER", 0, 0)
+	badgeText:SetTextColor(1, 0.92, 0.7)
+	badgeText:Hide()
+	button.ErrorBadgeText = badgeText
 	button:SetScript("OnClick", function(self, which)
 		if which == "RightButton" then
 			W.HideTooltip(self)
@@ -150,12 +170,32 @@ local function build()
 	return button
 end
 
+function Maps.RefreshErrorBadge()
+	if not button then return end
+	local n = ns.ErrorUnread and ns.ErrorUnread() or 0
+	if n <= 0 then
+		local list = ns.Errors and ns.Errors() or {}
+		n = #list
+	end
+	if n <= 0 then
+		if button.ErrorBadge then button.ErrorBadge:Hide() end
+		if button.ErrorBadgeText then button.ErrorBadgeText:Hide() end
+		return
+	end
+	if button.ErrorBadgeText then
+		button.ErrorBadgeText:SetText(n > 9 and "9+" or tostring(n))
+		button.ErrorBadgeText:Show()
+	end
+	if button.ErrorBadge then button.ErrorBadge:Show() end
+end
+
 function Maps.RefreshMinimapButton()
 	if ns.Get("maps.minimapButton") then
 		if not build() then return end
 		place(angle())
 		button:Show()
 		Notice.Apply()
+		Maps.RefreshErrorBadge()
 	elseif button then
 		button:Hide()
 	end
