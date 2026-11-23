@@ -1983,8 +1983,7 @@ function W.ShellStatus(f)
 	local room = (f.psSidebar or SHELL.sidebar) - SHELL.side * 2
 	local mark = rawget(f, "Discord")
 	if mark and mark:IsShown() then
-		local _, _, _, x = mark:GetPoint(1)
-		room = (f.psSidebar or SHELL.sidebar) - SHELL.side + (x or 0) - mark:GetWidth() - 4
+		room = room - mark:GetWidth() - 8
 	end
 	local chip = W.SetStageChip(f.Stage)
 	if chip > 0 then room = room - chip - 8 end
@@ -1992,6 +1991,7 @@ function W.ShellStatus(f)
 	local text = statusText()
 	if textWidth(status, text) > room then text = tostring(ns.version or "dev") end
 	if textWidth(status, text) > room then status:SetWidth(math.max(room, 1)) end
+	if f.PlaceDock then f.PlaceDock() end
 end
 
 local NAV_ROW = 36
@@ -2043,18 +2043,28 @@ local function navButton(f, i)
 	b.Dot:SetPoint("RIGHT", b, "RIGHT", -SHELL.side, 0)
 	W.Color(b.Dot, "warning")
 	b.Dot:Hide()
-	b:SetScript("OnClick", function(self) if f.psOnNav and not self.psHeading then f.psOnNav(self.psKey) end end)
+	b:SetScript("OnClick", function(self)
+		if self.psHeading then return end
+		if self.psOnClick then self.psOnClick(self.psKey)
+		elseif f.psOnNav then f.psOnNav(self.psKey) end
+	end)
 	f.navButtons[i] = b
 	return b
 end
 
 local NAV_SEP = 17
 
+local NAV_INDENT = 18
+local NAV_HEAD_H = 22
+
 local function navRow(b, item, on)
 	b.psKey = item.key
+	b.psOnClick = item.onClick
 	local empty = item.count == 0
+	local indent = item.indent and NAV_INDENT or 0
 	b.Icon:SetTexture(Theme.Media(item.icon or "compact"))
-	b.Label:SetText(item.label)
+	b.Icon:ClearAllPoints()
+	b.Icon:SetPoint("LEFT", b, "LEFT", SHELL.side + indent, 0)
 	b.Count:SetText(item.count or "")
 	b.Count:SetShown(item.count ~= nil and not empty)
 	b.Dot:SetShown(item.dot and true or false)
@@ -2073,12 +2083,20 @@ local function navRow(b, item, on)
 	b.Icon:SetShown(not item.heading)
 	b.Label:ClearAllPoints()
 	if item.heading then
+		b:SetHeight(NAV_HEAD_H)
+		Theme.Font(b.Label, "caption")
+		b.Label:SetText(item.label and item.label:upper() or "")
 		b.Label:SetPoint("LEFT", b, "LEFT", SHELL.side, 0)
 		b.Label:SetPoint("RIGHT", b, "RIGHT", -SHELL.side, 0)
 		W.Color(b.Label, "textMuted")
 		b:SetAlpha(1)
+		b.Selected:Hide()
+		b.Bar:Hide()
 		b:Disable()
 	else
+		b:SetHeight(NAV_ROW)
+		Theme.Font(b.Label, "body")
+		b.Label:SetText(item.label)
 		local reserve = b.Dot:IsShown() and 6 + 8 or b.Count:IsShown() and math.ceil(textWidth(b.Count)) + 8 or 0
 		b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 12, 0)
 		b.Label:SetPoint("RIGHT", b, "RIGHT", -(SHELL.side + reserve), 0)
@@ -2116,7 +2134,7 @@ function W.ShellNav(f, items, active, onSelect)
 			b:SetPoint("TOPRIGHT", sf.Child, "TOPRIGHT", 0, -y)
 			b:Show()
 			if on then activeY = y end
-			y = y + NAV_ROW
+			y = y + b:GetHeight()
 		end
 	end
 	for i = bi + 1, #f.navButtons do f.navButtons[i]:Hide() end
@@ -2136,7 +2154,7 @@ function W.ShellNav(f, items, active, onSelect)
 end
 
 function W.ShellNavHeight(f)
-	return f:GetHeight() - 2 - f.psNavTop - SHELL.footer
+	return f:GetHeight() - 2 - f.psNavTop - (f.psDockH or SHELL.footer)
 end
 
 local function shellTab(f, i)
@@ -2271,6 +2289,32 @@ end
 local SCALE_TRACK, SCALE_LO, SCALE_HI, SCALE_STEP = 64, 0.7, 1.4, 0.05
 local function scaleText(v) return floor(v * 100 + 0.5) .. "%" end
 
+local function headerRight(f)
+	local tools = rawget(f, "HeaderTools")
+	if tools and tools:IsShown() then
+		return tools, "LEFT", -16
+	end
+	return f.Header, "RIGHT", -(12 + 28 + 12)
+end
+
+local function placeHeaderText(f)
+	local title, head, crumb = f.Title, f.Header, rawget(f, "Crumb")
+	local right, edge, x = headerRight(f)
+	local crumbOn = crumb and crumb:IsShown()
+	if crumbOn then
+		crumb:ClearAllPoints()
+		crumb:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -30)
+		crumb:SetPoint("RIGHT", right, edge, x, 0)
+		title:ClearAllPoints()
+		title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -4)
+		title:SetPoint("RIGHT", crumb, "RIGHT", 0, 0)
+	else
+		title:ClearAllPoints()
+		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -32)
+		title:SetPoint("TOPRIGHT", right, "TOP" .. edge, x, right == head and -32 or -16)
+	end
+end
+
 function W.HeaderScale(f, path)
 	local head = f.Header
 	local t = CreateFrame("Frame", nil, head)
@@ -2315,11 +2359,7 @@ function W.HeaderScale(f, path)
 		else
 			t:SetPoint("TOPRIGHT", head, "TOPRIGHT", -SHELL.pad, -16)
 		end
-		if t:IsShown() then
-			f.Title:SetPoint("TOPRIGHT", t, "TOPLEFT", -16, -16)
-		else
-			f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -32)
-		end
+		placeHeaderText(f)
 	end
 	W.Painter(t.Track, function(tex) tex:SetHeight(3); tex:SetVertexColor(Theme.Wash("track")) end)
 	W.Painter(t.Fill, function(tex) tex:SetHeight(3); tex:SetVertexColor(Theme.Accent()) end)
@@ -2356,8 +2396,7 @@ end
 
 function W.Shell(name, opts)
 	opts = opts or {}
-	local RAIL = opts.rail and SHELL.rail or 0
-	local Wd, Hd = opts.width or (SHELL.width + RAIL), opts.height or SHELL.height
+	local Wd, Hd = opts.width or SHELL.width, opts.height or SHELL.height
 	local SB = opts.sidebar or SHELL.sidebar
 	local f = CreateFrame("Frame", name, UIParent)
 	f.psSidebar = SB
@@ -2370,8 +2409,8 @@ function W.Shell(name, opts)
 	f:SetMovable(true)
 	f:Hide()
 	Theme.Skin(f, "window")
-	f.navButtons, f.tabButtons, f.footerButtons, f.railButtons = {}, {}, { left = {}, right = {} }, {}
-	f.psRail = RAIL
+	f.navButtons, f.tabButtons, f.footerButtons, f.railButtons, f.dockButtons = {}, {}, { left = {}, right = {} }, {}, {}
+	f.psRail = 0
 
 	local function draggable(frame)
 		frame:EnableMouse(true)
@@ -2380,22 +2419,9 @@ function W.Shell(name, opts)
 		frame:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
 	end
 
-	if RAIL > 0 then
-		local rail = CreateFrame("Frame", nil, f)
-		rail:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
-		rail:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
-		rail:SetWidth(RAIL)
-		Theme.Skin(rail, "sidebar")
-		draggable(rail)
-		f.Rail = rail
-		local railRule = W.Divider(rail, true)
-		railRule:SetPoint("TOPRIGHT", rail, "TOPRIGHT", 0, -SHELL.brand)
-		railRule:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", 0, 0)
-	end
-
 	local side = CreateFrame("Frame", nil, f)
-	side:SetPoint("TOPLEFT", f, "TOPLEFT", 1 + RAIL, -1)
-	side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1 + RAIL, 1)
+	side:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+	side:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1, 1)
 	side:SetWidth(SB)
 	Theme.Skin(side, "sidebar")
 	draggable(side)
@@ -2405,21 +2431,14 @@ function W.Shell(name, opts)
 	rule:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", 0, 0)
 
 	local WORD_INK, WORD_TOP, EMBLEM, EMBLEM_INK, EMBLEM_INK_W = 2, 22, 44, 6, 32
-	local railFrame = rawget(f, "Rail")
-	f.Emblem = W.Tex(railFrame or side, "ARTWORK", "emblem", "accent")
+	f.Emblem = W.Tex(side, "ARTWORK", "emblem", "accent")
 	f.Emblem:SetSize(EMBLEM, EMBLEM)
-	local textX = SHELL.side
-	if railFrame then
-		f.Emblem:SetPoint("TOP", railFrame, "TOP", 0, -(47 - EMBLEM / 2))
-	else
-		f.Emblem:SetPoint("TOPLEFT", side, "TOPLEFT", SHELL.side - EMBLEM_INK, -(47 - EMBLEM / 2))
-		textX = SHELL.side + EMBLEM_INK_W + 12
-	end
-	local emblemParent = railFrame or side
-	f.Emblem.Hot = W.Tex(emblemParent, "OVERLAY", "emblem-hot")
+	f.Emblem:SetPoint("TOPLEFT", side, "TOPLEFT", SHELL.side - EMBLEM_INK, -(47 - EMBLEM / 2))
+	local textX = SHELL.side + EMBLEM_INK_W + 12
+	f.Emblem.Hot = W.Tex(side, "OVERLAY", "emblem-hot")
 	f.Emblem.Hot:SetAllPoints(f.Emblem)
 	f.Emblem.Hot:SetVertexColor(1, 0.93, 0.76)
-	f.Emblem.Glow = W.Tex(emblemParent, "BORDER", "glow")
+	f.Emblem.Glow = W.Tex(side, "BORDER", "glow")
 	f.Emblem.Glow:SetSize(EMBLEM * 2, EMBLEM * 2)
 	f.Emblem.Glow:SetPoint("CENTER", f.Emblem, "CENTER", 0, 0)
 	W.Painter(f.Emblem.Glow, function(t) local r, g, b = Theme.Accent(); t:SetVertexColor(r, g, b, 0.22) end)
@@ -2440,14 +2459,22 @@ function W.Shell(name, opts)
 	f.Search:SetPoint("TOPLEFT", side, "TOPLEFT", SHELL.side, -searchTop)
 	f.Search:SetPoint("TOPRIGHT", side, "TOPRIGHT", -SHELL.side, -searchTop)
 	f.psNavTop = searchTop + 30 + 12
+	f.psDockH = 100
+	f.Dock = CreateFrame("Frame", nil, side)
+	f.Dock:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 0, 0)
+	f.Dock:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -1, 0)
+	f.Dock:SetHeight(f.psDockH)
+	local dockRule = W.Divider(f.Dock)
+	dockRule:SetPoint("TOPLEFT", f.Dock, "TOPLEFT", SHELL.side, 0)
+	dockRule:SetPoint("TOPRIGHT", f.Dock, "TOPRIGHT", -SHELL.side, 0)
 	f.NavScroll = W.Scroll(side)
 	f.NavScroll:SetPoint("TOPLEFT", side, "TOPLEFT", 0, -f.psNavTop)
-	f.NavScroll:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", -1, SHELL.footer)
+	f.NavScroll:SetPoint("BOTTOMRIGHT", f.Dock, "TOPRIGHT", 0, 0)
 	f.NavScroll.Child:SetWidth(SB - 1)
 
-	f.Status = W.Text(side, "small", "textMuted")
-	f.Status:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", SHELL.side, SHELL.foot)
-	f.Stage = W.Chip(side)
+	f.Status = W.Text(f.Dock, "small", "textMuted")
+	f.Status:SetPoint("BOTTOMLEFT", f.Dock, "BOTTOMLEFT", SHELL.side, SHELL.foot)
+	f.Stage = W.Chip(f.Dock)
 	f.Stage:SetPoint("LEFT", f.Status, "RIGHT", 8, 0)
 
 	local main = CreateFrame("Frame", nil, f)
@@ -2465,8 +2492,11 @@ function W.Shell(name, opts)
 	f.Header = head
 	f.Band = Theme.Band(head, "BACKGROUND", -5)
 	f.Band:SetAllPoints(head)
-	f.Band:SetTexCoord(Theme.BandCoords(Wd - RAIL - SB - 2, SHELL.header))
-	f.Haze = W.Haze(head, { width = (Wd - RAIL - SB - 2) * 0.9, height = SHELL.header })
+	f.Band:SetTexCoord(Theme.BandCoords(Wd - SB - 2, SHELL.header))
+	f.Haze = W.Haze(head, { width = (Wd - SB - 2) * 0.9, height = SHELL.header })
+	f.Crumb = W.Text(head, "caption", "textMuted")
+	f.Crumb:SetWordWrap(false)
+	f.Crumb:Hide()
 	f.Title = W.Text(head, "hero", "text")
 	f.Title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -32)
 	f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -32)
@@ -2486,7 +2516,7 @@ function W.Shell(name, opts)
 	Theme.Repaint(f)
 	if opts.scalePath then
 		f.HeaderTools = W.HeaderScale(f, opts.scalePath)
-		f.Title:SetPoint("TOPRIGHT", f.HeaderTools, "TOPLEFT", -16, -16)
+		placeHeaderText(f)
 	end
 	W.Rim(f, { offset = Wd * 0.1 })
 
@@ -2518,8 +2548,9 @@ function W.Shell(name, opts)
 	f.Scroll:SetPoint("TOPLEFT", f.Content, "TOPLEFT", 0, -4)
 	f.Scroll:SetPoint("BOTTOMRIGHT", f.Content, "BOTTOMRIGHT", -4, 4)
 	f.Body = f.Scroll.Child
-	f.BodyWidth = Wd - RAIL - SB - 2 - SHELL.pad * 2
+	f.BodyWidth = Wd - SB - 2 - SHELL.pad * 2
 	W.ShellTitle(f, opts.title, opts.subtitle)
+	placeHeaderText(f)
 	W.Painter(f.Subtitle, function(fs) fitLines(fs, f.psSubtitle or "", SUBTITLE_LINES) end)
 	W.ShellTabs(f, nil)
 
@@ -2553,117 +2584,111 @@ function W.ShellWatermark(f, shown)
 	f.Watermark:SetShown(shown and true or false)
 end
 
-local RAIL_ROW = 56
+function W.ShellRail(f, items)
+	return items and #items or 0
+end
 
-local function railButton(f, i)
-	local b = f.railButtons[i]
-	if b then return b end
-	b = CreateFrame("Button", nil, f.Rail)
-	b:SetSize(f.psRail, RAIL_ROW)
-	hoverTexture(b)
-	b.Selected = b:CreateTexture(nil, "BACKGROUND")
-	b.Selected:SetTexture(WHITE)
-	b.Selected:SetAllPoints(b)
-	W.Painter(b.Selected, function(t) t:SetVertexColor(Theme.Wash("selected")) end)
-	b.Bar = b:CreateTexture(nil, "ARTWORK")
-	b.Bar:SetTexture(WHITE)
-	b.Bar:SetWidth(2)
-	b.Bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-	b.Bar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
-	W.Color(b.Bar, "accent")
-	b.Icon = b:CreateTexture(nil, "ARTWORK")
-	b.Icon:SetSize(18, 18)
-	b.Icon:SetPoint("TOP", b, "TOP", 0, -10)
-	b.Label = W.Text(b, "caption", "textDim")
-	b.Label:SetJustifyH("CENTER")
-	b.Label:SetWidth(f.psRail - 4)
-	b.Label:SetPoint("TOP", b.Icon, "BOTTOM", 0, -6)
-	b:SetScript("OnClick", function(self)
-		if self.psOnClick then self.psOnClick(self.psKey) end
-	end)
-	b:SetScript("OnEnter", simpleTip)
-	b:SetScript("OnLeave", hideTip)
-	b.psTipAnchor = "ANCHOR_RIGHT"
-	f.railButtons[i] = b
+local DOCK_OPT, DOCK_LINK, DOCK_GAP = 32, 20, 4
+
+local function dockButton(f, i, ghost)
+	local b = f.dockButtons[i]
+	if b and (b.psDockLink and true or false) == (ghost and true or false) then return b end
+	if b then b:Hide() end
+	if ghost then
+		b = W.Link(f.Dock, "", nil, { role = "small" })
+		b.psTip = nil
+	else
+		b = CreateFrame("Button", nil, f.Dock)
+		b:SetHeight(DOCK_OPT)
+		hoverTexture(b)
+		b.Bar = b:CreateTexture(nil, "ARTWORK")
+		b.Bar:SetTexture(WHITE)
+		b.Bar:SetWidth(2)
+		b.Bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+		b.Bar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+		W.Color(b.Bar, "accent")
+		b.Bar:Hide()
+		b.Icon = b:CreateTexture(nil, "ARTWORK")
+		b.Icon:SetSize(14, 14)
+		b.Icon:SetPoint("LEFT", b, "LEFT", SHELL.side, 0)
+		b.Label = W.Text(b, "body", "textDim")
+		b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 10, 0)
+		b.Label:SetPoint("RIGHT", b, "RIGHT", -SHELL.side, 0)
+		b:SetScript("OnEnter", simpleTip)
+		b:SetScript("OnLeave", hideTip)
+		b.psTipAnchor = "ANCHOR_RIGHT"
+	end
+	b.psDockLink = ghost or nil
+	b:SetScript("OnClick", function(self) if self.psOnClick then self.psOnClick() end end)
+	f.dockButtons[i] = b
 	return b
 end
 
-local function fitRail(f, items, bottom)
-	local probe = rawget(f, "psRailProbe")
-	if not probe then
-		probe = W.Text(f.Rail, "caption", "textDim")
-		probe:Hide()
-		f.psRailProbe = probe
-	end
-	local need = 0
-	for _, list in ipairs({ items, bottom or {} }) do
-		for _, item in ipairs(list) do need = max(need, textWidth(probe, item.label or "")) end
-	end
-	local rail = max(SHELL.rail, math.ceil(need) + 8)
-	local grow = rail - f.psRail
-	if grow == 0 then return end
-	f.psRail = rail
-	f.Rail:SetWidth(rail)
-	f.Sidebar:SetPoint("TOPLEFT", f, "TOPLEFT", 1 + rail, -1)
-	f.Sidebar:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 1 + rail, 1)
-	f:SetWidth(f:GetWidth() + grow)
-	W.LayoutRim(f)
-	for _, b in ipairs(f.railButtons) do
-		b:SetWidth(rail)
-		b.Label:SetWidth(rail - 4)
+function W.PlaceDock(f)
+	local dock = rawget(f, "Dock")
+	if not dock then return end
+	local mark = rawget(f, "Discord")
+	if mark then
+		mark:SetParent(dock)
+		mark:ClearAllPoints()
+		mark:SetPoint("RIGHT", dock, "BOTTOMRIGHT", -(SHELL.side - 6), SHELL.foot + 7)
 	end
 end
 
-function W.ShellRail(f, items, bottom, active, onSelect)
-	if not rawget(f, "Rail") then return 0 end
-	fitRail(f, items, bottom)
-	local n = 0
-	local function place(item, i, y, fromBottom)
-		local b = railButton(f, i)
-		b.psKey, b.psOnClick = item.key, item.onClick or onSelect
-		b.psTip = item.tip or item.label
-		local on = item.key == active
-		b.Icon:SetTexture(Theme.Media(item.icon or "compact"))
-		b.Label:SetText(item.label)
-		b.Selected:SetShown(on)
-		b.Bar:SetShown(on)
-		W.Color(b.Icon, on and "accent" or "textDim")
-		W.Color(b.Label, on and "text" or "textDim")
+function W.ShellDock(f, items, active)
+	local dock = rawget(f, "Dock")
+	if not dock then return end
+	items = items or {}
+	f.PlaceDock = function() W.PlaceDock(f) end
+	local y = 10
+	for i, spec in ipairs(items) do
+		local link = spec.link and true or false
+		local b = dockButton(f, i, link)
+		b.psOnClick = spec.onClick
+		b.psTip = spec.tip or spec.label
 		b:ClearAllPoints()
-		if fromBottom then
-			b:SetPoint("BOTTOMLEFT", f.Rail, "BOTTOMLEFT", 0, y)
+		if link then
+			W.SetLinkText(b, spec.label)
+			b:SetPoint("TOPLEFT", dock, "TOPLEFT", SHELL.side, -(y))
+			y = y + DOCK_LINK + DOCK_GAP
 		else
-			b:SetPoint("TOPLEFT", f.Rail, "TOPLEFT", 0, -y)
+			local on = spec.key and spec.key == active
+			b:SetPoint("TOPLEFT", dock, "TOPLEFT", 0, -y)
+			b:SetPoint("TOPRIGHT", dock, "TOPRIGHT", 0, -y)
+			b.Icon:SetTexture(Theme.Media(spec.icon or "sliders"))
+			b.Label:SetText(spec.label or "")
+			if rawget(b, "Bar") then b.Bar:SetShown(on) end
+			W.Color(b.Icon, on and "accent" or "textDim")
+			W.Color(b.Label, on and "text" or "textDim")
+			y = y + DOCK_OPT + DOCK_GAP
 		end
 		b:Show()
 	end
-	local i = 0
-	local y = 12
-	for k = 1, #(bottom or {}) do
-		i = i + 1
-		place(bottom[k], i, y, true)
-		y = y + RAIL_ROW
-	end
-	local limit = f:GetHeight() - 2 - y
-	y = f.psNavTop
-	for k = 1, #items do
-		if y + RAIL_ROW > limit then break end
-		i = i + 1
-		n = n + 1
-		place(items[k], i, y)
-		y = y + RAIL_ROW
-	end
-	for k = i + 1, #f.railButtons do f.railButtons[k]:Hide() end
-	f.psRailFloor = limit
-	return n
+	for i = #items + 1, #f.dockButtons do f.dockButtons[i]:Hide() end
+	local h = y + 28 + 8
+	f.psDockH = h
+	dock:SetHeight(h)
+	W.PlaceDock(f)
+	W.ShellStatus(f)
 end
 
-function W.ShellTitle(f, title, subtitle)
+function W.ShellCrumb(f, text)
+	local crumb = rawget(f, "Crumb")
+	if not crumb then return end
+	text = text or ""
+	f.psCrumb = text
+	crumb:SetText(text)
+	crumb:SetShown(text ~= "")
+	placeHeaderText(f)
+end
+
+function W.ShellTitle(f, title, subtitle, crumb)
 	f.Title:SetText(title or "")
 	f.psSubtitle = subtitle or ""
 	f.Subtitle:SetWidth(f.BodyWidth)
 	fitLines(f.Subtitle, f.psSubtitle, SUBTITLE_LINES)
 	f.Subtitle:SetShown(subtitle ~= nil and subtitle ~= "")
+	if crumb ~= nil then W.ShellCrumb(f, crumb) else placeHeaderText(f) end
 end
 
 function W.ShellBody(f, height)

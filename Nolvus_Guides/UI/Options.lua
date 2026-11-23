@@ -1347,7 +1347,7 @@ local function renderSearch()
 		end
 	end
 	for i = shown + 1, #links do links[i]:Hide() end
-	W.ShellTitle(win, L["Search"], count == 1 and L["1 setting matches"] or string.format(L["%d settings match"], count))
+	W.ShellTitle(win, L["Search"], count == 1 and L["1 setting matches"] or string.format(L["%d settings match"], count), L["Options"] .. "  /  " .. L["Search"])
 	W.ShellTabs(win, nil)
 	searchView:Show()
 	W.ShellBody(win, y + 16)
@@ -1404,8 +1404,44 @@ local function navItems()
 	return items
 end
 
+local function paintNav(activeKey)
+	if not win then return end
+	local extra = {}
+	for _, it in ipairs(navItems()) do
+		if not it.separator then
+			it.indent = true
+			if not it.heading then
+				local key = it.key
+				it.onClick = function() O.Select(key) end
+			end
+		end
+		extra[#extra + 1] = it
+	end
+	local list
+	local P = UI.Picker
+	if P and P.HubItems then
+		list = P.HubItems({
+			onSection = function(key)
+				if P.ShowSection then P.ShowSection(key) end
+				UI.ShowPicker()
+			end,
+			extraHeading = { key = "h:options", label = L["Options"] },
+			extra = extra,
+		})
+	else
+		list = navItems()
+	end
+	if W.ShellDock then
+		W.ShellDock(win, P and P.DockItems and P.DockItems() or {
+			{ key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"] },
+			{ key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() O.Select("thanks") end },
+		}, "Options")
+	end
+	W.ShellNav(win, list, query == "" and activeKey or nil, function(k) O.Select(k) end)
+end
+
 function O.RefreshNav()
-	if win then W.ShellNav(win, navItems(), query == "" and current and current.key or nil, function(k) O.Select(k) end) end
+	paintNav(current and current.key)
 end
 
 local function pageByKey(key)
@@ -1491,14 +1527,14 @@ function O.Select(key, tabName)
 		view = buildView(p, t)
 		p.views[t.name] = view
 	end
-	W.ShellNav(win, navItems(), p.key, function(k) O.Select(k) end)
+	paintNav(p.key)
 	local tabs
 	if #list > 1 or (list[1] and list[1].name ~= "") then
 		tabs = {}
 		for i, tt in ipairs(list) do tabs[i] = { key = tt.name, label = tt.name } end
 	end
 	W.ShellTabs(win, tabs, t.name, function(name) O.Select(p.key, name) end)
-	W.ShellTitle(win, p.name, p.subtitle)
+	W.ShellTitle(win, p.name, p.subtitle, L["Options"] .. "  /  " .. p.name)
 	local h = view.Refresh()
 	view:SetHeight(h)
 	view:Show()
@@ -1517,7 +1553,7 @@ function O.SetQuery(text)
 		return
 	end
 	hideViews()
-	W.ShellNav(win, navItems(), nil, function(k) O.Select(k) end)
+	paintNav(nil)
 	renderSearch()
 	renderFooter(nil)
 end
@@ -1560,12 +1596,7 @@ local function build()
 end
 
 local function renderRail()
-	local P = UI.Picker
-	local foot = P and P.FootItems and P.FootItems() or { { key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"] } }
-	W.ShellRail(win, P and P.RailItems and P.RailItems() or {}, foot, "Options", function(key)
-		if P and P.ShowSection then P.ShowSection(key) end
-		UI.ShowPicker()
-	end)
+	paintNav(current and current.key)
 end
 
 function UI.ShowOptions(section)
@@ -1584,7 +1615,7 @@ W.OnFontChanged(function()
 	if not (win and win:IsShown()) then return end
 	renderRail()
 	if query ~= "" then
-		W.ShellNav(win, navItems(), nil, function(k) O.Select(k) end)
+		paintNav(nil)
 		renderSearch()
 		return
 	end

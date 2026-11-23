@@ -920,8 +920,12 @@ function R.SidebarLink(f)
 		W.Tooltip(self, "ANCHOR_RIGHT", L["Nolvus Guides on Discord"], { L["Report problems, ask for help and hear about new guides first."] })
 	end)
 	b:SetScript("OnLeave", function(self) W.HideTooltip(self) end)
-	b:SetPoint("RIGHT", f.Sidebar, "BOTTOMRIGHT", -(W.SHELL.side - 6), W.SHELL.foot + 7)
 	f.Discord = b
+	if rawget(f, "Dock") and W.PlaceDock then
+		W.PlaceDock(f)
+	else
+		b:SetPoint("RIGHT", f.Sidebar, "BOTTOMRIGHT", -(W.SHELL.side - 6), W.SHELL.foot + 7)
+	end
 end
 
 ns.On("SHOW_REPORT", function() UI.ShowReport() end)

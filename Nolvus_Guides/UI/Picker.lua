@@ -6,9 +6,9 @@ local ZoneArt = UI.ZoneArt
 local readable = ns.Compat.Readable
 
 local SH = W.SHELL
-local WIN_W = 1120 + SH.rail
+local WIN_W = 1120
 local DETAIL_W = 372
-local MID_W = WIN_W - SH.rail - SH.sidebar - 2 - DETAIL_W
+local MID_W = WIN_W - SH.sidebar - 2 - DETAIL_W
 
 local SIDE_W = SH.sidebar
 
@@ -16,10 +16,10 @@ local SIDE_MIN = 264
 local function readSizes()
 	local side = Theme.Metric("pickerSidebar", SH.sidebar)
 	local extra = max(0, SIDE_MIN - side)
-	WIN_W = Theme.Metric("pickerW", 1120) + SH.rail + extra
+	WIN_W = Theme.Metric("pickerW", 1120) + extra
 	DETAIL_W = Theme.Metric("pickerDetail", 372)
 	SIDE_W = side + extra
-	MID_W = WIN_W - SH.rail - SIDE_W - 2 - DETAIL_W
+	MID_W = WIN_W - SIDE_W - 2 - DETAIL_W
 end
 
 local ROW_X = 12
@@ -1442,6 +1442,9 @@ local function decorateNav(items)
 			local b = win.navButtons[i]
 			if not b then break end
 			b.psNavItem = item
+			if item.heading then
+				if b.psToggle then b.psToggle:Hide() end
+			else
 			b.Label:SetWordWrap(false)
 			b.Label:SetMaxLines(1)
 			b.Icon:ClearAllPoints()
@@ -1491,6 +1494,7 @@ local function decorateNav(items)
 			b.Label:ClearAllPoints()
 			b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 12, 0)
 			b.Label:SetPoint("RIGHT", b, "RIGHT", -(SH.side + reserve), 0)
+			end
 		end
 	end
 	for j = i + 1, #win.navButtons do
@@ -1802,6 +1806,63 @@ function P.FootItems(onOptions)
 	return items
 end
 
+local GROUP_KEYS = { "guides", "tools", "create" }
+
+local function groupOf(s)
+	if s.foot then return "create" end
+	if s.builtin or s.key == GUIDES.key then return "guides" end
+	return "tools"
+end
+
+local function groupLabel(key)
+	if key == "guides" then return L["Guides"] end
+	if key == "create" then return L["Create"] end
+	return L["Tools"]
+end
+
+function P.HubItems(opts)
+	opts = opts or {}
+	local onSection = opts.onSection
+	local subOf, subItems = opts.subOf, opts.subItems or {}
+	local groups = { guides = {}, tools = {}, create = {} }
+	for _, s in ipairs(sections) do
+		local g = groupOf(s)
+		groups[g][#groups[g] + 1] = s
+	end
+	local items = {}
+	for _, gk in ipairs(GROUP_KEYS) do
+		local list = groups[gk]
+		if #list > 0 then
+			items[#items + 1] = { heading = true, key = "h:" .. gk, label = groupLabel(gk) }
+			for _, s in ipairs(list) do
+				items[#items + 1] = {
+					key = s.key, label = s.label or s.key, icon = s.icon,
+					onClick = function()
+						if onSection then onSection(s.key, s)
+						elseif s.open then s.open()
+						else P.ShowSection(s.key) end
+					end,
+				}
+				if subOf == s.key then
+					for _, it in ipairs(subItems) do items[#items + 1] = it end
+				end
+			end
+		end
+	end
+	if opts.extraHeading then
+		items[#items + 1] = { heading = true, key = opts.extraHeading.key or "h:extra", label = opts.extraHeading.label }
+	end
+	for _, it in ipairs(opts.extra or {}) do items[#items + 1] = it end
+	return items
+end
+
+function P.DockItems(onOptions)
+	return {
+		{ key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"], onClick = onOptions or function() if UI.ShowOptions then UI.ShowOptions() end end },
+		{ key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() if UI.ShowOptions then UI.ShowOptions("thanks") end end },
+	}
+end
+
 function P.TakePlace(to, from)
 	local left, top = from:GetLeft(), from:GetTop()
 	if not (left and top) then return end
@@ -1810,27 +1871,27 @@ function P.TakePlace(to, from)
 	to:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * k, top * k)
 end
 
-local function renderRail()
-	P.railShown = W.ShellRail(win, P.RailItems(), P.FootItems(function() if UI.ShowOptions then UI.ShowOptions() end end),
-		section or GUIDES.key, function(key) P.ShowSection(key) end)
+local function paintHub(subItems, subActive, onSub, sectionKey, dockActive)
+	for _, it in ipairs(subItems or {}) do
+		if not it.separator then
+			it.indent = true
+			if not it.heading then
+				local key = it.key
+				it.onClick = it.onClick or function() if onSub then onSub(key) end end
+			end
+		end
+	end
+	local list = P.HubItems({ subOf = sectionKey, subItems = subItems })
+	if W.ShellDock then W.ShellDock(win, P.DockItems(), dockActive) end
+	W.ShellNav(win, list, subActive or sectionKey, nil)
+	decorateNav(list)
+	P.railShown = #P.RailItems()
+	return list
 end
 
-local function sectionNav(s)
-	for _, b in ipairs(win.navButtons or {}) do
-		b.Label:SetWordWrap(true)
-		b.Label:SetMaxLines(2)
-		if b.psToggle then b.psToggle:Hide() end
-	end
-	if not s.nav then
-		W.ShellNav(win, { { key = s.key, label = s.label or s.key, icon = s.icon } }, s.key, nil)
-		return
-	end
-	local ok, items, activeKey = pcall(s.nav)
-	if not ok or type(items) ~= "table" then items, activeKey = {}, nil end
-	W.ShellNav(win, items, activeKey, function(key)
-		if P._HistoryTouch then P._HistoryTouch() end
-		if s.onNav then s.onNav(key) end
-	end)
+local function crumbText(root, sub)
+	if not sub or sub == "" then return root end
+	return root .. "  /  " .. sub
 end
 
 local renderHub
@@ -1843,12 +1904,26 @@ end
 renderHub = function()
 	local active = activeSection()
 	if not active then section = nil end
-	renderRail()
 	sectionLayout(active)
 	if active then
-		sectionNav(active)
+		local sub, subActive = {}, active.key
+		if active.nav then
+			local ok, items, key = pcall(active.nav)
+			if ok and type(items) == "table" then sub, subActive = items, key or active.key end
+		end
+		paintHub(sub, subActive, function(key)
+			if P._HistoryTouch then P._HistoryTouch() end
+			if active.onNav then active.onNav(key) end
+		end, active.key)
 		navTips("All")
 		renderSection(active)
+		local subLabel
+		if subActive and subActive ~= active.key then
+			for _, it in ipairs(sub) do
+				if it.key == subActive then subLabel = it.label; break end
+			end
+		end
+		if W.ShellCrumb then W.ShellCrumb(win, crumbText(active.label or active.key, subLabel)) end
 		return
 	end
 	for _, s in ipairs(sections) do if s.psFrame then s.psFrame:Hide() end end
@@ -1876,8 +1951,7 @@ renderHub = function()
 	end
 	P.navTotals = { nolvus = total, community = commTotal }
 	local navList = navItems(counts, total, commTotal)
-	W.ShellNav(win, navList, view == "browse" and category or nil, onNavKey)
-	decorateNav(navList)
+	paintHub(navList, view == "browse" and category or GUIDES.key, onNavKey, GUIDES.key)
 	navTips(filter)
 	local tabsList = {}
 	for i, v in ipairs(VIEWS) do tabsList[i] = { key = v, label = VIEW_LABEL[v] } end
@@ -1912,7 +1986,13 @@ renderHub = function()
 		end
 	end
 	if newTabMode then subtitle = L["Pick a guide to open in a new tab."] end
-	W.ShellTitle(win, title, subtitle)
+	local crumb = L["Guides"]
+	if view == "browse" and category and category ~= "All" then
+		crumb = crumbText(crumb, bucketLabel(category))
+	elseif view ~= "browse" then
+		crumb = crumbText(crumb, VIEW_LABEL[view] or view)
+	end
+	W.ShellTitle(win, title, subtitle, crumb)
 
 	local width = MID_W - ROW_X * 2
 	local y, nf, ng, nc = 8, 0, 0, 0
