@@ -111,11 +111,21 @@ function Names.Quest(id)
 end
 
 function Names.Item(id)
-	if not valid(id) then return nil end
-	local n = ns.Compat.GetItemName(id)
-	if n then return n end
+	if type(id) ~= "number" then return nil end
+	local function usable(n)
+		return type(n) == "string" and n ~= "" and n ~= ("Item " .. id)
+	end
+	local n = ns.Compat and ns.Compat.GetItemName and ns.Compat.GetItemName(id)
+	if usable(n) then return n end
 	ask("item", id)
-	return fromPack("item", id)
+	if localised then
+		n = fromPack("item", id)
+		if usable(n) then return n end
+	end
+	local C = ns.Codex
+	n = C and C.Name and C.Name("item", id)
+	if usable(n) then return n end
+	return nil
 end
 
 function Names.Npc(id)
