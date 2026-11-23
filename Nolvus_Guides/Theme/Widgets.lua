@@ -1941,7 +1941,7 @@ end
 ---------------------------------------------------------------------------
 
 local HOUSE_SHELL = {
-	width = 960, height = 700, sidebar = 240, header = 92, tabs = 32, footer = 48, pad = 24,
+	width = 960, height = 700, sidebar = 240, header = 140, tabs = 32, footer = 48, pad = 24,
 	side = 24,
 	top = 152,
 	rail = 88,
@@ -2200,6 +2200,7 @@ function W.ShellLayout(f)
 	f.BodyWidth = wd - sb - 2 - SHELL.pad * 2
 	if f.Subtitle then f.Subtitle:SetWidth(f.BodyWidth) end
 	layoutBody(f)
+	placeHeaderText(f)
 	local sf = rawget(f, "NavScroll")
 	if sf then
 		sf.Child:SetWidth((f.psSidebar or SHELL.sidebar) - 1)
@@ -2417,7 +2418,46 @@ end
 local SCALE_TRACK, SCALE_LO, SCALE_HI, SCALE_STEP = 64, 0.7, 1.4, 0.05
 local function scaleText(v) return floor(v * 100 + 0.5) .. "%" end
 
+local SEARCH_W = 220
+
+local function placeHeaderCluster(f)
+	local head, close = f.Header, rawget(f, "Close")
+	local search, tools = rawget(f, "Search"), rawget(f, "HeaderTools")
+	if close and close:GetParent() == head then
+		close:ClearAllPoints()
+		close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
+	end
+	local rightPad = 12
+	if close and close:IsShown() and close:GetParent() == head then
+		rightPad = 12 + (close:GetWidth() or 24) + 12
+	end
+	if search then
+		search:SetParent(head)
+		search:ClearAllPoints()
+		search:SetWidth(SEARCH_W)
+		search:SetHeight(30)
+		search:SetPoint("TOPRIGHT", head, "TOPRIGHT", -rightPad, -10)
+	end
+	if tools then
+		tools:ClearAllPoints()
+		if search and search:IsShown() then
+			tools:SetPoint("TOPRIGHT", search, "BOTTOMRIGHT", 0, -8)
+			tools:Show()
+		elseif close and close:IsShown() and close:GetParent() == head then
+			tools:SetPoint("RIGHT", close, "LEFT", -14, 0)
+			tools:Show()
+		else
+			tools:SetPoint("TOPRIGHT", head, "TOPRIGHT", -SHELL.pad, -12)
+			tools:Show()
+		end
+	end
+end
+
 local function headerRight(f)
+	local search = rawget(f, "Search")
+	if search and search:IsShown() then
+		return search, "LEFT", -20
+	end
 	local tools = rawget(f, "HeaderTools")
 	if tools and tools:IsShown() then
 		return tools, "LEFT", -16
@@ -2426,20 +2466,29 @@ local function headerRight(f)
 end
 
 local function placeHeaderText(f)
+	placeHeaderCluster(f)
 	local title, head, crumb = f.Title, f.Header, rawget(f, "Crumb")
 	local right, edge, x = headerRight(f)
 	local crumbOn = crumb and crumb:IsShown()
+	-- Leave a tool row (back/forward and search) at the top, then typography below it.
 	if crumbOn then
 		crumb:ClearAllPoints()
-		crumb:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -36)
+		crumb:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -42)
 		crumb:SetPoint("RIGHT", right, edge, x, 0)
 		title:ClearAllPoints()
-		title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -2)
+		title:SetPoint("TOPLEFT", crumb, "BOTTOMLEFT", 0, -6)
 		title:SetPoint("RIGHT", crumb, "RIGHT", 0, 0)
 	else
 		title:ClearAllPoints()
-		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -28)
-		title:SetPoint("TOPRIGHT", right, "TOP" .. edge, x, right == head and -28 or -14)
+		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -42)
+		title:SetPoint("RIGHT", right, edge, x, 0)
+	end
+	local thanks = rawget(f, "ThanksLink")
+	if thanks and thanks.IsShown and thanks:IsShown() then
+		thanks:ClearAllPoints()
+		local sub = rawget(f, "Subtitle")
+		local anchor = (sub and sub:IsShown()) and sub or title
+		thanks:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
 	end
 end
 
@@ -2479,14 +2528,8 @@ function W.HeaderScale(f, path)
 		t.Label:ClearAllPoints()
 		t.Label:SetPoint("RIGHT", s, "LEFT", -10, 0)
 		t:SetWidth(math.ceil(textWidth(t.Label)) + 10 + SCALE_TRACK + 10 + vw)
-		t:ClearAllPoints()
 		local inHeader = f.Close:GetParent() == head
 		t:SetShown(inHeader or not f.Close:IsShown())
-		if f.Close:IsShown() and inHeader then
-			t:SetPoint("RIGHT", f.Close, "LEFT", -14, 0)
-		else
-			t:SetPoint("TOPRIGHT", head, "TOPRIGHT", -SHELL.pad, -12)
-		end
 		placeHeaderText(f)
 	end
 	W.Painter(t.Track, function(tex) tex:SetHeight(3); tex:SetVertexColor(Theme.Wash("track")) end)
@@ -2583,11 +2626,7 @@ function W.Shell(name, opts)
 	f.Tagline = W.Text(side, "small", "textDim")
 	f.Tagline:SetPoint("TOPLEFT", side, "TOPLEFT", textX, -(WORD_TOP + 30))
 	f.Tagline:SetText(L["A community project"])
-	local searchTop = SHELL.header - 30
-	f.Search = W.SearchBox(side, opts.searchPlaceholder or L["Search"], opts.onSearch)
-	f.Search:SetPoint("TOPLEFT", side, "TOPLEFT", SHELL.side, -searchTop)
-	f.Search:SetPoint("TOPRIGHT", side, "TOPRIGHT", -SHELL.side, -searchTop)
-	f.psNavTop = searchTop + 30 + 12
+	f.psNavTop = WORD_TOP + 30 + 22
 	f.psDockH = 100
 	f.Dock = CreateFrame("Frame", nil, side)
 	f.Dock:SetPoint("BOTTOMLEFT", side, "BOTTOMLEFT", 0, 0)
@@ -2621,12 +2660,11 @@ function W.Shell(name, opts)
 	f.Header = head
 	f.Band = Theme.Band(head, "BACKGROUND", -5)
 	f.Band:SetAllPoints(head)
-	f.Band:Hide()
+	f.Band.psOff = nil
+	f.Band:Show()
 	f.Haze = W.Haze(head, { width = (Wd - SB - 2) * 0.9, height = SHELL.header })
 	f.Haze.psHide = true
 	f.Haze:Hide()
-	f.Band.psOff = true
-	f.Band:Hide()
 	f.HeadRule = W.Divider(head)
 	f.HeadRule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", SHELL.pad, 0)
 	f.HeadRule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -SHELL.pad, 0)
@@ -2634,16 +2672,20 @@ function W.Shell(name, opts)
 	f.Crumb:SetWordWrap(false)
 	f.Crumb:Hide()
 	f.Title = W.Text(head, "display", "text")
-	f.Title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -28)
-	f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -28)
+	f.Title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad, -42)
+	f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -42)
 	f.Subtitle = W.Text(head, "note", "textDim")
-	f.Subtitle:SetPoint("TOPLEFT", f.Title, "BOTTOMLEFT", 0, -4)
+	f.Subtitle:SetPoint("TOPLEFT", f.Title, "BOTTOMLEFT", 0, -6)
 	f.Subtitle:SetHeight(SUBTITLE_H)
 	f.Subtitle:SetWordWrap(true)
 	f.Subtitle:SetJustifyV("TOP")
 	f.Subtitle:SetSpacing(1)
 	f.Close = W.IconButton(head, "close", 24, L["Close"], function() f:Hide() end, 12)
-	f.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -10, -10)
+	f.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
+	f.Search = W.SearchBox(head, opts.searchPlaceholder or L["Search"], opts.onSearch)
+	f.Search:SetWidth(SEARCH_W)
+	f.Search:SetHeight(30)
+	f.Search:SetFrameLevel(head:GetFrameLevel() + 5)
 	f.Close:SetShown(not Theme.Kit())
 	Theme.OnChanged(function()
 		f.Close:SetShown(not Theme.Kit())

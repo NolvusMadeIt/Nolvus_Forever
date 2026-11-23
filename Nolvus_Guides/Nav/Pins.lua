@@ -430,9 +430,14 @@ local function applyLook(f, p, size)
 	f:SetSize(size, size)
 	f.sizePx, f.footPx = size, size
 	local r, g, b, a = pinColor(p)
+	local official = path and (path:find("^Interface\\Minimap\\") or path:find("^Interface\\GossipFrame\\")) and true or false
 	if path then
 		f.icon:SetTexture(path)
-		f.icon:SetVertexColor(r, g, b, a)
+		if official or p.medal == false then
+			f.icon:SetVertexColor(1, 1, 1, a)
+		else
+			f.icon:SetVertexColor(r, g, b, a)
+		end
 		f.hasIcon = true
 	else
 		f.fill:SetVertexColor(r, g, b, a)

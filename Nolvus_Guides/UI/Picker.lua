@@ -1709,11 +1709,11 @@ local function paintHistory()
 		W.Color(btn.Icon, "icon", page and 1 or 0.35)
 		btn.psTip = page and page.title and page.title ~= "" and string.format("%s: %s", word, page.title) or word
 	end
-	local t = b and b.title or ""
-	win.BackLabel:SetText(t)
-	win.BackLabel:SetShown(t ~= "")
-	win.BackHit:SetShown(t ~= "")
-	if t ~= "" then win.BackHit:SetWidth(win.BackLabel:GetStringWidth() + 4) end
+	-- Previous-page title used to sit beside the arrows and looked like the current
+	-- page (e.g. "Darkmoon Faire" while viewing Rares). Tooltips on the arrows are enough.
+	win.BackLabel:SetText("")
+	win.BackLabel:Hide()
+	win.BackHit:Hide()
 end
 
 local function noteDrawn()
@@ -1842,7 +1842,7 @@ local function sectionLayout(s)
 	win.Scroll:SetPoint("BOTTOMRIGHT", win.Content, "BOTTOMRIGHT", on and -4 or -(DETAIL_W + 4), 4)
 	if win.PlaceThanks then win.PlaceThanks() end
 	W.SetSearchPlaceholder(win.Search, (s and s.searchPlaceholder) or (s and s.search and L["Search"]) or HUB_SEARCH)
-	win.Search:SetShown(not s or s.search ~= nil)
+	win.Search:SetShown(true)
 end
 
 local function renderSection(s)
@@ -1983,8 +1983,14 @@ local function paintHub(subItems, subActive, onSub, sectionKey, dockActive)
 	return list
 end
 
+local function crumbPlain(s)
+	s = type(s) == "string" and s or ""
+	return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("  9483  .*", ""))
+end
+
 local function crumbText(root, sub)
 	if not sub or sub == "" then return root end
+	if crumbPlain(sub) == crumbPlain(root) then return root end
 	return root .. "  /  " .. sub
 end
 
@@ -2282,12 +2288,12 @@ local function onSearch(text)
 	if text == query then return end
 	P._HistoryTouch()
 	local s = activeSection()
-	if s and s.search then
+	if s then
 		query = text
-		s.search(text)
+		if s.search then s.search(text) end
+		if win and win:IsShown() then P.Render() end
 		return
 	end
-	if s and text ~= "" then section = nil end
 	if query == "" and text ~= "" then category = "All" end
 	query = text
 	if not (win and win:IsShown()) then return end

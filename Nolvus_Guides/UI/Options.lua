@@ -441,9 +441,9 @@ local BUILTIN = {
 }
 
 for _, list in ipairs({
-	declare(QUESTING, "questing", "icon-accept", 40, L["Quest information, rewards and gear advice, and the quest buttons."], {
+	declare(QUESTING, "questing", "icon-accept", 40, L["Quest information, rewards, and the quest buttons."], {
 		{ L["Quests"], { L["Quest database"], L["Tooltips and quest log"], L["Faster questing"] } },
-		{ L["Rewards & gear"], { L["Quest rewards"], L["Loot and merchants"], L["Gear advice"], L["Comparison"] } },
+		{ L["Rewards & gear"], { L["Quest rewards"], L["Loot and merchants"] } },
 		{ L["Buttons"], { L["Action buttons"] } },
 	}),
 	declare(DISCOVERY, "discovery", "search", 50, L["Lookup, the dungeon journal and rares: finding things in the world."], {
@@ -466,10 +466,10 @@ end
 
 for _, spec in ipairs(BUILTIN) do add(spec, true) end
 
-ns.RegisterDefaults("collector", { enabled = false })
+ns.RegisterDefaults("collector", { enabled = true })
 add({ page = DISCOVERY, tab = L["World data"], section = L["World data"], controls = {
 	{ kind = "toggle", key = "collector.enabled", label = L["Help improve Nolvus data"],
-		help = L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."],
+		help = L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. On unless you switch it off."],
 		search = "collect, collector, contribute, upload, world data, npc location, vendor, privacy" },
 } }, true)
 add({ page = QOL, tab = L["Vendors"], section = L["Trainers"], controls = { trainReminder() } }, true)

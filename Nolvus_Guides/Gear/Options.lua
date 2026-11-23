@@ -42,7 +42,8 @@ local function register()
 	playerClass = class
 	registered = true
 	ns.RegisterOptions({
-		page = L["Questing"], tab = L["Rewards & gear"], section = L["Gear advice"],
+		page = L["Gear"], key = "gear", icon = "gear", order = 45, tab = L["Advice"], section = L["Gear advice"],
+		subtitle = L["Score upgrades for your class and compare them with what you wear."],
 		controls = {
 			{ kind = "toggle", key = "gear.enabled", label = L["Gear advice"], search = "upgrades, stat weights, best in slot, bis, item score, compare gear",
 				help = L["Score items for your class and talents and point out upgrades."] },
@@ -65,7 +66,7 @@ local function register()
 		},
 	})
 	ns.RegisterOptions({
-		page = L["Questing"], tab = L["Rewards & gear"], section = L["Comparison"],
+		page = L["Gear"], tab = L["Advice"], section = L["Comparison"],
 		controls = {
 			{ kind = "slider", key = "gear.minUpgrade", label = L["Upgrade threshold"], min = 0, max = 10, step = 0.5,
 				format = "%.1f%%", disabled = disabled,

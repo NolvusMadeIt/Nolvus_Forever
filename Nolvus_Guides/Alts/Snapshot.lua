@@ -139,6 +139,8 @@ function Alts.Write(silent, touch)
 		local info = Compat.GetPlayerInfo()
 		e.name, e.realm = Compat.UnitFullName("player") or info.name or e.name, info.realm or e.realm
 		e.class, e.race = info.class or e.class, info.race or e.race
+		local sex = number(UnitSex and UnitSex("player"))
+		if sex == 2 or sex == 3 then e.gender = sex end
 		e.faction = Compat.GetPlayerFaction() or e.faction
 		local level = number(UnitLevel and UnitLevel("player"))
 		if level and level >= 1 then e.level = level end

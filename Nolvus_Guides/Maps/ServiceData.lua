@@ -1,7 +1,8 @@
 local ADDON, ns = ...
 local Maps = ns.Maps
 local ROLES = { "vendor", "repair", "banker", "auctioneer",
-	"battlemaster", "spirithealer", "stablemaster", "trainer", "weapon" }
+	"battlemaster", "spirithealer", "stablemaster", "trainer", "weapon",
+	"innkeeper", "flightmaster" }
 
 local function friendly(faction)
 	local info = ns.Compat and ns.Compat.GetPlayerInfo and ns.Compat.GetPlayerInfo() or {}

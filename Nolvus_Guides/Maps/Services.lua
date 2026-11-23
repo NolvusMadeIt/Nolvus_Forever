@@ -3,35 +3,36 @@ local Maps, L = ns.Maps, ns.L
 local type, ipairs, pairs = type, ipairs, pairs
 local LAYER = "maps.services"
 
+local TRACK = "Interface\\Minimap\\Tracking\\"
+local GOSSIP = "Interface\\GossipFrame\\"
+-- Paths confirmed in Forever's CASC listfile (Interface/Minimap/Tracking/*.blp and GossipFrame icons).
 local CATEGORIES = {
-	{ key = "repair", label = L["Repair"], glyph = "repair" },
-	{ key = "mailbox", label = L["Mailboxes"], glyph = "mailbox", on = true },
-	{ key = "class", label = L["Class trainers"], glyph = "trainer-class", on = true },
-	{ key = "weapon", label = L["Weapon masters"], glyph = "trainer-weapon" },
-	{ key = "auctioneer", label = L["Auctioneers"], glyph = "auction" },
-	{ key = "banker", label = L["Bankers"], glyph = "bank" },
-	{ key = "battlemaster", label = L["Battlemasters"], glyph = "battlemaster" },
-	{ key = "spirithealer", label = L["Spirit healers"], glyph = "ankh" },
-	{ key = "stablemaster", label = L["Stable masters"], glyph = "stable" },
-	{ key = "trainer", label = L["Profession trainers"], glyph = "trainer-profession" },
-	{ key = "vendor", label = L["Vendors"], glyph = "vendor" },
+	{ key = "repair", label = L["Repair"], icon = TRACK .. "Repair" },
+	{ key = "mailbox", label = L["Mailboxes"], icon = TRACK .. "Mailbox", on = true },
+	{ key = "class", label = L["Class trainers"], icon = TRACK .. "Class", on = true },
+	{ key = "weapon", label = L["Weapon masters"], icon = GOSSIP .. "TrainerGossipIcon" },
+	{ key = "auctioneer", label = L["Auctioneers"], icon = TRACK .. "Auctioneer" },
+	{ key = "banker", label = L["Bankers"], icon = TRACK .. "Banker" },
+	{ key = "battlemaster", label = L["Battlemasters"], icon = TRACK .. "BattleMaster" },
+	{ key = "spirithealer", label = L["Spirit healers"], icon = GOSSIP .. "HealerGossipIcon" },
+	{ key = "stablemaster", label = L["Stable masters"], icon = TRACK .. "StableMaster" },
+	{ key = "trainer", label = L["Profession trainers"], icon = TRACK .. "Profession" },
+	{ key = "vendor", label = L["Vendors"], icon = GOSSIP .. "VendorGossipIcon" },
+	{ key = "innkeeper", label = L["Innkeepers"], icon = TRACK .. "Innkeeper" },
+	{ key = "flightmaster", label = L["Flight masters"], icon = TRACK .. "FlightMaster" },
 }
 Maps.ServiceCategories = CATEGORIES
-local MAP_MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Map\\"
 local filters = {}
 for _, category in ipairs(CATEGORIES) do
 	filters[category.key] = category.on == true
-	category.mark = "map:" .. category.glyph
-	category.icon = MAP_MEDIA .. "icon-" .. category.glyph
 end
 
 function Maps.ServiceIcon(category, size)
-	local T = ns.Theme
-	local r, g, b = 0.58, 0.79, 1
-	if T and T.Color then r, g, b = T.Color("npc") end
-	return string.format("|T%s:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", category.icon, size or 16, size or 16,
-		math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+	local path = category and category.icon
+	if type(path) ~= "string" or path == "" then return "" end
+	return string.format("|T%s:%d:%d|t", path, size or 16, size or 16)
 end
+
 ns.RegisterDefaults("maps", { servicePins = false, serviceMinimap = false, serviceFilters = filters })
 
 local function rolesOf(record)
@@ -90,12 +91,10 @@ function Maps.BuildServicePins(records)
 	for _, record in ipairs(records or {}) do
 		if record.faction == nil or record.faction == "AH" or (faction and record.faction == faction) then
 			local roles, selected, labels = rolesOf(record), nil, {}
-			if not (roles.innkeeper or roles.flightmaster) then
-				for _, category in ipairs(CATEGORIES) do
-					if roles[category.key] then
-						labels[#labels + 1] = category.label
-						if not selected and ns.Get("maps.serviceFilters." .. category.key) then selected = category end
-					end
+			for _, category in ipairs(CATEGORIES) do
+				if roles[category.key] then
+					labels[#labels + 1] = category.label
+					if not selected and ns.Get("maps.serviceFilters." .. category.key) then selected = category end
 				end
 			end
 			if selected then
@@ -109,8 +108,8 @@ function Maps.BuildServicePins(records)
 							local name = record.name or tostring(record.id)
 							local p = { id = record.id, kind = record.kind or "npc", category = selected.key,
 								name = name, subName = record.subName,
-								map = map, x = x, y = y, f = spawn.f, icon = selected.mark, menuIcon = selected.icon,
-								size = 16, color = color, priority = 1 }
+								map = map, x = x, y = y, f = spawn.f, icon = selected.icon, menuIcon = selected.icon,
+								size = 16, minimapSize = 16, color = { 1, 1, 1, 1 }, medal = false, priority = 1 }
 							p.tooltip = function(tip)
 								tip:SetText(name, rgb("text"))
 								if record.subName and record.subName ~= "" then tip:AddLine(record.subName, rgb("textDim")) end
@@ -138,9 +137,11 @@ local refresh, step
 local function publish()
 	Maps.HideServiceMenu()
 	if not (ns.Pins and ns.Pins.SetLayer) then return end
-	if not ns.Get("maps.servicePins") or not records then ns.Pins.ClearLayer(LAYER); return end
+	local world = ns.Get("maps.servicePins") == true
+	local minimap = ns.Get("maps.serviceMinimap") == true
+	if not records or not (world or minimap) then ns.Pins.ClearLayer(LAYER); return end
 	ns.Pins.SetLayer(LAYER, Maps.BuildServicePins(records), {
-		world = true, minimap = ns.Get("maps.serviceMinimap") == true, edge = false,
+		world = world, minimap = minimap, edge = false,
 		minMapType = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3,
 		worldLayout = Maps.LayoutServicePins,
 	})
@@ -159,7 +160,7 @@ local function schedule()
 end
 
 step = function()
-	if not job or not ns.Get("maps.servicePins") or inCombat() then return end
+	if not job or not (ns.Get("maps.servicePins") or ns.Get("maps.serviceMinimap")) or inCombat() then return end
 	local current = job
 	for _ = 1, 100 do
 		local source = current.sources[current.source]
@@ -182,9 +183,10 @@ end
 
 refresh = function()
 	if not ns.IsLoggedIn() or loading then return end
-	if not ns.Get("maps.servicePins") then publish(); return end
+	local world = ns.Get("maps.servicePins") == true
+	local minimap = ns.Get("maps.serviceMinimap") == true
+	if not (world or minimap) then publish(); return end
 	if records then publish(); return end
-	if not (wanted or ns.Get("maps.serviceMinimap")) then return end
 	if inCombat() then return end
 	if job then schedule(); return end
 	loading = true
@@ -231,15 +233,17 @@ Maps.AddServiceMenu = addMenu
 
 local controls = {
 	{ kind = "toggle", key = "maps.servicePins", label = L["Show NPC services"],
-		help = L["Marks friendly service NPCs and mailboxes on zone and city maps using Nolvus Guides' bundled Codex. Click an individual icon to set a waypoint, or a city group to choose an NPC and destination; choose categories here or in the map's tracking menu. Flight masters and inns have their own toggles under Dungeons and travel."] },
+		help = L["Marks friendly service NPCs and mailboxes on zone and city maps, using the game's own minimap tracking icons. Click an individual icon to set a waypoint, or a city group to choose an NPC and destination; choose categories here or in the map's tracking menu."] },
 	{ kind = "toggle", key = "maps.serviceMinimap", label = L["Service icons on the minimap"],
-		help = L["Shows the enabled NPC service categories on the minimap as well."],
-		child = true, disabled = function() return not ns.Get("maps.servicePins") end },
+		help = L["Shows the enabled NPC service categories on the minimap, with the same icons the game uses for tracking."] },
 }
+local function servicesOff()
+	return not ns.Get("maps.servicePins") and not ns.Get("maps.serviceMinimap")
+end
 for _, category in ipairs(CATEGORIES) do
 	controls[#controls + 1] = { kind = "toggle", key = "maps.serviceFilters." .. category.key, label = category.label,
-		help = category.key == "class" and L["Shows trainers for your character's class."] or L["Shows this service category on the map."],
-		child = true, disabled = function() return not ns.Get("maps.servicePins") end }
+		help = category.key == "class" and L["Shows trainers for your character's class."] or L["Shows this service category on the map and minimap."],
+		child = true, disabled = servicesOff }
 end
 ns.RegisterOptions({ page = L["Map"], tab = L["Rares & travel"], section = L["NPC services"], controls = controls })
 

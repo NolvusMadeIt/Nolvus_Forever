@@ -66,7 +66,7 @@ local GROUP_MEDAL = 30
 local function pile(members, detail)
 	local group = { members = members, categories = {}, count = #members, stack = {},
 		size = GROUP_MEDAL / 1.4, medalSize = GROUP_MEDAL, badge = #members,
-		color = Maps.ServiceColor(), priority = 1 }
+		color = { 1, 1, 1, 1 }, medal = false, priority = 1 }
 	for _, d in ipairs(members) do
 		local p = d.pin
 		local category = group.categories[p.category]
@@ -78,7 +78,7 @@ local function pile(members, detail)
 		local entries = group.categories[category.key]
 		if entries then
 			services[#services + 1] = category.label .. " (" .. #entries .. ")"
-			if #group.stack < 3 then group.stack[#group.stack + 1] = category.mark end
+			if #group.stack < 3 then group.stack[#group.stack + 1] = category.icon end
 			table.sort(entries, function(a, b)
 				if a.name ~= b.name then return a.name < b.name end
 				if a.map ~= b.map then return a.map < b.map end

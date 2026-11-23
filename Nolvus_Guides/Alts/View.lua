@@ -10,10 +10,10 @@ if not (UI and W and W.SHELL and Alts) then return end
 local SH = W.SHELL
 local FOOT_PAD = 16
 local FOOT_H = 28 + FOOT_PAD * 2
-local ROW_H = 128
-local ROW_GAP = 8
-local COL_X = 248
-local LABEL_W = 124
+local CARD_MIN_W = 280
+local CARD_H = 236
+local CARD_GAP = 12
+local PORTRAIT = 64
 local DOT = "  \194\183  "
 
 local AV = {}
@@ -83,21 +83,77 @@ local function rowWidth()
 	return full - SH.pad * 2
 end
 
-local function fact(r, i, label)
-	local l = W.Text(r, "small", "textMuted")
-	l:SetPoint("TOPLEFT", r, "TOPLEFT", COL_X, -(52 + (i - 1) * 15))
-	l:SetWidth(LABEL_W)
-	l:SetText(label)
-	local v = W.Text(r, "small", "text")
-	v:SetPoint("TOPLEFT", r, "TOPLEFT", COL_X + LABEL_W, -(52 + (i - 1) * 15))
-	return v
+local function gridFor(width)
+	local cols = max(1, min(3, floor((width + CARD_GAP) / (CARD_MIN_W + CARD_GAP))))
+	local cw = floor((width - CARD_GAP * (cols - 1)) / cols)
+	return cols, cw
+end
+
+-- UnitRace token (NightElf, Scourge, …) plus UnitSex 2/3, matching Forever's TemporaryPortrait files.
+local function portraitPath(e)
+	local race = e and e.race
+	if type(race) ~= "string" or race == "" then return nil end
+	race = race:gsub("%s+", "")
+	local sex = (e.gender == 3) and "Female" or "Male"
+	return "Interface\\CharacterFrame\\TemporaryPortrait-" .. sex .. "-" .. race
+end
+
+local function raceAtlasName(e)
+	local race = e and e.race
+	if type(race) ~= "string" or race == "" then return nil end
+	race = race:gsub("%s+", ""):lower()
+	local gender = (e.gender == 3) and "female" or "male"
+	if GetRaceAtlas then
+		local ok, atlas = pcall(GetRaceAtlas, race, gender, true)
+		if ok and type(atlas) == "string" and atlas ~= "" then return atlas end
+		ok, atlas = pcall(GetRaceAtlas, race, gender)
+		if ok and type(atlas) == "string" and atlas ~= "" then return atlas end
+	end
+	return nil
+end
+
+local function applyClassIcon(tex, class)
+	local coords = CLASS_ICON_TCOORDS and class and CLASS_ICON_TCOORDS[class]
+	if coords then
+		tex:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+		tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+		return true
+	end
+	if class then
+		tex:SetTexture("Interface\\Icons\\ClassIcon_" .. class)
+		tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+		return true
+	end
+	return false
+end
+
+local function applyPortrait(tex, e, current)
+	tex:SetTexCoord(0, 1, 0, 1)
+	if current and SetPortraitTexture then
+		SetPortraitTexture(tex, "player")
+		return
+	end
+	local atlas = raceAtlasName(e)
+	if atlas and tex.SetAtlas then
+		local ok = pcall(tex.SetAtlas, tex, atlas)
+		if ok then return end
+	end
+	local path = portraitPath(e)
+	if path then
+		tex:SetTexture(path)
+		return
+	end
+	if not applyClassIcon(tex, e and e.class) then
+		tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+		tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	end
 end
 
 local function row(i)
 	local r = rows[i]
 	if r then return r end
 	r = CreateFrame("Button", nil, scroll.Child)
-	r:SetHeight(ROW_H)
+	r:SetHeight(CARD_H)
 	W.Fill(r, "panel")
 	W.Hover(r)
 	r.Selected = r:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -110,19 +166,19 @@ local function row(i)
 	r.Bar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 	r.Bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 	W.Color(r.Bar, "accent")
+	r.Portrait = r:CreateTexture(nil, "ARTWORK")
+	r.Portrait:SetSize(PORTRAIT, PORTRAIT)
+	r.Portrait:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -14)
 	r.Name = W.Text(r, "body", "text")
-	r.Name:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -14)
+	r.Name:SetPoint("TOPLEFT", r.Portrait, "TOPRIGHT", 12, -2)
 	r.Chip = W.Chip(r)
-	r.Chip:SetPoint("LEFT", r.Name, "RIGHT", 8, 0)
+	r.Chip:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -12)
 	r.Class = W.Text(r, "small", "textDim")
-	r.Class:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -36)
-	r.Last = W.Text(r, "small", "textMuted")
-	r.Last:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -54)
-	r.Guide = W.Text(r, "small", "textDim")
-	r.Guide:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -82)
-	r.Guide:SetWidth(COL_X - 14 - 12)
+	r.Class:SetPoint("TOPLEFT", r.Name, "BOTTOMLEFT", 0, -4)
+	r.Zone = W.Text(r, "small", "text")
+	r.Zone:SetPoint("TOPLEFT", r.Class, "BOTTOMLEFT", 0, -2)
 	r.XP = W.ProgressLine(r, 8)
-	r.XP:SetPoint("TOPLEFT", r, "TOPLEFT", COL_X, -16)
+	r.XP:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -(14 + PORTRAIT + 12))
 	r.Rested = r.XP:CreateTexture(nil, "BORDER")
 	r.Rested:SetTexture(Theme.Media("white"))
 	r.Rested:SetPoint("TOPLEFT", r.XP, "TOPLEFT", 0, 0)
@@ -130,16 +186,24 @@ local function row(i)
 	r.Rested:SetWidth(0.01)
 	W.Color(r.Rested, "accent", 0.4)
 	r.Pct = W.Text(r, "small", "text")
-	r.Pct:SetPoint("TOPLEFT", r, "TOPLEFT", COL_X, -30)
+	r.Pct:SetPoint("TOPLEFT", r.XP, "BOTTOMLEFT", 0, -4)
 	r.RestedText = W.Text(r, "small", "textDim")
 	r.RestedText:SetJustifyH("RIGHT")
-	r.Zone = fact(r, 1, L["Zone"])
-	r.Hearth = fact(r, 2, L["Hearthstone"])
-	r.Gold = fact(r, 3, L["Gold"])
-	r.Profs = fact(r, 4, L["Professions"])
+	r.Gold = W.Text(r, "small", "text")
+	r.Gold:SetPoint("TOPLEFT", r.Pct, "BOTTOMLEFT", 0, -8)
+	r.Profs = W.Text(r, "small", "textDim")
+	r.Profs:SetPoint("TOPLEFT", r.Gold, "BOTTOMLEFT", 0, -4)
 	r.Profs:SetWordWrap(true)
 	r.Profs:SetJustifyV("TOP")
-	r:SetScript("OnClick", function(self) AV.Select(self.psKey) end)
+	r.Guide = W.Text(r, "small", "text")
+	r.Guide:SetPoint("TOPLEFT", r.Profs, "BOTTOMLEFT", 0, -4)
+	r.Guide:SetWordWrap(true)
+	r.Last = W.Text(r, "small", "textMuted")
+	r.Last:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 14, 12)
+	r:SetScript("OnClick", function(self)
+		AV.Select(self.psKey)
+		if self.psCurrent and ToggleCharacter then ToggleCharacter("PaperDollFrame") end
+	end)
 	rows[i] = r
 	return r
 end
@@ -159,10 +223,13 @@ local function paint(r, e, now, width)
 	local cr, cg, cb
 	if e.class then cr, cg, cb = Theme.ClassColor(e.class) end
 	r.psKey = e.key
+	r.psCurrent = current
 	r:SetWidth(width)
+	r:SetHeight(CARD_H)
 	local on = selected == e.key
 	r.Selected:SetShown(on)
 	r.Bar:SetShown(on)
+	applyPortrait(r.Portrait, e, current)
 	r.Name:SetText(e.name or "?")
 	if cr then
 		W.Uncolor(r.Name)
@@ -170,15 +237,22 @@ local function paint(r, e, now, width)
 	else
 		W.Color(r.Name, "text")
 	end
-	r.Name:SetWidth(min(220, floor(r.Name:GetStringWidth() + 2)))
-	if current then W.SetChip(r.Chip, L["Playing"]) else r.Chip:Hide() end
+	local nameW = width - 14 - PORTRAIT - 12 - 14
+	if current then
+		W.SetChip(r.Chip, L["Playing"])
+		nameW = nameW - (r.Chip:GetWidth() or 60) - 8
+	else
+		r.Chip:Hide()
+	end
+	r.Name:SetWidth(max(40, nameW))
 	local classText = UI.ClassName and UI.ClassName(e.class) or tostring(e.class or "")
 	local raceText = UI.RaceName and UI.RaceName(e.race) or tostring(e.race or "")
 	r.Class:SetText(format(L["Level %d %s %s"], e.level or 1, raceText, classText))
+	r.Class:SetWidth(nameW)
+	r.Zone:SetText(e.zone or e.bind or "")
+	r.Zone:SetWidth(nameW)
 	r.Last:SetText(current and L["Playing now"] or format(L["Last played %s"], ago(e.seen, now)))
-	r.Guide:SetText(guideLine(e))
-
-	local barW = width - COL_X - 14
+	local barW = width - 28
 	r.XP:SetWidth(barW)
 	local frac = (e.xpMax and e.xpMax > 0) and min(1, (e.xp or 0) / e.xpMax) or 0
 	local rested = Alts.Rested(e, now)
@@ -197,14 +271,11 @@ local function paint(r, e, now, width)
 	local rt = restedText(e, now)
 	r.RestedText:SetText(rt)
 	r.RestedText:ClearAllPoints()
-	r.RestedText:SetPoint("TOPRIGHT", r, "TOPRIGHT", -14, -30)
-
-	local valueW = barW - LABEL_W
-	r.Zone:SetText(e.zone or "")
-	r.Hearth:SetText(e.bind or "")
-	r.Gold:SetText(ns.MoneyText(e.money))
+	r.RestedText:SetPoint("TOPRIGHT", r.XP, "BOTTOMRIGHT", 0, -4)
+	r.Gold:SetText((e.money and ns.MoneyText(e.money)) or "")
 	r.Profs:SetText(profLine(e.profs))
-	for _, fs in ipairs({ r.Zone, r.Hearth, r.Gold, r.Profs }) do fs:SetWidth(valueW) end
+	r.Guide:SetText(guideLine(e))
+	for _, fs in ipairs({ r.Gold, r.Profs, r.Guide, r.Last }) do fs:SetWidth(barW) end
 	r:Show()
 	return rt
 end
@@ -296,6 +367,15 @@ function AV.Render()
 	for k in pairs(shown) do shown[k] = nil end
 	local sortKey = ns.Get("alts.sort")
 	local list, on = entries()
+	local q = AV.psQuery
+	if type(q) == "string" and q ~= "" then
+		local filtered = {}
+		for _, e in ipairs(list) do
+			local hay = ((e.name or "") .. " " .. (e.zone or "") .. " " .. (e.class or "") .. " " .. (e.race or "")):lower()
+			if hay:find(q, 1, true) then filtered[#filtered + 1] = e end
+		end
+		list = filtered
+	end
 	local now = Compat.Now()
 	local width = rowWidth()
 	local me = Alts.Key()
@@ -320,14 +400,22 @@ function AV.Render()
 		y = 12 + floor(root.Note:GetStringHeight() + 0.5) + 12
 	end
 	shown.keys, shown.rested, shown.tops = {}, {}, {}
+	local cols, cardW = gridFor(width)
 	for i, e in ipairs(list) do
 		local r = row(i)
+		local col = (i - 1) % cols
+		local rowI = floor((i - 1) / cols)
+		local x = SH.pad + col * (cardW + CARD_GAP)
+		local top = y + rowI * (CARD_H + CARD_GAP)
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", scroll.Child, "TOPLEFT", SH.pad, -y)
-		shown.rested[i] = paint(r, e, now, width)
+		r:SetPoint("TOPLEFT", scroll.Child, "TOPLEFT", x, -top)
+		shown.rested[i] = paint(r, e, now, cardW)
 		shown.keys[i] = e.key
-		shown.tops[i] = y
-		y = y + ROW_H + ROW_GAP
+		shown.tops[i] = top
+	end
+	if #list > 0 then
+		local rowsN = floor((#list + cols - 1) / cols)
+		y = y + rowsN * (CARD_H + CARD_GAP)
 	end
 	for i = #list + 1, #rows do rows[i]:Hide() end
 	empty:SetText(L["No characters yet."])
@@ -407,10 +495,21 @@ end
 ns.On("SHOW_ALTS", AV.Show)
 ns.On("ALTS_UPDATED", function() if root and root:IsVisible() then repaint() end end)
 
+function AV.Search(text)
+	text = type(text) == "string" and text:lower() or ""
+	AV.psQuery = text
+	if root and root:IsVisible() then AV.Render() end
+end
+
+function AV.OnSearch(key)
+	if key then AV.Select(key) end
+end
+
 if UI.RegisterSection then
 	UI.RegisterSection({
 		key = "Characters", label = L["Characters"], icon = "house", order = 60,
 		build = AV.Build, render = AV.Render,
 		nav = AV.Nav, onNav = AV.OnNav,
+		search = AV.Search, onSearch = AV.OnSearch,
 	})
 end

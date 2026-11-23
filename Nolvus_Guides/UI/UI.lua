@@ -49,6 +49,7 @@ ns.RegisterDefaults("ui", {
 	pickerFaction = "auto",
 	pickerW = 0,
 	pickerH = 0,
+	eventsView = "calendar",
 })
 
 UI.MIN_WIDTH, UI.MAX_WIDTH = 260, 560

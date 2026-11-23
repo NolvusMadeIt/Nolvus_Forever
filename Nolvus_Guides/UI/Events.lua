@@ -228,10 +228,25 @@ local REASONS = {
 -- The page
 ---------------------------------------------------------------------------
 
-local hub, root, scroll, content
-local parts, rows = {}, {}
-local selected, message
+local hub, root, scroll, content, switcher, monthBar
+local parts, rows, cards, dayCells, weekHeads = {}, {}, {}, {}, {}
+local selected, message, selectedDay, viewMonth, viewYear
 local today, summary = {}, {}
+
+local VIEWS = {
+	{ key = "list", label = L["List"] },
+	{ key = "stacked", label = L["Stacked"] },
+	{ key = "compact", label = L["Compact"] },
+	{ key = "details", label = L["Details"] },
+	{ key = "calendar", label = L["Calendar"] },
+}
+local VIEW_OF = {}
+for _, v in ipairs(VIEWS) do VIEW_OF[v.key] = v end
+
+local function viewKey()
+	local v = ns.Get("ui.eventsView")
+	return VIEW_OF[v] and v or "calendar"
+end
 
 local function mainWidth()
 	local w = hub and (hub:GetWidth() - (hub.psRail or 0) - (hub.psSidebar or SH.sidebar) - 2) or 0
@@ -284,14 +299,258 @@ local function newRow(parent)
 	return row
 end
 
+local function askCalendar()
+	if not (C_Calendar and C_Calendar.GetNumDayEvents) then return false end
+	if not calendarAsked and C_Calendar.OpenCalendar then
+		calendarAsked = true
+		pcall(C_Calendar.OpenCalendar)
+	end
+	return true
+end
+
+local function nowCal()
+	if not (C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime) then return nil end
+	local ok, t = pcall(C_DateAndTime.GetCurrentCalendarTime)
+	return ok and t or nil
+end
+
+local function ensureMonth()
+	if not askCalendar() then return nil end
+	local now = nowCal()
+	if not viewMonth then
+		viewMonth = now and now.month or 1
+		viewYear = now and now.year or 2000
+	end
+	if C_Calendar.GetMonthInfo then
+		local ok, info = pcall(C_Calendar.GetMonthInfo, 0)
+		if not (ok and info and info.month == viewMonth and info.year == viewYear) then
+			if C_Calendar.SetAbsMonth then pcall(C_Calendar.SetAbsMonth, viewMonth, viewYear) end
+			ok, info = pcall(C_Calendar.GetMonthInfo, 0)
+		end
+		return ok and info or nil
+	end
+	return nil
+end
+
+local function monthTitle(info)
+	local names = CALENDAR_FULLDATE_MONTH_NAMES
+	local name = names and info and names[info.month] or (info and tostring(info.month)) or ""
+	if info and info.year then return name .. " " .. tostring(info.year) end
+	return name
+end
+
+local function formatWhen(t)
+	if not (t and t.monthDay) then return "" end
+	local names = CALENDAR_FULLDATE_MONTH_NAMES
+	local name = names and names[t.month] or tostring(t.month or "")
+	local day = name .. " " .. tostring(t.monthDay)
+	if type(t.hour) == "number" and type(t.minute) == "number" and (t.hour > 0 or t.minute > 0) then
+		return format("%s  %d:%02d", day, t.hour, t.minute)
+	end
+	return day
+end
+
+local function eventRange(e)
+	local a, b = formatWhen(e.startTime), formatWhen(e.endTime)
+	if a ~= "" and b ~= "" and a ~= b then return a .. " – " .. b end
+	return a ~= "" and a or b
+end
+
+local function dayEvents(offset, day)
+	local out = {}
+	if not (C_Calendar and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent) then return out end
+	local okN, n = pcall(C_Calendar.GetNumDayEvents, offset, day)
+	for i = 1, (okN and tonumber(n) or 0) do
+		local okE, e = pcall(C_Calendar.GetDayEvent, offset, day, i)
+		if okE and e and type(e.title) == "string" and e.title ~= "" then
+			e._index, e._day, e._offset = i, day, offset
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
+local function holidayInfo(e)
+	if not (e and e._index and C_Calendar and C_Calendar.GetHolidayInfo) then return nil end
+	local ok, info = pcall(C_Calendar.GetHolidayInfo, e._offset or 0, e._day, e._index)
+	return ok and info or nil
+end
+
+local function uniqueMonthEvents(info)
+	local seen, list, byDay = {}, {}, {}
+	if not info then return list, byDay end
+	for day = 1, info.numDays or 0 do
+		local evs = dayEvents(0, day)
+		byDay[day] = evs
+		for _, e in ipairs(evs) do
+			local seq = e.sequenceType
+			local first = (not seq or seq == "" or seq == "START" or seq == "ONGOING")
+			if first and not seen[e.title] then
+				seen[e.title] = true
+				list[#list + 1] = e
+			end
+		end
+	end
+	return list, byDay
+end
+
+local function matchEvent(title)
+	if type(title) ~= "string" then return nil end
+	local low = title:lower()
+	for _, ev in ipairs(EVENTS) do
+		if low:find(ev.match, 1, true) then return ev end
+	end
+	return nil
+end
+
+local function shiftMonth(delta)
+	if not viewMonth then ensureMonth() end
+	viewMonth = (viewMonth or 1) + delta
+	while viewMonth > 12 do viewMonth, viewYear = viewMonth - 12, (viewYear or 2000) + 1 end
+	while viewMonth < 1 do viewMonth, viewYear = viewMonth + 12, (viewYear or 2000) - 1 end
+	selectedDay = nil
+	rerender()
+end
+
+local function setView(key)
+	if VIEW_OF[key] then ns.Set("ui.eventsView", key) end
+	rerender()
+end
+
+function EV.SetView(key) setView(key) end
+
+local function paintSwitcher(width)
+	local active = viewKey()
+	local x, gap = 0, 4
+	for i, v in ipairs(VIEWS) do
+		local b = switcher.buttons[i]
+		b.Label:SetText(v.label)
+		local on = v.key == active
+		W.Color(b.Label, on and "text" or "textDim")
+		if b.psFill then
+			-- highlight the selected segment
+		end
+		b:SetWidth(max(56, floor(b.Label:GetStringWidth() + 22 + 0.5)))
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", switcher, "TOPLEFT", x, 0)
+		b:SetHeight(26)
+		if on then
+			W.Painter(b.Selected, function(t) t:SetVertexColor(Theme.Wash("selected")) end)
+			b.Selected:Show()
+		else
+			b.Selected:Hide()
+		end
+		x = x + b:GetWidth() + gap
+	end
+	switcher:SetSize(width, 26)
+	return 26
+end
+
+local function newCard(parent)
+	local c = CreateFrame("Button", nil, parent)
+	W.Fill(c, "panel")
+	W.Hover(c)
+	c.Icon = c:CreateTexture(nil, "ARTWORK")
+	c.Icon:SetSize(28, 28)
+	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -12)
+	c.Title = W.Text(c, "body", "text")
+	c.Title:SetPoint("TOPLEFT", c, "TOPLEFT", 48, -12)
+	c.When = W.Text(c, "small", "textDim")
+	c.When:SetPoint("TOPLEFT", c.Title, "BOTTOMLEFT", 0, -2)
+	c.Type = W.Text(c, "small", "textMuted")
+	c.Type:SetPoint("TOPLEFT", c.When, "BOTTOMLEFT", 0, -2)
+	c.psKind = "card"
+	c:SetScript("OnClick", function(self)
+		if self.psGuide then
+			selected = self.psGuide
+			setView("details")
+		end
+	end)
+	return c
+end
+
+local function newEventRow(parent, h)
+	local row = CreateFrame("Button", nil, parent)
+	row:SetHeight(h or 32)
+	row.Rule = W.Divider(row, false, 0.4)
+	row.Rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+	row.Rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+	row.Icon = row:CreateTexture(nil, "ARTWORK")
+	row.Icon:SetSize(16, 16)
+	row.Icon:SetPoint("LEFT", row, "LEFT", 8, 0)
+	row.When = W.Text(row, "small", "textMuted")
+	row.When:SetJustifyH("RIGHT")
+	row.When:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+	row.Title = W.Text(row, "body", "text")
+	row.Title:SetPoint("LEFT", row.Icon, "RIGHT", 8, 0)
+	row.Title:SetPoint("RIGHT", row.When, "LEFT", -8, 0)
+	row.psKind = "row"
+	row:SetScript("OnClick", function(self)
+		if self.psGuide then
+			selected = self.psGuide
+			setView("details")
+		end
+	end)
+	return row
+end
+
+local function newDayCell(parent)
+	local c = CreateFrame("Button", nil, parent)
+	W.Fill(c, "panel")
+	W.Hover(c)
+	c.Num = W.Text(c, "small", "text")
+	c.Num:SetPoint("TOPLEFT", c, "TOPLEFT", 6, -4)
+	c.Line = W.Text(c, "small", "textDim")
+	c.Line:SetPoint("TOPLEFT", c, "TOPLEFT", 6, -18)
+	c.Line:SetJustifyV("TOP")
+	c.Line:SetWordWrap(true)
+	c.Today = c:CreateTexture(nil, "BACKGROUND", nil, 1)
+	c.Today:SetTexture(Theme.Media("white"))
+	c.Today:SetAllPoints(c)
+	W.Painter(c.Today, function(t) t:SetVertexColor(Theme.Wash("selected")) end)
+	c.Today:Hide()
+	c:SetScript("OnClick", function(self)
+		if not self.psDay then return end
+		selectedDay = self.psDay
+		local evs = self.psEvents
+		if evs and evs[1] then
+			local ev = matchEvent(evs[1].title)
+			if ev then selected = ev.key end
+		end
+		rerender()
+	end)
+	return c
+end
+
 function EV.Build(parent, shell)
 	if root then return root end
 	hub = shell
 	root = CreateFrame("Frame", nil, parent)
 	root:SetAllPoints(parent)
+
+	switcher = CreateFrame("Frame", nil, root)
+	switcher.buttons = {}
+	for i, v in ipairs(VIEWS) do
+		local b = CreateFrame("Button", nil, switcher)
+		W.Fill(b, "panel")
+		W.Hover(b)
+		b.Selected = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+		b.Selected:SetTexture(Theme.Media("white"))
+		b.Selected:SetAllPoints(b)
+		b.Label = W.Text(b, "small", "text")
+		b.Label:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b:SetScript("OnClick", function() setView(v.key) end)
+		switcher.buttons[i] = b
+	end
+
+	monthBar = CreateFrame("Frame", nil, root)
+	monthBar:SetHeight(26)
+	monthBar.Prev = W.Button(monthBar, "<", function() shiftMonth(-1) end, { compact = true, height = 24 })
+	monthBar.Next = W.Button(monthBar, ">", function() shiftMonth(1) end, { compact = true, height = 24 })
+	monthBar.Title = W.Text(monthBar, "body", "text")
+	monthBar.Title:SetJustifyH("CENTER")
+
 	scroll = W.Scroll(root)
-	scroll:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -4)
-	scroll:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 8)
 	content = scroll.Child
 	parts.Open = W.Button(content, L["Open the guide"], function() if selected then EV.Open(selected) end end, { primary = true, compact = true, height = 24 })
 	parts.Note = W.Text(content, "note", "textDim")
@@ -303,6 +562,10 @@ function EV.Build(parent, shell)
 	parts.ListH = W.SectionHeader(content)
 	parts.None = W.Text(content, "note", "textMuted")
 	parts.None:SetWordWrap(true)
+	parts.Desc = W.Text(content, "note", "text")
+	parts.Desc:SetWordWrap(true)
+	parts.Desc:SetJustifyV("TOP")
+	parts.DayTitle = W.Text(content, "body", "text")
 	return root
 end
 
@@ -311,31 +574,68 @@ local function place(region, x, y)
 	region:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
 end
 
+local function layoutChrome(width)
+	local x = SH.pad
+	switcher:ClearAllPoints()
+	switcher:SetPoint("TOPLEFT", root, "TOPLEFT", x, -8)
+	paintSwitcher(width)
+	monthBar:ClearAllPoints()
+	monthBar:SetPoint("TOPLEFT", switcher, "BOTTOMLEFT", 0, -8)
+	monthBar:SetPoint("TOPRIGHT", root, "TOPRIGHT", -SH.pad, -8 - 26 - 8)
+	monthBar.Prev:ClearAllPoints()
+	monthBar.Prev:SetPoint("LEFT", monthBar, "LEFT", 0, 0)
+	monthBar.Next:ClearAllPoints()
+	monthBar.Next:SetPoint("RIGHT", monthBar, "RIGHT", 0, 0)
+	monthBar.Title:ClearAllPoints()
+	monthBar.Title:SetPoint("CENTER", monthBar, "CENTER", 0, 0)
+	local top = 8 + 26 + 8 + 26 + 8
+	scroll:ClearAllPoints()
+	scroll:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -top)
+	scroll:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 8)
+	return top
+end
+
 local STATE_TEXT = { log = L["In your quest log"], open = L["Open to you"], done = L["Done"] }
 local STATE_ICON = { log = "icon-complete", open = "icon-accept", done = "check", level = "lock" }
 local STATE_COLOR = { log = "accent", open = "text", done = "textMuted", level = "textMuted" }
 
-function EV.Render()
-	if not root then return end
-	local width = mainWidth()
-	local x, y = SH.pad, 8
-	content:SetWidth(width + SH.pad * 2)
-	local ev = selected and BY_KEY[selected]
+local function hideQuestBits()
+	parts.Open:Hide()
+	parts.ListH:Hide()
+	parts.Message:Hide()
+	parts.Note:Hide()
+	parts.None:Hide()
+	parts.Desc:Hide()
+	parts.DayTitle:Hide()
+	for _, r in ipairs(rows) do r:Hide() end
+end
+
+local function paintEventIcon(tex, e)
+	if e and e.iconTexture then
+		tex:SetTexture(e.iconTexture)
+		tex:Show()
+		return
+	end
+	tex:SetTexture(Theme.Media("flag"))
+	tex:Show()
+end
+
+local function renderDetails(width, x, y, ev)
+	hideQuestBits()
+	if not ev then
+		parts.Note:SetWidth(width)
+		parts.Note:SetText(L["Pick an event from the list or the calendar."])
+		place(parts.Note, x, y)
+		parts.Note:Show()
+		return y + parts.Note:GetStringHeight() + 16
+	end
 	if not scan() then
-		W.ShellTitle(hub, L["Events"], L["The game's holidays and world events, with their quests."])
-		parts.Open:Hide()
-		parts.ListH:Hide()
-		parts.Message:Hide()
-		for _, r in ipairs(rows) do r:Hide() end
 		parts.Note:SetWidth(width)
 		parts.Note:SetText(REASONS.nodata)
 		place(parts.Note, x, y)
 		parts.Note:Show()
-		parts.None:Hide()
-		W.SetScrollContent(scroll, y + parts.Note:GetStringHeight() + 24)
-		return
+		return y + parts.Note:GetStringHeight() + 16
 	end
-	if not ev then return end
 	local p = ns.Lookup and ns.Lookup.PlayerInfo and ns.Lookup.PlayerInfo() or {}
 	local list, counts = questsOf(ev.key, p)
 	local sub = {}
@@ -365,7 +665,6 @@ function EV.Render()
 		y = y + parts.Message:GetStringHeight() + 10
 	end
 	y = y + 6
-
 	W.SetSection(parts.ListH, L["Quests"], #list)
 	parts.ListH:SetWidth(width)
 	place(parts.ListH, x, y)
@@ -391,11 +690,237 @@ function EV.Render()
 		y = y + ROW_H
 	end
 	for i = #list + 1, #rows do rows[i]:Hide() end
+	return y
+end
+
+local function renderEventList(width, x, y, list, style)
+	hideQuestBits()
+	for _, c in ipairs(cards) do c:Hide() end
+	if #list == 0 then
+		parts.None:SetWidth(width)
+		parts.None:SetText(L["No events on the calendar this month."])
+		place(parts.None, x, y)
+		parts.None:Show()
+		return y + parts.None:GetStringHeight() + 16
+	end
+	for i, e in ipairs(list) do
+		local ev = matchEvent(e.title)
+		if style == "stacked" then
+			local c = cards[i]
+			if not c or c.psKind ~= "card" then
+				if c then c:Hide() end
+				c = newCard(content)
+				cards[i] = c
+			end
+			c:SetWidth(width)
+			c:SetHeight(72)
+			paintEventIcon(c.Icon, e)
+			c.Title:SetText(e.title)
+			c.Title:SetWidth(width - 60)
+			c.When:SetText(eventRange(e))
+			c.When:SetWidth(width - 60)
+			c.Type:SetText(e.calendarType or "")
+			c.Type:SetWidth(width - 60)
+			c.psGuide = ev and ev.key
+			place(c, x, y)
+			c:Show()
+			y = y + 72 + 8
+		else
+			local h = style == "compact" and 22 or 36
+			local row = cards[i]
+			if not row or row.psKind ~= "row" then
+				if row then row:Hide() end
+				row = newEventRow(content, h)
+				cards[i] = row
+			end
+			row:SetWidth(width)
+			row:SetHeight(h)
+			paintEventIcon(row.Icon, e)
+			row.Title:SetText(e.title)
+			W.Color(row.Title, "text")
+			row.When:SetText(eventRange(e))
+			row.psGuide = ev and ev.key
+			place(row, x, y)
+			row:Show()
+			y = y + h
+		end
+	end
+	for i = #list + 1, #cards do cards[i]:Hide() end
+	return y
+end
+
+local function weekdayName(i)
+	local names = CALENDAR_WEEKDAY_NAMES
+	return names and names[i] or tostring(i)
+end
+
+local function renderCalendar(width, x, y, info, byDay)
+	hideQuestBits()
+	for _, c in ipairs(cards) do c:Hide() end
+	local cols, rowsN = 7, 6
+	local gap = 4
+	local cellW = floor((width - gap * (cols - 1)) / cols)
+	local cellH = 72
+	for i = 1, cols do
+		local h = weekHeads[i] or W.Text(content, "small", "textMuted")
+		weekHeads[i] = h
+		h:SetText(weekdayName(i))
+		h:SetWidth(cellW)
+		h:SetJustifyH("CENTER")
+		place(h, x + (i - 1) * (cellW + gap), y)
+		h:Show()
+	end
+	y = y + 18
+	local first = info.firstWeekday or 1
+	local now = nowCal()
+	local isThis = now and now.month == info.month and now.year == info.year
+	for slot = 1, cols * rowsN do
+		local c = dayCells[slot] or newDayCell(content)
+		dayCells[slot] = c
+		local day = slot - first + 1
+		local col = (slot - 1) % cols
+		local rowI = floor((slot - 1) / cols)
+		local cx = x + col * (cellW + gap)
+		local cy = y + rowI * (cellH + gap)
+		c:SetSize(cellW, cellH)
+		c.Line:SetWidth(cellW - 10)
+		c.Line:SetHeight(cellH - 22)
+		if day >= 1 and day <= (info.numDays or 0) then
+			local evs = byDay[day] or {}
+			c.psDay, c.psEvents = day, evs
+			c.Num:SetText(tostring(day))
+			W.Color(c.Num, (isThis and now and now.monthDay == day) and "accent" or "text")
+			c.Today:SetShown(selectedDay == day or (isThis and now and now.monthDay == day and not selectedDay))
+			local lines = {}
+			for i = 1, min(3, #evs) do lines[i] = evs[i].title end
+			if #evs > 3 then lines[3] = format("+%d", #evs - 2) end
+			c.Line:SetText(table.concat(lines, "\n"))
+			c:EnableMouse(true)
+			c:Show()
+		else
+			c.psDay, c.psEvents = nil, nil
+			c:Hide()
+		end
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", content, "TOPLEFT", cx, -cy)
+	end
+	y = y + rowsN * (cellH + gap)
+	if selectedDay and byDay[selectedDay] then
+		local evs = byDay[selectedDay]
+		parts.DayTitle:SetText(format("%s %d", monthTitle(info), selectedDay))
+		place(parts.DayTitle, x, y)
+		parts.DayTitle:Show()
+		y = y + 22
+		for i, e in ipairs(evs) do
+			local ev = matchEvent(e.title)
+			local holiday = holidayInfo(e)
+			local row = cards[i]
+			if not row or row.psKind ~= "row" then
+				if row then row:Hide() end
+				row = newEventRow(content, 36)
+				cards[i] = row
+			end
+			row:SetWidth(width)
+			row:SetHeight(36)
+			paintEventIcon(row.Icon, e)
+			row.Title:SetText(e.title)
+			row.When:SetText(eventRange(e))
+			row.psGuide = ev and ev.key
+			place(row, x, y)
+			row:Show()
+			y = y + 36
+			if holiday and holiday.description and holiday.description ~= "" then
+				parts.Desc:SetWidth(width)
+				parts.Desc:SetText(holiday.description)
+				place(parts.Desc, x, y)
+				parts.Desc:Show()
+				y = y + parts.Desc:GetStringHeight() + 8
+			end
+		end
+		for i = #evs + 1, #cards do cards[i]:Hide() end
+	end
+	return y
+end
+
+function EV.Render()
+	if not root then return end
+	local width = mainWidth()
+	local x, y = SH.pad, 8
+	content:SetWidth(width + SH.pad * 2)
+	layoutChrome(width)
+	local info = ensureMonth()
+	monthBar.Title:SetText(info and monthTitle(info) or L["Events"])
+	monthBar:Show()
+	local view = viewKey()
+	local list, byDay = uniqueMonthEvents(info)
+	if searchQuery ~= "" then
+		local filtered = {}
+		for _, e in ipairs(list) do
+			if matchesQuery(e.title) then filtered[#filtered + 1] = e end
+		end
+		list = filtered
+		for day, evs in pairs(byDay) do
+			local keep = {}
+			for _, e in ipairs(evs) do
+				if matchesQuery(e.title) then keep[#keep + 1] = e end
+			end
+			byDay[day] = keep
+		end
+	end
+	W.ShellTitle(hub, L["Events"], L["The in-game calendar, in our own way."])
+
+	for _, c in ipairs(dayCells) do c:Hide() end
+	for _, h in ipairs(weekHeads) do h:Hide() end
+	for _, c in ipairs(cards) do c:Hide() end
+
+	if not askCalendar() then
+		hideQuestBits()
+		parts.Note:SetWidth(width)
+		parts.Note:SetText(L["This client has no C_Calendar, so the month view cannot be filled from the game calendar."])
+		place(parts.Note, x, y)
+		parts.Note:Show()
+		W.SetScrollContent(scroll, y + parts.Note:GetStringHeight() + 24)
+		return
+	end
+
+	if view == "details" then
+		local ev = selected and BY_KEY[selected]
+		y = renderDetails(width, x, y, ev)
+	elseif view == "calendar" then
+		y = renderCalendar(width, x, y, info or {}, byDay)
+	else
+		y = renderEventList(width, x, y, list, view)
+	end
 	W.SetScrollContent(scroll, y + 24)
 end
 
+local searchQuery = ""
+
+local function matchesQuery(title)
+	if searchQuery == "" then return true end
+	return type(title) == "string" and title:lower():find(searchQuery, 1, true) and true or false
+end
+
+function EV.Search(text)
+	searchQuery = type(text) == "string" and text:lower() or ""
+	if root and root:IsVisible() then rerender() end
+end
+
+function EV.OnSearch(key)
+	if BY_KEY[key] then
+		selected = key
+		setView("details")
+		return
+	end
+	setView("list")
+end
+
 function EV.Nav()
-	if not scan() then return {}, nil end
+	if not scan() then
+		-- still allow the calendar views without quest data
+		today = onToday()
+		return {}, selected
+	end
 	today = onToday()
 	local p = ns.Lookup and ns.Lookup.PlayerInfo and ns.Lookup.PlayerInfo() or {}
 	local items = {}
@@ -413,6 +938,7 @@ end
 function EV.OnNav(key)
 	selected, message = key, nil
 	if scroll then W.ScrollTo(scroll, 0) end
+	if viewKey() ~= "details" then ns.Set("ui.eventsView", "details") end
 	rerender()
 end
 
@@ -434,5 +960,6 @@ if UI.RegisterSection then
 	UI.RegisterSection({
 		key = KEY, label = L["Events"], icon = "flag", order = 62,
 		build = EV.Build, render = EV.Render, nav = EV.Nav, onNav = EV.OnNav,
+		search = EV.Search, onSearch = EV.OnSearch,
 	})
 end

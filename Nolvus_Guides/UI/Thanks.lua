@@ -142,14 +142,15 @@ function T.HeaderLink(f)
 	local function place()
 		b:SetWidth(b.Lead:GetStringWidth() + 4 + b.Name:GetStringWidth())
 		b:ClearAllPoints()
-		local close, tools = f.Close, rawget(f, "HeaderTools")
-		if tools then tools.Place() end
-		if tools and tools:IsShown() then
-			b:SetPoint("RIGHT", tools, "LEFT", -16, 0)
-		elseif close and close:IsShown() and close:GetParent() == f.Header then
-			b:SetPoint("RIGHT", close, "LEFT", -10, 0)
+		local sub, title = rawget(f, "Subtitle"), rawget(f, "Title")
+		local anchor = (sub and sub:IsShown()) and sub or title
+		if anchor then
+			b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
 		else
-			b:SetPoint("RIGHT", f.Header, "TOPRIGHT", -SH.pad, -26)
+			b:SetPoint("BOTTOMLEFT", f.Header, "BOTTOMLEFT", SH.pad, 10)
+		end
+		if W.ShellTitle then
+			-- keep typography clear of the right-hand search cluster
 		end
 	end
 	local function draw()
