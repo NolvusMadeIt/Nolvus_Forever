@@ -132,7 +132,7 @@ fn gather() -> Vec<(String, Rec)> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for g in crate::worker::GAMES {
-        if *g != "forever" { continue; }
+        if g != "forever" { continue; }
         let Some(dir) = crate::wow::game_dir(g) else { continue };
         let Ok(accts) = std::fs::read_dir(dir.join("WTF").join("Account")) else { continue };
         for a in accts.flatten() {
