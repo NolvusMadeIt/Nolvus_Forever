@@ -156,6 +156,7 @@ local function mainInset(f, look)
 		end
 		if inset then
 			inset:SetFrameLevel(main:GetFrameLevel())
+			if inset.Bg then inset.Bg:Hide() end
 			inset:Show()
 		end
 	elseif inset then

@@ -824,6 +824,22 @@ local function bagFrame(f)
 	return o
 end
 
+local PARCHMENT = "QuestBG-Parchment"
+
+local function parchment(host, key)
+	local t = host[key]
+	if t == nil then
+		t = host:CreateTexture(nil, "BACKGROUND", nil, 7)
+		if not pcall(t.SetAtlas, t, PARCHMENT, false) or not t:GetAtlas() then
+			t:Hide()
+			t = false
+		end
+		host[key] = t
+	end
+	return t or nil
+end
+Theme.KitParchment = parchment
+
 local function bagWindow(f, kit)
 	local o = bagFrame(f)
 	if not o then return bigMetal(f, kit) end
@@ -837,6 +853,13 @@ local function bagWindow(f, kit)
 	if o.Bg then
 		o.Bg:SetFrameLevel(base)
 		o.Bg:SetAlpha(opacity(f))
+		local paper = parchment(o.Bg, "psParchment")
+		if paper then
+			paper:ClearAllPoints()
+			paper:SetPoint("TOPLEFT", o.Bg, "TOPLEFT", 0, 0)
+			paper:SetPoint("BOTTOMRIGHT", o.Bg, "BOTTOMRIGHT", 0, 0)
+			paper:Show()
+		end
 	end
 	local text = o.TitleContainer and o.TitleContainer.TitleText
 	if text then text:SetText(f.psTitle or "Nolvus Guides") end
@@ -867,6 +890,13 @@ local function questWatch(f, kit)
 	bg:SetFrameLevel(f:GetFrameLevel())
 	bg:SetAlpha(opacity(f))
 	bg:Show()
+	local paper = parchment(bg, "psParchment")
+	if paper then
+		paper:ClearAllPoints()
+		paper:SetPoint("TOPLEFT", bg, "TOPLEFT", 6, -2)
+		paper:SetPoint("BOTTOMRIGHT", bg, "BOTTOMRIGHT", -2, 2)
+		paper:Show()
+	end
 	local k = store(f)
 	local head = k.watchHead
 	if not head then

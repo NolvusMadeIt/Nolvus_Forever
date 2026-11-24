@@ -9,7 +9,7 @@ UI.WhatsNew = WN
 WN.NOTES = {
 	{ version = "2.0.10", date = "2026-11-23",
 		new = {
-			"Two new themes: Forever Classic, drawn like the game's own backpack and quest tracker, and Nolvus Citadel, a stone and bronze settings window with a side panel that explains each option. Pick them under Appearance, Windows, Skin.",
+			"Two new themes: Forever Classic, drawn like the game's own backpack and quest tracker on light parchment, and Nolvus Citadel, a stone and bronze settings window with a side panel that explains each option. Pick them under Appearance, Windows, Skin.",
 			"This What's New page, with the notes for every release.",
 			"Left-clicking the minimap button opens the main window.",
 			"NPC & Tips is its own window, with move and resize handles.",

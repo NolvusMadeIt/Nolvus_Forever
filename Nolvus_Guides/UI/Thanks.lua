@@ -309,6 +309,20 @@ function T.Build(view)
 	closing:SetJustifyH("CENTER")
 	closing:SetText(L["Thank you for making Nolvus Guides possible."])
 
+	local CREDITS = {
+		{ L["Database data from"], "ForeverDB", "https://foreverdb.net" },
+		{ L["Theme design inspired by"], "FlareUI", "https://addons.wago.io/addons/O67bb0N3" },
+	}
+	local creditRows = {}
+	for i, c in ipairs(CREDITS) do
+		local label = W.Text(view, "small", "textMuted")
+		label:SetText(c[1])
+		local link = W.Link(view, c[2], function()
+			UI.ShowCopy(c[2], c[3])
+		end, { role = "small" })
+		creditRows[i] = { label = label, link = link }
+	end
+
 	view.Supporters, view.Contributors = supPanel, conPanel
 	view.Refresh = function()
 		local width = bodyWidth()
@@ -351,6 +365,17 @@ function T.Build(view)
 		closing:ClearAllPoints()
 		closing:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
 		closing:SetWidth(width)
-		return y + closing:GetStringHeight() + 24
+		y = y + closing:GetStringHeight() + 10
+		for _, r in ipairs(creditRows) do
+			local lw = r.label:GetStringWidth()
+			W.SetLinkText(r.link, r.link.Label:GetText())
+			local total = lw + 6 + r.link:GetWidth()
+			r.label:ClearAllPoints()
+			r.label:SetPoint("TOPLEFT", view, "TOPLEFT", x0 + floor((width - total) / 2), -y)
+			r.link:ClearAllPoints()
+			r.link:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
+			y = y + 20
+		end
+		return y + 18
 	end
 end

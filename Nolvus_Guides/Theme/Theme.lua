@@ -176,11 +176,21 @@ SKIN_PALETTES.classic = gamePalette({
 	border = hex("696969"), windowEdge = hex("696969"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
 })
 SKIN_PALETTES.foreverclassic = gamePalette({
-	bg = hex("000000", 0.96), bgBottom = hex("000000", 0.96), sidebar = hex("000000", 0),
-	textDim = hex("B5B5B5"), tabRest = hex("FFD100"), icon = hex("D6D6D6"), iconHover = hex("FFFFFF"),
-	rowLabel = hex("FFD100"), navRest = hex("FFD100"),
-	separator = hex("8C8C8C", 0.4), divider = hex("8C8C8C", 0.4), accentLine = hex("8C8C8C", 0.55),
-	border = hex("5A5A5A"), windowEdge = hex("5A5A5A"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
+	bg = hex("E3CFA4", 0.98), bgBottom = hex("D6BE8E", 0.98), sidebar = hex("000000", 0),
+	panel = hex("FFF4DA", 0.35), panelAlt = hex("D9C49A"), menuBg = hex("EAD8B0", 0.98),
+	sky = hex("E3CFA4"), skyBottom = hex("D6BE8E"),
+	text = hex("2E1F0F"), textDim = hex("4F3A20"), textMuted = hex("6B5536"), textOff = hex("8A7656"),
+	title = hex("5C3A06"), ink = hex("2E1F0F"), accent = hex("7A5000"),
+	tabRest = hex("5C3A0A"), icon = hex("5C3F1E"), iconHover = hex("2E1F0F"),
+	rowLabel = hex("2E1F0F"), navRest = hex("4A2E0C"), personName = hex("5C3A0A"),
+	inputBg = hex("FFF6E0", 0.85), control = hex("FFF6E0", 0.6), toggle = hex("FFF6E0", 0.7), track = hex("5C3A12", 0.25),
+	progress = hex("5C3A12", 0.2), chip = hex("5C3A12", 0.12), chipAccent = hex("7A5000", 0.16), padSelect = hex("7A5000", 0.14),
+	thumb = hex("6B4A1C"), watermark = hex("5C3A12", 0.04), mover = hex("7A5000", 0.12),
+	separator = hex("5C3A12", 0.35), divider = hex("5C3A12", 0.35), accentLine = hex("5C3A12", 0.5), rowLine = hex("5C3A12", 0.1),
+	border = hex("5A5A5A"), windowEdge = hex("5A5A5A"), hover = hex("5C3A0A", 0.1), selected = hex("7A5000", 0.18),
+	success = hex("1B6B10"), arrive = hex("2E7A22"), todo = hex("8A6200"), warning = hex("B34700"),
+	later = hex("B34700"), danger = hex("B34700"), manual = hex("6A2FA0"), skipped = hex("1C6E8A"),
+	link = hex("7A3D00"), npc = hex("1F3F7A"), quest = hex("7A4A00"), place = hex("8A3A10"),
 })
 SKIN_PALETTES.citadel = gamePalette({
 	bg = hex("14110E", 0.97), bgBottom = hex("0E0C0A", 0.97), sidebar = hex("000000", 0),
@@ -945,7 +955,7 @@ local flat = setmetatable({}, { __mode = "k" })
 local scripted = setmetatable({}, { __mode = "k" })
 
 local HARD = { 1, -1, 1 }
-local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, hearth = HARD, forever = HARD, blizzard = HARD, classic = HARD, foreverclassic = HARD, citadel = HARD }
+local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, hearth = HARD, forever = HARD, blizzard = HARD, classic = HARD, foreverclassic = { 0, 0, 0 }, citadel = HARD }
 
 local function paintShadow(fs)
 	if not fs.SetShadowOffset then return end
