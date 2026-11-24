@@ -1071,6 +1071,11 @@ local function citadelWindow(f, kit, small)
 	local k0 = edgeScale()
 	local edge0 = floor((small and 16 or 24) * k0 + 0.5)
 	local inset = borderArt() and floor(edge0 / 2) or 0
+	-- the trackers (guide window, quest tracker, side panels): their thinner 16 px frame bevels its
+	-- corners as deep as the big one's, so half its edge still left the stone's square corners
+	-- showing past the cut; there the stone goes in to just short of the frame's inner edge (the
+	-- edge art starts 4 px outside the window), still under the bronze on every side
+	if small and inset > 0 then inset = max(inset, edge0 - 6) end
 	local t = body(f, 1, 1, 1, a, inset)
 	file(t, ROCK, true)
 	local shade = tex(f, "citadelShade", "BACKGROUND", -5)

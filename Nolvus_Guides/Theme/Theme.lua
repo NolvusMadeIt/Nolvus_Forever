@@ -36,6 +36,7 @@ local FS = {
 	SWATCH = 18, SWATCH_RIM = 2, SWATCH_RIM_COLOR = { 0.65, 0.49, 0.27 },   -- ColorPicker.lua 700-706
 	-- plates and tabs (P.423 Plate, P.3254-3266, P.2169)
 	PLATE_TEXT_PAD = 8, TAB_H = 26, TAB_ROW_H = 32, TAB_LEFT = 4, TAB_GAP = 4, TAB_PAD = 28, TAB_PAD_MIN = 12,
+	TAB_LINE_GAP = 6,                              -- P.3254-3266: 26 high tabs in the 32 row, the line under the row (32 - 26)
 	TAB_LINE = { 0.50, 0.38, 0.21, 1 },
 	-- page header (P.3183-3235, P.2108-2111): plate 42 at (0,-2); title 12 right, 2 down; desc 4 under;
 	-- height max(52, title + 4 + desc + 10); the page 10 under the header

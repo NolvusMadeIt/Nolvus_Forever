@@ -2620,7 +2620,7 @@ local function build()
 	b.Arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
 	b.Arrow:SetTexture(Theme.Media("chevron-down"))
 	W.Color(b.Arrow, "textDim")
-	b:SetPoint("BOTTOMRIGHT", win.TabRow, "BOTTOMRIGHT", -FS.INNER, 0)
+	b:SetPoint("BOTTOMRIGHT", win.TabRow, "BOTTOMRIGHT", -FS.INNER, FS.TAB_LINE_GAP)   -- above the line, as the tabs
 	b.psTip = L["Faction filter"]
 	b:SetScript("OnEnter", W.SimpleTip)
 	b:SetScript("OnLeave", W.HideTip)

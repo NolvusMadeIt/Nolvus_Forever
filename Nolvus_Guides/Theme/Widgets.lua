@@ -2668,7 +2668,7 @@ local function layoutBody(f)
 	f.Content:ClearAllPoints()
 	f.Content:SetPoint("TOPLEFT", tabs and f.TabRow or f.Header, "BOTTOMLEFT", 0, 0)
 	f.Content:SetPoint("BOTTOMRIGHT", f.Footer, foot and "TOPRIGHT" or "BOTTOMRIGHT", 0, 0)
-	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - (f.psHeadH or f.psFitHeadH or SHELL.header) - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
+	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - (f.psHeadH or f.psFitHeadH or SHELL.header) - (tabs and (f.psTabRowH or SHELL.tabs) or 0) - (foot and SHELL.footer or 0)
 end
 
 local placeHeaderText, flareHeader
@@ -2789,6 +2789,12 @@ function W.ShellTabs(f, tabs, active, onSelect)
 	-- the page (10 px in), 4 apart, each its name plus 28
 	local flareTabs = rawget(f, "psChrome") and true or false
 	local x = flareTabs and (FS.INNER + FS.TAB_LEFT) or (SHELL.pad - 12)
+	-- the bronze line under the tab row sits TAB_LINE_GAP below the tabs (FlareUI: 26 high tabs in a
+	-- 32 row): the row grows downward by that much and the tabs keep their place above it
+	local lift = flareTabs and FS.TAB_LINE_GAP or 0
+	f.psTabLift = lift
+	f.psTabRowH = SHELL.tabs + lift
+	f.TabRow:SetHeight(f.psTabRowH)
 	for i = 1, n do
 		local t = shellTab(f, i)
 		t.psKey = tabs[i].key
@@ -2840,7 +2846,7 @@ function W.ShellTabs(f, tabs, active, onSelect)
 			W.Color(t.Label, on and "text" or (kit and "tabRest" or "textDim"))
 		end
 		t:ClearAllPoints()
-		t:SetPoint("BOTTOMLEFT", f.TabRow, "BOTTOMLEFT", x, 0)
+		t:SetPoint("BOTTOMLEFT", f.TabRow, "BOTTOMLEFT", x, lift)
 		t:Show()
 		x = x + t:GetWidth() + (plate and FS.TAB_GAP or 4)
 	end
