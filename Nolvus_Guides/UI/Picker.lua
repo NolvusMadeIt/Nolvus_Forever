@@ -27,9 +27,10 @@ end
 
 local ROW_X = 12
 local TEXT_X = SH.pad - ROW_X
-local ROW_H, FOLDER_H, CARD_H, CARD_GAP = 28, 32, 78, 10
+local ROW_H, FOLDER_H, CARD_H, CARD_GAP = 28, 34, 78, 10
 local CARD_MIN_W = 220
-local LIST_H, LIST_GAP = 52, 8
+-- FlareUI rows with a line under the name (its crumb rows: ROW_H + 12) and its 4 px ROW_GAP
+local LIST_H, LIST_GAP = 48, 4
 local ART_H = SH.top
 local DETAIL_HEAD = 52
 local DPAD = SH.side
@@ -533,16 +534,17 @@ end
 local function folderRow(i)
 	local f = folderPool[i]
 	if f then return f end
+	-- FlareUI's section heading: the title in Blizzard's yellow (GameFontNormalLarge) 6 px in and 8 up,
+	-- the count small and grey at the right, a bronze line 2 px up
 	f = CreateFrame("Frame", nil, win.Body)
 	f:SetHeight(FOLDER_H)
-	f.Text = W.Text(f, "label", "textMuted")
-	f.Text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", TEXT_X, 7)
-	f.Count = W.Text(f, "number", "textMuted")
-	f.Count:SetJustifyH("RIGHT")
-	f.Count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -TEXT_X, 7)
-	f.Rule = W.Divider(f, false, 0.7)
-	f.Rule:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", TEXT_X, 0)
-	f.Rule:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -TEXT_X, 0)
+	f.Text = W.Flare.Text(f, "GameFontNormalLarge")
+	f.Text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 8)
+	f.Count = W.Flare.Text(f, "GameFontDisableSmall", "RIGHT")
+	f.Count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 9)
+	f.Rule = W.Flare.Line(f)
+	f.Rule:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 2)
+	f.Rule:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 2)
 	folderPool[i] = f
 	return f
 end
@@ -569,24 +571,74 @@ local function setPrimary(b, on)
 	W.RepaintButton(b)
 end
 
+
+-- FlareUI's rows for the guide list (Settings/Panel.lua NewRowFrame, MIT): no plate at rest, the warm
+-- rounded light under the pointer (goldHighlight at 0.26), a steadier one on the selected guide;
+-- the guide's round game icon in its bronze ring; white names (gold when selected), grey lines.
+local FK = W.Flare
+local function flareRowParts(r)
+	r.FHover = r:CreateTexture(nil, "BACKGROUND")
+	r.FHover:SetAllPoints()
+	FK.Rounded(r.FHover, 1, 0.84, 0.50, 0.26)
+	r.FHover:Hide()
+	r.FSel = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+	r.FSel:SetAllPoints()
+	FK.Rounded(r.FSel, 1, 0.84, 0.50, 0.34, "Options_List_Active")
+	r.FSel:Hide()
+	r:HookScript("OnEnter", function(self) self.FHover:Show() end)
+	r:HookScript("OnLeave", function(self) if not self:IsMouseOver() then self.FHover:Hide() end end)
+	if r.Icon and r.CreateMaskTexture then
+		r.FMask = r:CreateMaskTexture()
+		r.FMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		r.FMask:SetAllPoints(r.Icon)
+		r.Icon:AddMaskTexture(r.FMask)
+		r.FRing = r:CreateTexture(nil, "OVERLAY", nil, 1)
+		if Theme.KitDraw(r.FRing, Theme.KITS.citadel, "talents-node-circle-gray") then
+			r.FRing:SetVertexColor(0.80, 0.60, 0.34, 1)
+		end
+		r.FRing:SetPoint("CENTER", r.Icon, "CENTER", 0, 0)
+	end
+end
+local function flareRowLook(r, sel, dim, cat)
+	r.FSel:SetShown(sel and true or false)
+	if r.Ring then r.Ring:Hide() end
+	local icon = categoryGameIcon(cat or "All") or categoryGameIcon("All")
+	if r.Icon and icon then
+		W.Uncolor(r.Icon)
+		r.Icon:SetTexture(icon)
+		r.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		r.Icon:SetVertexColor(1, 1, 1, 1)
+		r.Icon:SetDesaturated(dim and not sel)
+		r.Icon:SetSize(24, 24)
+		r.Icon:Show()
+		if r.FRing then r.FRing:SetSize(26, 26); r.FRing:Show() end
+	end
+	W.Uncolor(r.Title)
+	if sel then r.Title:SetTextColor(1, 0.84, 0.50)
+	elseif dim then r.Title:SetTextColor(0.5, 0.5, 0.5)
+	else r.Title:SetTextColor(1, 1, 1) end
+	if r.Step then W.Uncolor(r.Step); r.Step:SetTextColor(0.72, 0.70, 0.66) end
+	if r.Note then W.Uncolor(r.Note); r.Note:SetTextColor(0.5, 0.5, 0.5) end
+	if r.Pct then W.Uncolor(r.Pct); r.Pct:SetTextColor(1, 0.82, 0) end
+end
+
 local function guideRow(i)
 	local r = rowPool[i]
 	if r then return r end
 	r = CreateFrame("Button", nil, win.Body)
 	r:SetHeight(LIST_H)
-	Theme.Skin(r, "button")
 	r.Ring = W.Tex(r, "OVERLAY", "white", "accent")
 	r.Ring:SetWidth(2)
 	r.Ring:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 	r.Ring:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 	r.Icon = r:CreateTexture(nil, "ARTWORK")
-	r.Icon:SetSize(14, 14)
-	r.Icon:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -10)
+	r.Icon:SetSize(24, 24)
+	r.Icon:SetPoint("LEFT", r, "LEFT", 10, 0)
 	r.Check = W.Tex(r, "ARTWORK", "check", "success")
 	r.Check:SetSize(12, 12)
 	r.Check:SetPoint("CENTER", r.Icon, "CENTER", 0, 0)
 	r.Title = W.Text(r, "body", "text")
-	r.Title:SetPoint("LEFT", r.Icon, "RIGHT", 8, 0)
+	r.Title:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -9)
 	r.Note = W.Text(r, "small", "textMuted")
 	r.Note:SetJustifyH("RIGHT")
 	r.Note:SetPoint("RIGHT", r, "TOPRIGHT", -TEXT_X, -17)
@@ -594,7 +646,7 @@ local function guideRow(i)
 	r.Group:SetPoint("RIGHT", r.Note, "LEFT", -8, 0)
 	r.Group:Hide()
 	r.Step = W.Text(r, "small", "textDim")
-	r.Step:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -31)
+	r.Step:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -28)
 	r.Action = W.Button(r, L["Load guide"], function(self)
 		local row = self:GetParent()
 		if not row.psGuide then return end
@@ -607,6 +659,7 @@ local function guideRow(i)
 	r:SetScript("OnDoubleClick", rowDoubleClick)
 	r:SetScript("OnEnter", W.SimpleTip)
 	r:SetScript("OnLeave", W.HideTip)
+	flareRowParts(r)
 	rowPool[i] = r
 	return r
 end
@@ -667,7 +720,7 @@ local function paintRow(r, g, note, width)
 	setPrimary(r.Action, not done)
 	r.Action:SetShown(not newTabMode)
 	local actW = r.Action:IsShown() and (r.Action:GetWidth() + 10) or 0
-	local room = width - TEXT_X * 2 - 14 - 8 - (note and (noteW + 8) or 0) - actW
+	local room = width - 46 - TEXT_X - (note and (noteW + 8) or 0) - actW
 	r.Title:SetWidth(max(40, min(room, floor(r.Title:GetStringWidth() + 1))))
 	if r.Action:IsShown() then
 		r.Note:ClearAllPoints()
@@ -687,8 +740,10 @@ local function paintRow(r, g, note, width)
 	r.Step:SetText(table.concat(parts, DOT))
 	local x1 = width - TEXT_X
 	if r.Action:IsShown() then x1 = x1 - (r.Action:GetWidth() or 0) - 8 end
-	placeStepChips(r, TEXT_X, x1, group and { r.Group } or {})
+	placeStepChips(r, 46, x1, group and { r.Group } or {})
 	r:SetWidth(width)
+	flareRowLook(r, sel, done or gate, g.category or categoryOf(g))
+	r.Check:Hide()
 end
 
 local function closeCard(c)
@@ -733,7 +788,6 @@ local function card(i)
 	c = CreateFrame("Button", nil, win.Body)
 	c.psCard = true
 	c:SetHeight(LIST_H + 10)
-	Theme.Skin(c, "button")
 	c.Ring = W.Tex(c, "OVERLAY", "white", "accent")
 	c.Ring:SetHeight(1)
 	c.Ring:SetPoint("LEFT", c, "LEFT", 0, 0)
@@ -741,10 +795,10 @@ local function card(i)
 	c.Ring:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
 	c.Ring:SetWidth(2)
 	c.Icon = c:CreateTexture(nil, "ARTWORK")
-	c.Icon:SetSize(14, 14)
-	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -12)
+	c.Icon:SetSize(24, 24)
+	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -9)
 	c.Title = W.Text(c, "body", "text")
-	c.Title:SetPoint("LEFT", c.Icon, "RIGHT", 8, 0)
+	c.Title:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -10)
 	c.Note = W.Text(c, "small", "textMuted")
 	c.Note:SetJustifyH("RIGHT")
 	c.Close = W.IconButton(c, "close", 16, L["Close tab"], function(self) closeCard(self:GetParent()) end, 9)
@@ -764,18 +818,19 @@ local function card(i)
 	c.Group:SetPoint("RIGHT", c.Note, "LEFT", -8, 0)
 	c.Group:Hide()
 	c.Step = W.Text(c, "small", "textDim")
-	c.Step:SetPoint("TOPLEFT", c, "TOPLEFT", TEXT_X, -32)
+	c.Step:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -30)
 	c.Pct = W.Text(c, "number", "textDim")
 	c.Pct:SetJustifyH("RIGHT")
 	c.Pct:SetPoint("RIGHT", c.Action, "LEFT", -8, -10)
 	c.Line = W.ProgressLine(c, 2)
-	c.Line:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", TEXT_X, 8)
+	c.Line:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 46, 8)
 	c.Line:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -TEXT_X, 8)
 	c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	c:SetScript("OnClick", cardClick)
 	c:SetScript("OnDoubleClick", cardDoubleClick)
 	c:SetScript("OnEnter", cardEnter)
 	c:SetScript("OnLeave", cardLeave)
+	flareRowParts(c)
 	cardPool[i] = c
 	return c
 end
@@ -834,11 +889,12 @@ local function layoutCards(tabs, active, byId, y)
 		if group then W.SetChip(c.Group, L["Group"], "accent") end
 		c.Group:SetShown(group)
 		local actW = (c.Action:GetWidth() or 0) + 16 + 16
-		local room = cw - TEXT_X * 2 - 14 - 8 - c.Note:GetStringWidth() - 8 - actW
+		local room = cw - 46 - TEXT_X - c.Note:GetStringWidth() - 8 - actW
 		c.Title:SetWidth(max(40, floor(room)))
 		local pctW = floor((c.Pct:GetStringWidth() or 0) + 1)
 		local x1 = cw - 6 - 16 - 6 - (c.Action:GetWidth() or 0) - 8 - pctW - 8
-		placeStepChips(c, TEXT_X, x1, group and { c.Group } or {})
+		placeStepChips(c, 46, x1, group and { c.Group } or {})
+		flareRowLook(c, sel, false, t.category)
 		c:ClearAllPoints()
 		c:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0, -(y + (n - 1) * (rowH + 6)))
 		c:Show()
@@ -1075,6 +1131,19 @@ local function buildDetails()
 	d.EmptyNote:SetWidth(inner)
 	d.EmptyNote:SetPoint("TOPLEFT", d.EmptyTitle, "BOTTOMLEFT", 0, -10)
 	d.EmptyNote:SetText(L["Select a guide to see where it goes, then load it."])
+	-- FlareUI's right-hand preview (Settings/Panel.lua): the name in Blizzard's yellow GameFontNormalLarge,
+	-- the description in white GameFontHighlight, the small print in grey GameFontDisableSmall
+	local FKd = W.Flare
+	for _, fs in ipairs({ d.Title, d.EmptyTitle }) do
+		W.Uncolor(fs); FKd.SetFont(fs, "GameFontNormalLarge"); fs:SetTextColor(1, 0.82, 0)
+	end
+	for _, fs in ipairs({ d.Pitch, d.EmptyNote }) do
+		W.Uncolor(fs); FKd.SetFont(fs, "GameFontHighlight"); fs:SetTextColor(1, 1, 1)
+	end
+	for _, fs in ipairs({ d.Credits, d.Source, d.ProgLabel }) do
+		W.Uncolor(fs); FKd.SetFont(fs, "GameFontDisableSmall"); fs:SetTextColor(0.5, 0.5, 0.5)
+	end
+	W.Uncolor(d.ProgPct); FKd.SetFont(d.ProgPct, "GameFontNormalSmall"); d.ProgPct:SetTextColor(1, 0.82, 0)
 end
 
 local function skyIndex(id)

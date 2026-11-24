@@ -2676,8 +2676,22 @@ function W.ShellTabs(f, tabs, active, onSelect)
 		elseif rawget(t, "Line") then
 			t.Line:Hide()
 		end
-		Theme.Font(t.Label, kit and "small" or "label")
+		if plate then
+			-- FlareUI's top tabs: Plate(header, "GameFontHighlight") - 13 pt, yellow at rest, white when
+			-- selected or under the pointer
+			W.Flare.SetFont(t.Label, "GameFontHighlight")
+		else
+			Theme.Font(t.Label, kit and "small" or "label")
+		end
 		t:SetWidth(floor(t.Label:GetStringWidth() + (plate and 32 or kit and 40 or 20) + 0.5))
+		t.psFlareOn, t.psFlarePlate = on, plate
+		if plate and not t.psFlareHooked then
+			t.psFlareHooked = true
+			t:HookScript("OnEnter", function(self) if self.psFlarePlate then self.Label:SetTextColor(1, 1, 1, 1) end end)
+			t:HookScript("OnLeave", function(self)
+				if self.psFlarePlate and not self.psFlareOn then self.Label:SetTextColor(1, 0.82, 0, 1) end
+			end)
+		end
 		if plate then
 			W.Uncolor(t.Label)
 			if on then t.Label:SetTextColor(1, 1, 1, 1) else t.Label:SetTextColor(1, 0.82, 0, 1) end

@@ -509,8 +509,9 @@ function W.ShellChromeSearch(f, search, tools)
 			local band = rawget(f, "ChromeBand") or f
 			search:SetParent(band)
 			search:SetFrameLevel(band:GetFrameLevel() + 3)
-			search:SetHeight(26)
-			search:SetWidth(f.psInfoOn and (look.info - 4) or 240)
+			-- FlareUI's search: SearchBoxTemplate at the right column's width less 6, 24 high
+			search:SetHeight(24)
+			search:SetWidth(f.psInfoOn and (look.info - 6) or 240)
 			search:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(look.right + 36), -19)
 		else
 			search:SetParent(f)
