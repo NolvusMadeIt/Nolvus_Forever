@@ -2314,7 +2314,7 @@ local function build()
 	win.psOnLayout = function()
 		if not win or win.psLaying then return end
 		WIN_W = win:GetWidth()
-		MAIN_W = WIN_W - SIDE_W - 2
+		MAIN_W = WIN_W - SIDE_W - 2 - (win.psRail or 0)
 		MID_W = MAIN_W - DETAIL_W
 		win.BodyWidth = MID_W - SH.pad * 2
 		if win.Empty then win.Empty:SetWidth(win.BodyWidth) end
@@ -2337,6 +2337,7 @@ local function build()
 	end
 	UI.Report.SidebarLink(win)
 	UI.Thanks.HeaderLink(win)
+	if UI.BandTabs and W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), "Guides") end
 	P._BuildHistory()
 	P.search = win.Search
 	P.scroll = win.Scroll

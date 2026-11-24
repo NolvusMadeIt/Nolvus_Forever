@@ -36,6 +36,7 @@
 	<Script file="Optional.lua"/>
 	<Include file="..\StudioPlugins\Plugins.xml"/>
 	<Script file="Thanks.lua"/>
+	<Script file="WhatsNew.lua"/>
 	<Script file="Options.lua"/>
 	<Script file="LineStyle.lua"/>
 </Ui>

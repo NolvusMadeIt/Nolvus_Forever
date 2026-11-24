@@ -49,6 +49,8 @@ ns.RegisterDefaults("ui", {
 	pickerFaction = "auto",
 	pickerW = 0,
 	pickerH = 0,
+	whatsNewLogin = true,
+	whatsNewSeen = "",
 	eventsView = "calendar",
 })
 

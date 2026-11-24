@@ -36,11 +36,16 @@ end
 
 local function keyOf(name) return (name:lower():gsub("[^%w]+", "")) end
 
+local function boxedLook()
+	local kit = Theme.Kit()
+	return kit and kit.look == "citadel"
+end
+
 ---------------------------------------------------------------------------
 -- The page model: page -> tabs -> sections -> controls
 ---------------------------------------------------------------------------
 
-local TAIL = { [L["Recorder"]] = 1, [L["About"]] = 2 }
+local TAIL = { [L["Recorder"]] = 1, [L["What's New"]] = 2, [L["About"]] = 3 }
 
 local function pageOf(name, icon, order, builtin, key)
 	local p = pages[name]
@@ -84,6 +89,7 @@ local function add(spec, builtin)
 	if spec.custom then p.custom = spec.custom end
 	if spec.dot then p.dot = spec.dot end
 	if spec.empty then p.empty = spec.empty end
+	if spec.wide then p.wide = true end
 	local tab = tabOf(p, spec.tab)
 	if spec.preview then tab.preview = spec.preview end
 	local s = sectionOf(tab, spec.section)
@@ -366,7 +372,8 @@ local BUILTIN = {
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Frame"], controls = {
 		{ kind = "dropdown", key = "ui.skin", label = L["Skin"], search = "theme, look, style, frame",
-			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), Hearth (warm game colours), or the game's own art: WoW Forever, Blizzard and Classic. Style, compact mode and the colours you pick work in each."],
+			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), Hearth (warm game colours), or the game's own art: WoW Forever, Blizzard and Classic. Style, compact mode and the colours you pick work in each."]
+				.. " " .. L["Forever Classic looks like the game's own backpack and quest tracker. Nolvus Citadel is dark stone and bronze, with a side panel that explains each setting."],
 			choices = function()
 				local list = {}
 				for i, c in ipairs(Theme.SkinChoices()) do list[i] = { value = c.value, label = c.text } end
@@ -707,6 +714,10 @@ local function buildAbout(view)
 			aiLink:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 			y = y + aiLink:GetHeight() + 12
 		end
+		local carded = boxedLook()
+		local spans = {}
+		if carded then y = y + 8 end
+		local spanTop = y
 		whyH:ClearAllPoints()
 		whyH:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		whyH:SetWidth(width)
@@ -715,7 +726,10 @@ local function buildAbout(view)
 		whyText:ClearAllPoints()
 		whyText:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		y = y + whyText:GetStringHeight() + 22
+		spans[#spans + 1] = { spanTop, y - 14 }
 		for _, pair in ipairs({ { cmdH, cmdText }, { credH, credText }, { licH, licText } }) do
+			if carded then y = y + 8 end
+			spanTop = y
 			pair[1]:ClearAllPoints()
 			pair[1]:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 			pair[1]:SetWidth(width)
@@ -730,12 +744,32 @@ local function buildAbout(view)
 				welcome:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 				y = y + welcome:GetHeight() + 12
 			end
+			spans[#spans + 1] = { spanTop, y }
 		end
+		if carded then y = y + 8 end
+		spanTop = y
 		maintH:ClearAllPoints()
 		maintH:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		maintH:SetWidth(width)
 		y = y + 44 + 4
-		return y + placePair(view, { resetAll, resetPos }, y, cw, W.LayoutTile) + 24
+		local total = y + placePair(view, { resetAll, resetPos }, y, cw, W.LayoutTile)
+		spans[#spans + 1] = { spanTop, total + 4 }
+		view.aboutCards = view.aboutCards or {}
+		for i, sp in ipairs(carded and spans or {}) do
+			local c = view.aboutCards[i]
+			if not c then
+				c = CreateFrame("Frame", nil, view)
+				c:SetFrameLevel(max(0, view:GetFrameLevel() - 1))
+				view.aboutCards[i] = c
+			end
+			c:ClearAllPoints()
+			c:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad - 12, -(sp[1] - 4))
+			c:SetSize(width + 24, sp[2] - sp[1] + 12)
+			Theme.KitThinBox(c, "box", nil, 0.06, 0.05, 0.038, 0.7, 0)
+			c:Show()
+		end
+		for i = (carded and #spans or 0) + 1, #view.aboutCards do view.aboutCards[i]:Hide() end
+		return total + 24 + (carded and 12 or 0)
 	end
 end
 
@@ -744,6 +778,8 @@ add({ page = L["Community guides"], key = "guidepacks", icon = "layers", order =
 add({ page = L["Contributors"], key = "thanks", icon = "star", order = 80, subtitle = L["Celebrating the supporters and contributors behind Nolvus Guides."],
 	custom = UI.Thanks.Build }, true)
 add({ page = REC, key = "recorder", icon = "record", order = 90, subtitle = L["The data recorder for guide authors."], custom = buildRecorder }, true)
+add({ page = L["What's New"], key = "whatsnew", icon = "star", order = 95, subtitle = L["What changed in each version of Nolvus Guides."],
+	custom = UI.WhatsNew.Build, wide = true }, true)
 add({ page = ABOUT, key = "about", icon = "info", order = 100, subtitle = L["About this addon, its commands, and credits."], custom = buildAbout }, true)
 
 local ALIASES = {
@@ -926,16 +962,47 @@ end
 O.Control = makeControl
 
 local ROW_INSET, CHILD_INSET, SECTION_GAP = 16, 40, 22
+
+local function helpOf(c)
+	local h = c.help
+	if type(h) == "function" then h = h() end
+	return type(h) == "string" and h or ""
+end
+
+local function tipOf(c)
+	if (c.kind == "toggle" or c.kind == "slider") and (c.key or c.set) then return L["Right-click resets it to the default."] end
+	return nil
+end
+
+function O.Hover(c)
+	if not (win and win.psInfoOn) then return end
+	if c then
+		W.ShellInfo(win, labelOf(c) or "", helpOf(c), tipOf(c))
+	else
+		W.ShellInfo(win, L["Thank You"], L["Thank you for using Nolvus Guides. Point at any setting to see what it does here."],
+			L["Search at the top finds any setting by its name or by what it does."])
+	end
+end
+
+local function rowOf(view, c, cache)
+	local w = cache[c]
+	if not w then
+		w = makeControl(view, c)
+		W.RowDetails(w, { inset = c.child and CHILD_INSET or ROW_INSET, child = c.child })
+		cache[c] = w
+		w:HookScript("OnEnter", function() O.Hover(c) end)
+		w:HookScript("OnLeave", function() O.Hover(nil) end)
+	end
+	local help = rawget(w, "Help")
+	if help then help:SetShown(not win.psInfoOn and (w.psDesc or "") ~= "") end
+	return w
+end
+
 function O.Rows(view, controls, y, cache, panel)
 	local width = win.BodyWidth
 	local top = y
 	for i, c in ipairs(controls) do
-		local w = cache[c]
-		if not w then
-			w = makeControl(view, c)
-			W.RowDetails(w, { inset = c.child and CHILD_INSET or ROW_INSET, child = c.child })
-			cache[c] = w
-		end
+		local w = rowOf(view, c, cache)
 		w:ClearAllPoints()
 		w:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		w:Show()
@@ -960,7 +1027,112 @@ local function visible(section)
 	return out
 end
 
+local FOLDED = {}
+local BOX_PAD, BOX_HEAD, COL_GAP = 10, 34, 16
+
+local function sectionBox(view, n)
+	view.boxes = view.boxes or {}
+	local b = view.boxes[n]
+	if b then return b end
+	b = CreateFrame("Frame", nil, view)
+	b:SetFrameLevel(view:GetFrameLevel())
+	local head = CreateFrame("Button", nil, b)
+	head:SetHeight(BOX_HEAD)
+	head:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+	head:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
+	head.Chevron = head:CreateTexture(nil, "ARTWORK")
+	head.Chevron:SetSize(12, 12)
+	head.Chevron:SetPoint("LEFT", head, "LEFT", BOX_PAD + 2, 0)
+	head.Title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	head.Title:SetPoint("LEFT", head.Chevron, "RIGHT", 8, 0)
+	head.Title:SetPoint("RIGHT", head, "RIGHT", -BOX_PAD, 0)
+	head.Title:SetJustifyH("LEFT")
+	head.Rule = head:CreateTexture(nil, "ARTWORK")
+	head.Rule:SetTexture(Theme.Media("white"))
+	head.Rule:SetHeight(1)
+	head.Rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", BOX_PAD, 0)
+	head.Rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -BOX_PAD, 0)
+	head.Rule:SetVertexColor(0.65, 0.49, 0.27, 0.6)
+	head.Hl = head:CreateTexture(nil, "HIGHLIGHT")
+	head.Hl:SetTexture(Theme.Media("white"))
+	head.Hl:SetPoint("TOPLEFT", head, "TOPLEFT", 3, -3)
+	head.Hl:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -3, 1)
+	head.Hl:SetVertexColor(0.98, 0.74, 0.36, 0.08)
+	head:SetScript("OnClick", function(self)
+		FOLDED[self.psKey] = not FOLDED[self.psKey] or nil
+		if win and win.psOnLayout then win.psOnLayout() end
+	end)
+	b.Head = head
+	view.boxes[n] = b
+	return b
+end
+
+local function boxedSections(view, groups, y)
+	for _, w in pairs(view.cache) do w:Hide() end
+	for _, h in ipairs(view.headers) do h:Hide() end
+	for _, pn in ipairs(view.panels) do pn:Hide() end
+	local width = win.BodyWidth
+	local inner = width - BOX_PAD * 2
+	local colW = floor((inner - COL_GAP) / 2)
+	local n = 0
+	for gi, g in ipairs(groups) do
+		n = n + 1
+		local box = sectionBox(view, n)
+		local key = (current and current.key or "") .. "/" .. (currentTab and currentTab.name or "") .. "/" .. (g.name or gi)
+		if view.psSearch then key = "search/" .. (g.name or gi) end
+		local folded = FOLDED[key] and true or false
+		box.Head.psKey = key
+		box.Head.Title:SetText(g.name ~= "" and g.name or (current and current.name) or "")
+		box.Head.Chevron:SetTexture(Theme.Media(folded and "chevron-right" or "chevron-down"))
+		box.Head.Chevron:SetVertexColor(1, 0.82, 0, 1)
+		box.Head.Rule:SetShown(not folded)
+		box:ClearAllPoints()
+		box:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
+		box:SetWidth(width)
+		local top = y
+		y = y + BOX_HEAD + (folded and 0 or 6)
+		if not folded then
+			local i, list = 1, g.controls
+			while i <= #list do
+				local c = list[i]
+				local nextC = list[i + 1]
+				if c.kind == "toggle" and nextC and nextC.kind == "toggle" then
+					local a, b2 = rowOf(view, c, view.cache), rowOf(view, nextC, view.cache)
+					for k, w in ipairs({ a, b2 }) do
+						w:ClearAllPoints()
+						w:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad + BOX_PAD + (k - 1) * (colW + COL_GAP), -y)
+						w:Show()
+						if w.Refresh then w:Refresh() end
+						if w.Rule then w.Rule:Hide() end
+					end
+					local h = max(W.LayoutRow(a, colW), W.LayoutRow(b2, colW))
+					y = y + h
+					i = i + 2
+				else
+					local w = rowOf(view, c, view.cache)
+					w:ClearAllPoints()
+					w:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad + BOX_PAD, -y)
+					w:Show()
+					if w.Refresh then w:Refresh() end
+					if w.Rule then w.Rule:Hide() end
+					y = y + W.LayoutRow(w, inner)
+					i = i + 1
+				end
+			end
+			y = y + 8
+		end
+		box:SetHeight(max(BOX_HEAD, y - top))
+		Theme.KitThinBox(box, "box", nil, 0.06, 0.05, 0.038, 0.7, 0)
+		box:Show()
+		if gi < #groups then y = y + 10 end
+	end
+	if view.boxes then for i = n + 1, #view.boxes do view.boxes[i]:Hide() end end
+	return y
+end
+
 local function layoutSections(view, groups, y)
+	if boxedLook() then return boxedSections(view, groups, y) end
+	if view.boxes then for _, b in ipairs(view.boxes) do b:Hide() end end
 	for _, w in pairs(view.cache) do w:Hide() end
 	local n = 0
 	for gi, g in ipairs(groups) do
@@ -1314,6 +1486,7 @@ local function renderSearch()
 		searchView:SetPoint("TOPLEFT", win.Body, "TOPLEFT", 0, 0)
 		searchView:SetPoint("RIGHT", win.Body, "RIGHT", 0, 0)
 		searchView.cache, searchView.headers, searchView.panels = {}, {}, {}
+		searchView.psSearch = true
 		searchView.Empty = W.Text(searchView, "note", "textMuted")
 		searchView.Hint = W.Text(searchView, "note", "textMuted")
 		searchView.Hint:SetText(L["Did you mean:"])
@@ -1394,8 +1567,10 @@ local function pageShown(p)
 	return false
 end
 
+local NAV_GROUPS = { L["Settings"], L["Community"], L["Help & news"] }
+
 local function navGroup(p)
-	if p.key == "about" then return 3 end
+	if p.key == "about" or p.key == "whatsnew" then return 3 end
 	return p.order >= 65 and 2 or 1
 end
 
@@ -1404,7 +1579,12 @@ local function navItems()
 	for _, p in ipairs(pageList) do
 		if pageShown(p) or p == current then
 			local g = navGroup(p)
-			if group and g ~= group then items[#items + 1] = { separator = true } end
+			local kit = Theme.Kit()
+			if kit and kit.plainHeadings then
+				if g ~= group then items[#items + 1] = { heading = true, label = NAV_GROUPS[g] } end
+			elseif group and g ~= group then
+				items[#items + 1] = { separator = true }
+			end
 			group = g
 			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, dot = p.dot and p.dot() or nil }
 		end
@@ -1436,6 +1616,7 @@ local function paintNav(activeKey)
 		end
 	end
 	if W.ShellDock then W.ShellDock(win, optionsDock(), "Options") end
+	if W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), current and current.key == "whatsnew" and "WhatsNew" or "Options") end
 	W.ShellNav(win, list, query == "" and activeKey or nil, function(k) O.Select(k) end)
 	local pagesByKey = {}
 	for _, p in ipairs(pageList) do pagesByKey[p.key] = true end
@@ -1538,12 +1719,19 @@ function O.Select(key, tabName)
 	t = t or list[1]
 	currentTab = t
 	p.views = p.views or {}
+	local wide = p.wide and true or false
+	if (win.psWide and true or false) ~= wide then
+		win.psWide = wide or nil
+		W.ShellLayout(win)
+	end
 	local view = p.views[t.name]
 	if not view then
 		view = buildView(p, t)
 		p.views[t.name] = view
 	end
 	paintNav(p.key)
+	if W.ShellPageIcon then W.ShellPageIcon(win, p.icon) end
+	O.Hover(nil)
 	local tabs
 	if #list > 1 or (list[1] and list[1].name ~= "") then
 		tabs = {}
@@ -1569,7 +1757,12 @@ function O.SetQuery(text)
 		return
 	end
 	hideViews()
+	if win.psWide then
+		win.psWide = nil
+		W.ShellLayout(win)
+	end
 	paintNav(nil)
+	if W.ShellPageIcon then W.ShellPageIcon(win, "search") end
 	renderSearch()
 	renderFooter(nil)
 end
@@ -1591,7 +1784,7 @@ end
 
 local function build()
 	win = W.Shell("NolvusOptions", {
-		rail = true, title = GUIDE, scalePath = "ui.menuScale", searchPlaceholder = L["Search settings"],
+		rail = true, title = GUIDE, scalePath = "ui.menuScale", searchPlaceholder = L["Search settings"], info = true,
 		onSearch = function(text)
 			if (text or "") == query then return end
 			O.SetQuery(text)
@@ -1630,6 +1823,31 @@ end
 local function renderRail()
 	paintNav(current and current.key)
 end
+
+function UI.BandTabs()
+	return {
+		{ key = "Guides", label = L["Guides"], onClick = function() if UI.ShowPicker then UI.ShowPicker() end end },
+		{ key = "Options", label = L["Options"], onClick = function()
+			local p = O.page
+			UI.ShowOptions((p and p.key ~= "whatsnew") and p.key or (pageList[1] and pageList[1].key))
+		end },
+		{ key = "WhatsNew", label = L["What's New"], onClick = function() UI.ShowOptions("whatsnew") end },
+	}
+end
+
+local shownSkin
+Theme.OnChanged(function()
+	local skin = Theme.SkinKey()
+	if skin == shownSkin then return end
+	shownSkin = skin
+	if not (win and win:IsShown()) then return end
+	if query ~= "" then
+		paintNav(nil)
+		renderSearch()
+		return
+	end
+	if current then O.Select(current.key, currentTab and currentTab.name) end
+end)
 
 function UI.ShowOptions(section)
 	if not win then build() end

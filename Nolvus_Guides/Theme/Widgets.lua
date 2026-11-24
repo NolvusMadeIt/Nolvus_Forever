@@ -1567,6 +1567,17 @@ function W.SearchBox(parent, placeholder, onChange)
 	e.Icon:SetSize(13, 13)
 	e.Icon:SetPoint("LEFT", e, "LEFT", 10, 0)
 	W.Color(e.Icon, "textMuted")
+	W.Painter(e.Icon, function(t)
+		local kit = Theme.Kit()
+		if kit and kit.searchIcon and Theme.KitDraw(t, kit, kit.searchIcon) then
+			t:SetSize(14, 14)
+		else
+			t:SetTexture(Theme.Media("search"))
+			t:SetTexCoord(0, 1, 0, 1)
+			t:SetSize(13, 13)
+			t:SetVertexColor(Theme.Color("textMuted"))
+		end
+	end)
 	e.Placeholder = W.Text(deco, "label", "textMuted")
 	e.Placeholder:SetPoint("LEFT", e, "LEFT", PLACEHOLDER_X, 0)
 	W.SetSearchPlaceholder(e, placeholder)
@@ -2090,11 +2101,35 @@ local function navRow(b, item, on)
 	b.psEmpty = empty
 	b.psHeading = item.heading and true or false
 	b.Icon:SetShown(not item.heading)
+	local kit = Theme.Kit()
+	local ringed = kit and kit.navPlate and not item.heading
+	if ringed and not rawget(b, "Ring") then
+		b.Disc = b:CreateTexture(nil, "ARTWORK", nil, -2)
+		b.Disc:SetTexture(Theme.Media("circle"))
+		b.Ring = b:CreateTexture(nil, "ARTWORK", nil, -1)
+	end
+	if rawget(b, "Ring") then
+		b.Ring:SetShown(ringed and true or false)
+		b.Disc:SetShown(ringed and true or false)
+		if ringed then
+			Theme.KitDraw(b.Ring, kit, "talents-node-circle-gray")
+			b.Ring:SetVertexColor(0.8, 0.6, 0.34, 1)
+			b.Ring:SetSize(26, 26)
+			b.Ring:ClearAllPoints()
+			b.Ring:SetPoint("CENTER", b.Icon, "CENTER", 0, 0)
+			b.Disc:SetVertexColor(0.08, 0.06, 0.04, 1)
+			b.Disc:SetSize(20, 20)
+			b.Disc:ClearAllPoints()
+			b.Disc:SetPoint("CENTER", b.Icon, "CENTER", 0, 0)
+		end
+	end
+	b.Icon:SetSize(ringed and 12 or 16, ringed and 12 or 16)
 	b.Label:ClearAllPoints()
 	if item.heading then
 		b:SetHeight(NAV_HEAD_H)
 		Theme.Font(b.Label, "caption")
-		b.Label:SetText(item.label and item.label:upper() or "")
+		local text = item.label or ""
+		b.Label:SetText((kit and kit.plainHeadings) and text or text:upper())
 		b.Label:SetPoint("LEFT", b, "LEFT", SHELL.side, 0)
 		b.Label:SetPoint("RIGHT", b, "RIGHT", -(SHELL.side + (item.group and 16 or 0)), 0)
 		W.Color(b.Label, "textMuted")
@@ -2163,7 +2198,7 @@ function W.ShellNav(f, items, active, onSelect)
 end
 
 function W.ShellNavHeight(f)
-	return f:GetHeight() - 2 - f.psNavTop - (f.psDockH or SHELL.footer)
+	return f:GetHeight() - (f.psChromeV or 2) - f.psNavTop - (f.psDockH or SHELL.footer)
 end
 
 local function shellTab(f, i)
@@ -2191,15 +2226,16 @@ local function layoutBody(f)
 	f.Content:ClearAllPoints()
 	f.Content:SetPoint("TOPLEFT", tabs and f.TabRow or f.Header, "BOTTOMLEFT", 0, 0)
 	f.Content:SetPoint("BOTTOMRIGHT", f.Footer, foot and "TOPRIGHT" or "BOTTOMRIGHT", 0, 0)
-	f.psViewH = f:GetHeight() - SHELL.header - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
+	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - (f.psHeadH or SHELL.header) - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
 end
 
 local placeHeaderText
 
 function W.ShellLayout(f)
 	if not f then return end
+	if W.ShellChrome then W.ShellChrome(f) end
 	local wd, sb = f:GetWidth(), f.psSidebar or SHELL.sidebar
-	f.BodyWidth = wd - sb - 2 - SHELL.pad * 2
+	f.BodyWidth = wd - sb - 2 - (f.psRail or 0) - SHELL.pad * 2
 	if f.Subtitle then f.Subtitle:SetWidth(f.BodyWidth) end
 	layoutBody(f)
 	placeHeaderText(f)
@@ -2425,6 +2461,7 @@ local SEARCH_W = 220
 local function placeHeaderCluster(f)
 	local head, close = f.Header, rawget(f, "Close")
 	local search, tools = rawget(f, "Search"), rawget(f, "HeaderTools")
+	if f.psChrome and W.ShellChromeSearch and W.ShellChromeSearch(f, search, tools) then return end
 	if close and close:GetParent() == head then
 		close:ClearAllPoints()
 		close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
@@ -2472,6 +2509,27 @@ function placeHeaderText(f)
 	local title, head, crumb = f.Title, f.Header, rawget(f, "Crumb")
 	local right, edge, x = headerRight(f)
 	local crumbOn = crumb and crumb:IsShown()
+	if f.psChrome and f.psHeadH then
+		local tools = rawget(f, "HeaderTools")
+		if crumb then crumb:SetAlpha(0) end
+		local icon = rawget(f, "PageIcon")
+		local ix = (icon and icon:IsShown()) and 54 or 0
+		title:ClearAllPoints()
+		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad + ix, -18)
+		if tools and tools:IsShown() then
+			title:SetPoint("RIGHT", tools, "LEFT", -16, 0)
+		else
+			title:SetPoint("RIGHT", head, "RIGHT", -SHELL.pad, 0)
+		end
+		local thanks = rawget(f, "ThanksLink")
+		if thanks and thanks.IsShown and thanks:IsShown() then
+			thanks:ClearAllPoints()
+			local sub = rawget(f, "Subtitle")
+			thanks:SetPoint("TOPLEFT", (sub and sub:IsShown()) and sub or title, "BOTTOMLEFT", 0, -4)
+		end
+		return
+	end
+	if crumb then crumb:SetAlpha(1) end
 	-- Leave a tool row (back/forward and search) at the top, then typography below it.
 	if crumbOn then
 		crumb:ClearAllPoints()
@@ -2601,6 +2659,7 @@ function W.Shell(name, opts)
 	draggable(side)
 	f.Sidebar = side
 	local rule = W.Divider(side, true)
+	f.SideRule = rule
 	rule:SetPoint("TOPRIGHT", side, "TOPRIGHT", 0, 0)
 	rule:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT", 0, 0)
 
@@ -2756,6 +2815,17 @@ function W.Shell(name, opts)
 	end)
 	W.OnFontChanged(function() if f:IsShown() then W.ShellStatus(f) end end)
 	f:HookScript("OnHide", function() W.HideMenu() end)
+	f.psInfoWanted = opts.info and true or nil
+	if W.ShellChrome then
+		W.ShellChrome(f)
+		f.psChromeSkin = Theme.SkinKey()
+		Theme.OnChanged(function()
+			local now = Theme.SkinKey()
+			if now == f.psChromeSkin then return end
+			f.psChromeSkin = now
+			W.ShellLayout(f)
+		end)
+	end
 	ns.CloseOnEscape(name)
 	return f
 end
@@ -2819,30 +2889,37 @@ function W.ShellDock(f, items, active)
 	local dock = rawget(f, "Dock")
 	if not dock then return end
 	items = items or {}
+	f.psDockItems, f.psDockActive = items, active
 	f.PlaceDock = function() W.PlaceDock(f) end
+	local look = W.ShellLook and W.ShellLook(f)
+	local banded = look and look.band and true or false
 	local y = 10
 	for i, spec in ipairs(items) do
 		local link = spec.link and true or false
 		local b = dockButton(f, i, link)
-		b.psOnClick = spec.onClick
-		b.psTip = spec.tip or spec.label
-		b:ClearAllPoints()
-		if link then
-			W.SetLinkText(b, spec.label)
-			b:SetPoint("TOPLEFT", dock, "TOPLEFT", SHELL.side, -(y))
-			y = y + DOCK_LINK + DOCK_GAP
+		if banded and not link then
+			b:Hide()
 		else
-			local on = spec.key and spec.key == active
-			b:SetPoint("TOPLEFT", dock, "TOPLEFT", 0, -y)
-			b:SetPoint("TOPRIGHT", dock, "TOPRIGHT", 0, -y)
-			b.Icon:SetTexture(Theme.Media(spec.icon or "sliders"))
-			b.Label:SetText(spec.label or "")
-			if rawget(b, "Bar") then b.Bar:SetShown(on) end
-			W.Color(b.Icon, on and "accent" or "textDim")
-			W.Color(b.Label, on and "text" or "textDim")
-			y = y + DOCK_OPT + DOCK_GAP
+			b.psOnClick = spec.onClick
+			b.psTip = spec.tip or spec.label
+			b:ClearAllPoints()
+			if link then
+				W.SetLinkText(b, spec.label)
+				b:SetPoint("TOPLEFT", dock, "TOPLEFT", SHELL.side, -(y))
+				y = y + DOCK_LINK + DOCK_GAP
+			else
+				local on = spec.key and spec.key == active
+				b:SetPoint("TOPLEFT", dock, "TOPLEFT", 0, -y)
+				b:SetPoint("TOPRIGHT", dock, "TOPRIGHT", 0, -y)
+				b.Icon:SetTexture(Theme.Media(spec.icon or "sliders"))
+				b.Label:SetText(spec.label or "")
+				if rawget(b, "Bar") then b.Bar:SetShown(on) end
+				W.Color(b.Icon, on and "accent" or "textDim")
+				W.Color(b.Label, on and "text" or "textDim")
+				y = y + DOCK_OPT + DOCK_GAP
+			end
+			b:Show()
 		end
-		b:Show()
 	end
 	for i = #items + 1, #f.dockButtons do f.dockButtons[i]:Hide() end
 	local h = y + 28 + 8

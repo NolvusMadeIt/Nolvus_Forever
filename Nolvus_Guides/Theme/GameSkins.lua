@@ -79,6 +79,29 @@ local KITS = {
 		headerBar = "ui-damagemeters-header-bar",
 		status = { bg = "ui-damagemeters-bar-shadowbg", edge = "ui-damagemeters-bar-shadowedge" },
 	}),
+	foreverclassic = settingsParts({
+		source = "atlas", look = "bag",
+		metalOut = { 8, 16, 2, 8 },
+		metalSize = { { 95, 95 }, { 128, 95 }, { 95, 95 }, { 95, 128 }, false, { 95, 128 }, { 95, 100 }, { 128, 100 }, { 95, 100 } },
+		closeSize = 28, closeAt = { 0, 3 },
+		slim = "UI-HUD-ActionBar-Frame",
+		card = "common-button-list-small", cardHover = "common-button-list-small-hover", cardSelected = "common-button-list-small-selected",
+		rowLit = "common-button-list-small-selected",
+		searchIcon = "common-search-magnifyingglass",
+		status = { bg = "Legacy-Progressbar-BG", fill = "Legacy-Progressbar-Fill", frame = "Legacy-Progressbar-Frame" },
+	}),
+	citadel = settingsParts({
+		source = "atlas", look = "citadel",
+		metalOut = { 8, 16, 2, 8 },
+		metalSize = { { 95, 95 }, { 128, 95 }, { 95, 95 }, { 95, 128 }, false, { 95, 128 }, { 95, 100 }, { 128, 100 }, { 95, 100 } },
+		closeSize = 28, closeAt = { 0, 3 },
+		slim = "UI-HUD-ActionBar-Frame",
+		card = "common-button-list-small", cardHover = "common-button-list-small-hover", cardSelected = "common-button-list-small-selected",
+		rowLit = "common-button-list-small-selected",
+		searchIcon = "common-search-magnifyingglass",
+		navPlate = true, tabPlate = true, plainHeadings = true,
+		status = { bg = "Legacy-Progressbar-BG", fill = "Legacy-Progressbar-Fill", frame = "Legacy-Progressbar-Frame" },
+	}),
 	classic = {
 		source = "file",
 		tab = { "tab" }, tabActive = { "tabActive" },
@@ -619,6 +642,11 @@ local function card(f, kit, selected)
 end
 
 local function inset(f, kit)
+	if kit.look == "citadel" and Theme.KitThinBox then
+		P.fill(f):Hide()
+		Theme.KitThinBox(f, "citadelInset", nil, 0.045, 0.038, 0.03, 0.72, -1)
+		return
+	end
 	if kit.source == "file" then
 		P.fill(f):Hide()
 		local o = backdrop(f, "tipBd", TOOLTIP, 0.1, 0.1, 0.1, 0.5, 0, 0)
@@ -746,6 +774,234 @@ local function scrollbar(bar, kit)
 		draw(thumb, kit, s.knob)
 	end
 end
+
+---------------------------------------------------------------------------
+-- Forever Classic: the game's own backpack window and quest watch
+---------------------------------------------------------------------------
+
+local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local BRONZE = { 0.65, 0.49, 0.27 }
+local THIN = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } }
+Theme.KIT_THIN, Theme.KIT_BRONZE = THIN, BRONZE
+
+local function template(f, key, kind, tpl)
+	local k = store(f)
+	local o = k[key]
+	if o == nil then
+		local ok, made = pcall(CreateFrame, kind, nil, f, tpl)
+		o = ok and made or false
+		k[key] = o
+	end
+	return o or nil
+end
+
+local function bagFrame(f)
+	local o = template(f, "bagFrame", "Frame", "PortraitFrameFlatTemplate")
+	if not o or o.psReady then return o end
+	o.psReady = true
+	o:EnableMouse(false)
+	if o.NineSlice and NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+		pcall(NineSliceUtil.ApplyLayoutByName, o.NineSlice, "HeldBagLayout")
+	end
+	if o.SetPortraitTextureSizeAndOffset then pcall(o.SetPortraitTextureSizeAndOffset, o, 36, -4, 1) end
+	if o.SetTitleOffsets then pcall(o.SetTitleOffsets, o, 35) end
+	local pc = o.PortraitContainer
+	local portrait = pc and pc.portrait
+	if portrait then
+		portrait:SetTexture(Theme.Media("logo"))
+		portrait:SetTexCoord(0, 1, 0, 1)
+		local back = pc:CreateTexture(nil, "OVERLAY", nil, -1)
+		back:SetTexture(PORTRAIT_MASK)
+		back:SetVertexColor(0.09, 0.07, 0.05, 1)
+		back:SetAllPoints(portrait)
+		o.psPortraitBack = back
+	end
+	local close = o.CloseButton
+	if close then
+		close:SetScript("OnClick", function() local c = rawget(f, "Close"); if c and c.Click then c:Click() else f:Hide() end end)
+	end
+	return o
+end
+
+local function bagWindow(f, kit)
+	local o = bagFrame(f)
+	if not o then return bigMetal(f, kit) end
+	P.fill(f):Hide()
+	o:ClearAllPoints()
+	o:SetAllPoints(f)
+	o:Show()
+	local base = f:GetFrameLevel()
+	o:SetFrameLevel(base)
+	if o.SetFrameLevelsFromBaseLevel then pcall(o.SetFrameLevelsFromBaseLevel, o, base) end
+	if o.Bg then
+		o.Bg:SetFrameLevel(base)
+		o.Bg:SetAlpha(opacity(f))
+	end
+	local text = o.TitleContainer and o.TitleContainer.TitleText
+	if text then text:SetText(f.psTitle or "Nolvus Guides") end
+	if o.CloseButton then o.CloseButton:SetShown(rawget(f, "Close") ~= nil or f.psClosable == true) end
+	local bar = dragBar(f, o)
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", f, "TOPLEFT", 36, 0)
+	bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, 0)
+	bar:SetHeight(22)
+	bar:SetFrameLevel(base + 505)
+end
+
+local function questWatch(f, kit)
+	for _, key in ipairs({ "guideBd", "titleBar", "edge", "band", "slim", "citadelBd", "citadelBar" }) do hideKey(f, key) end
+	P.fill(f):Hide()
+	local bg = template(f, "watchBg", "Frame", "NineSlicePanelTemplate")
+	if bg and not bg.psReady then
+		bg.psReady = true
+		bg:EnableMouse(false)
+		if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+			pcall(NineSliceUtil.ApplyLayoutByName, bg, "UniqueCornersLayout", "common-opacity-background")
+		end
+	end
+	if not bg then return framed(f, TOOLTIP, 0.06, 0.06, 0.06, 0.94, 0.8, 0.8, 0.8) end
+	bg:ClearAllPoints()
+	bg:SetPoint("TOPLEFT", f, "TOPLEFT", -12, 0)
+	bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, 0)
+	bg:SetFrameLevel(f:GetFrameLevel())
+	bg:SetAlpha(opacity(f))
+	bg:Show()
+	local k = store(f)
+	local head = k.watchHead
+	if not head then
+		head = CreateFrame("Button", nil, f)
+		head:RegisterForDrag("LeftButton")
+		head:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
+		head:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+		head.Art = head:CreateTexture(nil, "BACKGROUND")
+		head.Art:SetAllPoints(head)
+		head.Text = head:CreateFontString(nil, "OVERLAY", ObjectiveTrackerHeaderFont and "ObjectiveTrackerHeaderFont" or "GameFontNormalMed2")
+		head.Text:SetPoint("LEFT", head, "LEFT", 7, 1)
+		head.Text:SetJustifyH("LEFT")
+		head.Text:SetWordWrap(false)
+		k.watchHead = head
+	end
+	head:ClearAllPoints()
+	head:SetPoint("BOTTOMLEFT", f, "TOPLEFT", -4, -1)
+	head:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 4, -1)
+	head:SetHeight(32)
+	head:SetFrameLevel(f:GetFrameLevel() + 2)
+	draw(head.Art, kit, "UI-QuestTracker-Primary-Objective-Header")
+	head.Text:SetText(f.psTitle or "Nolvus Guides")
+	head.Text:SetTextColor(1, 0.82, 0, 1)
+	head.Text:Show()
+	head:Show()
+end
+
+---------------------------------------------------------------------------
+-- Nolvus Citadel: rock, heavy bronze and thin bronze edges
+---------------------------------------------------------------------------
+
+local function thinBox(f, key, host, r, g, b, a, levelUp)
+	local o = backdrop(f, key, THIN, r or 0.05, g or 0.04, b or 0.03, a or 0.82, 0, levelUp or 0, host)
+	if host and host ~= f then
+		o:ClearAllPoints()
+		o:SetAllPoints(host)
+		o:SetFrameLevel(max(0, host:GetFrameLevel() + (levelUp or 0)))
+	end
+	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1) end
+	return o
+end
+Theme.KitThinBox = thinBox
+
+local function brackets(f, host, size, out)
+	local names = { "heavybronze-horz-cornerbracket-TL", "heavybronze-horz-cornerbracket-TR", "heavybronze-horz-cornerbracket-BL", "heavybronze-horz-cornerbracket-BR" }
+	local points = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
+	local dx = { -out, out, -out, out }
+	local dy = { out, out, -out, -out }
+	local k = store(f)
+	local p = k.citadelBrackets
+	if not p then
+		p = {}
+		for i = 1, 4 do p[i] = host:CreateTexture(nil, "OVERLAY", nil, 2) end
+		k.citadelBrackets = p
+	end
+	for i = 1, 4 do
+		local t = p[i]
+		if t:GetParent() ~= host then t:SetParent(host) end
+		draw(t, KITS.citadel, names[i])
+		t:SetSize(size, size)
+		t:ClearAllPoints()
+		t:SetPoint(points[i], host, points[i], dx[i], dy[i])
+	end
+end
+
+local function citadelWindow(f, kit, small)
+	for _, key in ipairs({ "streaks", "frame", "dialog", "plate", "metalArt", "guideBd", "titleBar", "watchBg", "watchHead" }) do hideKey(f, key) end
+	local a = opacity(f)
+	local t = body(f, 1, 1, 1, a)
+	file(t, ROCK, true)
+	t:SetVertexColor(0.55, 0.5, 0.45, a)
+	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
+	file(shade, Theme.Media("white"))
+	shade:SetVertexColor(0, 0, 0, 0.35 * a)
+	shade:ClearAllPoints()
+	shade:SetAllPoints(f)
+	local o = child(f, "metal", 500)
+	o:EnableMouse(false)
+	o:ClearAllPoints()
+	o:SetPoint("TOPLEFT", f, "TOPLEFT", -4, 4)
+	o:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, -4)
+	local edge = small and 16 or 24
+	nineOf(f, "citadelFrame", kit, "heavybronze-frame-basic", 0.3, 0.3, edge, edge, o, nil, "BORDER", 0, true)
+	brackets(f, o, small and 24 or 32, small and 4 or 6)
+	return o
+end
+
+local function citadelBig(f, kit)
+	local o = citadelWindow(f, kit)
+	local bar = dragBar(f, o)
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -36, 0)
+	local shell = rawget(f, "Sidebar") ~= nil
+	bar:SetHeight(shell and 10 or 28)
+	if not shell then
+		local fs = title(f, o, "TOP", o, 0, -14)
+		fs:SetPoint("LEFT", o, "LEFT", 60, 0)
+		fs:SetPoint("RIGHT", o, "RIGHT", -60, 0)
+		fs:SetTextColor(1, 0.82, 0, 1)
+	else
+		hideKey(f, "title")
+	end
+	closeButton(f, o, kit, 26, "TOPRIGHT", -8, -8)
+end
+
+local function citadelGuide(f, kit)
+	citadelWindow(f, kit, true)
+	local k = store(f)
+	local bar = k.citadelBar
+	if not bar then
+		bar = CreateFrame("Button", nil, f)
+		bar:RegisterForDrag("LeftButton")
+		bar:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
+		bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+		bar.Text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		bar.Text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+		bar.Text:SetWordWrap(false)
+		k.citadelBar = bar
+	end
+	bar:ClearAllPoints()
+	bar:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 10, 2)
+	bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, 2)
+	bar:SetHeight(22)
+	bar:SetFrameLevel(f:GetFrameLevel() + 2)
+	thinBox(f, "citadelBd", bar, 0.07, 0.06, 0.05, 0.92 * opacity(f), -1)
+	bar.Text:SetText(f.psTitle or "Nolvus Guides")
+	bar.Text:SetTextColor(1, 0.82, 0, 1)
+	bar:Show()
+end
+
+GUIDE.foreverclassic = questWatch
+GUIDE.citadel = citadelGuide
+BIG.foreverclassic = bagWindow
+BIG.citadel = citadelBig
 
 local function paints(name)
 	local kit = KITS[name]
@@ -920,6 +1176,24 @@ function Theme.KitTab(b, active, label, flush)
 		hideKey(b, "tab")
 		return false
 	end
+	if kit.tabPlate and not flush then
+		hideKey(b, "tabArt")
+		hideKey(b, "tabLit")
+		local host = child(b, "tab", -1)
+		host:EnableMouse(false)
+		host:ClearAllPoints()
+		host:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -4)
+		host:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 2)
+		local o = Theme.KitThinBox(b, "tabPlate", host, active and 0.2 or 0.07, active and 0.15 or 0.06, active and 0.07 or 0.05, 0.95, 0)
+		if o.SetBackdropBorderColor and active then o:SetBackdropBorderColor(1, 0.82, 0, 1) end
+		if label then
+			b.psKitLabel = true
+			label:ClearAllPoints()
+			label:SetPoint("CENTER", host, "CENTER", 0, 0)
+		end
+		return true
+	end
+	hideKey(b, "tabPlate")
 	local isFile = kit.source == "file"
 	local lit = flush and active and kit.source == "atlas" and kit.navLit
 	local host = child(b, "tab", -1)
@@ -951,6 +1225,7 @@ function Theme.KitRowLit(r, shown, key, inset)
 	local kit = Theme.Kit()
 	hideKey(r, key .. "Edge")
 	hideKey(r, key .. "Hover")
+	hideKey(r, key .. "Host")
 	if not kit then
 		hideKey(r, key)
 		return false
@@ -967,6 +1242,17 @@ function Theme.KitRowLit(r, shown, key, inset)
 	if not shown then
 		hideKey(r, key)
 		return false
+	end
+	if key == "navLit" and kit.navPlate then
+		hideKey(r, key)
+		local host = child(r, key .. "Host", -1)
+		host:EnableMouse(false)
+		host:ClearAllPoints()
+		host:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, -1)
+		host:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 1)
+		local o = Theme.KitThinBox(r, key .. "Box", host, 0.24, 0.17, 0.06, 0.55, 0)
+		if o.SetBackdropBorderColor then o:SetBackdropBorderColor(1, 0.82, 0, 1) end
+		return true
 	end
 	local t = tex(r, key, "BACKGROUND", -4)
 	t:ClearAllPoints()

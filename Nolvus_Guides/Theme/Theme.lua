@@ -175,11 +175,26 @@ SKIN_PALETTES.classic = gamePalette({
 	separator = hex("969696", 0.45), divider = hex("969696", 0.45), accentLine = hex("969696", 0.6),
 	border = hex("696969"), windowEdge = hex("696969"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
 })
+SKIN_PALETTES.foreverclassic = gamePalette({
+	bg = hex("000000", 0.96), bgBottom = hex("000000", 0.96), sidebar = hex("000000", 0),
+	textDim = hex("B5B5B5"), tabRest = hex("FFD100"), icon = hex("D6D6D6"), iconHover = hex("FFFFFF"),
+	rowLabel = hex("FFD100"), navRest = hex("FFD100"),
+	separator = hex("8C8C8C", 0.4), divider = hex("8C8C8C", 0.4), accentLine = hex("8C8C8C", 0.55),
+	border = hex("5A5A5A"), windowEdge = hex("5A5A5A"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
+})
+SKIN_PALETTES.citadel = gamePalette({
+	bg = hex("14110E", 0.97), bgBottom = hex("0E0C0A", 0.97), sidebar = hex("000000", 0),
+	text = hex("F2EDE4"), textDim = hex("A39A8A"), textMuted = hex("8A8172"),
+	tabRest = hex("FFD100"), icon = hex("D1A35C"), iconHover = hex("FABD5C"),
+	rowLabel = hex("F2EDE4"), navRest = hex("FFD100"), title = hex("FFD100"),
+	separator = hex("A67D45", 0.45), divider = hex("A67D45", 0.4), accentLine = hex("A67D45", 0.6),
+	border = hex("6E5530"), windowEdge = hex("A67D45"), hover = hex("FABD5C", 0.1), selected = hex("FFD100", 0.14),
+})
 Theme.SKIN_PALETTES = SKIN_PALETTES
-Theme.SKIN_ORDER = { "nolvus", "halo", "hearth", "forever", "blizzard", "classic" }
+Theme.SKIN_ORDER = { "nolvus", "halo", "hearth", "forever", "blizzard", "classic", "foreverclassic", "citadel" }
 local HIDDEN_SKINS = {}
 Theme._testShowHidden = false
-local GAME_SKINS = { hearth = true, forever = true, blizzard = true, classic = true }
+local GAME_SKINS = { hearth = true, forever = true, blizzard = true, classic = true, foreverclassic = true, citadel = true }
 Theme.GROUNDS = { "bg", "panel", "panelAlt", "sidebar", "footer", "sky" }
 
 local WASH = {
@@ -420,6 +435,8 @@ function Theme.SkinChoices()
 		{ value = "forever", text = ns.L["WoW Forever"] },
 		{ value = "blizzard", text = ns.L["Blizzard"] },
 		{ value = "classic", text = ns.L["Classic"] },
+		{ value = "foreverclassic", text = ns.L["Forever Classic"] },
+		{ value = "citadel", text = ns.L["Nolvus Citadel"] },
 	}
 end
 
@@ -605,7 +622,7 @@ function Theme.Media(name)
 end
 
 local GAME_ICON = { bug = "flag", ["icon-goto"] = "house" }
-local SKIN_ICON = { halo = GAME_ICON, hearth = GAME_ICON, forever = GAME_ICON, blizzard = GAME_ICON, classic = GAME_ICON }
+local SKIN_ICON = { halo = GAME_ICON, hearth = GAME_ICON, forever = GAME_ICON, blizzard = GAME_ICON, classic = GAME_ICON, foreverclassic = GAME_ICON, citadel = GAME_ICON }
 
 function Theme.Icon(name)
 	local own = SKIN_ICON[Theme.SkinKey()]
@@ -815,7 +832,7 @@ local OPEN_SANS = {
 }
 local FAMILIES = { opensans = OPEN_SANS, inter = FACES, fira = FIRA }
 
-local SKIN_FONT = { nolvus = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game" }
+local SKIN_FONT = { nolvus = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game", foreverclassic = "game", citadel = "game" }
 
 local SKIN_ROLES = {
 	halo = { hero = { "semibold", 24 } },
@@ -844,11 +861,13 @@ local METRICS = {
 		guideProgress = 14, guideGrip = 8, guideFoot = 28, guideUpRow = 20, guideUpToggle = 26, guideNavGap = 8,
 	},
 }
-for _, k in ipairs({ "forever", "blizzard", "classic" }) do
+for _, k in ipairs({ "forever", "blizzard", "classic", "foreverclassic", "citadel" }) do
 	METRICS[k] = METRICS.hearth
 	SKIN_ROLES[k] = SKIN_ROLES.hearth
 end
 METRICS.forever = setmetatable({ guidePad = 18, guideLitInset = 10, guideRowPad = 4, guideCheckIn = 10, guideCheckMiddle = true }, { __index = METRICS.hearth })
+METRICS.foreverclassic = setmetatable({}, { __index = METRICS.forever })
+METRICS.citadel = setmetatable({ shellW = 1180, shellH = 730, shellSidebar = 200, row = 36 }, { __index = METRICS.forever })
 Theme.METRICS = METRICS
 
 function Theme.Metric(key, house)
@@ -926,7 +945,7 @@ local flat = setmetatable({}, { __mode = "k" })
 local scripted = setmetatable({}, { __mode = "k" })
 
 local HARD = { 1, -1, 1 }
-local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, hearth = HARD, forever = HARD, blizzard = HARD, classic = HARD }
+local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, hearth = HARD, forever = HARD, blizzard = HARD, classic = HARD, foreverclassic = HARD, citadel = HARD }
 
 local function paintShadow(fs)
 	if not fs.SetShadowOffset then return end
