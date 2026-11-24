@@ -10,13 +10,17 @@ local PAD = SH.pad
 local GUT = PAD / 2
 local CARD_X = PAD - 12
 local CARD_GAP = 16
-local CARD_H = 56
+local CARD_H = 150        -- a dungeon card: its map behind, a frosted strip with the facts at the bottom
+local CARD_MIN_W = 232
+local CARD_GLASS = 64
 local LABEL_W = 88
 local VALUE_X = PAD + LABEL_W
 local TILE_W, TILE_H, TILE_GAP = 200, 32, 8
 local CHAIN_H = 26
 local TIE_H = 24
 local MAP_H = 360
+local INSET = 16          -- extra room at the left and right of the Quests and Bosses lists
+local SWITCH_H = 30       -- the Outside / Inside / floor row above the map
 local DOT = "  \194\183  "
 
 local DS = {}
@@ -61,7 +65,7 @@ local function mainWidth()
 	return w
 end
 
-local function questWidth() return mainWidth() - CARD_X * 2 end
+local function questWidth() return mainWidth() - (CARD_X + INSET) * 2 end
 
 local function viewHeight()
 	local h = hub and hub:GetHeight() or 0
@@ -351,29 +355,90 @@ local function pin(parent, tip)
 	return b
 end
 
+local function cardWidth()
+	local inner = mainWidth() - CARD_X * 2
+	local cols = max(1, floor((inner + CARD_GAP) / (CARD_MIN_W + CARD_GAP)))
+	return floor((inner - (cols - 1) * CARD_GAP) / cols), cols
+end
+
+-- A glass card the way a frosted profile card looks: the dungeon's own map fills it, and the lower
+-- part is a smoked, lightly lit pane with a bright hairline on top, holding the name, the levels and
+-- a few small facts. The game has no blur, so the "frost" is a dark wash with a soft white sheen.
 local function card(i)
 	local c = cards[i]
 	if c then return c end
-	local cw = mainWidth() - CARD_X * 2
+	local cw = cardWidth()
 	c = CreateFrame("Button", nil, home.Body)
 	c:SetSize(cw, CARD_H)
-	Theme.Skin(c, "button")
-	W.Hover(c)
-	c.Ring = W.Tex(c, "OVERLAY", "white", "accent")
-	c.Ring:SetWidth(2)
-	c.Ring:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-	c.Ring:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
-	c.Name = W.Text(c, "body", "text")
-	c.Name:SetPoint("TOPLEFT", c, "TOPLEFT", PAD - CARD_X, -10)
-	c.Name:SetWidth(cw - (PAD - CARD_X) * 2 - 120)
-	c.Stats = W.Text(c, "small", "textDim")
+	Theme.Skin(c, "panel")
+	if c.SetClipsChildren then c:SetClipsChildren(true) end
+	c.Map = ZoneArt.Create(c, cw - 2, CARD_H - 2, "panelAlt")
+	c.Map:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+	c.Map.psZoom = 1
+	c.Map:EnableMouse(false)
+	c.Map.Fade:Hide()
+	c.Map.Top:Hide()
+	c.Map.Rule:Hide()
+	c.Shot = c:CreateTexture(nil, "BACKGROUND", nil, 2)
+	c.Shot:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+	c.Shot:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+	c.Shot:Hide()
+	local glass = W.Glass(c, CARD_GLASS)
+	glass:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 1, 1)
+	glass:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+	glass:SetFrameLevel(c.Map:GetFrameLevel() + 3)
+	c.Glass = glass
+	c.Name = W.Text(glass, "body", "text")
+	c.Name:SetPoint("TOPLEFT", glass, "TOPLEFT", 12, -9)
+	c.Name:SetJustifyH("LEFT")
+	c.Name:SetWordWrap(false)
+	c.Level = W.Text(glass, "small", "accent")
+	c.Level:SetPoint("TOPRIGHT", glass, "TOPRIGHT", -12, -10)
+	c.Level:SetJustifyH("RIGHT")
+	c.Stats = W.Text(glass, "small", "textDim")
 	c.Stats:SetSpacing(2)
-	c.Stats:SetPoint("TOPLEFT", c, "TOPLEFT", PAD - CARD_X, -30)
+	c.Stats:SetJustifyH("LEFT")
+	c.Stats:SetJustifyV("TOP")
+	c.Stats:SetPoint("TOPLEFT", glass, "TOPLEFT", 12, -28)
 	c.Forever = W.Chip(c)
 	c.Yours = W.Chip(c)
+	for _, chipF in ipairs({ c.Forever, c.Yours }) do chipF:SetFrameLevel(glass:GetFrameLevel() + 1) end
+	c.Hi = c:CreateTexture(nil, "HIGHLIGHT")
+	c.Hi:SetTexture(Theme.Media("white"))
+	c.Hi:SetAllPoints(c)
+	c.Hi:SetVertexColor(1, 1, 1, 0.06)
 	c:SetScript("OnClick", function(self) DS.Open(self.psKey) end)
 	cards[i] = c
 	return c
+end
+
+-- the card's picture: the map of the inside (from the Adventure Guide), else the game's own
+-- artwork for the dungeon, else the map around the entrance
+local function paintCardArt(c, d)
+	local art = c.Map
+	art.psW, art.psH = c:GetWidth() - 2, CARD_H - 2
+	art:SetSize(art.psW, art.psH)
+	local inside = DS.InsideOf and DS.InsideOf(d.key)
+	local fl = inside and inside.floors[1]
+	if fl and ZoneArt.Paint(art, fl.map, 50, 45, 1) then
+		art:Show()
+		c.Shot:Hide()
+		return "inside"
+	end
+	local shot = D().Art and D().Art(d.key)
+	if shot and shot.file then
+		art:Hide()
+		c.Shot:SetTexture(shot.file)
+		c.Shot:SetTexCoord(shot.l or 0, shot.r or 1, shot.t or 0, shot.b or 1)
+		c.Shot:Show()
+		return "art"
+	end
+	c.Shot:Hide()
+	local e = d.entrance
+	art:Show()
+	if e and ZoneArt.Paint(art, e.map, e.x, e.y, 1) then return "entrance" end
+	ZoneArt.Paint(art, nil, nil, nil, c.psIndex or 1)
+	return "band"
 end
 
 local function head(i)
@@ -793,9 +858,19 @@ function DS.Build(parent, shell)
 
 	pg.MapArt = ZoneArt.Create(pg.Body, MW - PAD * 2, MAP_H, "bg")
 	pg.MapArt.psZoom = 1
-	pg.MapArt:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", PAD, -24)
+	pg.MapArt:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", PAD, -(24 + SWITCH_H))
 	pg.MapArt.Entrance = entranceMarker(pg.MapArt)
 	pg.MapArt.Entrance:SetFrameLevel(pg.MapArt.Over:GetFrameLevel() + 3)
+	-- drag the map to look around, wheel to zoom; the pins follow
+	if ZoneArt.EnableDrag then ZoneArt.EnableDrag(pg.MapArt, function() DS.PlacePins() end, 4) end
+	pg.MapViews = {}
+	for i, spec in ipairs({ { "outside", L["Outside"] }, { "inside", L["Inside"] } }) do
+		local vb = W.Button(pg.Body, spec[2], function() DS.SetMapView(spec[1]) end, { compact = true, height = 22 })
+		vb.psView = spec[1]
+		if i == 1 then vb:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", PAD, -18) else vb:SetPoint("LEFT", pg.MapViews[i - 1], "RIGHT", 6, 0) end
+		pg.MapViews[i] = vb
+	end
+	pg.MapFloors = {}
 	pg.MapNote = W.Text(pg.Body, "note", "textDim")
 	pg.MapNote:SetWordWrap(true)
 	pg.MapNote:SetJustifyV("TOP")
@@ -820,7 +895,7 @@ function DS.Build(parent, shell)
 	b.Arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
 	b.Arrow:SetTexture(Theme.Media("chevron-down"))
 	W.Color(b.Arrow, "textDim")
-	b:SetPoint("RIGHT", hub.TabRow, "RIGHT", -(SH.pad - 12), 0)
+	b:SetPoint("RIGHT", hub.TabRow, "RIGHT", -SH.pad, 0)
 	b.psTip = L["Faction filter"]
 	b:SetScript("OnEnter", W.SimpleTip)
 	b:SetScript("OnLeave", W.HideTip)
@@ -864,9 +939,12 @@ function DS.PaintVisible()
 	for i = 1, (home.psCount or 0) do
 		local c = cards[i]
 		local key = c.psKey
-		if c.psPainted ~= key then
-			c.psArt = nil
-			c.psPainted = key
+		local y = c.psY or 0
+		local near = y < top + view * 1.5 and y + CARD_H > top - view / 2
+		if near and (c.psPainted ~= key or c.psPaintedW ~= c:GetWidth()) then
+			c.psArt = paintCardArt(c, c.psEntry)
+			c.psPainted, c.psPaintedW = key, c:GetWidth()
+			shown.painted = (shown.painted or 0) + 1
 		end
 	end
 end
@@ -923,9 +1001,9 @@ end
 local function paintCard(c, d, f, plevel, key)
 	c.psKey, c.psEntry = d.key, d
 	c.Name:SetText(d.name)
-	local facts = {}
 	local lv = UI.LevelRange(d.minLevel, d.maxLevel)
-	if lv then facts[#facts + 1] = lv end
+	c.Level:SetText(lv and format(L["Levels %s"], lv) or "")
+	local facts = {}
 	if d.zoneName then facts[#facts + 1] = d.zoneName end
 	local n, a, h = questCount(d, f)
 	if f == "All" and a ~= h and a > 0 and h > 0 then
@@ -942,12 +1020,15 @@ local function paintCard(c, d, f, plevel, key)
 	else
 		facts[#facts + 1] = n == 1 and L["1 quest"] or format(L["%d quests"], n)
 	end
+	if (d.bosses or 0) > 0 then facts[#facts + 1] = d.bosses == 1 and L["1 boss"] or format(L["%d bosses"], d.bosses) end
+	if d.players then facts[#facts + 1] = format(L["%d players"], d.players) end
 	local cw = c:GetWidth()
-	local right = PAD - CARD_X
+	-- the chips sit on the picture, top right
+	local right = 10
 	if key ~= "level" and forYou(d, plevel) then
 		local w = W.SetChip(c.Yours, L["Your level"], "accent")
 		c.Yours:ClearAllPoints()
-		c.Yours:SetPoint("RIGHT", c, "RIGHT", -right, 0)
+		c.Yours:SetPoint("TOPRIGHT", c, "TOPRIGHT", -right, -10)
 		right = right + w + 6
 	else
 		c.Yours:Hide()
@@ -955,18 +1036,18 @@ local function paintCard(c, d, f, plevel, key)
 	if d.forever then
 		local w = W.SetChip(c.Forever, L["Forever"])
 		c.Forever:ClearAllPoints()
-		c.Forever:SetPoint("RIGHT", c, "RIGHT", -right, 0)
-		right = right + w + 6
+		c.Forever:SetPoint("TOPRIGHT", c, "TOPRIGHT", -right, -10)
 	else
 		c.Forever:Hide()
 	end
-	local statsW = max(60, cw - (PAD - CARD_X) - right - 6)
-	c.Stats:SetWidth(statsW)
-	c.Name:SetWidth(max(40, statsW))
-	local text = factLines(c.Stats, facts, statsW)
+	local inner = cw - 24
+	c.Name:SetWidth(max(40, inner - floor((c.Level:GetStringWidth() or 0) + 0.5) - 8))
+	c.Stats:SetWidth(inner)
+	local text = factLines(c.Stats, facts, inner)
 	local warn = enemyWarning(d, f)
 	if warn then text = text .. "\n" .. warn end
 	c.Stats:SetText(text)
+	c.Stats:SetMaxLines(2)
 	W.Color(c.Stats, n > 0 and "textDim" or "textMuted")
 end
 
@@ -1001,13 +1082,15 @@ local function renderHome(plevel)
 	home.Watermark:SetShown(#rows == 0)
 
 	local MW = mainWidth()
-	local cw = MW - CARD_X * 2
+	local cw, cols = cardWidth()
 	local y = 20
+	local col = 0
 	local nh, lastBand = 0, nil
 	for i, d in ipairs(rows) do
 		if key == "all" and filter == "" then
 			local b = bandOf(d.minLevel) or "other"
 			if b ~= lastBand then
+				if col > 0 then y = y + CARD_H + CARD_GAP col = 0 end
 				nh = nh + 1
 				local h = head(nh)
 				h:ClearAllPoints()
@@ -1021,13 +1104,16 @@ local function renderHome(plevel)
 		end
 		local c = card(i)
 		c:SetWidth(cw)
+		c.psIndex = i
 		paintCard(c, d, f, plevel, filter ~= "" and "search" or key)
 		c.psY = y
 		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", home.Body, "TOPLEFT", CARD_X, -y)
+		c:SetPoint("TOPLEFT", home.Body, "TOPLEFT", CARD_X + col * (cw + CARD_GAP), -y)
 		c:Show()
-		y = y + CARD_H + 6
+		col = col + 1
+		if col >= cols then col = 0 y = y + CARD_H + CARD_GAP end
 	end
+	if col > 0 then y = y + CARD_H + CARD_GAP end
 	home.psCount = #rows
 	hidePool(cards, #rows + 1)
 	hidePool(heads, nh + 1)
@@ -1132,14 +1218,14 @@ local function pageHeader(d)
 				b:SetPoint("RIGHT", prev, "LEFT", -8, 0)
 				used = used + 8
 			else
-				b:SetPoint("RIGHT", pg.Over, "RIGHT", -(PAD - 12), 0)
+				b:SetPoint("RIGHT", pg.Over, "RIGHT", -PAD, 0)
 			end
 			used = used + b:GetWidth()
 			prev = b
 		end
 	end
 	pg.Title:SetWidth(min(floor(pg.Title:GetStringWidth() + 1), MW - PAD * 2 - 140))
-	local subW = MW - PAD - 24 - used - (PAD - 12)
+	local subW = MW - PAD - 24 - used - PAD
 	pg.Sub:SetWidth(subW)
 	pg.Sub:SetText(factLines(pg.Sub, facts, subW))
 end
@@ -1285,7 +1371,7 @@ local function paintQuest(b, q, p, top, plevel, key)
 	local MW = questWidth()
 	local VW = MW - VALUE_X - PAD
 	b:ClearAllPoints()
-	b:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", CARD_X, -top)
+	b:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", CARD_X + INSET, -top)
 	b:SetWidth(MW)
 	b:SetHeight(p.h)
 	b.psQuest = q.id
@@ -1527,8 +1613,8 @@ local function renderBosses(key, f, plevel)
 	for i, boss in ipairs(bosses) do
 		local r = bossRow(i)
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", 0, -y)
-		r:SetWidth(MW)
+		r:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", INSET, -y)
+		r:SetWidth(MW - INSET * 2)
 		r.Num:SetText(tostring(boss.order or i))
 		r.Name:SetText(boss.name or L["Boss"])
 		r.Level:SetText(bossFacts(boss))
@@ -1551,9 +1637,9 @@ local function renderBosses(key, f, plevel)
 				end
 				row.psQuest = q.id
 				row:ClearAllPoints()
-				row:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", PAD - 4, -(y + h - 6))
-				row:SetWidth(MW - PAD * 2 + 4)
-				row.Text:SetWidth(MW - PAD * 2 - 24)
+				row:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", INSET + PAD - 4, -(y + h - 6))
+				row:SetWidth(MW - INSET * 2 - PAD * 2 + 4)
+				row.Text:SetWidth(MW - INSET * 2 - PAD * 2 - 24)
 				row:Show()
 				h = h + TIE_H
 			end
@@ -1572,10 +1658,187 @@ local function renderBosses(key, f, plevel)
 	return y + 16
 end
 
+-- The inside of a dungeon or raid, from the game's own Adventure Guide: its map (every floor) and
+-- where each boss stands on it, with the boss's portrait. Read once per dungeon; nothing is made up:
+-- when the client has no map or no boss spots for it, the page says so.
+local MAPX = { pins = {}, inside = {}, view = "outside", floor = 1 }
+DS.MapX = MAPX
+local function call(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local r = { pcall(fn, ...) }
+	if not r[1] then return nil end
+	return unpack(r, 2)
+end
+local function insideOf(key)
+	local hit = MAPX.inside[key]
+	if hit ~= nil then return hit or nil end
+	local bosses = D().Bosses(key)
+	local order, jid = {}, nil
+	for i, b in ipairs(bosses) do
+		if b.encounter then
+			order[b.encounter] = b.order or i
+			if not jid then
+				local _, _, _, _, _, inst = call(EJ_GetEncounterInfo, b.encounter)
+				if type(inst) == "number" and inst > 0 then jid = inst end
+			end
+		end
+	end
+	local res = false
+	local first = jid and select(7, call(EJ_GetInstanceInfo, jid))
+	if type(first) == "number" and first > 0 then
+		local floors = {}
+		local M, EJ = C_Map, C_EncounterJournal
+		local gid = M and call(M.GetMapGroupID, first)
+		local members = gid and M and call(M.GetMapGroupMembersInfo, gid)
+		if type(members) == "table" and #members > 0 then
+			table.sort(members, function(a, b) return (a.relativeHeightIndex or 0) < (b.relativeHeightIndex or 0) end)
+			for _, m in ipairs(members) do floors[#floors + 1] = { map = m.mapID, name = m.name } end
+		else
+			floors[1] = { map = first }
+		end
+		local total = 0
+		for _, fl in ipairs(floors) do
+			fl.bosses = {}
+			for _, me in ipairs((EJ and call(EJ.GetEncountersOnMap, fl.map)) or {}) do
+				local name = call(EJ_GetEncounterInfo, me.encounterID)
+				local _, _, _, _, icon = call(EJ_GetCreatureInfo, 1, me.encounterID)
+				fl.bosses[#fl.bosses + 1] = { id = me.encounterID, x = (me.mapX or 0) * 100, y = (me.mapY or 0) * 100,
+					name = name, icon = icon, order = order[me.encounterID] }
+				total = total + 1
+			end
+		end
+		res = { journal = jid, floors = floors, bosses = total }
+	end
+	MAPX.inside[key] = res
+	return res or nil
+end
+
+DS.InsideOf = insideOf
+
+local function bossPinEnter(self)
+	W.Tooltip(self, "ANCHOR_TOP", self.psName, self.psLines)
+end
+local function bossPin(i)
+	local list = MAPX.bossPins or {}
+	MAPX.bossPins = list
+	local b = list[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, pg.MapArt)
+	b:SetSize(28, 28)
+	b:SetFrameLevel(pg.MapArt.Over:GetFrameLevel() + 2)
+	b.Portrait = b:CreateTexture(nil, "ARTWORK")
+	b.Portrait:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+	b.Portrait:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+	if b.CreateMaskTexture then
+		local mask = b:CreateMaskTexture()
+		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(b.Portrait)
+		b.Portrait:AddMaskTexture(mask)
+	end
+	b.Ring = b:CreateTexture(nil, "OVERLAY")
+	b.Ring:SetAllPoints(b)
+	b.Ring:SetTexture(Theme.Media("qol-ring"))
+	W.Color(b.Ring, "danger")
+	b.Num = W.Text(b, "small", "text")
+	b.Num:SetPoint("CENTER", b, "BOTTOMRIGHT", -3, 3)
+	b:SetScript("OnEnter", bossPinEnter)
+	b:SetScript("OnLeave", W.HideTip)
+	list[i] = b
+	return b
+end
+
+function DS.PlacePins()
+	local art = pg and pg.MapArt
+	if not art then return end
+	for _, pn in ipairs(MAPX.pins) do
+		if pn[1]:IsShown() then placeOn(pn[1], art, pn[2], pn[3]) end
+	end
+end
+
+function DS.SetMapView(view, floor)
+	MAPX.view = view or MAPX.view
+	MAPX.floor = floor or (view and 1) or MAPX.floor
+	pg.MapArt.psZoom = 1
+	if DS.Refresh then DS.Refresh() end
+end
+
+local function paintSwitch(key, inside)
+	local hasIn = inside and #inside.floors > 0
+	if not hasIn and MAPX.view == "inside" then MAPX.view = "outside" end
+	for _, vb in ipairs(pg.MapViews) do
+		vb:Show()
+		vb.psPrimary = vb.psView == MAPX.view
+		if vb.psView == "inside" then
+			if vb.SetEnabled then vb:SetEnabled(hasIn and true or false) end
+			vb.psTip = hasIn and L["The map inside, with each boss where the Adventure Guide puts it."] or L["The game has no map of the inside of this one."]
+			vb:SetScript("OnEnter", W.SimpleTip)
+			vb:SetScript("OnLeave", W.HideTip)
+		end
+		W.RepaintButton(vb)
+	end
+	local n = 0
+	if hasIn and MAPX.view == "inside" and #inside.floors > 1 then
+		for i, fl in ipairs(inside.floors) do
+			n = i
+			local fb = pg.MapFloors[i]
+			if not fb then
+				fb = W.Button(pg.Body, "", function(self) DS.SetMapView("inside", self.psFloor) end, { compact = true, height = 22 })
+				pg.MapFloors[i] = fb
+			end
+			fb.psFloor = i
+			W.SetButtonText(fb, fl.name or format(L["Floor %d"], i))
+			fb:ClearAllPoints()
+			fb:SetPoint("LEFT", i == 1 and pg.MapViews[#pg.MapViews] or pg.MapFloors[i - 1], "RIGHT", i == 1 and 16 or 6, 0)
+			fb.psPrimary = i == MAPX.floor
+			W.RepaintButton(fb)
+			fb:Show()
+		end
+	end
+	for i = n + 1, #pg.MapFloors do pg.MapFloors[i]:Hide() end
+end
+
+local function renderInside(key, d, inside)
+	local art = pg.MapArt
+	local fl = inside.floors[MAPX.floor] or inside.floors[1]
+	MAPX.floor = inside.floors[MAPX.floor] and MAPX.floor or 1
+	ZoneArt.Paint(art, fl.map, 50, 50, 1)
+	art:Show()
+	art.Entrance:Hide()
+	hidePool(givers, 1)
+	local n = 0
+	for _, bo in ipairs(fl.bosses) do
+		n = n + 1
+		local b = bossPin(n)
+		if bo.icon then b.Portrait:SetTexture(bo.icon) else b.Portrait:SetTexture(Theme.Media("icon-kill")) end
+		b.Num:SetText(bo.order and tostring(bo.order) or "")
+		b.psName = bo.name or L["Boss"]
+		b.psLines = bo.order and { format(L["Boss %d of %d"], bo.order, #D().Bosses(key)) } or nil
+		b:Show()
+		MAPX.pins[#MAPX.pins + 1] = { b, bo.x, bo.y }
+	end
+	hidePool(MAPX.bossPins or {}, n + 1)
+	DS.PlacePins()
+	local text
+	if inside.bosses == 0 then
+		text = L["The game's Adventure Guide puts no bosses on this map."]
+	else
+		text = (n == 1 and L["1 boss on this floor; hover for its name."] or format(L["%d bosses on this floor; hover for their names."], n))
+	end
+	pg.MapNote:SetText(text .. "\n" .. L["Drag the map to look around; the mouse wheel zooms."])
+	pg.MapNote:Show()
+	shown.map, shown.givers, shown.bossPins = "inside", 0, n
+	return 24 + SWITCH_H + MAP_H + 14 + pg.MapNote:GetStringHeight() + 24
+end
+
 local function renderMap(key, d, f)
 	local art = pg.MapArt
 	local e = d.entrance
 	local side = SIDE[f]
+	MAPX.pins = {}
+	local inside = insideOf(key)
+	paintSwitch(key, inside)
+	if MAPX.view == "inside" and inside then return renderInside(key, d, inside) end
+	hidePool(MAPX.bossPins or {}, 1)
 	local painted = e and ZoneArt.Paint(art, e.map, e.x, e.y, 1)
 	art:Show()
 	pg.MapNote:Show()
@@ -1583,6 +1846,7 @@ local function renderMap(key, d, f)
 	if painted then
 		placeOn(art.Entrance, art, e.x, e.y)
 		art.Entrance:Show()
+		MAPX.pins[#MAPX.pins + 1] = { art.Entrance, e.x, e.y }
 		local byGiver, order = {}, {}
 		for _, q in ipairs(D().Quests(key, side)) do
 			local s = startOf(q, e)
@@ -1603,6 +1867,7 @@ local function renderMap(key, d, f)
 			placeOn(g, art, gq.point.x, gq.point.y)
 			g.psName, g.psLines = gq.point.name, gq.lines
 			g:Show()
+			MAPX.pins[#MAPX.pins + 1] = { g, gq.point.x, gq.point.y }
 		end
 	else
 		art.Entrance:Hide()
@@ -1615,12 +1880,14 @@ local function renderMap(key, d, f)
 		if n > 0 then text = text .. " " .. (n == 1 and L["The quest giver nearby is marked; hover for their quests."] or format(L["The %d quest givers nearby are marked; hover for their quests."], n)) end
 		local warn = enemyWarning(d, f)
 		if warn then text = warn .. "\n" .. text end
+		if inside and inside.bosses > 0 then text = text .. " " .. L["Inside shows the bosses on the map of the dungeon."] end
+		if painted then text = text .. "\n" .. L["Drag the map to look around; the mouse wheel zooms."] end
 		pg.MapNote:SetText(text)
 	else
 		pg.MapNote:SetText(L["The entrance of this dungeon is not known yet."])
 	end
 	shown.map, shown.givers = e and "entrance" or "none", n
-	return 24 + MAP_H + 14 + pg.MapNote:GetStringHeight() + 24
+	return 24 + SWITCH_H + MAP_H + 14 + pg.MapNote:GetStringHeight() + 24
 end
 
 local ATT_GLYPH = {
@@ -1857,6 +2124,8 @@ local function renderPage(key, plevel)
 		pg.MapArt:Hide()
 		pg.MapNote:Hide()
 		hidePool(givers)
+		for _, vb in ipairs(pg.MapViews) do vb:Hide() end
+		for _, fb in ipairs(pg.MapFloors) do fb:Hide() end
 	end
 	local h
 	if tab == "bosses" then
@@ -1936,6 +2205,7 @@ local function refresh()
 		DS.Render()
 	end
 end
+DS.Refresh = refresh
 
 function DS.Nav()
 	local Dg = D()

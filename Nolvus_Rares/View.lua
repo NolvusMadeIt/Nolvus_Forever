@@ -9,14 +9,16 @@ if not (UI and W and W.SHELL) then return end
 local ZoneArt = UI.ZoneArt
 
 local SH = W.SHELL
-local LIST_W = 272
+local LIST_W = 272          -- set to half the page on every render: the list and the detail split evenly
 local ROW_X = 12
 local TEXT_X = SH.pad - ROW_X
 local ROW_H = 28
 local HEAD_H = 34
 local ITEM_H = 28
 local PLACE_H = 26
-local BAND_H = 132
+local BAND_H = 160
+local ICON = 18
+local ICON_X = 10
 local FOOT_PAD = 24
 local FOOT_H = 28 + FOOT_PAD * 2
 local DPAD = SH.side
@@ -109,10 +111,10 @@ local function listRow(i)
 	r.Bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 	W.Color(r.Bar, "accent")
 	r.Icon = r:CreateTexture(nil, "ARTWORK")
-	r.Icon:SetSize(12, 12)
-	r.Icon:SetPoint("CENTER", r, "LEFT", TEXT_X / 2 - 1, 0)
+	r.Icon:SetSize(ICON, ICON)
+	r.Icon:SetPoint("LEFT", r, "LEFT", ICON_X, 0)
 	r.Title = W.Text(r, "body", "text")
-	r.Title:SetPoint("LEFT", r, "LEFT", TEXT_X, 0)
+	r.Title:SetPoint("LEFT", r, "LEFT", ICON_X + ICON + 8, 0)
 	r.Sub = W.Text(r, "small", "textMuted")
 	r.Sub:SetJustifyH("RIGHT")
 	r.Sub:SetPoint("RIGHT", r, "RIGHT", -10, 0)
@@ -260,10 +262,54 @@ function RV.Build(parent, shell)
 	return root
 end
 
-local function detailWidth()
+local MARKER = { rare = "VignetteKill", elite = "VignetteKillElite", treasure = "VignetteLoot" }
+local markerOK, eliteOf = {}, {}
+function RV.Marker(e)
+	local kind = e.kind == "treasure" and "treasure" or "rare"
+	if kind == "rare" and e.key then
+		local elite = eliteOf[e.key]
+		if elite == nil then
+			local _, id = splitKey(e.key)
+			local rec = id and Rares.Info("rare", id)
+			elite = rec and rec.elite and true or false
+			eliteOf[e.key] = elite
+		end
+		if elite then kind = "elite" end
+	end
+	local atlas = MARKER[kind]
+	if markerOK[atlas] == nil then
+		local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+		markerOK[atlas] = info ~= nil
+	end
+	return markerOK[atlas] and atlas or nil
+end
+
+local function fullWidth()
 	local full = shellRef and (shellRef:GetWidth() - (shellRef.psRail or 0) - (shellRef.psSidebar or SH.sidebar) - 2) or 0
 	if full <= 0 then full = 878 end
-	return full - LIST_W
+	return full
+end
+local function detailWidth()
+	return fullWidth() - LIST_W
+end
+
+-- an even split: the list takes half the page and the detail the other half
+local function fitSplit()
+	local lw = floor(fullWidth() / 2)
+	if lw == LIST_W and detail and rawget(detail, "psW") == fullWidth() - lw then return end
+	LIST_W = lw
+	list:SetWidth(lw)
+	list.Scroll.Child:SetWidth(lw)
+	list.Empty:SetWidth(lw - TEXT_X * 2)
+	local d = detail
+	if d and rawget(d, "Art") then
+		local w = fullWidth() - lw
+		d.psW = w
+		d.Art.psW = w
+		d.Art:SetSize(w, BAND_H)
+		d.Body:SetWidth(w)
+		if d.Model then d.Model:SetWidth(floor(w * 0.42)) end
+	end
 end
 
 local function buildDetail()
@@ -274,6 +320,17 @@ local function buildDetail()
 	d.Art = ZoneArt.Create(d, w, BAND_H, "panel")
 	d.Art.psZoom = 1.6
 	d.Art:SetPoint("TOPLEFT", d, "TOPLEFT", 1, 0)
+	-- the rare itself in 3D, from its NPC id (our data has no display ids): drag to turn, wheel to zoom
+	local okModel, m = pcall(CreateFrame, "PlayerModel", nil, d.Art)
+	if okModel and m then
+		m:SetPoint("TOPRIGHT", d.Art, "TOPRIGHT", -4, -4)
+		m:SetPoint("BOTTOMRIGHT", d.Art, "BOTTOMRIGHT", -4, 4)
+		m:SetWidth(floor(w * 0.42))
+		m:SetFrameLevel(d.Art.Over:GetFrameLevel() + 2)
+		if W.ModelControls then W.ModelControls(m, { dist = 1.6, minDist = 0.6, maxDist = 4, y = 2 }) end
+		m:Hide()
+		d.Model = m
+	end
 	d.Title = W.Text(d.Art.Over, "display", "text")
 	d.Sub = W.Text(d.Art.Over, "small", "textDim")
 	d.Sub:SetPoint("TOPLEFT", d.Title, "BOTTOMLEFT", 0, -8)
@@ -420,12 +477,21 @@ local function renderList(rows)
 			local on = e.key == key
 			r.Selected:SetShown(on)
 			r.Bar:SetShown(on)
-			r.Icon:SetTexture(Theme.Media(e.kind == "treasure" and "icon-treasure" or "qol-target"))
-			W.Color(r.Icon, on and "accent" or Rares.ColorName(e.kind), on and 1 or 0.85)
+			-- the game's own map marker for it (the one the minimap shows): a skull for a rare, a gold
+			-- star skull for an elite one, a chest for a treasure
+			local atlas = RV.Marker(e)
+			if atlas then
+				W.Uncolor(r.Icon)
+				r.Icon:SetAtlas(atlas)
+				r.Icon:SetVertexColor(1, 1, 1, (e.dim and not on) and 0.6 or 1)
+			else
+				r.Icon:SetTexture(Theme.Media(e.kind == "treasure" and "icon-treasure" or "qol-target"))
+				W.Color(r.Icon, on and "accent" or Rares.ColorName(e.kind), on and 1 or 0.85)
+			end
 			r.Title:SetText(e.title)
 			W.Color(r.Title, (e.dim and not on) and "textMuted" or "text")
 			r.Sub:SetText(e.sub or "")
-			local room = LIST_W - ROW_X * 2 - TEXT_X - 10 - (e.sub and e.sub ~= "" and (r.Sub:GetStringWidth() + 12) or 0)
+			local room = LIST_W - ROW_X * 2 - (ICON_X + ICON + 8) - 10 - (e.sub and e.sub ~= "" and (r.Sub:GetStringWidth() + 12) or 0)
 			r.Title:SetWidth(max(40, min(room, floor(r.Title:GetStringWidth() + 1))))
 			r:Show()
 			y = y + ROW_H
@@ -461,8 +527,9 @@ local function band(title, sub, map, x, y)
 	d.psArt = ZoneArt.Paint(d.Art, map, x, y, #(title or "") + 1)
 	d.Title:SetText(title or "")
 	d.Sub:SetText(sub or "")
-	d.Title:SetWidth(d.psW - DPAD * 2)
-	d.Sub:SetWidth(d.psW - DPAD * 2)
+	local room = d.psW - DPAD * 2 - ((d.Model and d.Model:IsShown()) and (d.Model:GetWidth() + 8) or 0)
+	d.Title:SetWidth(room)
+	d.Sub:SetWidth(room)
 	d.Title:ClearAllPoints()
 	d.Title:SetPoint("BOTTOMLEFT", d.Art, "BOTTOMLEFT", DPAD, 16 + 11 + 8)
 end
@@ -678,6 +745,7 @@ local function renderEntity(key, w)
 	local entry = key and Rares.History()[key]
 	local rec = (kind == "rare" or kind == "treasure") and Rares.Info(kind, id) or nil
 	if not rec and not entry then
+		if detail.Model then detail.Model:Hide() end
 		band(L["Rares"], nil, nil)
 		actions(false, false, nil)
 		w.y = w.y - empty(L["Pick a rare or a treasure"], L["Its level, its signature drop, every place it spawns and when you last met it."], w.y)
@@ -694,6 +762,18 @@ local function renderEntity(key, w)
 	local zone = spawn and mapName(spawn.map)
 	if zone then facts[#facts + 1] = zone end
 	if entry and entry.t then facts[#facts + 1] = format(L["seen %s"], Rares.AgoText(entry.t, now)) end
+	local m = detail.Model
+	if m then
+		if kind == "rare" and id then
+			m:Show()
+			pcall(m.ClearModel, m)
+			pcall(m.SetCreature, m, tonumber(id))
+			pcall(m.SetPortraitZoom, m, 0)
+			if m.psReset then m.psReset() end
+		else
+			m:Hide()
+		end
+	end
 	band(name, concat(facts, DOT), spawn and spawn.map, spawn and spawn.x, spawn and spawn.y)
 	detail.psSpawn, detail.psName, detail.psKey = spawn, name, key
 	actions(spawn ~= nil and ns.Nav ~= nil, rec ~= nil and ns.Lookup ~= nil, Rares.IsIgnored(key))
@@ -740,6 +820,7 @@ end
 function RV.Render()
 	if not root then return end
 	syncFilter()
+	fitSplit()
 	buildDetail()
 	hideBody()
 	for k in pairs(shown) do shown[k] = nil end

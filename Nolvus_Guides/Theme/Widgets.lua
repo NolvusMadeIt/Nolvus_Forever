@@ -2346,14 +2346,14 @@ function W.ShellStatus(f)
 	end
 	local chip = W.SetStageChip(f.Stage)
 	local look = W.ShellLook and W.ShellLook(f)
-	if look and look.band and chip > 0 then
-		-- the game-kit window: a small "Alpha" pill in the window's bottom right corner
-		f.Stage:SetParent(f)
-		f.Stage:SetFrameLevel(f:GetFrameLevel() + 20)
-		f.Stage:SetScale(0.8)
-		f.Stage:ClearAllPoints()
-		f.Stage:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -24 / 0.8, 20 / 0.8)
-		chip = 0
+	if look and look.band then
+		-- the game-kit window: no pill; a small plain "Alpha 1.2.3" under the bottom bar's last row
+		f.Stage:Hide()
+		status:SetWidth(0)
+		status:SetText((ns.stage and (L[ns.stage] .. " ") or "") .. tostring(ns.version or "dev"))
+		if textWidth(status, status:GetText()) > room then status:SetWidth(math.max(room, 1)) end
+		if f.PlaceDock then f.PlaceDock() end
+		return
 	elseif f.Stage:GetParent() ~= f.Dock then
 		f.Stage:SetParent(f.Dock)
 		f.Stage:SetScale(1)
@@ -3511,13 +3511,18 @@ function W.ShellDock(f, items, active)
 	end
 	for i = #items + 1, #f.dockButtons do f.dockButtons[i]:Hide() end
 	local h = y + 28 + 8
-	-- the game-kit window shows its version in the header: no status line under the bar
-	local bare = banded
-	if rawget(f, "Status") then f.Status:SetShown(not bare) end
-	if bare then
-		if rawget(f, "Stage") then f.Stage:Hide() end
-		if #items == 0 then h = 8 end
+	-- the game-kit window: the stage and version as small plain text right under the last row
+	if rawget(f, "Status") then
+		f.Status:Show()
+		f.Status:ClearAllPoints()
+		if banded then
+			f.Status:SetPoint("TOPLEFT", dock, "TOPLEFT", SHELL.side, -(y + 2))
+			h = y + 2 + 14 + 8
+		else
+			f.Status:SetPoint("BOTTOMLEFT", dock, "BOTTOMLEFT", SHELL.side, SHELL.foot)
+		end
 	end
+	if banded and rawget(f, "Stage") then f.Stage:Hide() end
 	f.psDockH = h
 	dock:SetHeight(h)
 	W.PlaceDock(f)
@@ -3745,4 +3750,184 @@ do
 			badge:SetPoint("LEFT", label, "LEFT", x / NEW_SCALE, 0)
 		end
 	end
+end
+
+-- A 3D model the way the game's own character window and dressing room handle one: drag with the
+-- left button to turn it, the mouse wheel to zoom, and the game's own row of square buttons
+-- (zoom in, zoom out, rotate left, rotate right, reset) that shows while the mouse is over it.
+-- Works on a PlayerModel; the zoom is the camera distance, so whole creatures stay in view.
+function W.ModelControls(m, opts)
+	if not m or rawget(m, "psControls") then return m and m.psControls end
+	opts = opts or {}
+	local PI2 = math.pi * 2
+	local atlas = C_Texture and C_Texture.GetAtlasInfo
+	local function hasAtlas(n) return atlas and pcall(atlas, n) and atlas(n) ~= nil end
+	local modern = hasAtlas("common-icon-rotateleft") and hasAtlas("common-button-square-gray-up")
+	local OLD = "Interface\\Common\\UI-ModelControlPanel"
+	m.psRot, m.psDist = opts.facing or 0, opts.dist or 1.4
+	m.psRot0, m.psDist0 = m.psRot, m.psDist
+	local minD, maxD = opts.minDist or 0.5, opts.maxDist or 3.5
+	local function apply()
+		if m.SetFacing then pcall(m.SetFacing, m, m.psRot) end
+		if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, m.psDist) end
+	end
+	m.psApply = apply
+	local function zoom(delta)
+		m.psDist = math.max(minD, math.min(maxD, m.psDist - delta * 0.15))
+		apply()
+	end
+	local function turn(by)
+		m.psRot = (m.psRot + by) % PI2
+		apply()
+	end
+	function m.psReset()
+		m.psRot, m.psDist = m.psRot0, m.psDist0
+		if m.SetPosition then pcall(m.SetPosition, m, 0, 0, 0) end
+		apply()
+	end
+	local bar = CreateFrame("Frame", nil, m)
+	bar:SetSize(5 * 26 + 6, 32)
+	bar:SetPoint(opts.point or "BOTTOM", m, opts.point or "BOTTOM", 0, opts.y or 4)
+	bar:SetFrameLevel(m:GetFrameLevel() + 5)
+	bar:SetAlpha(0.5)
+	bar:Hide()
+	m.psControls = bar
+	local held
+	local SPECS = {
+		{ "common-icon-zoomin", { 0.578125, 0.828125, 0.1484375, 0.2734375 }, _G.ZOOM_IN or ns.L["Zoom in"], function() zoom(1) end },
+		{ "common-icon-zoomout", { 0.296875, 0.546875, 0.0078125, 0.1328125 }, _G.ZOOM_OUT or ns.L["Zoom out"], function() zoom(-1) end },
+		{ "common-icon-rotateleft", { 0.015625, 0.265625, 0.2890625, 0.4140625 }, _G.ROTATE_LEFT or ns.L["Rotate left"], nil, -1 },
+		{ "common-icon-rotateright", { 0.578125, 0.828125, 0.2890625, 0.4140625 }, _G.ROTATE_RIGHT or ns.L["Rotate right"], nil, 1 },
+		{ "common-icon-undo", nil, _G.RESET_POSITION or ns.L["Reset"], function() m.psReset() end },
+	}
+	local function leave()
+		if not (m:IsMouseOver() or bar:IsMouseOver()) and not m.psDrag then bar:Hide() end
+		bar:SetAlpha(0.5)
+		if GameTooltip then GameTooltip:Hide() end
+	end
+	local prev
+	for _, s in ipairs(SPECS) do
+		local b = CreateFrame("Button", nil, bar)
+		b:SetSize(32, 32)
+		b:SetHitRectInsets(4, 4, 4, 4)
+		b.Icon = b:CreateTexture(nil, "OVERLAY")
+		b.Icon:SetSize(16, 16)
+		b.Icon:SetPoint("CENTER")
+		if modern then
+			b:SetNormalAtlas("common-button-square-gray-up")
+			b:SetPushedAtlas("common-button-square-gray-down")
+			b.Icon:SetAtlas(s[1])
+			local hl = b:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetAllPoints(b.Icon)
+			hl:SetAtlas(s[1])
+			hl:SetBlendMode("ADD")
+			hl:SetAlpha(0.4)
+		else
+			b:SetSize(18, 18)
+			local bg = b:CreateTexture(nil, "BACKGROUND")
+			bg:SetTexture(OLD)
+			bg:SetSize(16, 16)
+			bg:SetPoint("CENTER")
+			bg:SetTexCoord(0.296875, 0.546875, 0.1484375, 0.2734375)
+			if s[2] then
+				b.Icon:SetTexture(OLD)
+				b.Icon:SetTexCoord(s[2][1], s[2][2], s[2][3], s[2][4])
+			else
+				b.Icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+				b.Icon:SetSize(12, 12)
+			end
+			local hl = b:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetTexture(OLD)
+			hl:SetSize(16, 16)
+			hl:SetPoint("CENTER")
+			hl:SetTexCoord(0.578125, 0.828125, 0.0078125, 0.1328125)
+		end
+		b:RegisterForClicks("AnyUp")
+		if prev then b:SetPoint("LEFT", prev, "RIGHT", modern and -6 or 0, 0) else b:SetPoint("LEFT", bar, "LEFT", 0, 0) end
+		prev = b
+		local dir, click = s[5], s[4]
+		b:SetScript("OnMouseDown", function() b.Icon:AdjustPointsOffset(1, -1) if dir then held = dir m.psTick() end end)
+		b:SetScript("OnMouseUp", function() b.Icon:AdjustPointsOffset(-1, 1) held = nil end)
+		b:SetScript("OnClick", function()
+			if click then click() end
+			if PlaySound and SOUNDKIT and SOUNDKIT.IG_INVENTORY_ROTATE_CHARACTER then PlaySound(SOUNDKIT.IG_INVENTORY_ROTATE_CHARACTER) end
+		end)
+		b:SetScript("OnEnter", function()
+			bar:SetAlpha(1)
+			if GameTooltip and s[3] then
+				GameTooltip:SetOwner(b, "ANCHOR_TOP")
+				GameTooltip:SetText(s[3], 1, 1, 1)
+				GameTooltip:Show()
+			end
+		end)
+		b:SetScript("OnLeave", leave)
+	end
+	if modern then bar:SetWidth(5 * 32 - 4 * 6) else bar:SetSize(5 * 18, 20) end
+	m:EnableMouse(true)
+	if m.EnableMouseWheel then m:EnableMouseWheel(true) end
+	m:SetScript("OnMouseWheel", function(_, delta) zoom(delta) end)
+	local function tick(_, elapsed)
+		if m.psDrag then
+			local x = GetCursorPosition()
+			turn((x - m.psDrag) * 0.010)
+			m.psDrag = x
+		elseif held then
+			turn(held * elapsed * PI2 * 0.5)
+		else
+			m:SetScript("OnUpdate", nil)
+		end
+	end
+	-- the turning runs only while a button or the mouse is held: nothing ticks when the model is left alone
+	m.psTick = function() m:SetScript("OnUpdate", tick) end
+	m:SetScript("OnMouseDown", function(_, button)
+		if button == "LeftButton" then m.psDrag = GetCursorPosition() m.psTick() end
+	end)
+	m:SetScript("OnMouseUp", function(_, button)
+		if button == "LeftButton" then m.psDrag = nil leave() end
+	end)
+	m:SetScript("OnEnter", function() bar:Show() end)
+	m:SetScript("OnLeave", leave)
+	m:SetScript("OnHide", function() m.psDrag, held = nil, nil bar:Hide() m:SetScript("OnUpdate", nil) end)
+	return bar
+end
+
+-- Frosted glass, the shared look for picture cards (dungeons, characters): a smoked pane with a
+-- soft white sheen and a bright hairline on top, laid over whatever is behind it. The game has no
+-- blur, so the frost is the wash and the sheen; it follows the theme's scrim colour.
+-- flat = true paints the pane straight onto parent (under its own text) and returns the smoke
+-- texture to anchor; otherwise it is its own frame for text to sit on.
+function W.Glass(parent, height, alpha, flat)
+	local g, host
+	if flat then
+		host = parent
+		g = parent:CreateTexture(nil, "BACKGROUND", nil, 4)
+		g.Smoke = g
+	else
+		g = CreateFrame("Frame", nil, parent)
+		host = g
+		g.Smoke = g:CreateTexture(nil, "BACKGROUND")
+		g.Smoke:SetAllPoints(g)
+	end
+	if height then g:SetHeight(height) end
+	g.Smoke:SetTexture(Theme.Media("white"))
+	g.Sheen = host:CreateTexture(nil, "BACKGROUND", nil, 5)
+	g.Sheen:SetTexture(Theme.Media("white"))
+	g.Sheen:SetAllPoints(g)
+	g.Line = host:CreateTexture(nil, "BORDER", nil, 7)
+	g.Line:SetTexture(Theme.Media("white"))
+	g.Line:SetHeight(1)
+	g.Line:SetPoint("TOPLEFT", g, "TOPLEFT", 0, 0)
+	g.Line:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, 0)
+	W.Painter(g, function()
+		local r, gg, b = Theme.Color("scrim")
+		g.Smoke:SetVertexColor(r, gg, b, alpha or 0.62)
+		if g.Sheen.SetGradient and CreateColor then
+			g.Sheen:SetVertexColor(1, 1, 1, 1)
+			g.Sheen:SetGradient("VERTICAL", CreateColor(1, 1, 1, 0.02), CreateColor(1, 1, 1, 0.09))
+		else
+			g.Sheen:SetVertexColor(1, 1, 1, 0.05)
+		end
+		g.Line:SetVertexColor(1, 1, 1, 0.22)
+	end)
+	return g
 end

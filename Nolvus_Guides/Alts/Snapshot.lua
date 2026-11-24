@@ -113,6 +113,68 @@ local function number(v)
 	return type(v) == "number" and v or nil
 end
 
+-- The same character under two keys ("Name-Realm Name" and "Name-RealmName", or saved once before
+-- the realm was known) is one character: compare the name and the realm without spaces or dashes.
+local function canonRealm(r)
+	if type(r) ~= "string" then return nil end
+	r = r:gsub("[%s%-']", ""):lower()
+	return r ~= "" and r or nil
+end
+local function bareName(e, key)
+	local n = type(e.name) == "string" and e.name or key
+	if type(n) ~= "string" then return nil end
+	return (n:match("^([^%-]+)") or n):lower()
+end
+local function realmOf(e, key)
+	return canonRealm(e.realm) or canonRealm(type(key) == "string" and key:match("%-(.+)$") or nil)
+end
+function Alts.SameCharacter(a, ak, b, bk)
+	local na, nb = bareName(a, ak), bareName(b, bk)
+	if not (na and nb) or na ~= nb then return false end
+	local ra, rb = realmOf(a, ak), realmOf(b, bk)
+	if ra and rb and ra ~= rb then return false end
+	if a.class and b.class and a.class ~= b.class then return false end
+	if a.race and b.race and a.race ~= b.race then return false end
+	return true
+end
+
+-- what the character wore and its main stats at its last save, for a sheet that can be shown while
+-- playing another character (the game's own character window only ever shows the one logged in)
+local GEAR_SLOTS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }
+Alts.GEAR_SLOTS = GEAR_SLOTS
+local function gear()
+	if not GetInventoryItemLink then return nil end
+	local out, any = {}, false
+	for _, slot in ipairs(GEAR_SLOTS) do
+		local link = Compat.Readable(GetInventoryItemLink("player", slot))
+		if type(link) == "string" and link ~= "" then out[slot] = link any = true end
+	end
+	return any and out or nil
+end
+local function stats()
+	local out = {}
+	if UnitStat then
+		for i = 1, 5 do
+			local ok, base, eff = pcall(UnitStat, "player", i)
+			eff = ok and number(eff or base)
+			if eff then out[i] = eff end
+		end
+	end
+	if UnitArmor then
+		local ok, base, eff = pcall(UnitArmor, "player")
+		local v = ok and number(eff or base)
+		if v then out.armor = v end
+	end
+	if UnitHealthMax then out.health = number(UnitHealthMax("player")) end
+	if UnitPowerMax then out.power = number(UnitPowerMax("player")) end
+	if GetAverageItemLevel then
+		local ok, avg, equipped = pcall(GetAverageItemLevel)
+		local v = ok and number(equipped or avg)
+		if v and v > 0 then out.ilvl = math.floor(v * 10 + 0.5) / 10 end
+	end
+	return next(out) and out or nil
+end
+
 function Alts.Write(silent, touch)
 	if not Alts.Enabled() then return false end
 	local key = Alts.Key()
@@ -139,6 +201,11 @@ function Alts.Write(silent, touch)
 		local info = Compat.GetPlayerInfo()
 		e.name, e.realm = Compat.UnitFullName("player") or info.name or e.name, info.realm or e.realm
 		e.class, e.race = info.class or e.class, info.race or e.race
+		if UnitRace then
+			local _, _, raceID = UnitRace("player")
+			raceID = number(raceID)
+			if raceID then e.raceID = raceID end
+		end
 		local sex = number(UnitSex and UnitSex("player"))
 		if sex == 2 or sex == 3 then e.gender = sex end
 		e.faction = Compat.GetPlayerFaction() or e.faction
@@ -157,6 +224,13 @@ function Alts.Write(silent, touch)
 		end
 		local tabs, active = tabList()
 		if tabs then e.tabs, e.active = tabs, active end
+		e.gear = gear() or e.gear
+		e.stats = stats() or e.stats
+		e.sheetAt = e.gear and Compat.Now() or e.sheetAt
+	end
+	-- fold any older twin of this character into this one
+	for k, o in pairs(store) do
+		if k ~= key and type(o) == "table" and Alts.SameCharacter(o, k, e, key) then store[k] = nil end
 	end
 	if not silent then ns.Fire("ALTS_UPDATED") end
 	return true
@@ -234,6 +308,23 @@ function Alts.List(sortBy)
 			list[#list + 1] = e
 		end
 	end
+	-- one card per character: a twin saved under another key shows once, the newest copy
+	local me = Alts.Key()
+	local kept = {}
+	for _, e in ipairs(list) do
+		local twin
+		for i, k in ipairs(kept) do
+			if Alts.SameCharacter(e, e.key, k, k.key) then twin = i break end
+		end
+		if not twin then
+			kept[#kept + 1] = e
+		else
+			local o = kept[twin]
+			local eNow, oNow = e.key == me, o.key == me
+			if eNow or (not oNow and (e.seen or 0) > (o.seen or 0)) then kept[twin] = e end
+		end
+	end
+	list = kept
 	local function byRecent(a, b)
 		local sa, sb = a.seen or 0, b.seen or 0
 		if sa ~= sb then return sa > sb end

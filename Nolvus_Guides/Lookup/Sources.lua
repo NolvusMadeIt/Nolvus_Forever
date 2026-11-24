@@ -122,19 +122,102 @@ local function nearest(spawns, from, direct)
 end
 Lookup.Nearest = nearest
 
+-- What the in-game collector (Nolvus_Collector) saw on this account: NPCs and objects where you
+-- targeted or moused over them, vendor lists you opened, and who gave and took your quests. Read
+-- from its saved lines only when a lookup asks, and only to fill a hole the Codex leaves (an NPC
+-- with no known spot, a quest with no known giver, a vendor the Codex has no list for). Never
+-- overrides the Codex; every spot it adds is marked as seen by you.
+local Seen = {}
+Lookup.Seen = Seen
+do
+	local idx, count
+	local function build()
+		local d = rawget(_G, "NolvusCollectorDB")
+		local lines = type(d) == "table" and type(d.lines) == "table" and d.lines or nil
+		local n = lines and #lines or 0
+		if idx and count == n then return idx end
+		idx, count = { npc = {}, object = {}, sells = {}, giver = {} }, n
+		local function spot(t, id, name, level, map, x, y)
+			local e = t[id]
+			if not e then
+				e = { id = id, name = name ~= "" and name or nil, level = level, spawns = {}, seen = true }
+				t[id] = e
+			end
+			if not e.name and name ~= "" then e.name = name end
+			local sp = e.spawns
+			for i = 1, #sp do
+				local o = sp[i]
+				if o.map == map and math.abs(o.x - x) < 1.5 and math.abs(o.y - y) < 1.5 then return end
+			end
+			if #sp < 12 then sp[#sp + 1] = { map = map, x = x, y = y, seen = true } end
+		end
+		for i = 1, n do
+			local line = lines[i]
+			if type(line) == "string" then
+				local k = line:sub(1, 1)
+				if k == "n" or k == "o" then
+					local id, name, level, map, x, y = line:match("^%a\t(%d+)\t([^\t]*)\t(%-?%d*)\t(%d+)\t([%d.]+)\t([%d.]+)")
+					id, map, x, y = tonumber(id), tonumber(map), tonumber(x), tonumber(y)
+					if id and map and x and y then spot(k == "n" and idx.npc or idx.object, id, name, tonumber(level), map, x, y) end
+				elseif k == "v" then
+					local id, map, x, y, items = line:match("^v\t(%d+)\t(%d+)\t([%d.]+)\t([%d.]+)\t(.*)$")
+					id, map, x, y = tonumber(id), tonumber(map), tonumber(x), tonumber(y)
+					if id and map and x and y then
+						spot(idx.npc, id, "", nil, map, x, y)
+						for item in (items or ""):gmatch("%d+") do
+							item = tonumber(item)
+							local list = idx.sells[item]
+							if not list then list = {} idx.sells[item] = list end
+							if #list < 8 then list[#list + 1] = id end
+						end
+					end
+				elseif k == "g" then
+					local q, role, ent, id, map, x, y = line:match("^g\t(%d+)\t(%a)\t(%a)\t(%d+)\t(%d+)\t([%d.]+)\t([%d.]+)")
+					q, id, map, x, y = tonumber(q), tonumber(id), tonumber(map), tonumber(x), tonumber(y)
+					if q and id and map and x and y then
+						spot(ent == "o" and idx.object or idx.npc, id, "", nil, map, x, y)
+						local g = idx.giver[q]
+						if not g then g = {} idx.giver[q] = g end
+						local side = role == "e" and "e" or "s"
+						g[side] = g[side] or { npc = {}, object = {} }
+						local list = g[side][ent == "o" and "object" or "npc"]
+						local dup = false
+						for j = 1, #list do dup = dup or list[j] == id end
+						if not dup then list[#list + 1] = id end
+					end
+				end
+			end
+		end
+		return idx
+	end
+	function Seen.Npc(id) id = tonumber(id) return id and build().npc[id] or nil end
+	function Seen.Object(id) id = tonumber(id) return id and build().object[id] or nil end
+	-- the vendors you saw selling this item (NPC ids)
+	function Seen.Sellers(item) item = tonumber(item) return item and build().sells[item] or nil end
+	-- who you saw give ("s") or take ("e") this quest: { npc = {ids}, object = {ids} }
+	function Seen.Givers(q, side) q = tonumber(q) local g = q and build().giver[q] return g and g[side] or nil end
+	function Seen.Count() build() return count or 0 end
+	-- the Codex's own spots, or the collector's when the Codex has none
+	function Seen.Spawns(kind, id, known)
+		if type(known) == "table" and #known > 0 then return known end
+		local e = kind == "object" and Seen.Object(id) or Seen.Npc(id)
+		return e and e.spawns or known
+	end
+end
+
 local function npcSpawn(npcId, from, direct)
 	local C = Codex()
-	local npc = npcId and C.Npc(npcId)
+	local npc = npcId and C.Npc(npcId) or Seen.Npc(npcId)
 	if not npc then return nil end
-	local s, t = nearest(npc.spawns, from, direct)
+	local s, t = nearest(Seen.Spawns("npc", npc.id or npcId, npc.spawns), from, direct)
 	return npc, s, t
 end
 
 local function objectSpawn(objectId, from, direct)
 	local C = Codex()
-	local obj = objectId and C.Object(objectId)
+	local obj = objectId and C.Object(objectId) or Seen.Object(objectId)
 	if not obj then return nil end
-	local s, t = nearest(obj.spawns, from, direct)
+	local s, t = nearest(Seen.Spawns("object", obj.id or objectId, obj.spawns), from, direct)
 	return obj, s, t
 end
 
@@ -193,6 +276,7 @@ end
 local function place(r, spawn, travel)
 	if not spawn then return end
 	r.map, r.x, r.y, r.f = spawn.map, spawn.x, spawn.y, spawn.f
+	r.seen = spawn.seen
 	r.zone = zoneName(spawn.map)
 	r.travel = travel
 end
@@ -329,7 +413,7 @@ builders.drop = function(src, p, from, direct)
 		r.guideable = npc ~= nil
 	else
 		local s, t
-		if npc then s, t = nearest(npc.spawns, from, direct) end
+		if npc then s, t = nearest(Seen.Spawns("npc", npc.id, npc.spawns), from, direct) end
 		place(r, s, t)
 		r.detail = detail(L["Drop"], r.zone)
 		local per = killSeconds(npc and npc.level, p.level, npc and npc.elite)
@@ -559,6 +643,18 @@ local function itemSources(id, p, from, direct)
 			if r then list[#list + 1] = r end
 		end
 	end
+	-- vendors your own game client saw selling it, when the Codex does not list them
+	local sellers = Seen.Sellers(id)
+	if sellers and builders.vendor then
+		local have = {}
+		for _, src in ipairs(item.sources or {}) do if src.type == "vendor" and src.npc then have[src.npc] = true end end
+		for _, npcId in ipairs(sellers) do
+			if not have[npcId] then
+				local r = builders.vendor({ type = "vendor", npc = npcId, from = { "collector" } }, p, from, direct)
+				if r then r.seen = true list[#list + 1] = r end
+			end
+		end
+	end
 	local spell = item.spell and C.Spell(item.spell)
 	local class = spell and spell.class
 	for _, r in ipairs(list) do
@@ -596,8 +692,8 @@ end
 local function questRows(q, p, from, direct)
 	local list = {}
 	local why, text = questBlock(q, p)
-	local giver = questEnd(q.start, from, p, direct)
-	local finish = questEnd(q["end"], from, p, direct)
+	local giver = questEnd(q.start, from, p, direct) or questEnd(Seen.Givers(q.id, "s"), from, p, direct)
+	local finish = questEnd(q["end"], from, p, direct) or questEnd(Seen.Givers(q.id, "e"), from, p, direct)
 	if giver then
 		local r = newRow(nil, "start")
 		r.label = giver.name
@@ -639,12 +735,19 @@ function Lookup.Sources(kind, id, direct)
 	local list, entity = {}, nil
 	if ITEM_KINDS[kind] then
 		list, entity = itemSources(tonumber(id), p, from, direct)
-	elseif kind == "npc" or kind == "rare" then
-		entity = C.Npc(id)
-		if entity then list = spawnRows(entity, "spawn", p, from, true, direct) end
-	elseif kind == "object" or kind == "treasure" then
-		entity = C.Object(id)
-		if entity then list = spawnRows(entity, "spawn", p, from, false, direct) end
+	elseif kind == "npc" or kind == "rare" or kind == "object" or kind == "treasure" then
+		local obj = kind == "object" or kind == "treasure"
+		entity = (obj and C.Object(id) or (not obj and C.Npc(id))) or (obj and Seen.Object(id) or (not obj and Seen.Npc(id))) or nil
+		if entity then
+			local spawns = Seen.Spawns(obj and "object" or "npc", entity.id or id, entity.spawns)
+			if spawns ~= entity.spawns then
+				local copy = {}
+				for k2, v in pairs(entity) do copy[k2] = v end
+				copy.spawns = spawns
+				entity = copy
+			end
+			list = spawnRows(entity, "spawn", p, from, not obj, direct)
+		end
 	elseif kind == "quest" then
 		entity = C.Quest(id)
 		if entity then list = questRows(entity, p, from, direct) end
@@ -662,6 +765,9 @@ function Lookup.Sources(kind, id, direct)
 		end
 	elseif kind == "zone" then
 		entity = C.Zone(id)
+	end
+	for _, r in ipairs(list) do
+		if r.seen then r.detail = detail(r.detail or "", L["Seen by you"]) end
 	end
 	rank(list)
 	cache[key] = { at = now(), level = p.level, list = list, entity = entity }

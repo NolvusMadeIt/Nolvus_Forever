@@ -451,10 +451,10 @@ local function newCard(parent)
 	W.Fill(c, "panel")
 	W.Hover(c)
 	c.Icon = c:CreateTexture(nil, "ARTWORK")
-	c.Icon:SetSize(28, 28)
-	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -12)
+	c.Icon:SetSize(56, 56)
+	c.Icon:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -8)
 	c.Title = W.Text(c, "body", "text")
-	c.Title:SetPoint("TOPLEFT", c, "TOPLEFT", 48, -12)
+	c.Title:SetPoint("TOPLEFT", c, "TOPLEFT", 76, -12)
 	c.When = W.Text(c, "small", "textDim")
 	c.When:SetPoint("TOPLEFT", c.Title, "BOTTOMLEFT", 0, -2)
 	c.Type = W.Text(c, "small", "textMuted")
@@ -574,7 +574,7 @@ local function place(region, x, y)
 	region:SetPoint("TOPLEFT", content, "TOPLEFT", x, -y)
 end
 
-local function layoutChrome(width)
+local function layoutChrome(width, noMonth)
 	local x = SH.pad
 	switcher:ClearAllPoints()
 	switcher:SetPoint("TOPLEFT", root, "TOPLEFT", x, -8)
@@ -588,7 +588,7 @@ local function layoutChrome(width)
 	monthBar.Next:SetPoint("RIGHT", monthBar, "RIGHT", 0, 0)
 	monthBar.Title:ClearAllPoints()
 	monthBar.Title:SetPoint("CENTER", monthBar, "CENTER", 0, 0)
-	local top = 8 + 26 + 8 + 26 + 8
+	local top = noMonth and (8 + 26 + 8) or (8 + 26 + 8 + 26 + 8)
 	scroll:ClearAllPoints()
 	scroll:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -top)
 	scroll:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 8)
@@ -613,9 +613,12 @@ end
 local function paintEventIcon(tex, e)
 	if e and e.iconTexture then
 		tex:SetTexture(e.iconTexture)
+		-- holiday pictures are the calendar's day art: crop to the painted part, as the calendar does
+		if e.calendarType == "HOLIDAY" then tex:SetTexCoord(0, 0.7109375, 0, 0.7109375) else tex:SetTexCoord(0, 1, 0, 1) end
 		tex:Show()
 		return
 	end
+	tex:SetTexCoord(0, 1, 0, 1)
 	tex:SetTexture(Theme.Media("flag"))
 	tex:Show()
 end
@@ -716,11 +719,11 @@ local function renderEventList(width, x, y, list, style)
 			c:SetHeight(72)
 			paintEventIcon(c.Icon, e)
 			c.Title:SetText(e.title)
-			c.Title:SetWidth(width - 60)
+			c.Title:SetWidth(width - 88)
 			c.When:SetText(eventRange(e))
-			c.When:SetWidth(width - 60)
-			c.Type:SetText(e.calendarType or "")
-			c.Type:SetWidth(width - 60)
+			c.When:SetWidth(width - 88)
+			c.Type:SetText(e.calendarType == "HOLIDAY" and (_G.CALENDAR_TYPE_HOLIDAY or L["Holiday"]) or e.calendarType or "")
+			c.Type:SetWidth(width - 88)
 			c.psGuide = ev and ev.key
 			place(c, x, y)
 			c:Show()
@@ -754,57 +757,373 @@ local function weekdayName(i)
 	return names and names[i] or tostring(i)
 end
 
+-- The calendar view is the game's own calendar, rebuilt inside our window from the same art
+-- (Interface\Calendar\*) at the same sizes and texture coordinates as Blizzard_Calendar, then
+-- scaled to fit: the frame border, the weekday bar, the month plaque, the paper day tiles, the
+-- shaded days of the months either side, the event pictures the game gives each holiday, the
+-- today glow, the selection and the hover light. It reads C_Calendar for everything it shows.
+local BZ = { days = {} }
+local CAL = "Interface\\Calendar\\"
+local CAL_W, CAL_H = 659, 629
+local DAY = 91
+local HOLIDAY_TC = { 0, 0.7109375, 0, 0.7109375 }
+local DARK_TC = { 90 / 512, 180 / 512, 0, 45 / 256 }
+
+local function tex(parent, layer, file, w, h, tc, sub)
+	local t = parent:CreateTexture(nil, layer, nil, sub)
+	t:SetTexture(file)
+	if w then t:SetSize(w, h) end
+	if tc then t:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
+	return t
+end
+local function font(parent, layer, template, fallback)
+	local fs = parent:CreateFontString(nil, layer)
+	if not pcall(fs.SetFontObject, fs, _G[template] or fallback) or not fs:GetFont() then
+		fs:SetFontObject(GameFontNormal)
+	end
+	return fs
+end
+
+local function dayTooltip(self)
+	local evs = self.psEvents
+	if not (evs and evs[1]) then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:AddLine(self.psDate or "", 1, 1, 1)
+	for _, e in ipairs(evs) do
+		local when = eventRange(e)
+		GameTooltip:AddDoubleLine(e.title, when, NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 1, 1, 1)
+	end
+	GameTooltip:Show()
+end
+
+local function newBlizzDay(parent, i)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(DAY, DAY)
+	b:SetNormalTexture(CAL .. "CalendarBackground")
+	local n = b:GetNormalTexture()
+	n:SetDrawLayer("BACKGROUND")
+	-- Blizzard picks one of the four paper tiles at random when the calendar is built
+	local w = 90 / 256 - 0.001
+	local l, t = math.random(0, 1) * w, math.random(0, 1) * w
+	n:SetTexCoord(l, l + w, t, t + w)
+	b:SetHighlightTexture(CAL .. "Highlights", "ADD")
+	local hl = b:GetHighlightTexture()
+	hl:ClearAllPoints()
+	hl:SetSize(88, 88)
+	hl:SetPoint("CENTER", b, "CENTER", 0, 0)
+	hl:SetTexCoord(0, 0.34375, 0, 0.6875)
+	hl:SetAlpha(0.5)
+	b.EventTex = tex(b, "BORDER", nil, DAY, DAY, HOLIDAY_TC)
+	b.EventTex:SetPoint("CENTER", b, "CENTER", 0, 0)
+	b.EventBg = tex(b, "ARTWORK", CAL .. "CalendarEventBackground", DAY, 86, { 0, 0.671875, 0, 0.671875 })
+	b.EventBg:SetPoint("BOTTOM", b, "BOTTOM", 0, 0)
+	b.Overlay = CreateFrame("Frame", nil, b)
+	b.Overlay:SetAllPoints(b)
+	b.Overlay.Tex = b.Overlay:CreateTexture(nil, "BACKGROUND")
+	b.Overlay.Tex:SetAllPoints(b.Overlay)
+	b.Date = CreateFrame("Frame", nil, b)
+	b.Date:SetSize(23, 18)
+	b.Date:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -5)
+	b.Date:SetFrameLevel(b.Overlay:GetFrameLevel() + 2)
+	b.Date.Text = font(b.Date, "ARTWORK", "GameFontHighlight")
+	b.Date.Text:SetPoint("CENTER", b.Date, "CENTER", 0, 0)
+	b.Dark = CreateFrame("Frame", nil, b)
+	b.Dark:SetAllPoints(b)
+	b.Dark:SetFrameLevel(b.Date:GetFrameLevel() + 1)
+	b.Dark.Top = tex(b.Dark, "OVERLAY", CAL .. "CalendarShadows", DAY, 45, DARK_TC)
+	b.Dark.Top:SetPoint("TOP", b.Dark, "TOP", 0, 0)
+	b.Dark.Top:SetAlpha(0.9)
+	b.Dark.Bottom = tex(b.Dark, "OVERLAY", CAL .. "CalendarShadows", DAY, 46, DARK_TC)
+	b.Dark.Bottom:SetPoint("BOTTOM", b.Dark, "BOTTOM", 0, 0)
+	b.Dark.Bottom:SetAlpha(0.9)
+	b.Lines = CreateFrame("Frame", nil, b)
+	b.Lines:SetAllPoints(b)
+	b.Lines:SetFrameLevel(b.Overlay:GetFrameLevel() + 1)
+	b.Line = {}
+	for k = 1, 4 do
+		local t1 = font(b.Lines, "ARTWORK", "GameFontNormalSmall")
+		t1:SetJustifyH("LEFT")
+		t1:SetSize(83, 12)
+		t1:SetWordWrap(false)
+		local t2 = font(b.Lines, "ARTWORK", "GameFontHighlightSmall")
+		t2:SetJustifyH("LEFT")
+		t2:SetSize(83, 12)
+		t2:SetWordWrap(false)
+		b.Line[k] = { t1, t2 }
+	end
+	b.More = tex(b.Lines, "ARTWORK", CAL .. "MoreArrow", 15, 11)
+	b.More:SetPoint("TOPRIGHT", b, "TOPRIGHT", -5, -7)
+	b:EnableMouseWheel(true)
+	b:SetScript("OnMouseWheel", function(_, d) shiftMonth(d > 0 and -1 or 1) end)
+	b:SetScript("OnEnter", dayTooltip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b:SetScript("OnClick", function(self)
+		if self.psOffset and self.psOffset ~= 0 then
+			shiftMonth(self.psOffset)
+			return
+		end
+		if not self.psDay then return end
+		selectedDay = self.psDay
+		local evs = self.psEvents
+		if evs and evs[1] then
+			local ev = matchEvent(evs[1].title)
+			if ev then selected = ev.key end
+		end
+		rerender()
+	end)
+	return b
+end
+
+local function buildBlizz(parent)
+	if BZ.frame then return BZ.frame end
+	local f = CreateFrame("Frame", nil, parent)
+	BZ.frame = f
+	f:SetSize(CAL_W, CAL_H)
+	f:EnableMouseWheel(true)
+	f:SetScript("OnMouseWheel", function(_, d) shiftMonth(d > 0 and -1 or 1) end)
+	local TB, SD = CAL .. "CalendarFrame_TopAndBottom", CAL .. "CalendarFrame_Sides"
+	local tl = tex(f, "BORDER", TB, 256, 46, { 0, 1, 0.00390625, 0.16015625 })
+	tl:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	local tm = tex(f, "BORDER", TB, 256, 46, { 0, 1, 0.16796875, 0.32421875 })
+	tm:SetPoint("TOPLEFT", tl, "TOPRIGHT")
+	local tr = tex(f, "BORDER", TB, 147, 30, { 0, 0.57421875, 0.328125, 0.4296875 })
+	tr:SetPoint("TOPLEFT", tm, "TOPRIGHT", 0, -16)
+	local lt = tex(f, "BORDER", SD, 12, 256, { 0, 0.09375, 0, 1 })
+	lt:SetPoint("TOPLEFT", tl, "BOTTOMLEFT")
+	local lm = tex(f, "BORDER", SD, 12, 256, { 0.09375, 0.1875, 0, 1 })
+	lm:SetPoint("TOPLEFT", lt, "BOTTOMLEFT")
+	local lb = tex(f, "BORDER", SD, 11, 62, { 0.1953125, 0.28125, 0, 0.2421875 })
+	lb:SetPoint("TOPLEFT", lm, "BOTTOMLEFT", 2, 0)
+	local rt = tex(f, "BORDER", SD, 13, 256, { 0.296875, 0.3984375, 0, 1 })
+	rt:SetPoint("TOPRIGHT", tr, "BOTTOMRIGHT")
+	local rm = tex(f, "BORDER", SD, 11, 256, { 0.3984375, 0.484375, 0, 1 })
+	rm:SetPoint("TOPRIGHT", rt, "BOTTOMRIGHT")
+	local rb = tex(f, "BORDER", SD, 11, 62, { 0.484375, 0.5703125, 0, 0.2421875 })
+	rb:SetPoint("TOPRIGHT", rm, "BOTTOMRIGHT")
+	local bl = tex(f, "BORDER", TB, 256, 9, { 0, 1, 0.43359375, 0.46875 })
+	bl:SetPoint("TOPLEFT", lb, "BOTTOMLEFT")
+	local bm = tex(f, "BORDER", TB, 256, 9, { 0, 1, 0.46875, 0.50390625 })
+	bm:SetPoint("LEFT", bl, "RIGHT")
+	local br = tex(f, "BORDER", TB, 145, 9, { 0, 0.56640625, 0.50390625, 0.5390625 })
+	br:SetPoint("LEFT", bm, "RIGHT")
+	BZ.week, BZ.weekName = {}, {}
+	local ww, wl, wt, wh = 90 / 256 - 0.001, 0, 180 / 256, 28 / 256 - 0.001
+	for i = 1, 7 do
+		local bg = tex(f, "BACKGROUND", CAL .. "CalendarBackground", DAY, 28)
+		local left = (i % 2) * ww + wl
+		bg:SetTexCoord(left, left + ww, wt, wt + wh)
+		if i == 1 then bg:SetPoint("TOPLEFT", lt, "TOPRIGHT") else bg:SetPoint("LEFT", BZ.week[i - 1], "RIGHT") end
+		BZ.week[i] = bg
+		local nm = font(f, "ARTWORK", "GameFontNormal")
+		nm:SetPoint("CENTER", bg, "CENTER", 0, 0)
+		nm:SetTextColor(1, 1, 0.6039, 1)
+		BZ.weekName[i] = nm
+	end
+	BZ.weekSel = tex(f, "ARTWORK", CAL .. "Highlights", 85, 21, { 0, 0.33203125, 0.6953125, 0.859375 })
+	BZ.weekSel:SetBlendMode("ADD")
+	BZ.weekSel:Hide()
+	local mb = tex(f, "OVERLAY", CAL .. "CalendarBackground", 142, 36, { 0, 0.5546875, 0.828125, 0.96875 })
+	mb:SetPoint("TOP", f, "TOP", -3, -1)
+	BZ.monthName = font(f, "OVERLAY", "GameFontHighlightLarge")
+	BZ.monthName:SetPoint("CENTER", mb, "CENTER", 0, 0)
+	local yb = tex(f, "ARTWORK", CAL .. "CalendarBackground", 47, 24, { 0, 0.5546875, 0.828125, 0.96875 })
+	yb:SetPoint("TOP", mb, "BOTTOM", -2, 13)
+	BZ.yearName = font(f, "OVERLAY", "GameFontNormalSmall")
+	BZ.yearName:SetPoint("CENTER", yb, "CENTER", 0, -1)
+	local function arrow(dir, anchor, rel)
+		local b = CreateFrame("Button", nil, f)
+		b:SetSize(32, 32)
+		b:SetPoint(anchor, mb, rel, 0, -1)
+		local base = "Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-"
+		b:SetNormalTexture(base .. "Up")
+		b:SetPushedTexture(base .. "Down")
+		b:SetDisabledTexture(base .. "Disabled")
+		b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+		b:SetScript("OnClick", function() shiftMonth(dir == "Prev" and -1 or 1) end)
+		return b
+	end
+	BZ.prev = arrow("Prev", "RIGHT", "LEFT")
+	BZ.next = arrow("Next", "LEFT", "RIGHT")
+	for i = 1, 42 do
+		local b = newBlizzDay(f, i)
+		if i == 1 then
+			b:SetPoint("TOPLEFT", BZ.week[1], "BOTTOMLEFT", 0, 0)
+		elseif i % 7 == 1 then
+			b:SetPoint("TOPLEFT", BZ.days[i - 7], "BOTTOMLEFT", 0, 0)
+		else
+			b:SetPoint("TOPLEFT", BZ.days[i - 1], "TOPRIGHT", 0, 0)
+		end
+		BZ.days[i] = b
+	end
+	-- the game's "today" frame: the gold frame with its slow glow
+	local td = CreateFrame("Frame", nil, f)
+	td:SetSize(145, 140)
+	td:SetFrameLevel(BZ.days[1]:GetFrameLevel() + 6)
+	td.Tex = tex(td, "BORDER", CAL .. "CurrentDay", 145, 140, { 0.0078125, 0.57421875, 0.0390625, 0.5859375 })
+	td.Tex:SetPoint("CENTER", td, "CENTER", 0, 0)
+	td.Glow = tex(td, "OVERLAY", CAL .. "CurrentDay", 112, 130, { 0.5625, 1, 0, 0.5078125 })
+	td.Glow:SetBlendMode("ADD")
+	td.Glow:SetPoint("CENTER", td, "CENTER", 2, 15)
+	if td.CreateAnimationGroup then
+		local ag = td:CreateAnimationGroup()
+		ag:SetLooping("BOUNCE")
+		local a = ag:CreateAnimation("Alpha")
+		a:SetTarget(td.Glow)
+		a:SetFromAlpha(1)
+		a:SetToAlpha(0)
+		a:SetDuration(1.5)
+		td.Anim = ag
+	end
+	td:Hide()
+	BZ.today = td
+	return f
+end
+
+local function paintBlizzLines(b, evs)
+	local n = #evs
+	local big = n <= 2
+	local shownN = big and n or min(n, 4)
+	local y = 3
+	for k = 1, 4 do
+		local t1, t2 = b.Line[k][1], b.Line[k][2]
+		t1:Hide()
+		t2:Hide()
+	end
+	-- Blizzard stacks event buttons upward from the bottom; with more than 4 it shows 3 and an arrow
+	if n > 4 then shownN = 3 end
+	for k = shownN, 1, -1 do
+		local e = evs[k]
+		local t1, t2 = b.Line[k][1], b.Line[k][2]
+		t1:SetText(e.title)
+		t1:ClearAllPoints()
+		if big then
+			local seq = e.sequenceType
+			local when = (seq == "END" and e.endTime) or e.startTime
+			local hasTime = when and type(when.hour) == "number" and (seq == "START" or seq == "END" or seq == "" or seq == nil)
+			t2:ClearAllPoints()
+			t2:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, y)
+			t2:SetText(hasTime and (GameTime_GetFormattedTime and GameTime_GetFormattedTime(when.hour, when.minute, true) or format("%d:%02d", when.hour, when.minute)) or "")
+			t2:Show()
+			t1:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, y + 12)
+			y = y + 24 + 3
+		else
+			t1:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, y)
+			y = y + 12 + 3
+		end
+		t1:Show()
+	end
+	b.More:SetShown(n > 4)
+	return y
+end
+
+local function paintBlizzDay(b, day, offset, evs, isToday, isSelected)
+	b.psDay = offset == 0 and day or nil
+	b.psOffset = offset
+	b.psEvents = evs
+	b.Date.Text:SetText(tostring(day))
+	b.Dark:SetShown(offset ~= 0)
+	local first = evs[1]
+	if first then
+		local top = paintBlizzLines(b, evs)
+		b.EventBg:SetHeight(min(86, top + 40))
+		b.EventBg:SetTexCoord(0, 0.671875, 0.671875 * (1 - min(86, top + 40) / 86), 0.671875)
+		b.EventBg:Show()
+		if first.iconTexture then
+			b.EventTex:SetTexture(first.iconTexture)
+			if first.calendarType == "HOLIDAY" then
+				b.EventTex:SetTexCoord(HOLIDAY_TC[1], HOLIDAY_TC[2], HOLIDAY_TC[3], HOLIDAY_TC[4])
+			else
+				b.EventTex:SetTexCoord(0, 1, 0, 1)
+			end
+			b.EventTex:Show()
+		else
+			b.EventTex:Hide()
+		end
+	else
+		paintBlizzLines(b, evs)
+		b.EventBg:Hide()
+		b.EventTex:Hide()
+	end
+	-- the long-holiday banner the game lays over every day of an event that runs more than 2 days
+	local banner
+	for _, e in ipairs(evs) do
+		if e.calendarType == "HOLIDAY" then
+			if (e.numSequenceDays or 0) > 2 and not e.dontDisplayBanner and e.iconTexture then banner = e end
+			break
+		end
+	end
+	if banner then
+		b.Overlay.Tex:SetTexture(banner.iconTexture)
+		b.Overlay.Tex:SetTexCoord(HOLIDAY_TC[1], HOLIDAY_TC[2], HOLIDAY_TC[3], HOLIDAY_TC[4])
+		b.Overlay:Show()
+	else
+		b.Overlay:Hide()
+	end
+	b:GetHighlightTexture():SetAlpha(isSelected and 1 or 0.5)
+	if isSelected then b:LockHighlight() else b:UnlockHighlight() end
+	if isToday then
+		BZ.today:ClearAllPoints()
+		BZ.today:SetPoint("CENTER", b, "CENTER", 0, 0)
+		BZ.today:Show()
+		if BZ.today.Anim and not BZ.today.Anim:IsPlaying() then BZ.today.Anim:Play() end
+	end
+	b:Show()
+end
+
 local function renderCalendar(width, x, y, info, byDay)
 	hideQuestBits()
 	for _, c in ipairs(cards) do c:Hide() end
-	local cols, rowsN = 7, 6
-	local gap = 4
-	local cellW = floor((width - gap * (cols - 1)) / cols)
-	local cellH = 72
-	for i = 1, cols do
-		local h = weekHeads[i] or W.Text(content, "small", "textMuted")
-		weekHeads[i] = h
-		h:SetText(weekdayName(i))
-		h:SetWidth(cellW)
-		h:SetJustifyH("CENTER")
-		place(h, x + (i - 1) * (cellW + gap), y)
-		h:Show()
+	local f = buildBlizz(content)
+	local scale = min(1, width / CAL_W)
+	f:SetScale(scale)
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", content, "TOPLEFT", (x + max(0, (width - CAL_W * scale) / 2)) / scale, -y / scale)
+	f:Show()
+	local names = CALENDAR_MONTH_NAMES
+	BZ.monthName:SetText(names and names[info.month or 1] or monthTitle(info))
+	BZ.yearName:SetText(tostring(info.year or ""))
+	local firstDay = CALENDAR_FIRST_WEEKDAY or 1
+	for i = 1, 7 do
+		local wd = (i - 2 + firstDay) % 7 + 1
+		BZ.weekName[i]:SetText(weekdayName(wd))
 	end
-	y = y + 18
-	local first = info.firstWeekday or 1
+	BZ.today:Hide()
+	BZ.weekSel:Hide()
 	local now = nowCal()
 	local isThis = now and now.month == info.month and now.year == info.year
-	for slot = 1, cols * rowsN do
-		local c = dayCells[slot] or newDayCell(content)
-		dayCells[slot] = c
-		local day = slot - first + 1
-		local col = (slot - 1) % cols
-		local rowI = floor((slot - 1) / cols)
-		local cx = x + col * (cellW + gap)
-		local cy = y + rowI * (cellH + gap)
-		c:SetSize(cellW, cellH)
-		c.Line:SetWidth(cellW - 10)
-		c.Line:SetHeight(cellH - 22)
-		if day >= 1 and day <= (info.numDays or 0) then
-			local evs = byDay[day] or {}
-			c.psDay, c.psEvents = day, evs
-			c.Num:SetText(tostring(day))
-			W.Color(c.Num, (isThis and now and now.monthDay == day) and "accent" or "text")
-			c.Today:SetShown(selectedDay == day or (isThis and now and now.monthDay == day and not selectedDay))
-			local lines = {}
-			for i = 1, min(3, #evs) do lines[i] = evs[i].title end
-			if #evs > 3 then lines[3] = format("+%d", #evs - 2) end
-			c.Line:SetText(table.concat(lines, "\n"))
-			c:EnableMouse(true)
-			c:Show()
-		else
-			c.psDay, c.psEvents = nil, nil
-			c:Hide()
-		end
-		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", content, "TOPLEFT", cx, -cy)
+	local okP, prev = pcall(C_Calendar.GetMonthInfo, -1)
+	local prevDays = okP and prev and prev.numDays or 31
+	local lead = ((info.firstWeekday or 1) - firstDay + 7) % 7
+	local idx = 1
+	local fmtDate = function(m, d) local mn = CALENDAR_FULLDATE_MONTH_NAMES; return (mn and mn[m] or tostring(m)) .. " " .. d end
+	for d = prevDays - lead + 1, prevDays do
+		local b = BZ.days[idx]
+		b.psDate = fmtDate(prev and prev.month or 0, d)
+		paintBlizzDay(b, d, -1, dayEvents(-1, d), false, false)
+		idx = idx + 1
 	end
-	y = y + rowsN * (cellH + gap)
+	for d = 1, info.numDays or 0 do
+		local b = BZ.days[idx]
+		local isToday = isThis and now.monthDay == d
+		local sel = selectedDay == d
+		b.psDate = fmtDate(info.month, d)
+		paintBlizzDay(b, d, 0, byDay[d] or {}, isToday, sel)
+		if sel then
+			BZ.weekSel:ClearAllPoints()
+			BZ.weekSel:SetPoint("CENTER", BZ.week[(idx - 1) % 7 + 1], "CENTER", 0, 0)
+			BZ.weekSel:Show()
+		end
+		idx = idx + 1
+	end
+	local okN, nxt = pcall(C_Calendar.GetMonthInfo, 1)
+	local d = 1
+	while idx <= 42 do
+		local b = BZ.days[idx]
+		b.psDate = fmtDate(okN and nxt and nxt.month or 0, d)
+		paintBlizzDay(b, d, 1, dayEvents(1, d), false, false)
+		d, idx = d + 1, idx + 1
+	end
+	y = y + floor(CAL_H * scale + 0.5) + 12
 	if selectedDay and byDay[selectedDay] then
 		local evs = byDay[selectedDay]
 		parts.DayTitle:SetText(format("%s %d", monthTitle(info), selectedDay))
@@ -854,11 +1173,10 @@ function EV.Render()
 	local width = mainWidth()
 	local x, y = SH.pad, 8
 	content:SetWidth(width + SH.pad * 2)
-	layoutChrome(width)
+	local view = viewKey()
+	layoutChrome(width, view == "calendar")
 	local info = ensureMonth()
 	monthBar.Title:SetText(info and monthTitle(info) or L["Events"])
-	monthBar:Show()
-	local view = viewKey()
 	local list, byDay = uniqueMonthEvents(info)
 	if searchQuery ~= "" then
 		local filtered = {}
@@ -878,6 +1196,8 @@ function EV.Render()
 
 	for _, c in ipairs(dayCells) do c:Hide() end
 	for _, h in ipairs(weekHeads) do h:Hide() end
+	if BZ.frame then BZ.frame:Hide() end
+	monthBar:SetShown(view ~= "calendar")
 	for _, c in ipairs(cards) do c:Hide() end
 
 	if not askCalendar() then

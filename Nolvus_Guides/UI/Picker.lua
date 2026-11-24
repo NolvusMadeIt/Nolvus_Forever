@@ -1643,6 +1643,7 @@ local function navItems(counts, total, commTotal)
 	for _, c in ipairs(NOLVUS_CATS) do
 		if exists[c] then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[c] or 0, indent = true } end
 	end
+	items[#items + 1] = { separator = true }   -- a short line between Nolvus's own guides and the community's
 	items[#items + 1] = { key = COMM_ALL, label = L["Community Guides"], icon = "layers", gameIcon = categoryGameIcon("Community"), count = commTotal, zero = true }
 	for _, c in ipairs(COMMUNITY_CATS) do
 		items[#items + 1] = { key = COMM .. c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[COMM .. c] or 0, indent = true, zero = true }

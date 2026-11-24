@@ -12,6 +12,7 @@ local CATEGORY = "Pets & Mounts"
 local SH = W.SHELL or { pad = 32, side = 20, sidebar = 220 }
 local DETAIL_W = 372
 local MODEL_H = 210
+local MODEL_TOP = 16   -- the model sits a little down from the top edge so wings and heads are not cut
 local ROW_H = 28
 local MAX_SPECIES = 8000
 local MAX_AURAS = 255
@@ -301,6 +302,37 @@ function PM.GuideFor(name)
 	return nil
 end
 
+-- The Codex item behind a mount or pet: mounts by the spell the item teaches, pets by the game's
+-- own item-to-species answer (or the exact name when the client lacks it). Built once, on demand.
+local itemOf
+local function codexItem(kind, id, spell, name)
+	local C = ns.Codex
+	if not (C and C.Each and (C.IsLoaded() or C.Load())) then return nil end
+	if not itemOf then
+		itemOf = { mount = {}, pet = {}, petName = {} }
+		C.Each("mount", function(item)
+			local rec = C.Item(item)
+			if rec and rec.spell then itemOf.mount[rec.spell] = item end
+		end)
+		local P = C_PetJournal
+		C.Each("pet", function(item, iname)
+			local sid = P and call(P.GetPetInfoByItemID, item)
+			if type(sid) == "number" then itemOf.pet[sid] = itemOf.pet[sid] or item end
+			if type(iname) == "string" then itemOf.petName[iname:lower()] = item end
+		end)
+	end
+	if kind == "mount" then return spell and itemOf.mount[spell] end
+	return itemOf.pet[id] or (name and itemOf.petName[name:lower()])
+end
+PM.CodexItem = codexItem
+
+local function spotText(r)
+	local t = { r.label or "" }
+	if r.detail and r.detail ~= "" then t[#t + 1] = r.detail end
+	if r.x and r.y then t[#t + 1] = format("%.1f, %.1f", r.x, r.y) end
+	return table.concat(t, DOT)
+end
+
 function PM.Details(e)
 	if not e then return nil end
 	local d = { kind = e.kind, id = e.id, name = e.name, icon = iconFor(e.kind, e.id, e.icon), collected = e.collected, other = e.other, creature = e.creature or CREATURE[e.name] }
@@ -320,6 +352,22 @@ function PM.Details(e)
 	end
 	d.description = str(desc)
 	d.lines, d.pairs = PM.ParseSource(source)
+	-- where to get it from our own data (the Codex), filled in from what your collector saw
+	local spell = e.spell
+	if e.kind == "mount" and not spell then local _, sp = call(C_MountJournal and C_MountJournal.GetMountInfoByID, e.id) spell = sp end
+	local item = codexItem(e.kind, e.id, spell, e.name)
+	local Lk = ns.Lookup
+	if item and Lk and Lk.Sources then
+		local rec = ns.Codex.Item(item)
+		d.item, d.itemKind = item, rec and rec.kind or e.kind
+		d.where = {}
+		local list = Lk.Sources(d.itemKind, item) or {}
+		for i, r in ipairs(list) do
+			d.where[#d.where + 1] = { text = spotText(r), index = i, guideable = r.guideable, available = r.available, seen = r.seen }
+		end
+		local best = Lk.BestSource and Lk.BestSource(list)
+		for i, r in ipairs(list) do if r == best then d.bestIndex = i end end
+	end
 	d.boss = PM.BossOf(d.pairs)
 	d.guide, d.guideTitle = PM.GuideFor(e.name)
 	return d
@@ -464,13 +512,23 @@ end
 local function setButtons()
 	local d = details
 	local boss = info and info.boss
+	local route = info and not boss and info.bestIndex ~= nil
 	d.Primary:SetShown(info ~= nil)
 	d.Secondary:SetShown(boss ~= nil)
 	d.Guide:SetShown(info ~= nil and info.guide ~= nil)
 	if not info then return end
+	d.Primary:ClearAllPoints()
+	if boss then
+		d.Primary:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", SH.side, SH.side)
+	else
+		d.Primary:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -SH.side, SH.side)
+	end
 	if boss then
 		W.SetButtonText(d.Primary, L["Guide me"])
 		d.Primary.psTip = L["Point the arrow at the entrance of the dungeon or raid."]
+	elseif route then
+		W.SetButtonText(d.Primary, L["Guide me"])
+		d.Primary.psTip = L["Opens a guide that takes you to the best place to get it."]
 	else
 		W.SetButtonText(d.Primary, L["Find a guide"])
 		d.Primary.psTip = L["Search the guides for this item."]
@@ -483,18 +541,15 @@ end
 local function paintModel()
 	local m = details and details.Model
 	if not m then return end
-	if info and type(info.creature) == "number" and info.creature > 0 then
+	local creature = info and type(info.creature) == "number" and info.creature > 0 and info.creature
+	local display = info and type(info.display) == "number" and info.display > 0 and info.display
+	if creature or display then
 		m:Show()
 		call(m.ClearModel, m)
-		call(m.SetCreature, m, info.creature)
+		if creature then call(m.SetCreature, m, creature) else call(m.SetDisplayInfo, m, display) end
 		call(m.SetPortraitZoom, m, 0)
-		call(m.SetCamDistanceScale, m, 1.4)
-	elseif info and type(info.display) == "number" and info.display > 0 then
-		m:Show()
-		call(m.ClearModel, m)
-		call(m.SetDisplayInfo, m, info.display)
-		call(m.SetPortraitZoom, m, 0)
-		call(m.SetCamDistanceScale, m, 1.4)
+		-- a fresh pick starts square-on and far enough back to show the whole creature
+		if m.psReset then m.psReset() else call(m.SetCamDistanceScale, m, 1.8) end
 	else
 		m:Hide()
 	end
@@ -520,6 +575,14 @@ function PM.RenderDetails()
 		parts[#parts + 1] = table.concat(info.lines, "\n")
 	else
 		parts[#parts + 1] = L["The game gives no source for this."]
+	end
+	if info.where and #info.where > 0 then
+		local w = { "\n" .. L["Where to get it"] }
+		for i, r in ipairs(info.where) do
+			if i > 6 then break end
+			w[#w + 1] = (r.available and "" or "|cff8a8a8a") .. "\226\128\162 " .. r.text .. (r.available and "" or "|r")
+		end
+		parts[#parts + 1] = table.concat(w, "\n")
 	end
 	if info.boss then
 		parts[#parts + 1] = format(L["In the Adventure Guide: %s"], info.boss.encounter and (info.boss.encounter .. ", " .. info.boss.instance) or info.boss.instance)
@@ -554,6 +617,15 @@ local function primary()
 	local AS = UI.ArmourSets
 	local drop = bossDrop()
 	if drop and AS then AS.GuideMe(nil, drop) return end
+	local Lk = ns.Lookup
+	if info.bestIndex and info.item and Lk and Lk.Guide then
+		local gid = Lk.Guide(info.itemKind, info.item, info.bestIndex)
+		if gid then
+			ns.Set("ui.shown", true)
+			if shell then shell:Hide() end
+			return
+		end
+	end
 	if UI.ShowLookup then UI.ShowLookup({ query = info.name }) end
 end
 local function secondary()
@@ -616,14 +688,15 @@ function PM.Build(parent, hub)
 	rule:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
 	local okModel, m = pcall(CreateFrame, "PlayerModel", nil, d)
 	if okModel and m then
-		m:SetPoint("TOPLEFT", d, "TOPLEFT", 1, 0)
-		m:SetPoint("TOPRIGHT", d, "TOPRIGHT", 0, 0)
+		m:SetPoint("TOPLEFT", d, "TOPLEFT", 1, -MODEL_TOP)
+		m:SetPoint("TOPRIGHT", d, "TOPRIGHT", 0, -MODEL_TOP)
 		m:SetHeight(MODEL_H)
-		m:EnableMouse(false)
 		d.Model = m
+		-- drag to turn, wheel to zoom, and the game's own zoom and rotate buttons
+		if W.ModelControls then W.ModelControls(m, { dist = 1.8, minDist = 0.7, maxDist = 4 }) else m:EnableMouse(false) end
 	end
 	d.Title = W.Text(d, "display", "text")
-	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", SH.side, -(MODEL_H + 8))
+	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", SH.side, -(MODEL_TOP + MODEL_H + 8))
 	d.Title:SetWidth(DETAIL_W - 2 * SH.side)
 	d.Title:SetJustifyH("LEFT")
 	d.Title:SetWordWrap(false)
@@ -633,7 +706,7 @@ function PM.Build(parent, hub)
 	d.Sub:SetJustifyH("LEFT")
 	d.Sub:SetWordWrap(true)
 	d.Scroll = W.Scroll(d)
-	d.Scroll:SetPoint("TOPLEFT", d, "TOPLEFT", SH.side, -(MODEL_H + 56))
+	d.Scroll:SetPoint("TOPLEFT", d, "TOPLEFT", SH.side, -(MODEL_TOP + MODEL_H + 56))
 	d.Scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -SH.side + 8, SH.side + 24 + 8 + 24 + 8)
 	d.Scroll.Child:SetWidth(DETAIL_W - 2 * SH.side)
 	d.Body = W.Text(d.Scroll.Child, "note", "text")

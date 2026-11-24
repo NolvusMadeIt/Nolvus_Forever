@@ -160,6 +160,28 @@ function AS.Piece(sourceID)
 end
 function AS.ClearCache() pieceCache = {} end
 
+-- Where a piece comes from in our own data (the Codex, filled in from what your collector saw):
+-- used when the game's wardrobe only names a source type, and to route you there.
+local function spotText(r)
+	local t = { r.label or "" }
+	if r.detail and r.detail ~= "" then t[#t + 1] = r.detail end
+	if r.x and r.y then t[#t + 1] = format("%.1f, %.1f", r.x, r.y) end
+	return table.concat(t, DOT)
+end
+function AS.WhereOf(p)
+	local Lk = ns.Lookup
+	if not (p and p.itemID and Lk and Lk.Sources) then return end
+	local list = Lk.Sources("item", p.itemID) or {}
+	p.where = {}
+	for i, r in ipairs(list) do
+		if i > 3 then break end
+		p.where[i] = { text = spotText(r), available = r.available }
+	end
+	local best = Lk.BestSource and Lk.BestSource(list)
+	p.bestIndex = nil
+	for i, r in ipairs(list) do if r == best then p.bestIndex = i end end
+end
+
 local journal = {}
 function AS.FindJournal(instanceName, encounterName)
 	if not instanceName then return nil end
@@ -230,12 +252,12 @@ local function inCombat() return InCombatLockdown and InCombatLockdown() and tru
 function AS.OpenJournal(p, drop)
 	drop = drop or (p and p.drops and p.drops[1])
 	if not drop then return false end
-	if inCombat() then ns.Print(L["The Adventure Guide opens after combat."]) return false end
+	if inCombat() then AS.note = L["The Adventure Guide opens after combat."] return false end
 	if EncounterJournal_LoadUI then call(EncounterJournal_LoadUI)
 	elseif C_AddOns and C_AddOns.LoadAddOn then call(C_AddOns.LoadAddOn, "Blizzard_EncounterJournal") end
 	local iid, eid = AS.FindJournal(drop.instance, drop.encounter)
 	if not iid or not EncounterJournal_OpenJournal then
-		ns.Print(format(L["%s is not in the Adventure Guide."], drop.instance or "?"))
+		AS.note = format(L["%s is not in the Adventure Guide."], drop.instance or "?")
 		return false
 	end
 	local ok = pcall(EncounterJournal_OpenJournal, nil, iid, eid, nil, nil, p and p.itemID or nil)
@@ -248,12 +270,13 @@ function AS.GuideMe(p, drop)
 	local iid = AS.FindJournal(drop.instance, drop.encounter)
 	local map, x, y, name = AS.Entrance(iid)
 	local Nav = ns.Nav
+	-- the answer goes on the page (AS.note), never into chat
 	if not (map and Nav and Nav.SetTarget) then
-		ns.Print(format(L["No entrance found for %s."], drop.instance or "?"))
+		AS.note = format(L["No entrance found for %s."], drop.instance or "?")
 		return false
 	end
 	Nav.SetTarget(map, x * 100, y * 100, name or drop.instance, nil, "dungeon")
-	ns.Print(format(L["Arrow set to the entrance of %s."], name or drop.instance))
+	AS.note = format(L["Arrow set to the entrance of %s."], name or drop.instance)
 	return true
 end
 
@@ -366,6 +389,7 @@ local function paintModel()
 	call(m.SetUnit, m, "player")
 	call(m.Undress, m)
 	for _, p in ipairs(pieces) do call(m.TryOn, m, p.sourceID) end
+	if m.psApply then m.psApply() end
 end
 
 local function paintButtons()
@@ -374,10 +398,20 @@ local function paintButtons()
 	local boss = p and p.drops and p.drops[1]
 	d.Primary:SetShown(p ~= nil)
 	d.Secondary:SetShown(boss ~= nil)
+	d.Primary:ClearAllPoints()
+	if boss then
+		d.Primary:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", SH.side, SH.side)
+	else
+		d.Primary:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -SH.side, SH.side)
+	end
 	if boss then
 		W.SetButtonText(d.Primary, L["Guide me"])
 		d.Primary.psTip = L["Point the arrow at the entrance of the dungeon or raid."]
-		d.Note:SetText(boss.text)
+		d.Note:SetText(AS.note or boss.text)
+	elseif p and p.bestIndex then
+		W.SetButtonText(d.Primary, L["Guide me"])
+		d.Primary.psTip = L["Opens a guide that takes you to the best place to get it."]
+		d.Note:SetText(AS.note or (p.where[p.bestIndex] or p.where[1] or {}).text or "")
 	elseif p then
 		W.SetButtonText(d.Primary, L["Find a guide"])
 		d.Primary.psTip = L["Search the guides for this item."]
@@ -415,15 +449,20 @@ function AS.RenderDetails()
 		r.Name:SetTextColor(qualityRGB(p.quality))
 		r.State:SetText(p.collected and L["Collected"] or L["Not collected"])
 		W.Color(r.State, p.collected and "success" or "textMuted")
+		local open = i == selPiece
 		local lines = {}
 		if p.drops[1] then
 			for _, dr in ipairs(p.drops) do lines[#lines + 1] = dr.text end
+		elseif p.where and p.where[1] then
+			for j, w in ipairs(p.where) do
+				if j > (open and 3 or 1) then break end
+				lines[#lines + 1] = w.available and w.text or ("|cff8a8a8a" .. w.text .. "|r")
+			end
 		else
 			lines[1] = p.typeText
 		end
 		r.Source:SetText(table.concat(lines, "\n"))
 		local h = PIECE_H + (#lines - 1) * 14
-		local open = i == selPiece
 		r.Selected:SetShown(open)
 		if open and #p.others > 0 then
 			local o = { G("WARDROBE_OTHER_ITEMS", L["Other items using this appearance:"]) }
@@ -483,7 +522,10 @@ function AS.Select(set)
 	pieces = {}
 	for _, id in ipairs(AS.SourcesOf(set)) do
 		local p = AS.Piece(id)
-		if p then pieces[#pieces + 1] = p end
+		if p then
+			if not p.where then AS.WhereOf(p) end
+			pieces[#pieces + 1] = p
+		end
 	end
 	for i, p in ipairs(pieces) do if not p.collected and p.drops[1] then selPiece = i break end end
 	if root and root:IsVisible() then
@@ -495,6 +537,7 @@ end
 function AS.Selected() return sel, pieces, selPiece end
 
 function AS.SelectPiece(i)
+	AS.note = nil
 	selPiece = (selPiece ~= i) and i or nil
 	AS.RenderDetails()
 end
@@ -502,11 +545,27 @@ end
 local function primary()
 	local p = selPiece and pieces[selPiece]
 	if not p then return end
-	if p.drops[1] then AS.GuideMe(p) else AS.FindGuide(p) end
+	AS.note = nil
+	if p.drops[1] then
+		AS.GuideMe(p)
+		paintButtons()
+		return
+	end
+	local Lk = ns.Lookup
+	if p.bestIndex and Lk and Lk.Guide then
+		local gid = Lk.Guide("item", p.itemID, p.bestIndex)
+		if gid then
+			ns.Set("ui.shown", true)
+			if shell then shell:Hide() end
+			return
+		end
+	end
+	AS.FindGuide(p)
 end
 local function secondary()
 	local p = selPiece and pieces[selPiece]
-	if p and p.drops[1] then AS.OpenJournal(p) end
+	AS.note = nil
+	if p and p.drops[1] then AS.OpenJournal(p) paintButtons() end
 end
 
 local events = CreateFrame("Frame")
@@ -561,8 +620,9 @@ function AS.Build(parent, hub)
 		m:SetPoint("TOPRIGHT", d, "TOPRIGHT", 0, 0)
 		m:SetHeight(MODEL_H)
 		call(m.SetAutoDress, m, false)
-		m:EnableMouse(false)
 		d.Model = m
+		-- drag to turn, wheel to zoom, and the game's own zoom and rotate buttons
+		if W.ModelControls then W.ModelControls(m, { dist = 1, minDist = 0.5, maxDist = 2.5 }) else m:EnableMouse(false) end
 	end
 	d.Title = W.Text(d, "display", "text")
 	d.Title:SetPoint("TOPLEFT", d, "TOPLEFT", SH.side, -(MODEL_H + 8))

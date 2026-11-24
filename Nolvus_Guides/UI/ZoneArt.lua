@@ -189,6 +189,7 @@ function ZA.Paint(a, uiMapID, focusX, focusY, index)
 		return false
 	end
 	a.Band:Hide()
+	a.psMap, a.psIndex = uiMapID, index
 	local lw, lh, tileW, tileH = info.layerWidth, info.layerHeight, info.tileWidth, info.tileHeight
 	local fx = min(1, max(0, (focusX or 50) / 100))
 	local fy = min(1, max(0, (focusY or 50) / 100))
@@ -196,7 +197,7 @@ function ZA.Paint(a, uiMapID, focusX, focusY, index)
 	a.Canvas:SetSize(lw * s, lh * s)
 	a.Canvas:ClearAllPoints()
 	a.Canvas:SetPoint("TOPLEFT", a, "TOPLEFT", x, -y)
-	a.psCanvas = { x, y, lw * s, lh * s }
+	a.psCanvas = { x, y, lw * s, lh * s, s, lw, lh }
 	local x0, y0 = -x / s, -y / s
 	local x1, y1 = x0 + w / s, y0 + h / s
 	local cols, rows = ceil(lw / tileW), ceil(lh / tileH)
@@ -238,4 +239,67 @@ function ZA.Paint(a, uiMapID, focusX, focusY, index)
 	end
 	for i = n + 1, #shapes do shapes[i]:Hide() end
 	return true, reveal
+end
+
+-- Drag the map to look around it (and the wheel to zoom), the way the world map pans: the canvas
+-- follows the cursor, the tiles are redrawn for the new view a few times a second while dragging
+-- and once on release, and onMoved(a) puts the pins back. Runs only while the button is held.
+function ZA.EnableDrag(a, onMoved, maxZoom)
+	if rawget(a, "psDrag") ~= nil then return end
+	a.psDrag = false
+	a:EnableMouse(true)
+	if a.EnableMouseWheel then a:EnableMouseWheel(true) end
+	local function repaint(dx, dy)
+		local c = a.psCanvas
+		if not (c and a.psMap) then return end
+		local x, y, cw, ch = c[1] + dx, c[2] - dy, c[3], c[4]
+		local fx = (a.psW / 2 - x) / cw
+		local fy = ((a.psFocusY or a.psH / 2) - y) / ch
+		ZA.Paint(a, a.psMap, min(100, max(0, fx * 100)), min(100, max(0, fy * 100)), a.psIndex)
+		if onMoved then onMoved(a) end
+	end
+	a.psRepaint = repaint
+	local sx, sy, moved, last = 0, 0, 0, 0
+	local function cursor()
+		local x, y = GetCursorPosition()
+		local sc = a:GetEffectiveScale()
+		return x / sc, y / sc
+	end
+	local function tick(_, elapsed)
+		local x, y = cursor()
+		local dx, dy = x - sx, y - sy
+		local c = a.psCanvas
+		if c then
+			a.Canvas:ClearAllPoints()
+			a.Canvas:SetPoint("TOPLEFT", a, "TOPLEFT", c[1] + dx, -(c[2] - dy))
+		end
+		last = last + elapsed
+		if last > 0.15 and (dx ~= 0 or dy ~= 0) then
+			last = 0
+			repaint(dx, dy)
+			sx, sy = x, y
+		end
+	end
+	a:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" or not a.psCanvas then return end
+		sx, sy = cursor()
+		last, moved = 0, 0
+		a.psDrag = true
+		a:SetScript("OnUpdate", tick)
+	end)
+	a:SetScript("OnMouseUp", function(_, button)
+		if button ~= "LeftButton" or not a.psDrag then return end
+		a:SetScript("OnUpdate", nil)
+		a.psDrag = false
+		local x, y = cursor()
+		repaint(x - sx, y - sy)
+	end)
+	a:SetScript("OnHide", function()
+		if a.psDrag then a:SetScript("OnUpdate", nil) a.psDrag = false end
+	end)
+	a:SetScript("OnMouseWheel", function(_, delta)
+		if not a.psCanvas then return end
+		a.psZoom = min(maxZoom or 4, max(1, (a.psZoom or 1) + delta * 0.25))
+		repaint(0, 0)
+	end)
 end
