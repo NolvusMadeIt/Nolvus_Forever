@@ -1410,7 +1410,10 @@ function Own.coming(p, depth)
 		local tg = t.goal
 		if stepApplies(t.step) and Guides.Matches(tg.only, player) then
 			mine = true
-			if not tg.optional and goalApplies(tg)
+			-- a turn-in behind the live step, its quest not in the log: passed without it, not coming
+			-- (a follow-up gated on it stays blocked: e.g. 831 at Gar'Thok when 830's envelope was never had)
+			local behind = computed and t.s < computed and not Compat().IsOnQuest(p)
+			if not behind and not tg.optional and goalApplies(tg)
 				and not (skipped and (skipped[t.s] or skipped[t.key])) and not (manual and manual[t.key])
 				and not unavailableFor(tg, (depth or 0) + 1) then
 				return true
