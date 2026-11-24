@@ -3283,6 +3283,7 @@ L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot 
 -- window categories
 L["Tools"] = "工具"
 L["Create"] = "创建"
+L["Create an event"] = "创建活动"
 
 -- FlareUI modules
 L["XP Bar"] = "经验条"

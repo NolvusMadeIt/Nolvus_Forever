@@ -228,7 +228,7 @@ local REASONS = {
 -- The page
 ---------------------------------------------------------------------------
 
-local hub, root, scroll, content, switcher, monthBar
+local hub, root, scroll, content, switcher, monthBar, createBtn
 local parts, rows, cards, dayCells, weekHeads = {}, {}, {}, {}, {}
 local selected, message, selectedDay, viewMonth, viewYear
 local today, summary = {}, {}
@@ -522,6 +522,42 @@ local function newDayCell(parent)
 	return c
 end
 
+local calendarHooked = false
+
+local function refreshFromCalendar()
+	if C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+	if root and root:IsVisible() then rerender() end
+end
+
+local function hookCalendarFrame()
+	local frame = _G.CalendarFrame
+	if calendarHooked or not frame or not frame.HookScript then return end
+	calendarHooked = true
+	frame:HookScript("OnHide", refreshFromCalendar)
+	frame:HookScript("OnShow", function()
+		if C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+	end)
+end
+
+-- Opens the game's own calendar so a player can create an event there. Our page
+-- rereads C_Calendar when that window closes or the calendar list changes.
+-- Forever's Blizzard_Calendar_Bootstrap.lua (Interface 16001) defines ToggleCalendar:
+-- it loads Blizzard_Calendar, then Calendar_Toggle shows or hides CalendarFrame.
+-- Events created there appear on our page via CALENDAR_UPDATE_EVENT_LIST and the hooks below.
+local function openBlizzardCalendar()
+	if type(ToggleCalendar) == "function" then
+		pcall(ToggleCalendar)
+	else
+		local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+		if type(load) == "function" then pcall(load, "Blizzard_Calendar") end
+		if type(Calendar_Toggle) == "function" then pcall(Calendar_Toggle) end
+	end
+	hookCalendarFrame()
+	if C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+	local frame = _G.CalendarFrame
+	if frame and frame.Raise and frame.IsShown and frame:IsShown() then frame:Raise() end
+end
+
 function EV.Build(parent, shell)
 	if root then return root end
 	hub = shell
@@ -550,6 +586,8 @@ function EV.Build(parent, shell)
 	monthBar.Title = W.Text(monthBar, "body", "text")
 	monthBar.Title:SetJustifyH("CENTER")
 
+	createBtn = W.Button(root, L["Create an event"], openBlizzardCalendar, { compact = true, height = 26 })
+
 	scroll = W.Scroll(root)
 	content = scroll.Child
 	parts.Open = W.Button(content, L["Open the guide"], function() if selected then EV.Open(selected) end end, { primary = true, compact = true, height = 24 })
@@ -576,9 +614,16 @@ end
 
 local function layoutChrome(width, noMonth)
 	local x = SH.pad
+	if createBtn and createBtn.Label then
+		createBtn:SetWidth(math.max(80, math.floor((createBtn.Label:GetStringWidth() or 0) + 22 + 0.5)))
+	end
+	local btnW = (createBtn and createBtn:GetWidth()) or 80
 	switcher:ClearAllPoints()
 	switcher:SetPoint("TOPLEFT", root, "TOPLEFT", x, -8)
-	paintSwitcher(width)
+	createBtn:ClearAllPoints()
+	createBtn:SetPoint("TOPRIGHT", root, "TOPRIGHT", -SH.pad, -8)
+	createBtn:Show()
+	paintSwitcher(math.max(80, width - btnW - 8))
 	monthBar:ClearAllPoints()
 	monthBar:SetPoint("TOPLEFT", switcher, "BOTTOMLEFT", 0, -8)
 	monthBar:SetPoint("TOPRIGHT", root, "TOPRIGHT", -SH.pad, -8 - 26 - 8)
@@ -1270,8 +1315,19 @@ function EV.Show(key)
 end
 
 local function visible() return root and root:IsVisible() end
-for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "CALENDAR_UPDATE_EVENT_LIST" }) do
-	ns.RegisterEvent(e, function() if visible() then rerender() end end)
+for _, evName in ipairs({
+	"QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP",
+	"CALENDAR_UPDATE_EVENT_LIST", "CALENDAR_UPDATE_EVENT", "CALENDAR_UPDATE_INVITE_LIST",
+	"CALENDAR_UPDATE_GUILD_EVENTS", "CALENDAR_UPDATE_PENDING_INVITES",
+	"CALENDAR_OPEN_EVENT", "CALENDAR_CLOSE_EVENT", "CALENDAR_ACTION_PENDING",
+}) do
+	local ev = evName
+	ns.RegisterEvent(ev, function()
+		if ev:find("CALENDAR_", 1, true) and C_Calendar and C_Calendar.OpenCalendar then
+			pcall(C_Calendar.OpenCalendar)
+		end
+		if visible() then rerender() end
+	end)
 end
 ns.On("SHOW_EVENTS", EV.Show)
 ns.RegisterCommand("events", function() ns.Fire("SHOW_EVENTS") end, L["Open Events: the holidays and world events and their quests"])

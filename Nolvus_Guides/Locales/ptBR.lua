@@ -3214,6 +3214,7 @@ L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot 
 -- window categories
 L["Tools"] = "Ferramentas"
 L["Create"] = "Criar"
+L["Create an event"] = "Criar um evento"
 
 -- FlareUI modules
 L["XP Bar"] = "Barra de XP"
