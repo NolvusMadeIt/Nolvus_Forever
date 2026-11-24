@@ -103,7 +103,7 @@ ns.RegisterCommand("status", function()
 		if goal.status ~= "na" then
 			local mark = goal.status == "done" and "|cff4fd1c5[x]|r " or "[ ] "
 			local progress = goal.progress and (" (%d/%d)"):format(goal.progress.cur, goal.progress.max) or ""
-			DEFAULT_CHAT_FRAME:AddMessage("  " .. mark .. goal.text .. progress)
+			ns.Print("  " .. mark .. goal.text .. progress)
 		end
 	end
 end, L["Show the current guide and step"])
@@ -118,7 +118,7 @@ ns.RegisterCommand("tabs", function()
 	for i, t in ipairs(list) do
 		local mark = i == active and "|cff4fd1c5>|r " or "  "
 		local state = t.complete and L["complete"] or (L["step %d of %d"]):format(t.stepNumber or t.stepIndex or 0, t.stepTotal or t.stepCount)
-		DEFAULT_CHAT_FRAME:AddMessage(("%s%d. %s  |cff8a8f98%s|r"):format(mark, i, t.title, state))
+		ns.Print(("%s%d. %s  |cff8a8f98%s|r"):format(mark, i, t.title, state))
 	end
 end, L["List the open guide tabs"])
 

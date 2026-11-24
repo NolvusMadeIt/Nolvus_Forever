@@ -178,13 +178,3 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "qol" or path == "qol.bagSpace" or path == "qol.bagsLow" then refreshSoon() end
 end)
 
-if ns.RegisterCommand then
-	ns.RegisterCommand("bags", function()
-		local f, t = Space.Count()
-		ns.Print(format(L["Free slots: %d of %d"], f, t))
-		local j = Space.Cheapest()
-		if j then
-			ns.Print(format(L["Cheapest junk: %s (%s)"], itemText(j), j.value < huge and QoL.Money(j.value) or "?"))
-		end
-	end, L["Free bag slots and the cheapest junk"])
-end

@@ -1,0 +1,502 @@
+local ADDON, NS = ...
+local QoL = NS.QoL
+
+---------------------------------------------------------------------------
+-- FLARE COMPAT: what the larger modules ported from FlareUI (MIT) expect around them, built on
+-- Nolvus's own settings, windows and the game's art. Nothing here reads FlareUI or its settings.
+--   F.db.profile.tweaks   Flare's settings table, read and written through ns.Get/ns.Set("qol.<key>")
+--   F.LEM                 a small stand-in for FlareUI's edit mode library: frames move in Blizzard's
+--                         own Edit Mode, and their settings open in a Nolvus window
+---------------------------------------------------------------------------
+
+local F = { L = NS.L, modules = {} }
+QoL.FlareNS = F
+
+-- Bags & Looting (QoL/FlareBags.lua, FlareLoot*.lua): every option off, as in FlareUI, until the
+-- module is switched on; Skin Item Slots then draws its thin border with rarity colours
+local FONT = { face = "", size = 14, flags = "OUTLINE", enableShadow = false, shadowX = 1, shadowY = -1 }
+NS.RegisterDefaults("qol", {
+	bagModule = false,
+	bagColumns = 0, bagGaps = false, bagButtons = false, bagKeyring = false, bagReagent = false,
+	bagCombineEmpty = false, bagReverse = false, bagAutoOpen = false, bagView = "all",
+	bagWithCharacter = false, bagAutoSort = false,
+	bankColumns = 0, bankGaps = false, bankTight = false,
+	bagSkinSlots = true, bagThickBorders = false, bagRarity = true, bagJunkIcon = false, bagItemLevel = false,
+	bagUncollected = false, bagBoE = false, bagPlainEmpty = false,
+	bagItemFont = FONT, bagFreeSlotsFont = FONT, bagMoneyFont = FONT,
+	bagItemLevelFont = { face = "", size = 12, flags = "OUTLINE", enableShadow = false, shadowX = 1, shadowY = -1 },
+	lootFeed = false, lootFeedIcons = "square", lootFeedQuality = 0, lootFeedMoney = true, lootFeedPosition = "cursor",
+	lootFeedAlign = "center", lootFeedSkills = false,
+	lootFeedFont = { face = "__global", size = 14, flags = "OUTLINE", enableShadow = false, shadowX = 1, shadowY = -1 },
+	lootRolls = false,
+	lootRollFont = { face = "__global", size = 12, flags = "NONE", enableShadow = true, shadowX = 1, shadowY = -1 },
+	lootWindow = false, lootWindowFreeSlots = false,
+})
+
+-- Flare's settings that hold tables: kept as saved tables of their own
+local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true }
+
+local tweaks = setmetatable({}, {
+	__index = function(_, k)
+		local path = "qol." .. k
+		local v = NS.Get(path)
+		if TABLES[k] and type(v) ~= "table" then
+			NS.Set(path, {})
+			v = NS.Get(path)
+		end
+		return v
+	end,
+	-- (the same value again is no change: "t.x = t.x or {}" must not fire SETTING_CHANGED)
+	__newindex = function(_, k, v)
+		local path = "qol." .. k
+		if v ~= nil and rawequal(NS.Get(path), v) then return end
+		NS.Set(path, v)
+	end,
+})
+F.db = { profile = { tweaks = tweaks }, global = {} }
+F.Tweaks = tweaks
+
+function F.CharDB()
+	local s = QoL.State()
+	if type(s.flare) ~= "table" then s.flare = {} end
+	return s.flare
+end
+
+function F.BagModuleOn() return QoL.On("bagModule") and true or false end
+function F.IsGamepadUI() return NS.GamepadUI and NS.GamepadUI() and true or false end
+function F.LogError(where, err) if NS.NoteError then NS.NoteError(tostring(where) .. ": " .. tostring(err)) end end
+
+local A = C_AddOns
+function F.IsAddOnLoaded(name)
+	if A and A.IsAddOnLoaded then return A.IsAddOnLoaded(name) and true or false end
+	return IsAddOnLoaded and IsAddOnLoaded(name) and true or false
+end
+function F.GetAddOnMetadata(name, field)
+	if A and A.GetAddOnMetadata then return A.GetAddOnMetadata(name, field) end
+	return GetAddOnMetadata and GetAddOnMetadata(name, field)
+end
+function F.GetAddOnTitle(name) return F.GetAddOnMetadata(name, "Title") or name end
+
+-- colours (numbers, no art): the bronze of Flare's borders, its warm grey
+F.BORDER_COLOR = { r = 0.65, g = 0.49, b = 0.27, a = 1 }
+F.PALETTE = {
+	bronze1 = { 0.32, 0.24, 0.13 }, bronze2 = { 0.50, 0.38, 0.21 }, bronze3 = { 0.65, 0.49, 0.27 },
+	bronze4 = { 0.80, 0.60, 0.34 }, bronze5 = { 0.85, 0.68, 0.47 }, goldHighlight = { 1, 0.84, 0.50 },
+	goldOn = { 1, 0.82, 0.25 }, warmGrey = { 0.56, 0.51, 0.46 }, ground = { 0.05, 0.04, 0.03 },
+	infoBlue = { 0.25, 0.60, 1 },
+}
+
+-- borders: the game's own (Flare's border art is not shipped)
+F.EDGE_THIN = "Interface\\Buttons\\WHITE8x8"
+F.EDGE_THICK = "Interface\\Tooltips\\UI-Tooltip-Border"
+F.BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+function F.Edge(kind)
+	if kind == "thick" then return { edgeFile = F.EDGE_THICK, edgeSize = 12 } end
+	return { edgeFile = F.EDGE_THIN, edgeSize = 1 }
+end
+function F.BorderEdgeSize(_, size) return size or 16 end
+
+-- fonts: the game's font for the client's language (it has every letter); Flare's font pickers are
+-- not ported
+F.GLOBAL_FONT = "__global"
+function F.GetFontPath() return _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" end
+function F.SetFont(fs, path, size, flags)
+	if not fs then return end
+	if flags == "NONE" then flags = "" end
+	if not pcall(fs.SetFont, fs, path or F.GetFontPath(), size or 12, flags or "") then
+		pcall(fs.SetFont, fs, F.GetFontPath(), size or 12, flags or "")
+	end
+end
+F.SetFontFamily = F.SetFont
+function F.ApplyShadow(fs, font)
+	if not (fs and font) then return end
+	if font.enableShadow then
+		fs:SetShadowColor(0, 0, 0, 1)
+		fs:SetShadowOffset(font.shadowX or 1, font.shadowY or -1)
+	else
+		fs:SetShadowOffset(0, 0)
+	end
+end
+
+function F.OwnGameTooltip(owner, anchor)
+	if GameTooltip:IsShown() and not GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+	GameTooltip:SetOwner(owner, anchor)
+	if GameTooltip.StatusBar then GameTooltip.StatusBar:Hide() end
+end
+
+-- Flare's bronze icon: the glyph lit top to bottom, with a soft shadow (no art of its own)
+F.BronzeIcon = { TOP = 1.12, BOTTOM = 0.68, HOVER = 0.15, SHADOW = { 0, 0, 0, 0.85 }, LIGHT = { 1, 0.93, 0.75, 0.16 } }
+function F.BronzeIcon.Paint(icon, color, hover)
+	local B = F.BronzeIcon
+	local r, g, b, a = color.r, color.g, color.b, color.a or 1
+	local lift = hover and B.HOVER or 0
+	local top = CreateColor(math.min(1, r * B.TOP + lift), math.min(1, g * B.TOP + lift), math.min(1, b * B.TOP + lift), a)
+	local bottom = CreateColor(math.min(1, r * B.BOTTOM + lift), math.min(1, g * B.BOTTOM + lift), math.min(1, b * B.BOTTOM + lift), a)
+	icon:SetVertexColor(1, 1, 1, 1)
+	if icon.SetGradient then icon:SetGradient("VERTICAL", bottom, top) end
+end
+function F.BronzeIcon.Apply(icon, path, color)
+	local B = F.BronzeIcon
+	local layer, sub = icon:GetDrawLayer()
+	sub = math.max(sub or 0, 2)
+	icon:SetDrawLayer(layer, sub)
+	if not icon.nolvusShadow then
+		local parent = icon:GetParent()
+		local shadow = parent:CreateTexture(nil, layer, nil, sub - 2)
+		shadow:SetPoint("TOPLEFT", icon, "TOPLEFT", 1, -1)
+		shadow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+		icon.nolvusShadow = shadow
+		hooksecurefunc(icon, "Show", function() shadow:Show() end)
+		hooksecurefunc(icon, "Hide", function() shadow:Hide() end)
+	end
+	icon:SetTexture(path)
+	icon.nolvusShadow:SetTexture(path)
+	icon.nolvusShadow:SetVertexColor(B.SHADOW[1], B.SHADOW[2], B.SHADOW[3], B.SHADOW[4])
+	B.Paint(icon, color, false)
+end
+
+-- a reload offer (the secure reload button of QoL/FlareWindows.lua); out of combat
+function F.AskReload(text)
+	local W = QoL.FlareWindows
+	if not (W and W.Ask) or InCombatLockdown() then
+		if QoL.Flare then QoL.Flare.Note(text) end
+		return
+	end
+	W.Ask(text, F.L["Reload Now"], F.L["Later"], "/reload", nil, nil, function() C_UI.Reload() end)
+end
+
+-- a layout's own store of positions
+function F.LayoutHome(layouts, name)
+	layouts[name] = layouts[name] or {}
+	return layouts[name]
+end
+
+-- Conditions.Set: "a,b,c" -> { a = true, ... } (one of each rival pair)
+F.Conditions = {}
+function F.Conditions.Set(value, spec)
+	local set = {}
+	for token in tostring(value or ""):gmatch("[^,]+") do set[token] = true end
+	if spec and spec.rivals then
+		for a, b in pairs(spec.rivals) do if set[a] and set[b] then set[b] = nil end end
+	end
+	return set
+end
+
+---------------------------------------------------------------------------
+-- EDIT MODE STAND-IN (the part of FlareUI's FlareEditMode / LibEditMode the ported modules use)
+-- Registered frames show a selection box in Blizzard's Edit Mode; drag to move; click to open their
+-- settings in a Nolvus window (Scale, Fading...). The spot is saved per Edit Mode layout.
+---------------------------------------------------------------------------
+local LEM = { frameSelections = {}, frameCallbacks = {}, frameDefaults = {}, frameNames = {}, frameSettings = {} }
+F.LEM = LEM
+LEM.SettingType = { Dropdown = 0, Checkbox = 1, Slider = 2, Divider = 3, Expander = 4, Header = 5, ColorPicker = 10 }
+local cbEnter, cbExit, cbLayout = {}, {}, {}
+local editing = false
+local activeName
+
+local function layoutName()
+	if activeName then return activeName end
+	local ok, info = pcall(C_EditMode and C_EditMode.GetLayouts)
+	if ok and type(info) == "table" and info.activeLayout then
+		local i = info.activeLayout
+		if i == 1 then activeName = "Modern"
+		elseif i == 2 then activeName = "Classic"
+		else
+			local l = info.layouts and info.layouts[i - 2]
+			activeName = l and l.layoutName or "Modern"
+		end
+	end
+	return activeName or "Modern"
+end
+function LEM:GetActiveLayoutName() return layoutName() end
+function LEM:IsInEditMode() return editing end
+
+local function normalize(frame)
+	local scale = frame:GetScale() or 1
+	local left, top, right, bottom = frame:GetLeft(), frame:GetTop(), frame:GetRight(), frame:GetBottom()
+	if not left then return "CENTER", 0, 0 end
+	left, top, right, bottom = left * scale, top * scale, right * scale, bottom * scale
+	local pw, ph = UIParent:GetSize()
+	local x, y, point
+	if left < (pw - right) and left < math.abs((left + right) / 2 - pw / 2) then
+		x, point = left, "LEFT"
+	elseif (pw - right) < math.abs((left + right) / 2 - pw / 2) then
+		x, point = right - pw, "RIGHT"
+	else
+		x, point = (left + right) / 2 - pw / 2, ""
+	end
+	if bottom < (ph - top) and bottom < math.abs((bottom + top) / 2 - ph / 2) then
+		y, point = bottom, "BOTTOM" .. point
+	elseif (ph - top) < math.abs((bottom + top) / 2 - ph / 2) then
+		y, point = top - ph, "TOP" .. point
+	else
+		y = (bottom + top) / 2 - ph / 2
+	end
+	if point == "" then point = "CENTER" end
+	return point, x / scale, y / scale
+end
+
+local function moved(frame)
+	local point, x, y = normalize(frame)
+	frame:ClearAllPoints()
+	frame:SetPoint(point, UIParent, point, x, y)
+	local cb = LEM.frameCallbacks[frame]
+	if cb then NS.SafeCall(cb, frame, layoutName(), point, x, y) end
+end
+
+local dialog
+local function hideDialog() if dialog then dialog:Hide() end end
+
+local function selectionClick(sel, button)
+	if button ~= "LeftButton" then return end
+	LEM:OpenSettings(sel.parent)
+end
+
+function LEM:AddFrame(frame, callback, default, name)
+	local sel = CreateFrame("Frame", nil, frame)
+	sel:SetAllPoints()
+	sel:SetFrameStrata("DIALOG")
+	sel:EnableMouse(true)
+	sel:RegisterForDrag("LeftButton")
+	sel.parent = frame
+	local fill = sel:CreateTexture(nil, "BACKGROUND")
+	fill:SetAllPoints()
+	fill:SetColorTexture(0.25, 0.6, 1, 0.22)
+	sel.fill = fill
+	for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+		{ "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+		local line = sel:CreateTexture(nil, "BORDER")
+		line:SetColorTexture(0.25, 0.6, 1, 0.9)
+		line:SetPoint(e[1]); line:SetPoint(e[2])
+		if e[3] then line:SetHeight(1) else line:SetWidth(1) end
+	end
+	sel.label = sel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sel.label:SetPoint("CENTER")
+	sel.label:SetText(name or frame:GetName() or "")
+	sel:SetScript("OnDragStart", function(self)
+		if InCombatLockdown() then return end
+		local f = self.parent
+		f:SetMovable(true)
+		f:StartMoving()
+		self.dragging = true
+	end)
+	sel:SetScript("OnDragStop", function(self)
+		if not self.dragging then return end
+		self.dragging = nil
+		self.parent:StopMovingOrSizing()
+		moved(self.parent)
+	end)
+	sel:SetScript("OnMouseUp", selectionClick)
+	sel:Hide()
+	self.frameSelections[frame] = sel
+	self.frameCallbacks[frame] = callback
+	self.frameDefaults[frame] = default
+	self.frameNames[frame] = name
+	if editing then sel:Show() end
+end
+
+function LEM:AddFrameSettings(frame, settings) self.frameSettings[frame] = settings end
+function LEM:RefreshFrameSettings(frame) if dialog and dialog:IsShown() and dialog.frame == frame then LEM:OpenSettings(frame) end end
+function LEM:RefreshOpenSettings() if dialog and dialog:IsShown() and dialog.frame then LEM:OpenSettings(dialog.frame) end end
+function LEM:SetFrameSnapper() end
+function LEM:AddSelectionArea() end
+function LEM:GetFrameName(frame) return self.frameNames[frame] end
+function LEM:GetFrameSettings(frame) return self.frameSettings[frame] end
+function LEM:GetFrameDefaultPosition(frame) return self.frameDefaults[frame] end
+
+function LEM:RegisterCallback(event, fn)
+	if event == "enter" then cbEnter[#cbEnter + 1] = fn
+	elseif event == "exit" then cbExit[#cbExit + 1] = fn
+	elseif event == "layout" then
+		cbLayout[#cbLayout + 1] = fn
+		if NS.IsLoggedIn and NS.IsLoggedIn() then NS.SafeCall(fn, layoutName()) end
+	end
+end
+
+local function setEditing(on)
+	if editing == on then return end
+	editing = on
+	for _, sel in pairs(LEM.frameSelections) do sel:SetShown(on) end
+	for _, fn in ipairs(on and cbEnter or cbExit) do NS.SafeCall(fn) end
+	if not on then hideDialog() end
+end
+LEM.SetEditing = setEditing
+
+-- open Blizzard's Edit Mode (out of combat), where the frames can be moved
+function LEM:Open()
+	if InCombatLockdown() then return false end
+	local m = _G.EditModeManagerFrame
+	if m and not m:IsShown() then ShowUIPanel(m) end
+	return true
+end
+
+do
+	local hooked
+	local function hook()
+		if hooked then return end
+		if EventRegistry and EventRegistry.RegisterCallback then
+			EventRegistry:RegisterCallback("EditMode.Enter", function() setEditing(true) end, LEM)
+			EventRegistry:RegisterCallback("EditMode.Exit", function() setEditing(false) end, LEM)
+			hooked = true
+		elseif _G.EditModeManagerFrame then
+			_G.EditModeManagerFrame:HookScript("OnShow", function() setEditing(true) end)
+			_G.EditModeManagerFrame:HookScript("OnHide", function() setEditing(false) end)
+			hooked = true
+		end
+	end
+	hook()
+	NS.OnLogin(hook)
+	local ev = CreateFrame("Frame")
+	ev:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+	ev:SetScript("OnEvent", function()
+		local old = activeName
+		activeName = nil
+		local now = layoutName()
+		if now ~= old then for _, fn in ipairs(cbLayout) do NS.SafeCall(fn, now) end end
+	end)
+end
+
+-- sections, as Flare's ns.EditSections: a header, then its rows
+function F.EditSections()
+	local settings = {}
+	local function Section(key, items)
+		if not items or #items == 0 then return end
+		settings[#settings + 1] = { kind = LEM.SettingType.Header, name = F.L[key] }
+		for _, item in ipairs(items) do settings[#settings + 1] = item end
+	end
+	return Section, settings
+end
+function F.EditSection(key, items)
+	local Section, settings = F.EditSections()
+	Section(key, items)
+	return settings
+end
+
+-- the settings window
+local DW, PAD, HEAD = 360, 16, 44
+local function buildDialog()
+	local UI, Theme, W = NS.UI, NS.Theme, NS.Widgets
+	dialog = CreateFrame("Frame", "NolvusEditSettings", UIParent)
+	dialog:SetFrameStrata("DIALOG")
+	dialog:SetToplevel(true)
+	dialog:SetClampedToScreen(true)
+	dialog:EnableMouse(true)
+	dialog:SetMovable(true)
+	dialog:SetWidth(DW)
+	dialog:Hide()
+	Theme.Skin(dialog, "window")
+	local head = CreateFrame("Frame", nil, dialog)
+	head:SetPoint("TOPLEFT", 1, -1)
+	head:SetPoint("TOPRIGHT", -1, -1)
+	head:SetHeight(HEAD)
+	head:EnableMouse(true)
+	head:RegisterForDrag("LeftButton")
+	head:SetScript("OnDragStart", function() dialog:StartMoving() end)
+	head:SetScript("OnDragStop", function() dialog:StopMovingOrSizing() end)
+	dialog.Close = W.IconButton(head, "close", 24, NS.L["Close"], function() dialog:Hide() end, 12)
+	dialog.Close:SetPoint("RIGHT", head, "RIGHT", -10, 0)
+	dialog.Title = W.Text(head, "title", "text")
+	dialog.Title:SetPoint("LEFT", head, "LEFT", PAD, 0)
+	dialog.Title:SetPoint("RIGHT", dialog.Close, "LEFT", -8, 0)
+	dialog.body = CreateFrame("Frame", nil, dialog)
+	dialog.body:SetPoint("TOPLEFT", PAD, -HEAD)
+	dialog.body:SetPoint("TOPRIGHT", -PAD, -HEAD)
+	dialog.rows = {}
+	dialog.Reset = W.Button(dialog, NS.L["Reset Position"], function()
+		local f = dialog.frame
+		local d = f and LEM.frameDefaults[f]
+		if not d then return end
+		f:ClearAllPoints()
+		f:SetPoint(d.point or "CENTER", UIParent, d.point or "CENTER", d.x or 0, d.y or 0)
+		local cb = LEM.frameCallbacks[f]
+		if cb then NS.SafeCall(cb, f, layoutName(), d.point or "CENTER", d.x or 0, d.y or 0) end
+	end)
+	NS.CloseOnEscape("NolvusEditSettings")
+end
+
+local function hidden(item)
+	local h = item.hidden
+	if type(h) == "function" then local ok, v = pcall(h, layoutName()) return ok and v end
+	return h
+end
+local function disabled(item)
+	local d = item.disabled
+	if type(d) == "function" then local ok, v = pcall(d, layoutName()) return ok and v end
+	return d
+end
+
+function LEM:OpenSettings(frame)
+	if not dialog then buildDialog() end
+	local W = NS.Widgets
+	for _, r in ipairs(dialog.rows) do r:Hide() end
+	wipe(dialog.rows)
+	dialog.frame = frame
+	dialog.Title:SetText(LEM.frameNames[frame] or "")
+	local y = 0
+	local width = DW - PAD * 2
+	local ST = LEM.SettingType
+	for _, item in ipairs(LEM.frameSettings[frame] or {}) do
+		if not hidden(item) then
+			local row
+			local function getv() local ok, v = pcall(item.get, layoutName()) if ok then return v end end
+			local function setv(v)
+				if v == nil then v = item.default end
+				NS.SafeCall(item.set, layoutName(), v, false)
+				C_Timer.After(0, function() LEM:RefreshOpenSettings() end)
+			end
+			if item.kind == ST.Header then
+				row = CreateFrame("Frame", nil, dialog.body)
+				row:SetHeight(28)
+				row.Text = W.Text(row, "label", "accent")
+				row.Text:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 4)
+				row.Text:SetText(item.name or "")
+				row:SetWidth(width)
+			elseif item.kind == ST.Checkbox then
+				row = W.Toggle(dialog.body, item.name or "", nil, item.desc, nil, { get = getv, set = setv })
+			elseif item.kind == ST.Slider then
+				local step = item.valueStep or 1
+				local fmt = item.formatter or (step < 1 and "%.2f" or "%d")
+				row = W.Slider(dialog.body, item.name or "", nil, item.minValue or 0, item.maxValue or 1, step, fmt, item.desc, nil,
+					{ get = function() return getv() or item.default end, set = setv, release = true })
+			elseif item.kind == ST.Dropdown and item.values then
+				local function choices()
+					local list, out = item.values, {}
+					if type(list) == "function" then list = list() end
+					for _, c in ipairs(list or {}) do
+						if not c.isDivider then out[#out + 1] = { value = c.value or c.text, text = c.text } end
+					end
+					return out
+				end
+				row = W.Dropdown(dialog.body, item.name or "", nil, choices, item.desc, nil, { get = getv, set = setv })
+			end
+			if row then
+				if row.Refresh then row:Refresh() end
+				if disabled(item) and W.SetDisabledWhen then W.SetDisabledWhen(row, function() return disabled(item) end) end
+				local h = (row.psRow and W.LayoutRow(row, width)) or row:GetHeight()
+				row:ClearAllPoints()
+				row:SetPoint("TOPLEFT", dialog.body, "TOPLEFT", 0, -y)
+				row:Show()
+				y = y + h
+				dialog.rows[#dialog.rows + 1] = row
+			end
+		end
+	end
+	dialog.body:SetHeight(math.max(1, y))
+	dialog.Reset:ClearAllPoints()
+	dialog.Reset:SetPoint("TOPLEFT", dialog.body, "BOTTOMLEFT", 0, -10)
+	dialog:SetHeight(HEAD + y + 10 + dialog.Reset:GetHeight() + PAD)
+	dialog:ClearAllPoints()
+	local right = frame:GetRight() and (frame:GetRight() * frame:GetEffectiveScale() / UIParent:GetEffectiveScale()) or 0
+	if right + DW + 20 < UIParent:GetWidth() then
+		dialog:SetPoint("LEFT", frame, "RIGHT", 12, 0)
+	else
+		dialog:SetPoint("RIGHT", frame, "LEFT", -12, 0)
+	end
+	dialog:Show()
+	dialog:Raise()
+end
+
+-- the old mover command
+if NS.RegisterCommand then
+	NS.RegisterCommand("move", function() LEM:Open() end, NS.L["Open Edit Mode to move the Nolvus frames"])
+end

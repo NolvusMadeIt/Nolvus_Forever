@@ -42,8 +42,13 @@ function PL.Lines()
 end
 
 local function anchor()
-	local loot = LootFrame and LootFrame.IsShown and LootFrame:IsShown() and LootFrame
-	local roll = GroupLootContainer and GroupLootContainer.IsShown and GroupLootContainer:IsShown() and GroupLootContainer
+	-- the Loot Window and Loot Roll Window (QoL/FlareLoot*.lua) when they show, else Blizzard's
+	local mine = _G.Nolvus_LootWindow
+	local loot = (mine and mine:IsShown() and mine) or (LootFrame and LootFrame.IsShown and LootFrame:IsShown() and LootFrame)
+	local LR = ns.QoL and ns.QoL.FlareNS and ns.QoL.FlareNS.LootRolls
+	local rolls = LR and LR.Window and LR.Window()
+	local roll = (rolls and rolls:IsShown() and rolls)
+		or (GroupLootContainer and GroupLootContainer.IsShown and GroupLootContainer:IsShown() and GroupLootContainer)
 	local at = (#looted > 0 and loot) or (next(rolls) and roll) or loot or roll
 	F:ClearAllPoints()
 	if at then

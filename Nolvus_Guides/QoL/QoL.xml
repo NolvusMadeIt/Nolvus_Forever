@@ -31,5 +31,10 @@
 	<Script file="FlareWindows.lua"/>
 	<Script file="FlareSync.lua"/>
 	<Script file="FlareFlights.lua"/>
+	<Script file="FlareCompat.lua"/>
+	<Script file="FlareBags.lua"/>
+	<Script file="FlareLootWindow.lua"/>
+	<Script file="FlareLootRolls.lua"/>
+	<Script file="FlareLootFeed.lua"/>
 	<Script file="Options.lua"/>
 </Ui>

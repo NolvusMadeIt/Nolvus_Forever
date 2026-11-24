@@ -25,8 +25,7 @@ end
 
 -- on-screen note (never the chat)
 function Flare.Note(text)
-	local f = UIErrorsFrame
-	if f and f.AddMessage and text then f:AddMessage(text, 1, 0.82, 0) end
+	if text then ns.Note(text, 1, 0.82, 0) end
 end
 
 -- a CVar Nolvus sets for a switch, and the player's own value to put back (per character)

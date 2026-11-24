@@ -638,13 +638,62 @@ ns.RegisterEvent("PLAYER_LOGIN", onLogin)
 -- Chat output
 ---------------------------------------------------------------------------
 
+-- Nolvus never writes to the chat: messages are on-screen notes under the game's error text, and
+-- the longer answers of a slash command (help, lists) open in a small read-only window.
+
 local PREFIX = "|cff4fd1c5Nolvus Guides|r: "
+local notices, pending, fromCommand
+local inCommand = 0
+
+local function noticeFrame()
+	if notices then return notices end
+	notices = CreateFrame("MessageFrame", "NolvusNotices", UIParent)
+	notices:SetSize(900, 96)
+	if UIErrorsFrame then
+		notices:SetPoint("TOP", UIErrorsFrame, "BOTTOM", 0, -6)
+	else
+		notices:SetPoint("TOP", UIParent, "TOP", 0, -200)
+	end
+	notices:SetFrameStrata("HIGH")
+	notices:SetFontObject(GameFontHighlight)
+	notices:SetJustifyH("CENTER")
+	notices:SetInsertMode("BOTTOM")
+	notices:SetFading(true)
+	notices:SetTimeVisible(7)
+	notices:SetFadeDuration(1.5)
+	notices:EnableMouse(false)
+	return notices
+end
+
+-- one line on screen, now (never the chat)
+function ns.Note(text, r, g, b)
+	if text == nil or text == "" then return end
+	noticeFrame():AddMessage(PREFIX .. tostring(text), r or 1, g or 1, b or 1)
+end
+
+local function flush()
+	local lines, listing = pending, fromCommand
+	pending, fromCommand = nil, nil
+	if not lines then return end
+	if listing and #lines > 3 and ns.UI and ns.UI.ShowLines then
+		ns.UI.ShowLines("Nolvus Guides", lines)
+		return
+	end
+	for i = 1, #lines do ns.Note(lines[i]) end
+end
 
 function ns.Print(...)
 	local n = select("#", ...)
 	local parts = {}
 	for i = 1, n do parts[i] = tostring((select(i, ...))) end
-	DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. table.concat(parts, " "))
+	local text = table.concat(parts, " ")
+	if not pending then
+		pending = {}
+		if C_Timer and C_Timer.After then C_Timer.After(0, flush) end
+	end
+	pending[#pending + 1] = text
+	if inCommand > 0 then fromCommand = true end
+	if not (C_Timer and C_Timer.After) then flush() end
 end
 
 ns.debug = false
@@ -668,11 +717,18 @@ local function showHelp()
 	ns.Print(L["Commands"])
 	for i = 1, #commandOrder do
 		local name = commandOrder[i]
-		DEFAULT_CHAT_FRAME:AddMessage(("  /nolvus %s  |cff8a8f98%s|r"):format(name, commands[name].help or ""))
+		ns.Print(("  /nolvus %s  |cff8a8f98%s|r"):format(name, commands[name].help or ""))
 	end
 end
 
+local runCommand
 function ns.RunCommand(msg)
+	inCommand = inCommand + 1
+	local ok, err = pcall(runCommand, msg)
+	inCommand = inCommand - 1
+	if not ok then ns.NoteError(err) end
+end
+function runCommand(msg)
 	local name, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
 	if name == "" then
 		ns.Fire("TOGGLE_FRAME")

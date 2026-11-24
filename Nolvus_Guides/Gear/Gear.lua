@@ -744,7 +744,7 @@ function Gear.PrintScales()
 	local chosen = class and Gear.Scales.Chosen(class)
 	ns.Print(L["Custom scales"] .. ":")
 	for i, sc in ipairs(list) do
-		DEFAULT_CHAT_FRAME:AddMessage(("  %s%d. %s"):format(chosen == sc and ">" or " ", i, sc.name))
+		ns.Print(("  %s%d. %s"):format(chosen == sc and ">" or " ", i, sc.name))
 	end
 end
 

@@ -837,7 +837,7 @@ if SETTINGS and false then
         tip = "Deletes every learned NPC spot (all characters). They come back as you visit the NPCs again.", key = "compassClearNPC",
         get = function() return nil end,
         set = function() NS.NPCDB().spots = {}; if f then f.dirty = true end
-            print("|cFFFFD100Nolvus Guides:|r compass: learned NPC spots cleared") end}
+            if UIErrorsFrame then UIErrorsFrame:AddMessage("Nolvus Guides: compass: learned NPC spots cleared", 1, 0.82, 0) end end}
 end
 
 local ev = CreateFrame("Frame")

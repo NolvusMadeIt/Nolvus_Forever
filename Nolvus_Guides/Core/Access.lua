@@ -19,7 +19,7 @@ ns.Access = Access
 
 local floor, byte, char, sub = math.floor, string.byte, string.char, string.sub
 local function T(s) return (ns.L and rawget(ns.L, s)) or s end
-local function say(msg) if ns.Print then ns.Print(msg) else DEFAULT_CHAT_FRAME:AddMessage(msg) end end
+local function say(msg) if ns.Print then ns.Print(msg) elseif UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.82, 0) end end
 
 local TIER_OF = { [0xa1] = "member", [0xa2] = "tester", [0xa3] = "admin" }
 

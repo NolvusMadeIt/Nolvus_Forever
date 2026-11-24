@@ -231,7 +231,7 @@ if QoL.Restock then
 	})
 end
 
-register(QOL, L["Vendors"], L["Bags"], {
+register(QOL, L["Bags & Looting"], L["Bag space"], {
 	{ kind = "toggle", key = "qol.bagSpace", label = L["Bag space"],
 		help = L["When your bags are nearly full, a button shows the free slots and the cheapest junk in them, and while the step collects something the guide window says so too. Press twice to delete that junk: grey items, or common ones you marked as junk. Bindable."],
 		search = "bags, full bags, free slots, inventory, delete junk, destroy" },
@@ -244,7 +244,7 @@ register(QOL, L["Vendors"], L["Bags"], {
 })
 
 -- FlareUI modules (QoL/Flare*.lua)
-register(QOL, L["Vendors"], L["Looting"], {
+register(QOL, L["Bags & Looting"], L["Looting"], {
 	{ kind = "toggle", key = "qol.flareDeleteJunk", label = L["Delete Junk When Full"],
 		help = Flare.Help(L["With your bags full, clicking an item in the loot window first deletes your cheapest grey item to make room."] .. " " .. L["Never an item a guide quest needs or one you marked to keep. The deleted item shows at the top of the screen."]),
 		search = "delete junk, full bags, loot, destroy grey, make room" },
@@ -253,6 +253,153 @@ register(QOL, L["Vendors"], L["Looting"], {
 	{ kind = "toggle", key = "qol.autoDelete", label = L["Auto Type \"delete\""],
 		help = Flare.Help(L["Fills in DELETE when you destroy a valuable item."] .. " " .. L["You still press Yes yourself."]), search = "delete, destroy item, confirm" },
 })
+-- Bags & Looting (FlareUI's module: QoL/FlareBags.lua, FlareLootWindow.lua, FlareLootRolls.lua, FlareLootFeed.lua)
+do
+	local function bagsNS() return QoL.FlareNS and QoL.FlareNS.Bags end
+	local function bagAddon()
+		local B = bagsNS()
+		return B and B.GetOtherBagAddon and B:GetOtherBagAddon() or nil
+	end
+	local function moduleOff() return not QoL.On("bagModule") end
+	local function offOrAddon() return moduleOff() or bagAddon() ~= nil end
+	local function notCombined()
+		return offOrAddon() or not (GetCVarBool and GetCVarBool("combinedBags"))
+	end
+	local function rowsView()
+		local v = ns.Get("qol.bagView")
+		return v == "rows" or v == "rowsSets"
+	end
+	local function addonNote(text)
+		local name = bagAddon()
+		if name then return text .. " " .. string.format(L["%s is handling your bags: turn it off to use these options."], name) end
+		return text
+	end
+	local function cols(n)
+		local list = { { value = 0, label = L["Default"] } }
+		for i = 6, 20 do list[#list + 1] = { value = i, label = tostring(i) } end
+		return list
+	end
+	local qualities = {}
+	for q = 0, 4 do qualities[#qualities + 1] = { value = q, label = q == 0 and L["All Items"] or _G["ITEM_QUALITY" .. q .. "_DESC"] or tostring(q) } end
+
+	register(QOL, L["Bags & Looting"], L["Bag Window"], {
+		{ kind = "toggle", key = "qol.bagModule", label = L["Bags & Looting"],
+			help = Flare.Help(L["Your bags and what you loot."] .. " " .. L["Every option below starts off; with this off, Blizzard's bag and loot windows stay as they are."]),
+			search = "bags, bag window, backpack, loot window, loot rolls, loot feed" },
+		{ kind = "toggle", label = L["Combined Backpack"], child = true, disabled = offOrAddon,
+			get = function() return GetCVarBool("combinedBags") and true or false end,
+			set = function(on) if on == nil then on = false end SetCVar("combinedBags", on and 1 or 0) end,
+			help = addonNote(L["All your bags in one window. The same as Blizzard's Use Combined Bags option."] .. " " .. L["The options below need it on."]),
+			search = "combined bags, one bag, bag window, use combined bags" },
+		{ kind = "dropdown", key = "qol.bagColumns", label = L["Columns"], choices = cols, child = true, disabled = notCombined,
+			help = L["Slots per row in the combined backpack. Default keeps Blizzard's 10."] .. " " .. L["Needs Combined Backpack on."] },
+		{ kind = "toggle", key = "qol.bagGaps", label = L["Gaps Between Bags"], child = true, disabled = notCombined,
+			help = L["Each bag starts a new row in the combined backpack, with a gap above it."] .. " " .. L["Needs Combined Backpack on."] },
+		{ kind = "toggle", key = "qol.bagButtons", label = L["Integrated Bag Buttons"], child = true, disabled = notCombined,
+			help = L["Your bag slots down the side of the combined backpack:\n* Drag bags in and out\n* Point at one to highlight its items"] .. " " .. L["Needs Combined Backpack on."] },
+		{ kind = "toggle", key = "qol.bagKeyring", label = L["Keyring in Backpack"], child = true, disabled = notCombined,
+			help = L["Your keys sit at the bottom of the combined backpack instead of in a keyring window."] .. " " .. L["Needs Combined Backpack on. Shows once you've had a key."], search = "keys, keyring" },
+		{ kind = "toggle", key = "qol.bagReagent", label = L["Crafting Bag in Backpack"], child = true, disabled = notCombined,
+			help = L["Your crafting material bag sits at the bottom of the combined backpack instead of in its own window."] .. " " .. L["Needs Combined Backpack on."] },
+		{ kind = "toggle", key = "qol.bagReverse", label = L["Reverse Bag Fill"], child = true, disabled = function() return notCombined() or rowsView() end,
+			help = L["The backpack starts at the top left and fills left to right, downwards. Combine Empty Slots' slot comes last, at the bottom."] .. " " .. L["Not with Category Rows, whose headers sit above their sections."] },
+		{ kind = "toggle", key = "qol.bagCombineEmpty", label = L["Combine Empty Slots"], child = true, disabled = notCombined,
+			help = L["Your empty slots show as one, after your items, with the number of free slots on it."] .. " " .. L["Drop an item on it to put it in your bags."], search = "free slots, empty slots, hide empty slots, compact bags" },
+		{ kind = "dropdown", key = "qol.bagView", label = L["Bag View"], child = true, disabled = offOrAddon,
+			choices = { { value = "all", label = L["All Items"] }, { value = "filters", label = L["Category Filters"] },
+				{ value = "rows", label = L["Category Rows"] }, { value = "rowsSets", label = L["Category Rows + Sets"] } },
+			help = L["How your bags show your items:\n* Category Filters: buttons for Quest Items, Equipment, Materials and Consumables. Pick one and everything else dims\n* Category Rows: the combined backpack in sections: Quest Items, Equipment, Materials, Consumables, Junk and Other\n* Category Rows + Sets: a section for each of your equipment sets too, after Equipment"] .. " " .. L["Category Rows need the combined backpack. In a narrow backpack or separate bags, the filters sit in a drawer. Click the lit filter again, or right-click it, to clear it."],
+			search = "categories, filter, sort items, equipment sets" },
+	})
+	register(QOL, L["Bags & Looting"], L["Item Slots"], {
+		{ kind = "dropdown", key = "qol.bagSkinSlots", label = L["Skin Item Slots"], disabled = offOrAddon,
+			choices = { { value = "off", label = L["Off"] }, { value = "thin", label = L["Thin Borders"] }, { value = "thick", label = L["Thick Borders"] } },
+			get = function()
+				if ns.Get("qol.bagSkinSlots") == false then return "off" end
+				return ns.Get("qol.bagThickBorders") and "thick" or "thin"
+			end,
+			set = function(v)
+				if v == nil then v = "thin" end
+				ns.Set("qol.bagThickBorders", v == "thick")
+				ns.Set("qol.bagSkinSlots", v ~= "off")
+			end,
+			help = L["A border round each bag slot:\n* Off: Blizzard's own slots, for example when another addon skins your bags\n* Thin Borders: a thin border\n* Thick Borders: a thicker frame"] },
+		{ kind = "toggle", key = "qol.bagRarity", label = L["Colour by Rarity"], child = true,
+			disabled = function() return offOrAddon() or ns.Get("qol.bagSkinSlots") == false end,
+			help = L["The border in the item's quality colour."] .. " " .. L["Empty slots stay bronze, and every border is bronze with Colour by Rarity off."] },
+		{ kind = "toggle", key = "qol.bagJunkIcon", label = L["Junk Coin"], disabled = offOrAddon,
+			help = L["Grey items worth money show a coin all the time, not only at a vendor."] },
+		{ kind = "toggle", key = "qol.bagItemLevel", label = L["Item Level"], disabled = moduleOff,
+			help = L["In your bags, on the character sheet and in the inspect window, weapons and armour show their item level in the bottom left corner, in their quality colour. The inspect window also shows the player's average item level."] .. " " .. L["On the character sheet and in the inspect window it works with another bag addon too."],
+			search = "ilvl, gear score, inspect item level, average item level" },
+		{ kind = "toggle", key = "qol.bagUncollected", label = L["Uncollected Appearances"], disabled = offOrAddon,
+			help = L["An eye in the top right corner marks gear whose appearance you haven't collected yet and can learn."], search = "transmog, appearance" },
+		{ kind = "toggle", key = "qol.bagBoE", label = L["BoE Text"], disabled = offOrAddon,
+			help = L["Items that bind when equipped show BoE in the top left corner, until they're bound."], search = "bind on equip, boe, soulbound" },
+		{ kind = "toggle", key = "qol.bagPlainEmpty", label = L["Plain Empty Slots"], disabled = offOrAddon,
+			help = L["Every empty slot in the combined backpack looks the same, instead of showing its bag's picture."] },
+	})
+	register(QOL, L["Bags & Looting"], L["Tweaks"], {
+		{ kind = "toggle", key = "qol.bagWithCharacter", label = L["Open with Character Window"], disabled = moduleOff,
+			help = L["Your bags open with the character window and close with it."] .. " " .. L["The bank and guild bank always open your bags."] },
+		{ kind = "toggle", key = "qol.bagAutoSort", label = L["Sort Bags on Open"], disabled = offOrAddon,
+			help = L["Tidies your bags each time you open them, as the broom button does. Bags set to Ignore This Bag are left alone."] .. " " .. L["Not in combat, and not at a vendor, mailbox, bank, auction house or in a trade."],
+			search = "auto sort, clean up bags, tidy, sort bags" },
+		{ kind = "toggle", key = "qol.bagAutoOpen", label = L["Auto Open Containers"], disabled = offOrAddon,
+			help = L["Clams, loot bags and lockboxes you've unlocked open themselves when they land in your bags."] .. " " .. L["Not in combat, and not at a vendor, mailbox, bank, auction house or in a trade. A box that won't open is left alone."],
+			search = "open clams, open containers, auto open, lockbox" },
+	})
+	register(QOL, L["Bags & Looting"], L["Bank Window"], {
+		{ kind = "dropdown", key = "qol.bankColumns", label = L["Columns"], choices = cols, disabled = offOrAddon,
+			help = addonNote(L["Slots per row in the bank. Default keeps Blizzard's 8."] .. " " .. L["The bank never gets narrower than Blizzard's. With fewer columns, the slots sit in the middle."]) },
+		{ kind = "toggle", key = "qol.bankGaps", label = L["Gaps Between Bags"], disabled = offOrAddon,
+			help = L["Each bank bag starts a new row in the bank, with a gap above it."] },
+		{ kind = "toggle", key = "qol.bankTight", label = L["Tight Spacing"], disabled = offOrAddon,
+			help = L["Bank slots sit close together, as in your backpack."] },
+	})
+	local function feedOff() return moduleOff() or not ns.Get("qol.lootFeed") end
+	register(QOL, L["Bags & Looting"], L["Loot Windows"], {
+		{ kind = "toggle", key = "qol.lootWindow", label = L["Loot Window"], disabled = moduleOff,
+			help = L["A loot window replaces Blizzard's for corpses and chests:\n* How many of each item you already carry\n* The marks from your bags (item level, junk, BoE), as set under Item Slots\n* A looted item leaves a gap, so nothing moves under your mouse"] .. " " .. L["Move and scale it in Edit Mode (/nolvus move). With Blizzard's Loot Under Mouse on, it opens at your cursor. Not in the Gamepad UI."],
+			search = "loot window, loot frame, corpse, chest" },
+		{ kind = "toggle", key = "qol.lootWindowFreeSlots", label = L["Show Free Bag Slots"], child = true,
+			disabled = function() return moduleOff() or not ns.Get("qol.lootWindow") end,
+			help = L["How many bag slots you have free, at the bottom of the loot window. It turns red when your bags are full."], search = "free slots, bag space" },
+		{ kind = "toggle", key = "qol.lootRolls", label = L["Loot Roll Window"], disabled = moduleOff,
+			help = L["A loot roll window replaces Blizzard's roll frames:\n* Need, Greed and Pass for each item\n* Everyone's choice and roll as they come in\n* Who leads, then who won"] .. " " .. L["A roll you pass on leaves the window. The icon at the top opens Blizzard's loot history. Move and scale it in Edit Mode (/nolvus move); it can fade in combat there."] .. " " .. L["Turning it off takes effect after a reload. Not in the Gamepad UI."],
+			search = "need, greed, pass, roll, group loot" },
+	})
+	register(QOL, L["Bags & Looting"], L["Loot Feed"], {
+		{ kind = "dropdown", key = "qol.lootFeed", label = L["Loot Feed"], disabled = moduleOff,
+			choices = { { value = "off", label = L["Off"] }, { value = "square", label = L["Square Icons"] }, { value = "round", label = L["Round Icons"] } },
+			get = function()
+				if not ns.Get("qol.lootFeed") then return "off" end
+				return ns.Get("qol.lootFeedIcons") == "round" and "round" or "square"
+			end,
+			set = function(v)
+				local on = v == "square" or v == "round"
+				if on then ns.Set("qol.lootFeedIcons", v) end
+				ns.Set("qol.lootFeed", on)
+			end,
+			help = L["What you loot floats up beside your cursor or a spot you choose, so you don't have to read the chat. Each icon has a border in the item's quality colour, square or round."],
+			search = "loot feed, loot text, floating loot, money looted" },
+		{ kind = "dropdown", key = "qol.lootFeedQuality", label = L["Minimum Quality"], choices = qualities, child = true, disabled = feedOff,
+			help = L["Items below this quality are left out."] },
+		{ kind = "toggle", key = "qol.lootFeedMoney", label = L["Show Money"], child = true, disabled = feedOff,
+			help = L["Looted money shows too."] },
+		{ kind = "toggle", key = "qol.lootFeedSkills", label = L["Show Skill-Ups"], child = true, disabled = feedOff,
+			help = L["Skill gains show too, such as \"Mining 76\"."] },
+		{ kind = "dropdown", key = "qol.lootFeedPosition", label = L["Position"], child = true, disabled = feedOff,
+			choices = { { value = "cursor", label = L["At the Cursor"] }, { value = "placed", label = L["Where Placed"] } },
+			help = L["Where the feed appears:\n* At the Cursor: beside the pointer, where you looted\n* Where Placed: where you put it in Edit Mode"] },
+		{ kind = "dropdown", key = "qol.lootFeedAlign", label = L["Alignment"], child = true, disabled = feedOff,
+			choices = { { value = "left", label = L["Left"] }, { value = "center", label = L["Centre"] }, { value = "right", label = L["Right"] } },
+			help = L["How the lines line up:\n* Left: icon, then the text\n* Centre: icon and text centred (at the cursor: right above it)\n* Right: the text, then the icon, lined up on the right (at the cursor: to its left)"] },
+		{ kind = "button", button = L["Edit Mode"], label = L["Move frames"], help = L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot feed can be moved and scaled. Click one there for its settings."],
+			search = "move, edit mode, position, scale", onClick = function() local F = QoL.FlareNS if F and F.LEM then F.LEM:Open() end end },
+	})
+end
+
 register(QOL, L["Extras"], L["Item tooltips"], {
 	{ kind = "toggle", key = "qol.flareItemStats", label = L["Simplified Item Stats"],
 		help = Flare.Help(L["Short item stats, like \"+12 Spell Power\" instead of the long \"Equip: Increases…\" line. Set bonuses are shortened too."]),
@@ -385,7 +532,7 @@ register(QOL, L["Vendors"], L["Trainers"], {
 		help = Flare.Help(L["A Train All button at class and profession trainers."] .. " " .. L["It learns everything you can afford; never a new profession, and not at pet trainers."]),
 		search = "train, trainer, auto train, learn spells, skills, abilities, ranks" },
 	{ kind = "toggle", key = "qol.ridingReminder", label = L["Riding reminder"],
-		help = L["At level 40 and 60, if you have not learned riding yet, says the cost in chat (with any Honored discount) and points the arrow at your race's riding trainer when you can afford it. Warlocks and Alliance Paladins are sent to their free-mount quest NPC instead. Once per tier per character."],
+		help = L["At level 40 and 60, if you have not learned riding yet, shows the cost on screen (with any Honored discount) and points the arrow at your race's riding trainer when you can afford it. Warlocks and Alliance Paladins are sent to their free-mount quest NPC instead. Once per tier per character."],
 		search = "mount, riding, horse, epic mount, level 40, level 60" },
 })
 
