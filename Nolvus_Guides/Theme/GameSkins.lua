@@ -2,7 +2,7 @@ local _, ns = ...
 local Theme = ns.Theme
 local P = Theme.Paint
 
-local pairs, ipairs, type, max, min = pairs, ipairs, type, math.max, math.min
+local pairs, ipairs, type, max, min, floor = pairs, ipairs, type, math.max, math.min, math.floor
 
 local CLASSIC = {
 	tile = { "Interface\\Tooltips\\UI-Tooltip-Background", 64, 64, 0, 1, 0, 1 },
@@ -359,6 +359,51 @@ local SLIDER = { bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFil
 Theme.CLASSIC_SLIDER = SLIDER
 Theme.CLASSIC_TOOLTIP = TOOLTIP
 
+-- Border thickness (Appearance > Windows) for the game-art skins: their window edges are art, so
+-- the setting scales that art instead of drawing a pixel line. 1 px keeps the art at its own size.
+local function edgeScale()
+	if not Theme.WindowBorder then return 1 end
+	local shown, n = Theme.WindowBorder()
+	if not shown or type(n) ~= "number" or n <= 1 then return 1 end
+	return 1 + (n - 1) * 0.4
+end
+Theme.KitEdgeScale = edgeScale
+
+local scaledTips = {}
+local function tooltipSpec()
+	local k = edgeScale()
+	if k == 1 then return TOOLTIP end
+	local s = scaledTips[k]
+	if not s then
+		local e, i = math.floor(16 * k + 0.5), math.floor(4 * k + 0.5)
+		s = { bgFile = TOOLTIP.bgFile, edgeFile = TOOLTIP.edgeFile, tile = true, tileSize = 16, edgeSize = e,
+			insets = { left = i, right = i, top = i, bottom = i } }
+		scaledTips[k] = s
+	end
+	return s
+end
+
+local NINE_PARTS = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
+local function scaleNine(nine9)
+	if not nine9 then return end
+	local k = edgeScale()
+	for _, key in ipairs(NINE_PARTS) do
+		local t = nine9[key]
+		if t and t.GetSize then
+			if not t.psBaseW then
+				local w, h = t:GetSize()
+				if w and h and w > 0 and h > 0 then t.psBaseW, t.psBaseH = w, h end
+			end
+			local w, h = t.psBaseW, t.psBaseH
+			if w then
+				if key == "TopEdge" or key == "BottomEdge" then t:SetHeight(h * k)
+				elseif key == "LeftEdge" or key == "RightEdge" then t:SetWidth(w * k)
+				else t:SetSize(w * k, h * k) end
+			end
+		end
+	end
+end
+
 local RIM = {
 	{ "TOPLEFT", 0.03125, 0.109375, 0.28125, 0.4375 }, { "TOPRIGHT", 0.890625, 0.96875, 0.28125, 0.4375 },
 	{ "BOTTOMLEFT", 0.03125, 0.109375, 0.4375, 0.28125 }, { "BOTTOMRIGHT", 0.890625, 0.96875, 0.4375, 0.28125 },
@@ -487,6 +532,7 @@ local function closeButton(f, host, kit, size, point, x, y)
 end
 
 local function framed(f, spec, r, g, b, a, er, eg, eb)
+	if spec == TOOLTIP then spec = tooltipSpec() end
 	P.fill(f):Hide()
 	for _, key in ipairs({ "edge", "band", "slim" }) do hideKey(f, key) end
 	local o = backdrop(f, "guideBd", spec, r, g, b, a * opacity(f), 0, 0)
@@ -826,6 +872,7 @@ local function bagWindow(f, kit)
 	local base = f:GetFrameLevel()
 	o:SetFrameLevel(base)
 	if o.SetFrameLevelsFromBaseLevel then pcall(o.SetFrameLevelsFromBaseLevel, o, base) end
+	scaleNine(o.NineSlice)
 	if o.Bg then
 		o.Bg:SetFrameLevel(base)
 		o.Bg:SetAlpha(opacity(f))
@@ -865,6 +912,7 @@ local function questWatch(f, kit)
 	bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, 0)
 	bg:SetFrameLevel(f:GetFrameLevel())
 	bg:SetAlpha(opacity(f))
+	scaleNine(bg)
 	bg:Show()
 	local paper = parchment(bg, "psParchment")
 	if paper then
@@ -954,9 +1002,10 @@ local function citadelWindow(f, kit, small)
 	o:ClearAllPoints()
 	o:SetPoint("TOPLEFT", f, "TOPLEFT", -4, 4)
 	o:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, -4)
-	local edge = small and 16 or 24
+	local k = edgeScale()
+	local edge = floor((small and 16 or 24) * k + 0.5)
 	nineOf(f, "citadelFrame", kit, "heavybronze-frame-basic", 0.3, 0.3, edge, edge, o, nil, "BORDER", 0, true)
-	brackets(f, o, small and 24 or 32, small and 4 or 6)
+	brackets(f, o, floor((small and 24 or 32) * k + 0.5), small and 4 or 6)
 	return o
 end
 
@@ -1110,8 +1159,8 @@ function Theme.KitCheck(owner, host, anchor, on)
 	return box
 end
 
-function Theme.KitSlider(owner, s, thumb)
-	local kit = Theme.Kit()
+function Theme.KitSlider(owner, s, thumb, forced)
+	local kit = Theme.Kit() or forced
 	for _, key in ipairs({ "trackBd", "trackHost", "back", "forward" }) do hideKey(owner, key) end
 	if not kit then return false end
 	if kit.source == "file" then
@@ -1223,6 +1272,48 @@ function Theme.KitTab(b, active, label, flush)
 		label:ClearAllPoints()
 		label:SetPoint("BOTTOM", b, "BOTTOM", 0, active and 6 or 4)
 	end
+	return true
+end
+
+-- A gold-edged plate tab (the settings window's sub-tabs, every skin): dark, lit and gold-rimmed when active
+function Theme.KitPlateTab(b, active, label)
+	hideKey(b, "tabArt")
+	hideKey(b, "tabLit")
+	local host = child(b, "tab", -1)
+	host:EnableMouse(false)
+	host:ClearAllPoints()
+	host:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -4)
+	host:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 2)
+	local o = Theme.KitThinBox(b, "tabPlate", host, active and 0.2 or 0.07, active and 0.15 or 0.06, active and 0.07 or 0.05, 0.95, 0)
+	if o.SetBackdropBorderColor then
+		if active then o:SetBackdropBorderColor(1, 0.82, 0, 1) else o:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1) end
+	end
+	if label then
+		b.psKitLabel = true
+		label:ClearAllPoints()
+		label:SetPoint("CENTER", host, "CENTER", 0, 0)
+	end
+	return true
+end
+
+-- the settings list's open page in every skin: a warm plate with a gold rim
+function Theme.KitNavPlate(r, shown, inset)
+	hideKey(r, "navLit")
+	hideKey(r, "navLitEdge")
+	hideKey(r, "navLitHover")
+	if not shown then
+		hideKey(r, "navLitHost")
+		hideKey(r, "navLitBox")
+		return false
+	end
+	local host = child(r, "navLitHost", -1)
+	host:EnableMouse(false)
+	host:ClearAllPoints()
+	host:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, -1)
+	host:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 1)
+	local o = Theme.KitThinBox(r, "navLitBox", host, 0.24, 0.17, 0.06, 0.55, 0)
+	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(1, 0.82, 0, 1) end
+	o:Show()
 	return true
 end
 

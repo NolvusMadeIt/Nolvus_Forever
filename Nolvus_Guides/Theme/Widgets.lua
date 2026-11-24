@@ -14,6 +14,17 @@ function W.RowH()
 	return Theme.Metric("row", W.ROW_H)
 end
 
+-- The settings window's tight rows (as FlareUI's pages): a lower least height and less padding
+W.DENSE_H, W.DENSE_PAD = 30, 5
+local function rowLeast(row)
+	if rawget(row, "psDense") then return W.DENSE_H end
+	return W.RowH()
+end
+W.RowLeast = rowLeast
+function W.SetDense(row, on)
+	row.psDense = on and true or nil
+end
+
 ---------------------------------------------------------------------------
 -- Theme-following paint
 ---------------------------------------------------------------------------
@@ -669,15 +680,17 @@ function W.LayoutRow(row, width)
 	label:ClearAllPoints()
 	label:SetWidth(lw)
 	local lh = math.ceil(label:GetStringHeight())
-	local least = Theme.SkinKey() == "nolvus" and ROW_MIN or W.RowH()
+	local dense = rawget(row, "psDense")
+	local least = dense and W.DENSE_H or (Theme.SkinKey() == "nolvus" and ROW_MIN or W.RowH())
+	local pad = dense and W.DENSE_PAD or ROW_PAD
 	local h, top
 	if help:IsShown() then
 		help:SetWidth(min(lw, HELP_MAX))
 		local content = lh + 2 + math.ceil(help:GetStringHeight())
-		h = max(least, content + 2 * ROW_PAD)
+		h = max(least, content + 2 * pad)
 		top = floor((h - content) / 2)
 	else
-		h = max(least, lh + 2 * ROW_PAD)
+		h = max(least, lh + 2 * pad)
 		top = floor((h - lh) / 2)
 	end
 	label:SetPoint("TOPLEFT", row, "TOPLEFT", inset, -top)
@@ -811,24 +824,40 @@ local CHECK_UP, CHECK_ON = "Interface\\Buttons\\UI-CheckBox-Up", "Interface\\But
 
 local function gameCheck(self, on)
 	local game, kit = Theme.GameSkin(), Theme.Kit()
-	local bliz = game and not kit
+	-- the settings window's dense rows take Blizzard's small square checkbox in every skin
+	local square = rawget(self, "psDense") and not kit
+	local bliz = (game and not kit) or square
 	local box = rawget(self, "psGameBox")
 	if bliz and not box then
 		box = self.Track:GetParent():CreateTexture(nil, "ARTWORK")
-		box:SetTexture(CHECK_UP)
-		box:SetSize(24, 24)
 		box:SetPoint("CENTER", self.Track, "CENTER", 0, 0)
 		local check = self.Track:GetParent():CreateTexture(nil, "OVERLAY")
-		check:SetTexture(CHECK_ON)
 		check:SetAllPoints(box)
 		box.Check = check
 		self.psGameBox = box
 	end
+	if box and bliz and box.psSquare ~= (square and true or false) then
+		box.psSquare = square and true or false
+		local atlas = square and box.SetAtlas and C_Texture and C_Texture.GetAtlasInfo
+			and C_Texture.GetAtlasInfo("checkbox-minimal") and C_Texture.GetAtlasInfo("checkmark-minimal")
+		if atlas then
+			box:SetAtlas("checkbox-minimal")
+			box.Check:SetAtlas("checkmark-minimal")
+			box:SetSize(22, 22)
+		else
+			box:SetTexture(CHECK_UP)
+			box:SetTexCoord(0, 1, 0, 1)
+			box.Check:SetTexture(CHECK_ON)
+			box.Check:SetTexCoord(0, 1, 0, 1)
+			box:SetSize(24, 24)
+		end
+	end
+	game = game or square
 	for i = 1, #self.Track.parts do self.Track.parts[i]:SetShown(not game) end
 	self.Knob:SetShown(not game)
 	if box then
-		box:SetShown(bliz)
-		box.Check:SetShown(bliz and on)
+		box:SetShown(bliz and true or false)
+		box.Check:SetShown((bliz and on) and true or false)
 	end
 	if kit then
 		Theme.KitCheck(self, self.Track:GetParent(), self.Track, on)
@@ -842,7 +871,7 @@ end
 local function toggleRefresh(self)
 	local on = toggleValue(self)
 	local enabled = W.Enabled(self)
-	if self.SetHeight and self.psRow then self:SetHeight(max(W.RowH(), self.psDetails and self.psLaidH or 0)) end
+	if self.SetHeight and self.psRow then self:SetHeight(max(rowLeast(self), self.psDetails and self.psLaidH or 0)) end
 	dimRow(self, enabled)
 	if gameCheck(self, on) then
 		self.psOn = on
@@ -977,12 +1006,13 @@ function W.SkinSlider(self)
 	local bliz = Theme.SkinKey() == "hearth"
 	local s = self.Slider
 	if self.psRow then
-		self:SetHeight(max(W.RowH(), self.psDetails and self.psLaidH or 0))
+		self:SetHeight(max(rowLeast(self), self.psDetails and self.psLaidH or 0))
 		s:SetWidth(self.psTrackW or Theme.Metric("sliderW", SLIDER_W))
 		self.Value:SetWidth(Theme.Metric("valueW", VALUE_W))
 	end
 	self.Thumb:SetTexCoord(0, 1, 0, 1)
-	local kitDrawn = Theme.KitSlider(self, s, self.Thumb)
+	-- the settings window's rows: Blizzard's minimal slider with its two arrows in every skin
+	local kitDrawn = Theme.KitSlider(self, s, self.Thumb, rawget(self, "psDense") and Theme.KITS and Theme.KITS.citadel or nil)
 	self.psKitGap = kitDrawn and 10 or 0
 	if self.psRow and self.Label and not self.psDetails then self.Label:SetPoint("RIGHT", s, "LEFT", kitDrawn and -20 or -10, 0) end
 	if kitDrawn then
@@ -1286,7 +1316,7 @@ local DROPDOWN_ARROW = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up"
 
 local function dropdownRefresh(self)
 	self.Button.Label:SetText(choiceText(choicesOf(self), valueOf(self)))
-	self:SetHeight(max(W.RowH(), self.psDetails and self.psLaidH or 0))
+	self:SetHeight(max(rowLeast(self), self.psDetails and self.psLaidH or 0))
 	local b = self.Button
 	b:SetSize(self.psBoxW or Theme.Metric("dropdownW", DROPDOWN_W), Theme.Metric("dropdownH", 28))
 	local bliz = Theme.GameSkin()
@@ -2015,6 +2045,7 @@ local function navButton(f, i)
 	local b = f.navButtons[i]
 	if b then return b end
 	b = CreateFrame("Button", nil, f.NavScroll.Child)
+	b.psShell = f
 	b:SetHeight(NAV_ROW)
 	hoverTexture(b)
 	b.Selected = b:CreateTexture(nil, "BACKGROUND")
@@ -2091,30 +2122,67 @@ local function navRow(b, item, on)
 	if item.dot then b.Count:Hide() end
 	b.Selected:SetShown(on)
 	b.Bar:SetShown(on)
-	if Theme.KitRowLit(b, on, "navLit", 10) then
+	local shell = rawget(b, "psShell")
+	local settings = shell and rawget(shell, "psInfoWanted") and rawget(shell, "psChrome")
+	local kit0 = Theme.Kit()
+	if settings and not (kit0 and kit0.navPlate) then
+		Theme.KitRowLit(b, false, "navLit", 10)
+		if Theme.KitNavPlate(b, on, 6) then
+			b.Selected:Hide()
+			b.Bar:Hide()
+		end
+	elseif Theme.KitRowLit(b, on, "navLit", 10) then
 		b.Selected:Hide()
 		b.Bar:Hide()
 	end
 	W.Color(b.Label, on and "text" or (empty and "textMuted" or "navRest"))
 	W.Color(b.Icon, on and "accent" or (empty and "textMuted" or "textDim"))
+	local gameIcon = item.gameIcon and not item.heading
+	if settings and not W.DarkInk() then
+		W.Uncolor(b.Label)
+		if on then b.Label:SetTextColor(1, 0.84, 0.5, 1)
+		elseif empty then b.Label:SetTextColor(0.5, 0.5, 0.5, 1)
+		else b.Label:SetTextColor(0.9, 0.87, 0.8, 1) end
+	end
 	b:SetAlpha((empty and not on) and 0.55 or 1)
 	b.psEmpty = empty
 	b.psHeading = item.heading and true or false
 	b.Icon:SetShown(not item.heading)
 	local kit = Theme.Kit()
-	local ringed = kit and kit.navPlate and not item.heading
+	local ringed = ((kit and kit.navPlate) or gameIcon) and not item.heading
 	if ringed and not rawget(b, "Ring") then
 		b.Disc = b:CreateTexture(nil, "ARTWORK", nil, -2)
 		b.Disc:SetTexture(Theme.Media("circle"))
-		b.Ring = b:CreateTexture(nil, "ARTWORK", nil, -1)
+		b.Ring = b:CreateTexture(nil, "OVERLAY", nil, 1)
+	end
+	-- a game icon (Interface\Icons) cropped to a circle under the bronze ring
+	if gameIcon and not rawget(b, "IconMask") and b.CreateMaskTexture then
+		b.IconMask = b:CreateMaskTexture()
+		b.IconMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		b.IconMask:SetAllPoints(b.Icon)
+	end
+	local mask = rawget(b, "IconMask")
+	if mask and (b.psMasked and true or false) ~= (gameIcon and true or false) then
+		if gameIcon then b.Icon:AddMaskTexture(mask) else b.Icon:RemoveMaskTexture(mask) end
+		b.psMasked = gameIcon and true or nil
+	end
+	if gameIcon then
+		W.Uncolor(b.Icon)
+		b.Icon:SetTexture(item.gameIcon)
+		b.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		b.Icon:SetVertexColor(1, 1, 1, 1)
+		b.Icon:SetDesaturated(empty and not on)
+	else
+		b.Icon:SetTexCoord(0, 1, 0, 1)
+		b.Icon:SetDesaturated(false)
 	end
 	if rawget(b, "Ring") then
 		b.Ring:SetShown(ringed and true or false)
-		b.Disc:SetShown(ringed and true or false)
+		b.Disc:SetShown((ringed and not gameIcon) and true or false)
 		if ringed then
-			Theme.KitDraw(b.Ring, kit, "talents-node-circle-gray")
-			b.Ring:SetVertexColor(0.8, 0.6, 0.34, 1)
-			b.Ring:SetSize(26, 26)
+			Theme.KitDraw(b.Ring, Theme.KITS.citadel, "talents-node-circle-gray")
+			if on then b.Ring:SetVertexColor(1, 0.84, 0.5, 1) else b.Ring:SetVertexColor(0.8, 0.6, 0.34, 1) end
+			b.Ring:SetSize(gameIcon and 28 or 26, gameIcon and 28 or 26)
 			b.Ring:ClearAllPoints()
 			b.Ring:SetPoint("CENTER", b.Icon, "CENTER", 0, 0)
 			b.Disc:SetVertexColor(0.08, 0.06, 0.04, 1)
@@ -2123,7 +2191,7 @@ local function navRow(b, item, on)
 			b.Disc:SetPoint("CENTER", b.Icon, "CENTER", 0, 0)
 		end
 	end
-	b.Icon:SetSize(ringed and 12 or 16, ringed and 12 or 16)
+	if gameIcon then b.Icon:SetSize(24, 24) else b.Icon:SetSize(ringed and 12 or 16, ringed and 12 or 16) end
 	b.Label:ClearAllPoints()
 	if item.heading then
 		b:SetHeight(NAV_HEAD_H)
@@ -2142,7 +2210,7 @@ local function navRow(b, item, on)
 		Theme.Font(b.Label, "body")
 		b.Label:SetText(item.label)
 		local reserve = b.Dot:IsShown() and 6 + 8 or b.Count:IsShown() and math.ceil(textWidth(b.Count)) + 8 or 0
-		b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 12, 0)
+		b.Label:SetPoint("LEFT", b.Icon, "RIGHT", gameIcon and 10 or 12, 0)
 		b.Label:SetPoint("RIGHT", b, "RIGHT", -(SHELL.side + reserve), 0)
 		b:Enable()
 	end
@@ -2350,7 +2418,17 @@ function W.ShellTabs(f, tabs, active, onSelect)
 		t.Label:SetText(tabs[i].label)
 		local on = tabs[i].key == active
 		Theme.SetTabSelected(t, on)
-		local kit = Theme.KitTab(t, on, t.Label)
+		local plate = rawget(f, "psInfoWanted") and rawget(f, "psChrome") and true or false
+		local kit
+		if plate then
+			kit = Theme.KitPlateTab(t, on, t.Label)
+			local d = t.psSkin
+			if d and d.bg then d.bg:SetAlpha(0) end
+			if t.psBorder then for j = 1, 4 do t.psBorder[j]:Hide() end end
+		else
+			Theme.KitHide(t, "tabPlate")
+			kit = Theme.KitTab(t, on, t.Label)
+		end
 		if not kit then
 			t.Label:ClearAllPoints()
 			t.Label:SetPoint("CENTER", t, "CENTER", 0, 1)
@@ -2362,12 +2440,17 @@ function W.ShellTabs(f, tabs, active, onSelect)
 			t.Line:Hide()
 		end
 		Theme.Font(t.Label, kit and "small" or "label")
-		t:SetWidth(floor(t.Label:GetStringWidth() + (kit and 40 or 20) + 0.5))
-		W.Color(t.Label, on and "text" or (kit and "tabRest" or "textDim"))
+		t:SetWidth(floor(t.Label:GetStringWidth() + (plate and 32 or kit and 40 or 20) + 0.5))
+		if plate then
+			W.Uncolor(t.Label)
+			if on then t.Label:SetTextColor(1, 1, 1, 1) else t.Label:SetTextColor(1, 0.82, 0, 1) end
+		else
+			W.Color(t.Label, on and "text" or (kit and "tabRest" or "textDim"))
+		end
 		t:ClearAllPoints()
 		t:SetPoint("BOTTOMLEFT", f.TabRow, "BOTTOMLEFT", x, 0)
 		t:Show()
-		x = x + t:GetWidth() + 4
+		x = x + t:GetWidth() + (plate and 6 or 4)
 	end
 	for i = n + 1, #f.tabButtons do f.tabButtons[i]:Hide() end
 	f.TabRow:SetShown(n > 0 or f.psKeepTabRow and true or false)
@@ -2513,9 +2596,9 @@ function placeHeaderText(f)
 		local tools = rawget(f, "HeaderTools")
 		if crumb then crumb:SetAlpha(0) end
 		local icon = rawget(f, "PageIcon")
-		local ix = (icon and icon:IsShown()) and 54 or 0
+		local ix = (icon and icon:IsShown()) and 46 or 0
 		title:ClearAllPoints()
-		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad + ix, -18)
+		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad + ix, -14)
 		if tools and tools:IsShown() then
 			title:SetPoint("RIGHT", tools, "LEFT", -16, 0)
 		else

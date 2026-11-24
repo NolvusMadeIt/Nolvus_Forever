@@ -7,15 +7,30 @@ local SHELL = W.SHELL
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local GOLD = { 1, 0.82, 0 }
 
+-- The settings window's layout in every skin: the page header (round icon, gold title, one line of
+-- white text, gold-edged tabs), the list on the left and the Info Panel on the right (the live
+-- preview, then the hovered option's name, text and tip). The skins keep their own window art.
 local LOOKS = {
-	bag = { left = 8, top = 62, right = 8, bottom = 30, gap = 6, head = 84, search = "row" },
-	citadel = { left = 14, top = 62, right = 14, bottom = 14, gap = 8, head = 84, info = 280, band = 48, search = "band" },
+	bag = { left = 8, top = 62, right = 8, bottom = 30, gap = 6, head = 72, info = 270, search = "row" },
+	citadel = { left = 14, top = 62, right = 14, bottom = 14, gap = 8, head = 72, info = 280, band = 48, search = "band" },
+	flat = { left = 8, top = 8, right = 8, bottom = 8, gap = 8, head = 72, info = 280, search = "head", brand = true },
+	-- a game-art window with its own title along the top (WoW Forever)
+	flatKit = { left = 8, top = 34, right = 8, bottom = 8, gap = 8, head = 72, info = 280, search = "head", brand = true },
 }
+local INFO_PAD, INFO_PIC = 14, 72
 
 function W.ShellLook(f)
 	if not f or f.psBare then return nil end
 	local kit = Theme.Kit()
-	return kit and kit.look and LOOKS[kit.look] or nil
+	local look = kit and kit.look and LOOKS[kit.look] or nil
+	if not look and f.psInfoWanted then look = kit and LOOKS.flatKit or LOOKS.flat end
+	return look
+end
+
+-- light text on the window (most skins) or dark text on parchment (Forever Classic)
+function W.DarkInk()
+	local r, g, b = Theme.Color("text")
+	return (r + g + b) < 1.2
 end
 
 local function ringed(parent, size, layer)
@@ -162,10 +177,16 @@ local function mainInset(f, look)
 	elseif inset then
 		inset:Hide()
 	end
-	if look and look.search == "band" then
+	if look and (look.search == "band" or look.search == "head") then
 		Theme.KitThinBox(main, "chromeBox", nil, 0.045, 0.038, 0.03, 0.72, -1)
 	else
 		Theme.KitHide(main, "chromeBox")
+	end
+	-- the list on the left in its own box as well (the skins without a game-art layout)
+	if look and look.search == "head" then
+		Theme.KitThinBox(f.Sidebar, "chromeBox", nil, 0, 0, 0, 0, 0)
+	else
+		Theme.KitHide(f.Sidebar, "chromeBox")
 	end
 end
 
@@ -174,25 +195,36 @@ local function infoColumn(f)
 	if info then return info end
 	info = CreateFrame("Frame", nil, f)
 	info:SetFrameLevel(f:GetFrameLevel() + 1)
-	info.Art = ringed(info, 168)
-	info.Art:SetPoint("TOP", info, "TOP", 0, -18)
-	info.Art.Glyph:SetTexture(Theme.Media("logo"))
-	info.Art.Glyph:SetSize(96, 96)
+	-- the live preview's place at the top (its frame is the page's own: W.ShellInfoPreview)
+	info.Stage = CreateFrame("Frame", nil, info)
+	info.Stage:SetPoint("TOPLEFT", info, "TOPLEFT", INFO_PAD - 4, -(INFO_PAD - 4))
+	info.Stage:SetPoint("TOPRIGHT", info, "TOPRIGHT", -(INFO_PAD - 4), -(INFO_PAD - 4))
+	info.Stage:SetHeight(1)
+	info.StageRule = info:CreateTexture(nil, "ARTWORK")
+	info.StageRule:SetTexture(Theme.Media("white"))
+	info.StageRule:SetHeight(1)
+	info.StageRule:SetVertexColor(0.65, 0.49, 0.27, 0.6)
+	info.StageRule:SetPoint("TOPLEFT", info.Stage, "BOTTOMLEFT", 4, -8)
+	info.StageRule:SetPoint("TOPRIGHT", info.Stage, "BOTTOMRIGHT", -4, -8)
+	-- or, with no preview, the page's game icon in its ring
+	info.Art = ringed(info, INFO_PIC)
+	info.Art:SetPoint("TOP", info, "TOP", 0, -INFO_PAD)
+	info.Art.Glyph:Hide()
 	info.Title = info:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	info.Title:SetPoint("TOPLEFT", info, "TOPLEFT", 16, -204)
-	info.Title:SetPoint("RIGHT", info, "RIGHT", -16, 0)
+	info.Title:SetPoint("TOPLEFT", info, "TOPLEFT", INFO_PAD, -(INFO_PAD + INFO_PIC + 14))
+	info.Title:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
 	info.Title:SetJustifyH("LEFT")
 	info.Title:SetWordWrap(true)
 	info.Desc = info:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	info.Desc:SetPoint("TOPLEFT", info.Title, "BOTTOMLEFT", 0, -10)
-	info.Desc:SetPoint("RIGHT", info, "RIGHT", -16, 0)
+	info.Desc:SetPoint("TOPLEFT", info.Title, "BOTTOMLEFT", 0, -8)
+	info.Desc:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
 	info.Desc:SetJustifyH("LEFT")
 	info.Desc:SetJustifyV("TOP")
 	info.Desc:SetSpacing(3)
 	info.Desc:SetWordWrap(true)
 	info.Tip = info:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	info.Tip:SetPoint("TOPLEFT", info.Desc, "BOTTOMLEFT", 0, -14)
-	info.Tip:SetPoint("RIGHT", info, "RIGHT", -16, 0)
+	info.Tip:SetPoint("TOPLEFT", info.Desc, "BOTTOMLEFT", 0, -12)
+	info.Tip:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
 	info.Tip:SetJustifyH("LEFT")
 	info.Tip:SetWordWrap(true)
 	info.Tip:SetSpacing(2)
@@ -200,13 +232,62 @@ local function infoColumn(f)
 	return info
 end
 
-local function crest(t)
-	local side = UnitFactionGroup and UnitFactionGroup("player")
-	side = (side == "Horde") and "horde" or "alliance"
-	t:SetTexture(Theme.Banner(side .. "-emblem"))
-	t:SetTexCoord(0, 1, 0, 1)
-	t:SetVertexColor(0.8, 0.62, 0.36, 0.35)
-	t:Show()
+-- the text under the preview or the picture
+local function placeInfo(info)
+	local top
+	local stage = info.psPreview
+	if stage and stage:IsShown() then
+		top = (INFO_PAD - 4) + (info.psStageH or 0) + 18
+		info.StageRule:Show()
+		info.Art:Hide()
+	else
+		info.StageRule:Hide()
+		info.Art:SetShown(info.psPicture ~= nil)
+		top = info.psPicture and (INFO_PAD + INFO_PIC + 12) or INFO_PAD
+	end
+	info.Title:ClearAllPoints()
+	info.Title:SetPoint("TOPLEFT", info, "TOPLEFT", INFO_PAD, -top)
+	info.Title:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
+end
+
+local function layoutPreview(info)
+	local frame = info.psPreview
+	if not frame then return end
+	local w = floor((info:GetWidth() or 0) - 2 * (INFO_PAD - 4))
+	if w <= 0 then w = 250 end
+	frame:SetParent(info.Stage)
+	frame:SetFrameLevel(info:GetFrameLevel() + 2)
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", info.Stage, "TOPLEFT", 0, 0)
+	local h = frame.Layout and frame:Layout(w, true) or frame:GetHeight() or 0
+	info.psStageH = h
+	info.Stage:SetHeight(max(1, h))
+	frame:Show()
+end
+
+-- the page's live preview at the top of the Info Panel (nil: none); returns false with no panel
+function W.ShellInfoPreview(f, frame)
+	local info = rawget(f, "Info")
+	if not (info and info:IsShown()) then return false end
+	if info.psPreview and info.psPreview ~= frame then info.psPreview:Hide() end
+	info.psPreview = frame
+	if frame then layoutPreview(info) end
+	placeInfo(info)
+	return true
+end
+
+-- the picture shown when the page has no preview: a game icon (Interface\Icons) in its ring
+function W.ShellInfoPicture(f, icon)
+	local info = rawget(f, "Info")
+	if not info then return end
+	info.psPicture = icon
+	if icon then
+		info.Art.Art:SetTexture(icon)
+		info.Art.Art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		info.Art.Art:SetVertexColor(1, 1, 1, 1)
+		info.Art.Art:Show()
+	end
+	placeInfo(info)
 end
 
 function W.ShellInfo(f, title, desc, tip)
@@ -225,11 +306,13 @@ function W.ShellInfo(f, title, desc, tip)
 	end
 end
 
-function W.ShellPageIcon(f, icon)
+function W.ShellPageIcon(f, icon, gameIcon)
 	f.psPageIcon = icon
+	if gameIcon ~= nil then f.psPageGameIcon = gameIcon or nil end
+	gameIcon = f.psPageGameIcon
 	local ring = rawget(f, "PageIcon")
 	local look = W.ShellLook(f)
-	if not (look and icon) then
+	if not (look and (icon or gameIcon)) then
 		if ring then ring:Hide() end
 		return
 	end
@@ -239,12 +322,27 @@ function W.ShellPageIcon(f, icon)
 		f.PageIcon = ring
 	end
 	ring.Paint()
-	if look.search == "row" then ring.Ring:SetVertexColor(0.78, 0.78, 0.78, 1) end
-	ring.Glyph:SetTexture(Theme.Media(Theme.Icon(icon)))
-	ring.Glyph:SetSize(20, 20)
-	ring.Glyph:SetVertexColor(0.98, 0.78, 0.4, 1)
+	if gameIcon then
+		ring:SetSize(42, 42)
+		ring.Disc:ClearAllPoints()
+		ring.Disc:SetPoint("TOPLEFT", ring, "TOPLEFT", 3, -3)
+		ring.Disc:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", -3, 3)
+		ring.Art:SetTexture(gameIcon)
+		ring.Art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		ring.Art:SetVertexColor(1, 1, 1, 1)
+		ring.Art:Show()
+		ring.Glyph:Hide()
+	else
+		ring:SetSize(44, 44)
+		ring.Art:Hide()
+		if look.search == "row" then ring.Ring:SetVertexColor(0.78, 0.78, 0.78, 1) end
+		ring.Glyph:SetTexture(Theme.Media(Theme.Icon(icon)))
+		ring.Glyph:SetSize(20, 20)
+		ring.Glyph:SetVertexColor(0.98, 0.78, 0.4, 1)
+		ring.Glyph:Show()
+	end
 	ring:ClearAllPoints()
-	ring:SetPoint("TOPLEFT", f.Header, "TOPLEFT", SHELL.pad - 6, -14)
+	ring:SetPoint("TOPLEFT", f.Header, "TOPLEFT", SHELL.pad - 8, -12)
 	ring:Show()
 end
 
@@ -286,10 +384,15 @@ function W.ShellChrome(f)
 		setBrand(f, true)
 		if rawget(f, "SideRule") then f.SideRule:Show() end
 		if f.HeadRule then f.HeadRule:Show() end
-		if f.Band then f.Band:SetAlpha(1) end
+		if f.Band then
+			f.Band.psOff = nil
+			if Theme.BandEmblem then Theme.BandEmblem(f.Band, f.Band.psEmblemOpt) end
+			f.Band:SetAlpha(1)
+		end
 		f.psNavTop = f.psNavTop0
 		f.Header:SetHeight(SHELL.header)
 		W.Color(f.Title, "text")
+		W.Color(f.Subtitle, "textDim")
 		if rawget(f, "PageIcon") then f.PageIcon:Hide() end
 	else
 		local wide = f.psWide and true or false
@@ -322,12 +425,25 @@ function W.ShellChrome(f)
 		f.psHeadH = f.psInfoWanted and look.head or nil
 		f.Header:SetHeight(f.psHeadH or SHELL.header)
 		mainInset(f, look)
-		setBrand(f, false)
-		if rawget(f, "SideRule") then f.SideRule:Hide() end
+		setBrand(f, look.brand and true or false)
+		if rawget(f, "SideRule") then f.SideRule:SetShown(look.brand and true or false) end
 		if f.HeadRule then f.HeadRule:Hide() end
-		if f.Band then f.Band:SetAlpha(0) end
-		f.psNavTop = 10
-		W.Color(f.Title, "title")
+		-- no faction banner behind the page header: its emblem ran past the header's height
+		if f.Band then
+			f.Band.psOff = true
+			if Theme.BandEmblem then Theme.BandEmblem(f.Band, f.Band.psEmblemOpt) end
+			f.Band:SetAlpha(0)
+		end
+		f.psNavTop = look.brand and f.psNavTop0 or 10
+		if W.DarkInk() then
+			W.Color(f.Title, "title")
+			W.Color(f.Subtitle, "text")
+		else
+			W.Uncolor(f.Title)
+			f.Title:SetTextColor(1, 0.82, 0, 1)
+			W.Uncolor(f.Subtitle)
+			f.Subtitle:SetTextColor(0.95, 0.93, 0.89, 1)
+		end
 		if look.band then
 			band = brandBand(f)
 			band:ClearAllPoints()
@@ -358,10 +474,11 @@ function W.ShellChrome(f)
 			info:SetPoint("TOPRIGHT", f, "TOPRIGHT", -r, -t)
 			info:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -r, b)
 			info:SetWidth(infoW)
-			Theme.KitThinBox(info, "chromeBox", nil, 0.045, 0.038, 0.03, 0.72, -1)
+			Theme.KitThinBox(info, "chromeBox", nil, 0.045, 0.038, 0.03, 0.86, -1)
 			info.Art.Paint()
-			crest(info.Art.Art)
 			info:Show()
+			if info.psPreview then layoutPreview(info) end
+			placeInfo(info)
 		elseif info then
 			info:Hide()
 		end
@@ -382,7 +499,7 @@ end
 
 function W.ShellChromeSearch(f, search, tools)
 	local look = W.ShellLook(f)
-	if not look then return false end
+	if not look or look.search == "head" then return false end
 	if search then
 		search:ClearAllPoints()
 		if look.search == "band" then

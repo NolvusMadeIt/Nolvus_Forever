@@ -91,7 +91,7 @@ local function add(spec, builtin)
 	if spec.empty then p.empty = spec.empty end
 	if spec.wide then p.wide = true end
 	local tab = tabOf(p, spec.tab)
-	if spec.preview then tab.preview = spec.preview end
+	if spec.preview then tab.preview = spec.preview; p.preview = spec.preview end
 	local s = sectionOf(tab, spec.section)
 	for _, c in ipairs(spec.controls or {}) do
 		c.page, c.tab, c.section = p, spec.tab, spec.section
@@ -782,6 +782,19 @@ add({ page = L["What's New"], key = "whatsnew", icon = "star", order = 95, subti
 	custom = UI.WhatsNew.Build, wide = true }, true)
 add({ page = ABOUT, key = "about", icon = "info", order = 100, subtitle = L["About this addon, its commands, and credits."], custom = buildAbout }, true)
 
+-- the game icons of the settings list and the page header, by page key (Interface\Icons)
+local GAME_ICON = {
+	guide = "INV_Misc_Book_11", appearance = "INV_Misc_Gem_Variety_02", map = "INV_Misc_Map_01",
+	questing = "INV_Misc_Note_01", gear = "INV_Helmet_03", discovery = "INV_Misc_Spyglass_03",
+	qualityoflife = "INV_Misc_PocketWatch_01", gamepad = "INV_Gizmo_02", integrations = "Trade_Engineering",
+	guidepacks = "INV_Misc_Book_07", thanks = "INV_Misc_Gift_01", recorder = "INV_Scroll_03",
+	whatsnew = "INV_Letter_15", about = "INV_Misc_QuestionMark", search = "INV_Misc_Spyglass_02",
+}
+local function gameIconOf(key)
+	return "Interface\\Icons\\" .. (GAME_ICON[key] or "INV_Misc_Gear_01")
+end
+O.GameIcon = gameIconOf
+
 local ALIASES = {
 	guidewindow = { "guide", L["Window"] }, general = { "guide", L["Window"] }, window = { "guide", L["Window"] },
 	navigation = { "guide", L["Arrow & routes"] }, nav = { "guide", L["Arrow & routes"] }, arrow = { "guide", L["Arrow & routes"] },
@@ -798,17 +811,16 @@ function O.LookPreview(view)
 	local f = CreateFrame("Frame", nil, view)
 	f:SetHeight(PREVIEW_H)
 	if f.SetClipsChildren then f:SetClipsChildren(true) end
-	W.Fill(f, "scrim", "BACKGROUND", -8)
+	f.Ground = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+	f.Ground:SetTexture(Theme.Media("white"))
+	f.Ground:SetAllPoints(f)
+	f.Ground:SetVertexColor(0, 0, 0, 0.35)
 	f.Lift = W.Tex(f, "BACKGROUND", "glow", nil, -7)
 	W.Painter(f.Lift, function(t)
 		local r, g, b = Theme.Color("sky")
-		t:SetVertexColor(r, g, b, 0.75)
+		t:SetVertexColor(r, g, b, 0.45)
 	end)
-	f.Band = Theme.Band(f, "BACKGROUND", -6)
-	f.Band:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-	f.Band:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-	f.Band:SetHeight(Theme.BAND_H)
-	W.Painter(f, function(self) Theme.Border(self, Theme.Wash("divider")) end)
+	W.Painter(f, function(self) Theme.Border(self, 0.65, 0.49, 0.27, 0.6) end)
 
 	local label = W.Text(f, "caption", "textMuted")
 	label:SetText(L["Preview"])
@@ -822,8 +834,10 @@ function O.LookPreview(view)
 
 	local gw = CreateFrame("Frame", nil, f)
 	gw:SetWidth(MINI_W)
+	gw.psGuide = true
 	Theme.Skin(gw, "window")
 	local band = Theme.Band(gw, "BACKGROUND", -5)
+	if Theme.BandEmblem then Theme.BandEmblem(band, false) end
 	band:SetPoint("TOPLEFT", gw, "TOPLEFT", 0, 0)
 	band:SetPoint("TOPRIGHT", gw, "TOPRIGHT", 0, 0)
 	band:SetHeight(48)
@@ -887,18 +901,37 @@ function O.LookPreview(view)
 		fs:SetText(string.format(L["Go to %s"], "|c" .. Theme.Hex("place") .. L["Brill"] .. "|r"))
 	end)
 
-	function f:Layout(width)
+	-- wide: the window and the arrow side by side; narrow (the Info Panel): the window scaled to
+	-- fit, the arrow under it
+	function f:Layout(width, narrow)
 		self:SetWidth(width)
+		f.Lift:ClearAllPoints()
+		if narrow or width < MINI_W + 150 then
+			local k = min(1, (width - 20) / MINI_W)
+			gw:SetScale(k)
+			gw:ClearAllPoints()
+			gw:SetPoint("TOP", self, "TOP", 0, -56 / k)
+			local below = 56 + floor(gw:GetHeight() * k + 0.5) + 12
+			arrow:SetSize(44, 44)
+			arrow:ClearAllPoints()
+			arrow:SetPoint("TOP", self, "TOP", 0, -below)
+			local h = below + 44 + 44
+			f.Lift:SetSize(width, h)
+			f.Lift:SetPoint("CENTER", self, "CENTER", 0, 0)
+			self:SetHeight(h)
+			return h
+		end
+		gw:SetScale(1)
 		local x = max(110, floor(width * 0.255))
 		gw:ClearAllPoints()
-		gw:SetPoint("TOPLEFT", self, "TOPLEFT", x, -28)
+		gw:SetPoint("TOPLEFT", self, "TOPLEFT", x, -38)
 		local right = x + MINI_W
+		arrow:SetSize(56, 56)
 		arrow:ClearAllPoints()
 		arrow:SetPoint("TOP", self, "TOPLEFT", right + floor((width - right) / 2), -28)
-		f.Lift:ClearAllPoints()
 		f.Lift:SetSize(width * 0.7, PREVIEW_H * 1.6)
 		f.Lift:SetPoint("CENTER", self, "TOPLEFT", width * 0.4, -PREVIEW_H * 0.4)
-		f.Band:SetTexCoord(Theme.BandCoords(width, Theme.BAND_H))
+		self:SetHeight(PREVIEW_H)
 		return PREVIEW_H
 	end
 	return f
@@ -961,7 +994,7 @@ local function makeControl(parent, c)
 end
 O.Control = makeControl
 
-local ROW_INSET, CHILD_INSET, SECTION_GAP = 16, 40, 22
+local ROW_INSET, CHILD_INSET, SECTION_GAP, BOX_ROW_INSET = 16, 40, 22, 8
 
 local function helpOf(c)
 	local h = c.help
@@ -979,8 +1012,14 @@ function O.Hover(c)
 	if c then
 		W.ShellInfo(win, labelOf(c) or "", helpOf(c), tipOf(c))
 	else
-		W.ShellInfo(win, L["Thank You"], L["Thank you for using Nolvus Guides. Point at any setting to see what it does here."],
-			L["Search at the top finds any setting by its name or by what it does."])
+		local p = current
+		if query ~= "" or not p then
+			W.ShellInfo(win, L["Search"], L["Point at any setting to see what it does here."],
+				L["Search at the top finds any setting by its name or by what it does."])
+		else
+			W.ShellInfo(win, p.name or "", p.subtitle or L["Point at any setting to see what it does here."],
+				L["Search at the top finds any setting by its name or by what it does."])
+		end
 	end
 end
 
@@ -988,7 +1027,9 @@ local function rowOf(view, c, cache)
 	local w = cache[c]
 	if not w then
 		w = makeControl(view, c)
-		W.RowDetails(w, { inset = c.child and CHILD_INSET or ROW_INSET, child = c.child })
+		-- flush and tight, as FlareUI's rows: a dependent row greys out instead of indenting
+		W.SetDense(w, true)
+		W.RowDetails(w, { inset = BOX_ROW_INSET })
 		cache[c] = w
 		w:HookScript("OnEnter", function() O.Hover(c) end)
 		w:HookScript("OnLeave", function() O.Hover(nil) end)
@@ -1028,7 +1069,9 @@ local function visible(section)
 end
 
 local FOLDED = {}
-local BOX_PAD, BOX_HEAD, COL_GAP = 10, 34, 16
+local BOX_PAD, BOX_HEAD, COL_GAP, BOX_GAP = 8, 30, 14, 8
+-- kinds that take half a line: two to a line, as FlareUI's two columns
+local HALF = { toggle = true, dropdown = true, color = true }
 
 local function sectionBox(view, n)
 	view.boxes = view.boxes or {}
@@ -1043,8 +1086,8 @@ local function sectionBox(view, n)
 	head.Chevron = head:CreateTexture(nil, "ARTWORK")
 	head.Chevron:SetSize(12, 12)
 	head.Chevron:SetPoint("LEFT", head, "LEFT", BOX_PAD + 2, 0)
-	head.Title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	head.Title:SetPoint("LEFT", head.Chevron, "RIGHT", 8, 0)
+	head.Title = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	head.Title:SetPoint("LEFT", head.Chevron, "RIGHT", 6, 0)
 	head.Title:SetPoint("RIGHT", head, "RIGHT", -BOX_PAD, 0)
 	head.Title:SetJustifyH("LEFT")
 	head.Rule = head:CreateTexture(nil, "ARTWORK")
@@ -1074,6 +1117,7 @@ local function boxedSections(view, groups, y)
 	local width = win.BodyWidth
 	local inner = width - BOX_PAD * 2
 	local colW = floor((inner - COL_GAP) / 2)
+	local dark = W.DarkInk and W.DarkInk()
 	local n = 0
 	for gi, g in ipairs(groups) do
 		n = n + 1
@@ -1084,19 +1128,29 @@ local function boxedSections(view, groups, y)
 		box.Head.psKey = key
 		box.Head.Title:SetText(g.name ~= "" and g.name or (current and current.name) or "")
 		box.Head.Chevron:SetTexture(Theme.Media(folded and "chevron-right" or "chevron-down"))
-		box.Head.Chevron:SetVertexColor(1, 0.82, 0, 1)
+		if dark then
+			local tr, tg, tb = Theme.Color("title")
+			box.Head.Chevron:SetVertexColor(tr, tg, tb, 1)
+			box.Head.Title:SetTextColor(tr, tg, tb, 1)
+		else
+			box.Head.Chevron:SetVertexColor(1, 0.82, 0, 1)
+			box.Head.Title:SetTextColor(1, 0.82, 0, 1)
+		end
 		box.Head.Rule:SetShown(not folded)
 		box:ClearAllPoints()
 		box:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		box:SetWidth(width)
 		local top = y
-		y = y + BOX_HEAD + (folded and 0 or 6)
+		y = y + BOX_HEAD + (folded and 0 or 4)
 		if not folded then
 			local i, list = 1, g.controls
 			while i <= #list do
 				local c = list[i]
 				local nextC = list[i + 1]
-				if c.kind == "toggle" and nextC and nextC.kind == "toggle" then
+				-- toggles pair with toggles, dropdowns and colours with each other; sliders take the whole line
+				local pair = nextC and HALF[c.kind] and HALF[nextC.kind]
+					and ((c.kind == "toggle") == (nextC.kind == "toggle"))
+				if pair then
 					local a, b2 = rowOf(view, c, view.cache), rowOf(view, nextC, view.cache)
 					for k, w in ipairs({ a, b2 }) do
 						w:ClearAllPoints()
@@ -1119,19 +1173,24 @@ local function boxedSections(view, groups, y)
 					i = i + 1
 				end
 			end
-			y = y + 8
+			y = y + 6
 		end
 		box:SetHeight(max(BOX_HEAD, y - top))
-		Theme.KitThinBox(box, "box", nil, 0.06, 0.05, 0.038, 0.7, 0)
+		if dark then
+			Theme.KitThinBox(box, "box", nil, 0.36, 0.25, 0.1, 0.1, 0)
+		else
+			Theme.KitThinBox(box, "box", nil, 0.06, 0.05, 0.038, 0.7, 0)
+		end
 		box:Show()
-		if gi < #groups then y = y + 10 end
+		if gi < #groups then y = y + BOX_GAP end
 	end
 	if view.boxes then for i = n + 1, #view.boxes do view.boxes[i]:Hide() end end
 	return y
 end
 
 local function layoutSections(view, groups, y)
-	if boxedLook() then return boxedSections(view, groups, y) end
+	-- every skin: FlareUI's folding section boxes with two columns
+	if true then return boxedSections(view, groups, y) end
 	if view.boxes then for _, b in ipairs(view.boxes) do b:Hide() end end
 	for _, w in pairs(view.cache) do w:Hide() end
 	local n = 0
@@ -1199,12 +1258,25 @@ local function buildView(p, t)
 			end
 			view.empty = false
 			if rawget(view, "Empty") then view.Empty:Hide() end
-			if t.preview then
-				if not rawget(view, "Preview") then view.Preview = t.preview(view) end
-				view.Preview:ClearAllPoints()
-				view.Preview:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
-				view.Preview:Show()
-				y = y + view.Preview:Layout(win.BodyWidth) + SECTION_GAP
+			-- the live preview sits in the Info Panel on the right; in the page only with no panel
+			local make = t.preview or (win.psInfoOn and p.preview)
+			if make then
+				if not rawget(view, "Preview") then view.Preview = make(view) end
+				if not (win.psInfoOn and W.ShellInfoPreview and W.ShellInfoPreview(win, view.Preview)) then
+					if W.ShellInfoPreview then W.ShellInfoPreview(win, nil) end
+					if t.preview then
+						view.Preview:SetParent(view)
+						view.Preview:SetScale(1)
+						view.Preview:ClearAllPoints()
+						view.Preview:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
+						view.Preview:Show()
+						y = y + view.Preview:Layout(win.BodyWidth) + SECTION_GAP
+					else
+						view.Preview:Hide()
+					end
+				end
+			elseif W.ShellInfoPreview then
+				W.ShellInfoPreview(win, nil)
 			end
 			y = layoutSections(view, groups, y)
 			return y + 24
@@ -1586,7 +1658,7 @@ local function navItems()
 				items[#items + 1] = { separator = true }
 			end
 			group = g
-			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, dot = p.dot and p.dot() or nil }
+			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, gameIcon = gameIconOf(p.key), dot = p.dot and p.dot() or nil }
 		end
 	end
 	return items
@@ -1730,7 +1802,9 @@ function O.Select(key, tabName)
 		p.views[t.name] = view
 	end
 	paintNav(p.key)
-	if W.ShellPageIcon then W.ShellPageIcon(win, p.icon) end
+	if W.ShellPageIcon then W.ShellPageIcon(win, p.icon, gameIconOf(p.key)) end
+	if W.ShellInfoPicture then W.ShellInfoPicture(win, gameIconOf(p.key)) end
+	if W.ShellInfoPreview then W.ShellInfoPreview(win, nil) end
 	O.Hover(nil)
 	local tabs
 	if #list > 1 or (list[1] and list[1].name ~= "") then
@@ -1762,7 +1836,9 @@ function O.SetQuery(text)
 		W.ShellLayout(win)
 	end
 	paintNav(nil)
-	if W.ShellPageIcon then W.ShellPageIcon(win, "search") end
+	if W.ShellPageIcon then W.ShellPageIcon(win, "search", gameIconOf("search")) end
+	if W.ShellInfoPicture then W.ShellInfoPicture(win, gameIconOf("search")) end
+	if W.ShellInfoPreview then W.ShellInfoPreview(win, nil) end
 	renderSearch()
 	renderFooter(nil)
 end

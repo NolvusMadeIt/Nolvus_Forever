@@ -1411,8 +1411,11 @@ local SKIN_PAINT = {
 			local token = f.psGuide and "veil" or "veilWindow"
 			showVeil(f, token, veilAlpha(f, token))
 			local shown, size = Theme.WindowBorder()
-			if shown and (isColor(get("ui.borderColor")) or get("ui.borderAccent")) then
-				Theme.Border(f, Theme.Color("windowBorder"))
+			if shown and (isColor(get("ui.borderColor")) or get("ui.borderAccent") or size > 1) then
+				local br, bg, bb, ba = Theme.Color("windowBorder")
+				Theme.Border(f, br, bg, bb, ba, nil, size)
+			else
+				hideBorder(f)
 			end
 		end,
 		panel = function(f)
