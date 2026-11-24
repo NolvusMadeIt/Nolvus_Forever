@@ -1660,6 +1660,8 @@ local function openPicker(self)
 	})
 end
 
+W.SwatchColor, W.OpenSwatchPicker = swatchColor, openPicker
+
 function W.Swatch(parent, label, path, desc, opts)
 	opts = opts or {}
 	local row = settingRow(parent, label, desc)

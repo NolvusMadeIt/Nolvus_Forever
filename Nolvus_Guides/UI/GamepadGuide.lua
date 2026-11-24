@@ -248,6 +248,10 @@ function G.BindingRow(parent, c)
 	return row
 end
 
+-- for the settings window's FlareUI key rows: the same click, capture and conflict handling
+G.BindingClick = bindingClick
+function G.TrackBindingRow(row) bindingRows[row] = true end
+
 local function refreshRows()
 	for row in pairs(bindingRows) do row:Refresh() end
 end

@@ -1058,6 +1058,34 @@ local function frowRefresh(f)
 		f.slider:PaintFill()
 	elseif kind == "dropdown" and f.control.GenerateMenu then
 		f.control:GenerateMenu()
+	elseif kind == "color" then
+		local r, g, b, own = W.SwatchColor(f)
+		f.Swatch:SetColorTexture(r, g, b, 1)
+		local note = (not own and c.source and c.source()) or ""
+		if note == "" then note = string.format("#%02X%02X%02X", floor(r * 255 + 0.5), floor(g * 255 + 0.5), floor(b * 255 + 0.5)) end
+		f.Hex:SetText(note)
+	elseif kind == "binding" then
+		local G, b = ns.Gamepad, f.control
+		if f.psWaiting then
+			b:SetText(G.IsActive() and L["Press a button…"] or L["Press a key…"])
+			b:LockHighlight()
+		else
+			b:UnlockHighlight()
+			if f.psArmed then
+				b:SetText("|cffff4040" .. G.KeyName(f.psArmed) .. "|r")
+			else
+				local keys = G.ShownKeys(f.psBinding)
+				if #keys > 0 then
+					b:SetText(G.KeyName(keys[1]) .. (#keys > 1 and (" " .. string.format(L["+%d"], #keys - 1)) or ""))
+				else
+					b:SetText("|cff808080" .. (NOT_BOUND or L["Not bound"]) .. "|r")
+				end
+			end
+		end
+		-- FlareUI's KeyButton says what went wrong in the game's error line, not in the row
+		local msg = (f.psArmed and G.ConflictText(f.psArmed, f.psWho)) or f.psSay
+		if msg and msg ~= f.psSaid and UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.25, 0.25) end
+		f.psSaid = msg
 	end
 	f.psFilling = nil
 	-- FlareUI's SetRowEnabled: white labels, grey when off, the control greyed with it
@@ -1093,6 +1121,8 @@ local function frowReset(f)
 	if c.kind == "toggle" or c.kind == "slider" or c.kind == "dropdown" or c.kind == "color" then
 		if c.set then c.set(nil) elseif c.key then ns.Set(c.key, nil) end
 		f:Refresh()
+	elseif c.kind == "binding" then
+		ns.Gamepad.BindingClick(f, "RightButton")
 	end
 end
 
@@ -1118,8 +1148,12 @@ local function flareRow(parent, c)
 	f:SetScript("OnLeave", frowLeave)
 	f:SetScript("OnMouseUp", function(self, button)
 		if button == "RightButton" then return frowReset(self) end
-		if button ~= "LeftButton" or c.kind ~= "toggle" then return end
-		if self.control:IsEnabled() then self.control:Click() end
+		if button ~= "LeftButton" then return end
+		if c.kind == "toggle" then
+			if self.control:IsEnabled() then self.control:Click() end
+		elseif c.kind == "color" then
+			if frowEnabled(self) then W.OpenSwatchPicker(self) end
+		end
 	end)
 	local kind = c.kind
 	if kind == "toggle" then
@@ -1210,6 +1244,46 @@ local function flareRow(parent, c)
 		end)
 		forward(b, f)
 		f.control = b
+	elseif kind == "color" then
+		-- FlareUI's colour rows (ColorPicker.lua): an 18 px bronze rim round the colour, its hex small
+		-- and grey beside it; a click opens Blizzard's colour picker, a right-click gives the default back
+		f.psPath, f.psShown, f.psSource, f.psLinked = c.key, c.shown, c.source, c.linked
+		local sw = CreateFrame("Button", nil, f)
+		sw:SetSize(18, 18)
+		sw:SetPoint("RIGHT", -6, 0)
+		sw:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		local rim = sw:CreateTexture(nil, "ARTWORK", nil, 1)
+		rim:SetAllPoints()
+		rim:SetColorTexture(0.65, 0.49, 0.27)
+		f.Swatch = sw:CreateTexture(nil, "ARTWORK", nil, 2)
+		f.Swatch:SetPoint("TOPLEFT", 2, -2)
+		f.Swatch:SetPoint("BOTTOMRIGHT", -2, 2)
+		sw:SetScript("OnClick", function(_, button)
+			if not frowEnabled(f) then return end
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			if button == "RightButton" then frowReset(f) else W.OpenSwatchPicker(f) end
+		end)
+		f.Hex = FK.Text(f, "GameFontDisableSmall", "RIGHT")
+		f.Hex:SetPoint("RIGHT", sw, "LEFT", -6, 0)
+		forward(sw, f)
+		f.control = sw
+	elseif kind == "binding" then
+		-- FlareUI's KeyButton: Blizzard's stretch button 170 x 24 with the key, grey "Not bound" when
+		-- empty; click and press a key, Escape cancels, right-click unbinds
+		local G = ns.Gamepad
+		if not (G and G.BindingClick) then return nil end
+		f.psBinding, f.psChords = c.action, G.ChordAllowed(c.action)
+		local b = CreateFrame("Button", nil, f, "UIMenuButtonStretchTemplate")
+		b:SetSize(170, 24)
+		b:SetPoint("RIGHT", -4, 0)
+		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		b:SetScript("OnClick", function(_, button)
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			G.BindingClick(f, button)
+		end)
+		forward(b, f)
+		f.control = b
+		G.TrackBindingRow(f)
 	else
 		return nil
 	end
@@ -1245,6 +1319,8 @@ local function flareRow(parent, c)
 			used = 4 + 30 + (self.Gear and 28 or 0)
 		elseif c.kind == "dropdown" then
 			used = 6 + self.control:GetWidth()
+		elseif c.kind == "color" then
+			used = 6 + 18 + 6 + math.ceil(self.Hex:GetStringWidth() or 0)
 		else
 			used = 4 + self.control:GetWidth()
 		end
