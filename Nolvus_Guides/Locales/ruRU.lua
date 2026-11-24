@@ -3280,3 +3280,7 @@ L["How the lines line up:\n* Left: icon, then the text\n* Centre: icon and text 
 L["Edit Mode"] = "Режим редактирования"
 L["Move frames"] = "Переместить окна"
 L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot feed can be moved and scaled. Click one there for its settings."] = "Открывает режим редактирования Blizzard, где можно перемещать и масштабировать окно добычи, окно розыгрыша и ленту добычи. Щелкните по одному из них там, чтобы открыть его настройки."
+
+-- window categories
+L["Tools"] = "Инструменты"
+L["Create"] = "Создание"

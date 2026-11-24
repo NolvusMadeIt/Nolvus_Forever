@@ -3024,3 +3024,7 @@ L["How the lines line up:\n* Left: icon, then the text\n* Centre: icon and text 
 L["Edit Mode"] = "편집 모드"
 L["Move frames"] = "창 옮기기"
 L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot feed can be moved and scaled. Click one there for its settings."] = "블리자드 편집 모드를 엽니다. 여기서 전리품 창, 전리품 주사위 창, 전리품 알림을 옮기고 크기를 조절할 수 있습니다. 하나를 클릭하면 설정이 열립니다."
+
+-- window categories
+L["Tools"] = "도구"
+L["Create"] = "만들기"

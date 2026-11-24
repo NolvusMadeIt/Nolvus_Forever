@@ -3202,3 +3202,7 @@ L["How the lines line up:\n* Left: icon, then the text\n* Centre: icon and text 
 L["Edit Mode"] = "Mode Édition"
 L["Move frames"] = "Déplacer les cadres"
 L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot feed can be moved and scaled. Click one there for its settings."] = "Ouvre le mode Édition de Blizzard, où la fenêtre de butin, la fenêtre de jets et le flux de butin peuvent être déplacés et redimensionnés. Cliquez sur l'un d'eux pour ses réglages."
+
+-- window categories
+L["Tools"] = "Outils"
+L["Create"] = "Créer"

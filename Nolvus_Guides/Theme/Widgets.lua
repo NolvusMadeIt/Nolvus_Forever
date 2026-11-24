@@ -3487,9 +3487,7 @@ function W.ShellDock(f, items, active)
 	for i, spec in ipairs(items) do
 		local link = spec.link and true or false
 		local b = dockButton(f, i, link)
-		if banded and not link then
-			b:Hide()
-		else
+		do
 			b.psOnClick = spec.onClick
 			b.psTip = spec.tip or spec.label
 			b:ClearAllPoints()
@@ -3513,12 +3511,12 @@ function W.ShellDock(f, items, active)
 	end
 	for i = #items + 1, #f.dockButtons do f.dockButtons[i]:Hide() end
 	local h = y + 28 + 8
-	-- the game-kit window shows its version in the header: the list runs to the box's bottom
-	local bare = banded and #items == 0
+	-- the game-kit window shows its version in the header: no status line under the bar
+	local bare = banded
 	if rawget(f, "Status") then f.Status:SetShown(not bare) end
 	if bare then
 		if rawget(f, "Stage") then f.Stage:Hide() end
-		h = 8
+		if #items == 0 then h = 8 end
 	end
 	f.psDockH = h
 	dock:SetHeight(h)

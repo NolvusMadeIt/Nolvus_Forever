@@ -112,31 +112,59 @@ local function bandTab(band, i)
 	return b
 end
 
+-- The category buttons along the band, spaced from the shared style sheet (Theme.FLARE: tab padding,
+-- its smallest padding, the gap): the same gaps however wide the window is. When the window is too
+-- narrow for them, the padding shrinks first, then the name and version give way to the buttons.
+local FS = Theme.FLARE
 function W.ShellBandTabs(f, items, active)
 	f.psBandItems, f.psBandActive = items, active
 	local band = rawget(f, "ChromeBand")
 	if not band or not band:IsShown() then return end
-	local prev
 	items = items or {}
+	local n, text = #items, 0
 	for i, it in ipairs(items) do
 		local b = bandTab(band, i)
+		b.Label:SetText(it.label or "")
+		text = text + b.Label:GetStringWidth()
+	end
+	local logo = 2 + 38 + 10
+	band.Name:Show()
+	band.Version:Show()
+	local x = logo + band.Name:GetStringWidth() + 8 + band.Version:GetStringWidth() + 24
+	-- the room up to the search box at the band's right
+	local right = band:GetWidth() or 0
+	local search = rawget(f, "Search")
+	if search and search:IsShown() and search:GetParent() == band then right = right - (search:GetWidth() or 0) - 2 - FS.TAB_PAD_MIN end
+	local gaps = math.max(0, n - 1) * FS.TAB_GAP
+	local pad = FS.TAB_PAD
+	if right > 0 and n > 0 then
+		local need = function(at, p) return at + text + n * p + gaps end
+		if need(x, pad) > right then pad = math.max(FS.TAB_PAD_MIN, floor((right - x - text - gaps) / n)) end
+		if need(x, pad) > right then
+			band.Name:Hide()
+			band.Version:Hide()
+			x = logo + FS.TAB_PAD_MIN
+			pad = math.max(FS.TAB_PAD_MIN, math.min(FS.TAB_PAD, floor((right - x - text - gaps) / n)))
+		end
+	end
+	local prev
+	for i, it in ipairs(items) do
+		local b = band.Tabs[i]
 		local on = it.key == active
 		b.psOnClick = it.onClick
-		b.Label:SetText(it.label or "")
-		b:SetWidth(floor(b.Label:GetStringWidth() + 36))
+		b:SetWidth(floor(b.Label:GetStringWidth() + pad + 0.5))
 		Theme.KitTab(b, on, b.Label)
 		b.Label:SetTextColor(on and 1 or GOLD[1], on and 1 or GOLD[2], on and 1 or GOLD[3], 1)
 		b:ClearAllPoints()
 		if prev then
-			b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+			b:SetPoint("LEFT", prev, "RIGHT", FS.TAB_GAP, 0)
 		else
-			local x = 2 + 38 + 10 + band.Name:GetStringWidth() + 8 + band.Version:GetStringWidth() + 24
 			b:SetPoint("LEFT", band, "LEFT", floor(x + 0.5), 0)
 		end
 		b:Show()
 		prev = b
 	end
-	for i = #items + 1, #band.Tabs do band.Tabs[i]:Hide() end
+	for i = n + 1, #band.Tabs do band.Tabs[i]:Hide() end
 end
 
 local function moneyBar(f)

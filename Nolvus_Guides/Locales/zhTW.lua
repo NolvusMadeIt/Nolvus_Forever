@@ -3026,3 +3026,7 @@ L["How the lines line up:\n* Left: icon, then the text\n* Centre: icon and text 
 L["Edit Mode"] = "編輯模式"
 L["Move frames"] = "移動框架"
 L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot feed can be moved and scaled. Click one there for its settings."] = "開啟暴雪的編輯模式，可在其中移動和縮放拾取視窗、拾取擲骰視窗和拾取訊息。點擊其中一個可查看其設定。"
+
+-- window categories
+L["Tools"] = "工具"
+L["Create"] = "建立"

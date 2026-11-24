@@ -1629,24 +1629,6 @@ end
 -- Render
 ---------------------------------------------------------------------------
 
-local NAV_OPEN_DEFAULT = { nolvus = true, community = true }
-local function navOpen()
-	local u = uiState()
-	if type(u.navOpen) ~= "table" then u.navOpen = {} end
-	return u.navOpen
-end
-function P.IsNavOpen(which)
-	local v = navOpen()[which]
-	if v == nil then return NAV_OPEN_DEFAULT[which] or false end
-	return v and true or false
-end
-function P.SetNavOpen(which, on)
-	navOpen()[which] = on and true or false
-	if win and win:IsShown() then P.Render() end
-end
-function P.ToggleNav(which) P.SetNavOpen(which, not P.IsNavOpen(which)) end
-local HEADER_OF = { All = "nolvus", [COMM_ALL] = "community" }
-P.HEADER_OF = HEADER_OF
 
 P.plugins = P.plugins or {}
 
@@ -1656,18 +1638,14 @@ local function navItems(counts, total, commTotal)
 		if not isCommunity(g) then exists[categoryOf(g)] = true end
 	end
 	local items = {}
-	local openN, openC = P.IsNavOpen("nolvus"), P.IsNavOpen("community")
-	items[#items + 1] = { key = "All", label = L["Nolvus Guides"], icon = "compact", gameIcon = categoryGameIcon("All"), count = total, header = "nolvus", open = openN }
-	if openN then
-		for _, c in ipairs(NOLVUS_CATS) do
-			if exists[c] then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[c] or 0, indent = true } end
-		end
+	-- every guide category listed (no expanders)
+	items[#items + 1] = { key = "All", label = L["Nolvus Guides"], icon = "compact", gameIcon = categoryGameIcon("All"), count = total }
+	for _, c in ipairs(NOLVUS_CATS) do
+		if exists[c] then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[c] or 0, indent = true } end
 	end
-	items[#items + 1] = { key = COMM_ALL, label = L["Community Guides"], icon = "layers", gameIcon = categoryGameIcon("Community"), count = commTotal, header = "community", open = openC, zero = true }
-	if openC then
-		for _, c in ipairs(COMMUNITY_CATS) do
-			items[#items + 1] = { key = COMM .. c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[COMM .. c] or 0, indent = true, zero = true }
-		end
+	items[#items + 1] = { key = COMM_ALL, label = L["Community Guides"], icon = "layers", gameIcon = categoryGameIcon("Community"), count = commTotal, zero = true }
+	for _, c in ipairs(COMMUNITY_CATS) do
+		items[#items + 1] = { key = COMM .. c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[COMM .. c] or 0, indent = true, zero = true }
 	end
 	items[#items + 1] = { key = "Favorites", label = FAVORITES, icon = CATEGORY_ICON.Favorites, gameIcon = categoryGameIcon("Favorites"), count = counts.Favorites or 0, indent = true }
 	P.categories = {}
@@ -1680,7 +1658,6 @@ end
 P.NavItems = navItems
 
 local INDENT = 18
-local TOGGLE = 20
 local function decorateNav(items)
 	local i = 0
 	for _, item in ipairs(items) do
@@ -1691,25 +1668,7 @@ local function decorateNav(items)
 			b.psNavItem = item
 			if item.heading then
 				if b.psToggle then b.psToggle:Hide() end
-				local g = b.psGroupGlyph
-				if item.group then
-					if not g then
-						g = b:CreateTexture(nil, "OVERLAY")
-						b.psGroupGlyph = g
-					end
-					g:ClearAllPoints()
-					g:SetPoint("RIGHT", b, "RIGHT", -(SH.side - 2), 0)
-					W.Uncolor(g)
-					g:SetAtlas(item.open and "Options_ListExpand_Right_Expanded" or "Options_ListExpand_Right")
-					g:SetTexCoord(0, 1, 0, 1)
-					g:SetSize(14, 14)
-					g:SetVertexColor(1, 1, 1, 1)
-					g:ClearAllPoints()
-					g:SetPoint("TOPRIGHT", b, "TOPRIGHT", -12, -19)
-					g:Show()
-				elseif g then
-					g:Hide()
-				end
+				if b.psGroupGlyph then b.psGroupGlyph:Hide() end
 			else
 				if b.psGroupGlyph then b.psGroupGlyph:Hide() end
 			b.Label:SetWordWrap(false)
@@ -1721,44 +1680,15 @@ local function decorateNav(items)
 				b.Count:Show()
 			end
 			local t = b.psToggle
-			if item.header then
-				if not t then
-					t = CreateFrame("Button", nil, b)
-					t:SetSize(TOGGLE, TOGGLE)
-					t.Glyph = t:CreateTexture(nil, "OVERLAY")
-					t.Glyph:SetPoint("CENTER", t, "CENTER", 0, 0)
-					t.Glyph:SetTexture("Interface\\Buttons\\UI-PlusButton-Up")
-					t:SetScript("OnClick", function(self) if self.psWhich then P.ToggleNav(self.psWhich) end end)
-					t:SetScript("OnEnter", function(self)
-						if W.SimpleTip then self.psTip = self.psOpen and L["Collapse"] or L["Expand"]; W.SimpleTip(self) end
-					end)
-					t:SetScript("OnLeave", function(self)
-						if W.HideTip then W.HideTip(self) end
-					end)
-					b.psToggle = t
-				end
-				t.psWhich, t.psOpen = item.header, item.open
-				t:ClearAllPoints()
-				t:SetPoint("RIGHT", b, "RIGHT", -(SH.side - 6), 0)
-				t.Glyph:SetTexture(item.open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-				t.Glyph:SetTexCoord(0, 1, 0, 1)
-				t.Glyph:SetSize(16, 16)
-				W.Uncolor(t.Glyph)
-				t.Glyph:SetVertexColor(1, 1, 1, 1)
-				t:Show()
-				b:SetAlpha(1)
-			elseif t then
-				t:Hide()
-			end
+			if t then t:Hide() end
 			b.Count:ClearAllPoints()
-			b.Count:SetPoint("RIGHT", b, "RIGHT", -(SH.side + (item.header and (TOGGLE + 4) or 0)), 0)
-			local reserve = (b.Count:IsShown() and math.ceil(b.Count:GetStringWidth() or 0) + 8 or 0) + (item.header and (TOGGLE + 4) or 0)
+			b.Count:SetPoint("RIGHT", b, "RIGHT", -SH.side, 0)
+			local reserve = b.Count:IsShown() and math.ceil(b.Count:GetStringWidth() or 0) + 8 or 0
 			b.Label:ClearAllPoints()
 			b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 12, 0)
 			b.Label:SetPoint("RIGHT", b, "RIGHT", -(SH.side + reserve), 0)
 			if W.FlareNavRow and Theme.Kit() and Theme.Kit().look == "citadel" then
 				W.FlareNavRow(b, item, b.psOn, b.psGameIconOn, b.psEmpty)
-				if t and item.header then t:SetPoint("RIGHT", b, "RIGHT", -10, 0) end
 			end
 			end
 		end
@@ -1773,8 +1703,6 @@ end
 P.DecorateNav = decorateNav
 
 local function onNavKey(key)
-	local which = HEADER_OF[key]
-	if which and not P.IsNavOpen(which) then navOpen()[which] = true end
 	P.SetCategory(key)
 end
 P.OnNavKey = onNavKey
@@ -2092,64 +2020,96 @@ local function groupLabel(key)
 	return L["Tools"]
 end
 
-local function groupOpen()
-	local u = uiState()
-	if type(u.groupOpen) ~= "table" then u.groupOpen = {} end
-	return u.groupOpen
+-- The window's categories: Guides, Tools and Create (these sections), then the settings pages'
+-- three groups (UI/Options.lua). The band along the top lists them; the list on the left shows the
+-- open category's pages, each with its name and game icon. A skin without the band lists every
+-- category under its own heading.
+local function groupSections(gk)
+	local out = {}
+	for _, s in ipairs(sections) do
+		if groupOf(s) == gk then out[#out + 1] = s end
+	end
+	return out
 end
-function P.IsGroupOpen(which)
-	return groupOpen()[which] and true or false
+
+-- the skin draws the band along the top (the category buttons live there)
+function P.Banded(f)
+	local look = W.ShellLook and W.ShellLook(f or win)
+	return look and look.band and true or false
 end
-function P.SetGroupOpen(which, on)
-	groupOpen()[which] = on and true or false
-	if win and win:IsShown() then P.Render() end
-	if UI.Options and UI.Options.RefreshNav then UI.Options.RefreshNav() end
+
+-- the hub's open category: the open section's group (the guide list is Guides)
+function P.HubCategory()
+	local s = activeSection()
+	return s and groupOf(s) or "guides"
 end
-function P.ToggleGroup(which) P.SetGroupOpen(which, not P.IsGroupOpen(which)) end
+
+-- a category button opens its first page (a tool that opens its own window only when it is the
+-- category's one page)
+function P.OpenCategory(gk)
+	if gk == "guides" then
+		if UI.ShowPicker then UI.ShowPicker() end
+		P.ShowSection(GUIDES.key)
+		return
+	end
+	local list = groupSections(gk)
+	local first
+	for _, s in ipairs(list) do
+		if not s.open then first = s; break end
+	end
+	first = first or list[1]
+	if not first then return end
+	if first.open then first.open(); return end
+	if UI.ShowPicker then UI.ShowPicker() end
+	P.ShowSection(first.key)
+end
+
+-- the band's buttons: every category with at least one page
+function P.Categories()
+	local out = {}
+	for _, gk in ipairs(GROUP_KEYS) do
+		if #groupSections(gk) > 0 then
+			out[#out + 1] = { key = gk, label = groupLabel(gk), onClick = function() P.OpenCategory(gk) end }
+		end
+	end
+	local O = UI.Options
+	if O and O.Categories then
+		for _, c in ipairs(O.Categories()) do out[#out + 1] = c end
+	end
+	return out
+end
 
 function P.HubItems(opts)
 	opts = opts or {}
 	local onSection = opts.onSection
+	local only = opts.category
 	local subOf, subItems = opts.subOf, opts.subItems or {}
-	local groups = { guides = {}, tools = {}, create = {} }
-	for _, s in ipairs(sections) do
-		local g = groupOf(s)
-		groups[g][#groups[g] + 1] = s
-	end
 	local items = {}
 	for _, gk in ipairs(GROUP_KEYS) do
-		local list = groups[gk]
+		local list = (not only or only == gk) and groupSections(gk) or {}
 		if #list > 0 then
-			local open = P.IsGroupOpen(gk)
-			items[#items + 1] = {
-				heading = true, key = "h:" .. gk, label = groupLabel(gk),
-				group = gk, open = open,
-				onClick = function() P.ToggleGroup(gk) end,
-			}
-			if open then
-				for _, s in ipairs(list) do
-					items[#items + 1] = {
-						key = s.key, label = s.label or s.key, icon = s.icon, gameIcon = P.SectionGameIcon(s.key), newKey = "section:" .. s.key,
-						onClick = function()
-							if onSection then onSection(s.key, s)
-							elseif s.open then s.open()
-							else P.ShowSection(s.key) end
-						end,
-					}
-					if subOf == s.key then
-						for _, it in ipairs(subItems) do items[#items + 1] = it end
-					end
+			if not only then items[#items + 1] = { heading = true, key = "h:" .. gk, label = groupLabel(gk) } end
+			for _, s in ipairs(list) do
+				items[#items + 1] = {
+					key = s.key, label = s.label or s.key, icon = s.icon, gameIcon = P.SectionGameIcon(s.key), newKey = "section:" .. s.key,
+					onClick = function()
+						if onSection then onSection(s.key, s)
+						elseif s.open then s.open()
+						else P.ShowSection(s.key) end
+					end,
+				}
+				if subOf == s.key then
+					for _, it in ipairs(subItems) do items[#items + 1] = it end
 				end
 			end
 		end
 	end
-	if opts.extraHeading then
-		items[#items + 1] = { heading = true, key = opts.extraHeading.key or "h:extra", label = opts.extraHeading.label }
-	end
-	for _, it in ipairs(opts.extra or {}) do items[#items + 1] = it end
 	-- the settings pages in the same list: one window for guides, tools and settings
 	if not opts.noSettings and UI.Options and UI.Options.NavItems then
-		for _, it in ipairs(UI.Options.NavItems()) do items[#items + 1] = it end
+		local O = UI.Options
+		if not only or (O.IsCategory and O.IsCategory(only)) then
+			for _, it in ipairs(O.NavItems(only)) do items[#items + 1] = it end
+		end
 	end
 	return items
 end
@@ -2179,8 +2139,9 @@ local function paintHub(subItems, subActive, onSub, sectionKey, dockActive)
 			end
 		end
 	end
-	local list = P.HubItems({ subOf = sectionKey, subItems = subItems })
-	if W.ShellDock then W.ShellDock(win, {}, dockActive) end
+	local list = P.HubItems({ subOf = sectionKey, subItems = subItems, category = P.Banded() and P.HubCategory() or nil })
+	if W.ShellDock then W.ShellDock(win, UI.DockItems and UI.DockItems() or {}, dockActive) end
+	if UI.BandTabs and W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), P.HubCategory()) end
 	W.ShellNav(win, list, subActive or sectionKey, nil)
 	decorateNav(list)
 	P.railShown = #P.RailItems()
@@ -2572,7 +2533,7 @@ local function build()
 	end
 	UI.Report.SidebarLink(win)
 	UI.Thanks.HeaderLink(win)
-	if UI.BandTabs and W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), "Guides") end
+	if UI.BandTabs and W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), P.HubCategory()) end
 	P._BuildHistory()
 	P.search = win.Search
 	P.scroll = win.Scroll

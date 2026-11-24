@@ -3187,3 +3187,7 @@ L["How the lines line up:\n* Left: icon, then the text\n* Centre: icon and text 
 L["Edit Mode"] = "Bearbeitungsmodus"
 L["Move frames"] = "Fenster verschieben"
 L["Opens Blizzard's Edit Mode, where the loot window, loot roll window and loot feed can be moved and scaled. Click one there for its settings."] = "Öffnet Blizzards Bearbeitungsmodus, in dem Beutefenster, Beutewurffenster und Beute-Feed verschoben und skaliert werden können. Klicke dort auf eines für seine Einstellungen."
+
+-- window categories
+L["Tools"] = "Werkzeuge"
+L["Create"] = "Erstellen"

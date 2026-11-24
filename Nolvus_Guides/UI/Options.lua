@@ -2037,22 +2037,30 @@ local function pageShown(p)
 end
 
 local NAV_GROUPS = { L["Settings"], L["Community"], L["Help & news"] }
+-- the band's category keys for the three groups (the hub's are guides, tools and create)
+local CATS = { "settings", "community", "help" }
+local CAT_GROUP = { settings = 1, community = 2, help = 3 }
 
 local function navGroup(p)
 	if p.key == "about" or p.key == "whatsnew" then return 3 end
 	return p.order >= 65 and 2 or 1
 end
 
-local function navItems()
+-- cat: only that category's pages (the band shows the categories); nil: every page, each group
+-- under its heading
+local function navItems(cat)
 	local items, group = {}, nil
+	local only = cat and CAT_GROUP[cat]
 	for _, p in ipairs(pageList) do
-		if pageShown(p) or p == current then
-			local g = navGroup(p)
-			local kit = Theme.Kit()
-			if kit and kit.plainHeadings then
-				if g ~= group then items[#items + 1] = { heading = true, label = NAV_GROUPS[g] } end
-			elseif group and g ~= group then
-				items[#items + 1] = { separator = true }
+		local g = navGroup(p)
+		if (pageShown(p) or p == current) and (not only or g == only) then
+			if not only then
+				local kit = Theme.Kit()
+				if kit and kit.plainHeadings or not cat then
+					if g ~= group then items[#items + 1] = { heading = true, label = NAV_GROUPS[g] } end
+				elseif group and g ~= group then
+					items[#items + 1] = { separator = true }
+				end
 			end
 			group = g
 			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, gameIcon = gameIconOf(p.key), dot = p.dot and p.dot() or nil, newKey = "page:" .. p.key,
@@ -2065,6 +2073,37 @@ local function navItems()
 		end
 	end
 	return items
+end
+
+function O.IsCategory(cat) return CAT_GROUP[cat] ~= nil end
+
+-- the page a category button opens: the one last open in it, else its first
+local lastPage = {}
+local function categoryPage(g)
+	local p = lastPage[g]
+	if p and pageShown(p) then return p end
+	for _, q in ipairs(pageList) do
+		if navGroup(q) == g and pageShown(q) then return q end
+	end
+end
+
+function O.Categories()
+	local out = {}
+	for g, cat in ipairs(CATS) do
+		if categoryPage(g) then
+			out[#out + 1] = { key = cat, label = NAV_GROUPS[g], onClick = function()
+				local p = categoryPage(g)
+				if p then UI.ShowOptions(p.key) end
+			end }
+		end
+	end
+	return out
+end
+
+-- the open page's category
+function O.Category()
+	local p = current or pageList[1]
+	return p and CATS[navGroup(p)] or "settings"
 end
 
 -- a page with a NEW setting on it
@@ -2094,8 +2133,8 @@ end
 O.MarkPageSeen = markPageSeen
 
 -- the settings pages for the one list both views share (guides and tools above, settings below)
-function O.NavItems()
-	local list = navItems()
+function O.NavItems(cat)
+	local list = navItems(cat)
 	for _, it in ipairs(list) do
 		if not it.separator and not it.heading and not it.psOwn then
 			local key = it.key
@@ -2111,12 +2150,12 @@ local function paintNav(activeKey)
 	local list
 	if P and P.HubItems then
 		-- guides and tools first (they open in place), then these pages
-		list = P.HubItems({ onSection = function(key)
+		list = P.HubItems({ category = P.Banded and P.Banded(win) and O.Category() or nil, onSection = function(key)
 			if UI.ShowPicker then UI.ShowPicker() end
 			if P.ShowSection then P.ShowSection(key) end
 		end })
 	else
-		list = navItems()
+		list = navItems(P and P.Banded and P.Banded(win) and O.Category() or nil)
 	end
 	for _, it in ipairs(list) do
 		if not it.separator and not it.heading and it.newKey and it.newKey:sub(1, 5) == "page:" then
@@ -2124,8 +2163,8 @@ local function paintNav(activeKey)
 			it.onClick = function() O.Select(key) end
 		end
 	end
-	if W.ShellDock then W.ShellDock(win, {}, "Options") end
-	if W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), current and current.key == "whatsnew" and "WhatsNew" or "Options") end
+	if W.ShellDock then W.ShellDock(win, UI.DockItems(), current and current.key == "whatsnew" and "WhatsNew" or "Options") end
+	if W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), O.Category()) end
 	W.ShellNav(win, list, query == "" and activeKey or nil, function(k) O.Select(k) end)
 
 	if win.NavScroll and win.Dock and win.NavScroll.SetFrameLevel and win.Dock.GetFrameLevel then
@@ -2207,6 +2246,7 @@ function O.Select(key, tabName)
 	if not p then return end
 	tabName = tabName or aliasTab
 	current = p
+	lastPage[navGroup(p)] = p
 	markPageSeen(p)
 	W.HideMenu()
 	hideViews()
@@ -2330,14 +2370,21 @@ local function renderRail()
 	paintNav(current and current.key)
 end
 
+-- the categories along the top (UI/Picker.lua lists them: Guides, Tools, Create, then the settings groups)
 function UI.BandTabs()
+	local P = UI.Picker
+	if P and P.Categories then return P.Categories() end
+	return O.Categories()
+end
+
+-- the bar under the list: always there, in the same place on every page
+function UI.DockItems()
 	return {
-		{ key = "Guides", label = L["Guides"], onClick = function() if UI.ShowPicker then UI.ShowPicker() end end },
-		{ key = "Options", label = L["Options"], onClick = function()
+		{ key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"], onClick = function()
 			local p = O.page
 			UI.ShowOptions((p and p.key ~= "whatsnew") and p.key or (pageList[1] and pageList[1].key))
 		end },
-		{ key = "WhatsNew", label = L["What's New"], onClick = function() UI.ShowOptions("whatsnew") end },
+		{ key = "WhatsNew", label = L["What's New"], icon = "star", tip = L["What's New"], onClick = function() UI.ShowOptions("whatsnew") end },
 	}
 end
 
