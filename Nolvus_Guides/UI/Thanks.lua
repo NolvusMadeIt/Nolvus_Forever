@@ -15,10 +15,18 @@ UI.Thanks = T
 
 ns.RepoURL = (ns.Links and ns.Links.repo) or ""
 
+-- The Nolvus app writes the testers into Core/LevelingGuides.lua (Q.credits). A fresh install of the
+-- addon replaces that file, so the last list read is kept in NolvusDB and shown until the app writes it again.
 local function appCredits()
 	local Q = rawget(_G, "NolvusModuleQueue")
 	local c = type(Q) == "table" and Q.credits
-	return type(c) == "table" and c or nil
+	local db = rawget(_G, "NolvusDB")
+	if type(c) == "table" and ((type(c.contributors) == "table" and #c.contributors > 0) or (type(c.top) == "table" and #c.top > 0)) then
+		if type(db) == "table" then db.appCredits = { contributors = c.contributors, top = c.top } end
+		return c
+	end
+	local kept = type(db) == "table" and db.appCredits
+	return type(kept) == "table" and kept or nil
 end
 
 local function credits()
@@ -314,8 +322,15 @@ function T.Build(view)
 	local supPanel = panel(view, L["Supporters"], "")
 	local conPanel = panel(view, L["Contributors"], "")
 
-	local closing = W.Text(view, "small", "textMuted")
-	closing:SetJustifyH("CENTER")
+	-- the other credits in the same FlareUI section boxes, left-aligned
+	local FS = ns.Theme.FLARE
+	local IN = FS.SEC_X + FS.ROW_LABEL_X   -- rows 10 in the box, text 6 in the row (Panel.lua 22, 766)
+	local credBox = panel(view, L["Credits"], "")
+	local flareBox = panel(view, L["FlareUI credits"], "")
+	credBox.Empty:Hide()
+	flareBox.Empty:Hide()
+	local closing = W.Text(credBox, "small", "textMuted")
+	closing:SetJustifyH("LEFT")
 	closing:SetText(L["Thank you for making Nolvus Guides possible."])
 
 	local CREDITS = {
@@ -324,10 +339,7 @@ function T.Build(view)
 	}
 	-- FlareUI's own credits, as its Credits panel lists them (its code is MIT; see LICENSES)
 	local G = "|cffffd100"
-	local flareTitle = W.Text(view, "title", "title")
-	flareTitle:SetJustifyH("CENTER")
-	flareTitle:SetText(L["FlareUI credits"])
-	local flareText = W.Text(view, "small", "text")
+	local flareText = W.Text(flareBox, "small", "text")
 	flareText:SetJustifyH("LEFT")
 	flareText:SetSpacing(3)
 	flareText:SetText(table.concat({
@@ -340,14 +352,14 @@ function T.Build(view)
 		"* " .. string.format(L["%s for the minimap Info Bar."], G .. "Celbrund|r"),
 		"* " .. string.format(L["%s for improving the addon's testing."], G .. "Bill|r"),
 	}, "\n"))
-	local flareLicences = W.Text(view, "small", "textMuted")
-	flareLicences:SetJustifyH("CENTER")
+	local flareLicences = W.Text(flareBox, "small", "textMuted")
+	flareLicences:SetJustifyH("LEFT")
 	flareLicences:SetText(L["Check the LICENSES for all Licenses used."])
 	local creditRows = {}
 	for i, c in ipairs(CREDITS) do
-		local label = W.Text(view, "small", "textMuted")
+		local label = W.Text(credBox, "small", "textMuted")
 		label:SetText(c[1])
-		local link = W.Link(view, c[2], function()
+		local link = W.Link(credBox, c[2], function()
 			UI.ShowCopy(c[2], c[3])
 		end, { role = "small" })
 		creditRows[i] = { label = label, link = link }
@@ -392,34 +404,38 @@ function T.Build(view)
 		end
 		y = y + h + 18
 
+		-- Credits box: the thanks line, then each "from" line with its link, one row each
+		local inner = width - 2 * IN
+		local top = PANEL_HEAD + 4
 		closing:ClearAllPoints()
-		closing:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
-		closing:SetWidth(width)
-		y = y + closing:GetStringHeight() + 10
+		closing:SetWidth(inner)
+		closing:SetPoint("TOPLEFT", credBox, "TOPLEFT", IN, -top)
+		local cy = top + closing:GetStringHeight() + 8
 		for _, r in ipairs(creditRows) do
-			local lw = r.label:GetStringWidth()
 			W.SetLinkText(r.link, r.link.Label:GetText())
-			local total = lw + 6 + r.link:GetWidth()
 			r.label:ClearAllPoints()
-			r.label:SetPoint("TOPLEFT", view, "TOPLEFT", x0 + floor((width - total) / 2), -y)
+			r.label:SetPoint("TOPLEFT", credBox, "TOPLEFT", IN, -(cy + 4))
 			r.link:ClearAllPoints()
 			r.link:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
-			y = y + 20
+			cy = cy + ROW
 		end
-		y = y + 18
-		flareTitle:ClearAllPoints()
-		flareTitle:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
-		flareTitle:SetWidth(width)
-		y = y + flareTitle:GetStringHeight() + 10
-		local tw = math.min(width, 460)
+		credBox:ClearAllPoints()
+		credBox:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
+		credBox:SetSize(width, cy + FS.SEC_BOTTOM)
+		y = y + cy + FS.SEC_BOTTOM + FS.SEC_GAP
+		-- FlareUI credits box: its list, then the licences line
 		flareText:ClearAllPoints()
-		flareText:SetWidth(tw)
-		flareText:SetPoint("TOPLEFT", view, "TOPLEFT", x0 + floor((width - tw) / 2), -y)
-		y = y + flareText:GetStringHeight() + 12
+		flareText:SetWidth(inner)
+		flareText:SetPoint("TOPLEFT", flareBox, "TOPLEFT", IN, -top)
+		local fy = top + flareText:GetStringHeight() + 10
 		flareLicences:ClearAllPoints()
-		flareLicences:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
-		flareLicences:SetWidth(width)
-		y = y + flareLicences:GetStringHeight()
+		flareLicences:SetWidth(inner)
+		flareLicences:SetPoint("TOPLEFT", flareBox, "TOPLEFT", IN, -fy)
+		fy = fy + flareLicences:GetStringHeight()
+		flareBox:ClearAllPoints()
+		flareBox:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
+		flareBox:SetSize(width, fy + FS.SEC_BOTTOM + 4)
+		y = y + fy + FS.SEC_BOTTOM + 4
 		return y + 18
 	end
 end
