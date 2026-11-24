@@ -28,5 +28,6 @@
 	<Script file="FlareItemStats.lua"/>
 	<Script file="FlareFishing.lua"/>
 	<Script file="FlareTweaks.lua"/>
+	<Script file="FlareWindows.lua"/>
 	<Script file="Options.lua"/>
 </Ui>

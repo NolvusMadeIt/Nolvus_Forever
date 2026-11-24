@@ -303,6 +303,67 @@ register(QOL, L["Extras"], L["Hide"], {
 		help = Flare.Help(L["Hides Blizzard's loot toasts: items you win or loot, upgrades and money."]), search = "loot toast, alert, popup, hide" },
 })
 
+register(QOL, L["Vendors"], L["Vendor windows"], {
+	{ kind = "toggle", key = "qol.merchantKnown", label = L["Grey Out Known Items"],
+		help = Flare.Help(L["Recipes and items you already know are greyed out at vendors."]), search = "gray out known items, recipes, known, merchant" },
+	{ kind = "toggle", key = "qol.bulkBuy", label = L["Enhanced Vendor Purchases"],
+		help = Flare.Help(L["Shift-click a vendor item to buy many at once, even items that don't stack:\n* Stack: fills in one stack\n* MAX: fills in the most you can buy"] .. " " .. L["Buys a stack at a time, as far as your gold, bag space and the vendor's stock allow."]),
+		search = "buy more than one stack, bulk buy, shift click, merchant" },
+	{ kind = "toggle", key = "qol.merchantWide", label = L["Wider Vendor Window"],
+		help = Flare.Help(L["Vendors show 20 items a page instead of 10, in four columns."] .. " " .. L["Takes effect after a reload. Not in the Gamepad UI."]),
+		search = "wide merchant, vendor window, 20 items" },
+	{ kind = "toggle", key = "qol.petFood", label = L["Pet Food Marker"],
+		help = Flare.Help(L["A paw marks the food your hunter pet eats."]), search = "pet food, hunter, feed pet, paw" },
+})
+
+register(QOL, L["Travel"], L["Map and mail"], {
+	{ kind = "toggle", key = "qol.zoneLevels", label = L["Zone Levels on the World Map"],
+		help = Flare.Help(L["Point at a zone on a continent map to see its level range under its name, coloured for your level."] .. " " .. L["Cities and battlegrounds have no range."]),
+		search = "zone levels, level range, world map levels" },
+	{ kind = "toggle", key = "qol.mailBook", label = L["Mail Address Book"],
+		help = Flare.Help(L["A button beside Send Mail's \"To:\" lists:\n* The last character you mailed\n* Your other characters here"] .. " " .. L["A character shows up once you've logged in on it."]),
+		search = "mail, address book, alts, send mail" },
+})
+
+register(QOL, L["Extras"], L["Blizzard windows"], {
+	{ kind = "toggle", key = "qol.moveWindows", label = L["Move Any Window"],
+		help = Flare.Help(L["Move and resize any Blizzard window:\n* Drag the header: move\n* Ctrl + mouse wheel: resize (a plain wheel still zooms the camera)\n* Shift + right-click: reset the position\n* Ctrl + right-click: reset the size"] .. " " .. L["Loot rolls, toasts and battleground objectives move in Edit Mode."]),
+		search = "move frames, move windows, drag, scale window, resize" },
+	{ kind = "toggle", key = "qol.layoutPerMode", label = L["Edit Mode Layout per Mode"],
+		help = Flare.Help(L["Remembers the Edit Mode layout you last used with keyboard and mouse and with a controller. After switching, it offers that layout back; Restore reloads your interface."]),
+		search = "edit mode, layout, gamepad, keyboard" },
+	{ kind = "dropdown", key = "qol.zoneTextFont", label = L["Zone Text"],
+		help = Flare.Help(L["The zone name that appears as you enter a new area. Default keeps Blizzard's font. The size stays the same."]),
+		search = "zone text font, zone name font",
+		choices = { { value = "default", label = L["Default"] }, { value = "standard", label = L["Standard"] },
+			{ value = "unit", label = L["Unit names"] }, { value = "damage", label = L["Combat text"] }, { value = "nameplate", label = L["Nameplates"] } } },
+})
+
+register(QOL, L["Extras"], L["Interface Scale"], {
+	{ kind = "dropdown", key = "qol.uiScale", label = L["UI Scale"],
+		help = Flare.Help(L["The size of the whole interface, for every character:\n* Off: Nolvus Guides leaves it alone, and Blizzard's UI Scale setting works\n* Pixel Perfect: one interface pixel per screen pixel. Very small on a 4K screen\n* 4K, 1440p, 1080p: pixel perfect for that screen (at 125% for Windows' 125% scaling)\n* Custom: any scale, beyond Blizzard's slider\nAny choice but Off replaces Blizzard's UI Scale each time you log in. After a change, you have 15 seconds to keep it, or the old scale comes back."] .. " " .. L["On a 4K screen, choose 1080p: everything is a normal size and stays just as sharp. Too small to click? Type /nolvus scale reset in chat."]),
+		search = "ui scale, interface scale, pixel perfect, 4k, 1440p, 1080p",
+		choices = { { value = "off", label = L["Off"] }, { value = "auto", label = L["Pixel Perfect"] }, { value = "custom", label = L["Custom"] },
+			{ value = "4k", label = L["4K"] }, { value = "1440p", label = L["1440p"] }, { value = "1440p125", label = L["1440p at 125%"] },
+			{ value = "1080p", label = L["1080p"] }, { value = "1080p125", label = L["1080p at 125%"] } } },
+	{ kind = "slider", key = "qol.uiScaleCustom", label = L["Custom Scale"], min = 0.3, max = 2, step = 0.05, child = true,
+		format = function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
+		disabled = function() return ns.Get("qol.uiScale") ~= "custom" end,
+		help = Flare.Help(L["The scale Custom uses. 100% is Blizzard's default size."]), search = "custom scale, ui scale" },
+})
+
+register(QOL, L["Extras"], L["Controller"], {
+	{ kind = "toggle", key = "qol.gamepadPrompt", label = L["Gamepad Mode Prompt"],
+		help = Flare.Help(L["Pressing a controller button asks whether to switch to Blizzard's Gamepad UI."] .. " " .. L["/nolvus pad still switches. It never asks while ConsolePort or another controller addon is loaded."]),
+		search = "gamepad, controller, switch, prompt" },
+	{ kind = "toggle", key = "qol.rumbleAlerts", label = L["Rumble on Alerts"],
+		help = Flare.Help(L["Your controller rumbles for:\n* Ready checks\n* Queue invites\n* Summons and resurrections\n* Group invites"] .. " " .. L["Only while you play with the controller."]),
+		search = "rumble, vibration, controller, alert" },
+	{ kind = "toggle", key = "qol.rumbleProcs", label = L["Rumble on Procs"],
+		help = Flare.Help(L["A short rumble when a spell lights up on your action bars."] .. " " .. L["Only while you play with the controller."]),
+		search = "rumble, vibration, controller, proc" },
+})
+
 register(QOL, L["Vendors"], L["Trainers"], {
 	{ kind = "toggle", key = "qol.trainAll", label = L["Train All Skills"],
 		help = Flare.Help(L["A Train All button at class and profession trainers."] .. " " .. L["It learns everything you can afford; never a new profession, and not at pet trainers."]),
