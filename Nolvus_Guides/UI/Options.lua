@@ -151,6 +151,22 @@ local function trainReminder()
 		choices = { { value = "2", label = L["Every 2 levels"] }, { value = "1", label = L["Every level"] }, { value = "off", label = L["Off"] } } }
 end
 
+-- Reset position: the guide window's own spot, or (in the quest tracker's spot) the game tracker's
+local function resetTrackerPosition()
+	ns.Set("ui.pos", nil)
+	local TS = ns.TrackerSlot
+	if TS then
+		ns.Set("ui.trackerSpotManual", nil)
+		ns.Set("ui.trackerBottom", nil)
+		if TS.Capture then TS.Capture(true) end
+		if TS.Apply then TS.Apply() end
+	end
+end
+O.ResetTrackerPosition = resetTrackerPosition
+
+local function npcOff() return ns.Get("ui.npcPanel") == false end
+local function npcDocked() return ns.Get("ui.npcPanel") == false or ns.Get("ui.npcDetached") ~= true end
+
 -- the guide window's (the tracker's) own settings: its window (UI.TrackerTheme) shows these, the
 -- main Options no longer does
 O.TRACKER = {
@@ -228,7 +244,30 @@ O.TRACKER = {
 		{ kind = "toggle", key = "ui.growUp", label = L["Grow upward"], help = L["Keep the bottom edge in place, so longer steps extend the window up."] },
 		{ kind = "toggle", key = "ui.barsBottom", label = L["Bar at the bottom"], help = L["With Grow upward, put the tabs and the step bar at the bottom edge, next to where the window is pinned."],
 			child = true, disabled = function() return not ns.Get("ui.growUp") end },
-		{ kind = "button", icon = "reset", button = L["Reset"], label = L["Reset position"], help = L["Put the guide window back in its corner."], onClick = function() ns.Set("ui.pos", nil) end },
+		{ kind = "button", icon = "reset", button = L["Reset"], label = L["Reset position"], help = L["Put the guide window back in its corner."], onClick = resetTrackerPosition },
+	} },
+	{ name = L["NPC & Tips"], controls = {
+		{ kind = "toggle", key = "ui.npcLocked", label = L["Lock NPC & Tips window"], disabled = npcDocked,
+			help = L["Stops moving and resizing the detached NPC & Tips window. Lock window locks it too."], search = "lock npc window, move, resize" },
+		{ kind = "slider", key = "ui.npcScale", label = L["NPC & Tips scale"], min = 0.7, max = 1.5, step = 0.05, format = percent, disabled = npcDocked,
+			help = L["The size of the detached NPC & Tips window, text and model included. Docked under the tracker, it takes the tracker's scale."], search = "npc size, bigger, smaller, font size, text size" },
+		{ kind = "slider", key = "ui.npcW", label = L["NPC & Tips width"], min = 180, max = 800, step = 10, format = "%d", disabled = npcDocked,
+			help = L["The detached window's width. The corner handle sets it too."], search = "npc width, wide" },
+		{ kind = "slider", key = "ui.npcH", label = L["NPC & Tips height"], min = 160, max = 900, step = 10, format = "%d", disabled = npcDocked,
+			help = L["The detached window's height. The corner handle sets it too."], search = "npc height, tall" },
+		{ kind = "slider", key = "ui.npcBg", label = L["NPC & Tips background opacity"], min = 0.2, max = 1, step = 0.05, format = percent, disabled = npcOff,
+			help = L["How solid its background is. 100% matches the tracker."], search = "npc opacity, transparency, background" },
+		{ kind = "toggle", key = "ui.npcModel", label = L["Show the NPC model"], disabled = npcOff,
+			help = L["The turnable model of the step's NPC (or the item's icon). Off: only the name and the tips."], search = "npc model, portrait, 3d, picture" },
+		{ kind = "dropdown", key = "ui.npcCombat", label = L["NPC & Tips in combat"], disabled = npcOff,
+			help = L["What the NPC & Tips window does while you fight. It also hides whenever the tracker hides."], search = "npc hide in combat, fade",
+			choices = { { value = "show", label = L["Keep visible"] }, { value = "fade", label = L["Fade out"] }, { value = "hide", label = L["Hide"] } } },
+		{ kind = "dropdown", key = "ui.npcInstance", label = L["NPC & Tips in dungeons and battlegrounds"], disabled = npcOff,
+			help = L["What the NPC & Tips window does in dungeons, raids, battlegrounds and arenas."], search = "npc dungeon, raid, battleground, arena, instance",
+			choices = { { value = "show", label = L["Keep visible"] }, { value = "hide", label = L["Hide"] } } },
+		{ kind = "button", icon = "reset", button = L["Reset"], label = L["Reset NPC & Tips position"], disabled = npcDocked,
+			help = L["Put the NPC & Tips window back beside the tracker at its default size."],
+			onClick = function() local TP = UI.TrackerPanels; if TP and TP.ResetNpc then TP.ResetNpc() end end },
 	} },
 }
 

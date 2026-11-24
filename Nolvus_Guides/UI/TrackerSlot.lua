@@ -57,6 +57,9 @@ function TS.SaveDrag(F)
 	local ok, right, top, scale = pcall(function() return F:GetRight(), F:GetTop(), F:GetEffectiveScale() end)
 	if not ok or type(right) ~= "number" or type(top) ~= "number" or type(scale) ~= "number" or scale <= 0 then return end
 	ns.Set("ui.trackerSpot", { math.floor(right * scale + 0.5), math.floor(top * scale + 0.5) })
+	-- its bottom too: Grow upward pins the window's bottom edge in this spot
+	local okB, bottom = pcall(function() return F:GetBottom() end)
+	if okB and type(bottom) == "number" then ns.Set("ui.trackerBottom", math.floor(bottom * scale + 0.5)) end
 	ns.Set("ui.trackerSpotManual", true)
 	TS.Place(F)
 end
@@ -74,7 +77,11 @@ function TS.Place(F)
 	end
 	local s = F:GetEffectiveScale()
 	F:ClearAllPoints()
-	if type(spot) == "table" and type(spot[1]) == "number" and type(spot[2]) == "number" and s and s > 0 then
+	local bottom = ns.Get("ui.trackerBottom")
+	if ns.Get("ui.growUp") and type(bottom) == "number" and type(spot) == "table" and type(spot[1]) == "number" and s and s > 0 then
+		-- Grow upward: the bottom edge stays put, longer steps extend the window up
+		F:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", spot[1] / s, bottom / s)
+	elseif type(spot) == "table" and type(spot[1]) == "number" and type(spot[2]) == "number" and s and s > 0 then
 		F:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", spot[1] / s, spot[2] / s)
 	else
 		F:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -64, -240)

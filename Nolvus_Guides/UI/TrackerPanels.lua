@@ -15,6 +15,15 @@ ns.RegisterDefaults("ui", {
 	npcDetached = true,
 	statsPanelOpen = true,
 	statsTab = true,
+	-- NPC & Tips window's own settings (the tracker settings window's NPC & Tips section)
+	npcLocked = false,
+	npcScale = 1,
+	npcW = 260,
+	npcH = 340,
+	npcBg = 1,
+	npcModel = true,
+	npcCombat = "show",
+	npcInstance = "show",
 })
 
 local TP = {}
@@ -51,6 +60,12 @@ local queued = false
 local ticker
 
 local function GF() return UI and UI.GuideFrame end
+-- NPC & Tips: locked by its own lock or the tracker's
+local function npcLocked() return (ns.Get("ui.locked") or ns.Get("ui.npcLocked")) and true or false end
+-- NPC & Tips in combat and in dungeons and battlegrounds (its own settings)
+local npcState = { combat = false, inside = false }
+local NPC_FADE = 0.35
+local NPC_INSIDE = { party = true, raid = true, pvp = true, arena = true }
 local function kitLook() return Theme.Kit and Theme.Kit() ~= nil end
 local function fontObj(...)
 	for i = 1, select("#", ...) do
@@ -633,7 +648,7 @@ local function layoutNpc(p, width)
 	p.body:SetShown(open)
 	local padX, headH, gap, padB = pads(p)
 	if p.Grip then
-		p.Grip:SetShown(open and detached(p) and not ns.Get("ui.locked"))
+		p.Grip:SetShown(open and detached(p) and not npcLocked())
 		-- inside the tracker's frame (over its metal) when it wears it
 		local S = p.psFramed and style()
 		local inX, inY = S and (S.fill + 2) or 1, S and (S.fill + 2) or 1
@@ -674,9 +689,10 @@ local function layoutNpc(p, width)
 	end
 	local textH = y
 	local imgH = 0
-	local modelKey = info.npc and ("n" .. info.npc) or (info.unit and ("u" .. info.name)) or nil
+	local showImg = ns.Get("ui.npcModel") ~= false
+	local modelKey = showImg and (info.npc and ("n" .. info.npc) or (info.unit and ("u" .. info.name))) or nil
 	local icon
-	if not modelKey and not info.empty and info.items and info.items[1] then
+	if showImg and not modelKey and not info.empty and info.items and info.items[1] then
 		local C = ns.Compat
 		icon = C and C.ItemIcon and C.ItemIcon(info.items[1].id)
 	end
@@ -1314,7 +1330,7 @@ local function build()
 	local np = panels[1]
 	np:SetMovable(true)
 	local function dragStart()
-		if not detached(np) or ns.Get("ui.locked") then return end
+		if not detached(np) or npcLocked() then return end
 		np:StartMoving()
 	end
 	local function dragStop()
@@ -1365,7 +1381,7 @@ local function build()
 		end
 	end
 	local function resizeStart(self)
-		if ns.Get("ui.locked") or not detached(np) or not isOpen(np) then return end
+		if npcLocked() or not detached(np) or not isOpen(np) then return end
 		local l, t = np:GetLeft(), np:GetTop()
 		if l and t then
 			np:ClearAllPoints()
@@ -1469,7 +1485,17 @@ function TP.Refresh()
 		elseif p == statsP and p.inTab then
 			hideTab()
 		end
+		if p == panels[1] and on then
+			-- its own In combat and In dungeons and battlegrounds settings
+			if npcState.combat and ns.Get("ui.npcCombat") == "hide" then on = false end
+			if npcState.inside and ns.Get("ui.npcInstance") == "hide" then on = false end
+			p:SetAlpha((npcState.combat and ns.Get("ui.npcCombat") == "fade") and NPC_FADE or 1)
+			-- its background opacity (1: the tracker's own)
+			local bg = tonumber(ns.Get("ui.npcBg")) or 1
+			p.psBgAlpha = bg < 1 and bg * 0.94 or nil
+		end
 		local free = detached(p) and on and host
+		if p == panels[1] then p:SetScale(free and (tonumber(ns.Get("ui.npcScale")) or 1) or 1) end
 		if free then
 			if p:GetParent() ~= UIParent then p:SetParent(UIParent) end
 			p:SetFrameStrata("MEDIUM")
@@ -1488,6 +1514,7 @@ function TP.Refresh()
 			elseif ok and p:GetHeight() <= max(headH, minH) + 1 then
 				local _, h = npcClamp(p:GetWidth(), type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340)
 				p:SetHeight(h)
+				pcall(p.layout, p, p:GetWidth())
 			end
 			p.psW, p.psH = p:GetWidth(), p:GetHeight()
 			p:Show()
@@ -1559,10 +1586,67 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "ui.npcPanel" or path == "ui.npcDetached" or path == "ui.statsPanel" or path == "ui.npcPanelOpen" or path == "ui.statsPanelOpen"
 		or path == "ui.xpBar" or path == "ui.repBar" or path == "ui.honorBar" or path == "ui.artifactBar"
 		or path == "ui" or path == "" or path == "ui.width" or path == "qol.hideQuestTracker" or path == "qol" or path == "qol.xpTracker"
-		or path == "ui.statsTab" or path == "ui.pos" or path == "ui.reduceMotion" or path == "ui.locked" then
+		or path == "ui.statsTab" or path == "ui.pos" or path == "ui.reduceMotion" or path == "ui.locked"
+		or path == "ui.npcLocked" or path == "ui.npcBg" or path == "ui.npcModel" or path == "ui.npcCombat" or path == "ui.npcInstance"
+		or path == "ui.bgOpacity" or path == "ui.style" then
+		mark()
+	elseif path == "ui.npcW" or path == "ui.npcH" then
+		-- the width and height sliders: the detached window takes the size now (its corner drag saves the same keys)
+		local np = panels[1]
+		if np and np.psFree and not np.psSizing then
+			local w, h = npcClamp(ns.Get("ui.npcW"), ns.Get("ui.npcH"))
+			if math.abs(np:GetWidth() - w) > 0.5 or (isOpen(np) and math.abs(np:GetHeight() - h) > 0.5) then
+				np.psSizing = true
+				np:SetWidth(w)
+				if isOpen(np) then np:SetHeight(h) end
+				np.psSizing = nil
+			end
+		end
+		mark()
+	elseif path == "ui.npcScale" then
+		-- keep its top-left corner where it is on screen at the new scale
+		local np = panels[1]
+		if np and np.psFree then
+			local old, new = np:GetScale(), tonumber(ns.Get("ui.npcScale")) or 1
+			local l, t = np:GetLeft(), np:GetTop()
+			if l and t and old > 0 and new > 0 and old ~= new then
+				np:SetScale(new)
+				np:ClearAllPoints()
+				np:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * old / new, t * old / new)
+				ns.Set("ui.npcX", floor(l * old / new + 0.5))
+				ns.Set("ui.npcY", floor(t * old / new + 0.5))
+			end
+		end
 		mark()
 	end
 end)
+
+-- NPC & Tips back beside the tracker at its default size
+function TP.ResetNpc()
+	for _, k in ipairs({ "ui.npcX", "ui.npcY", "ui.npcW", "ui.npcH" }) do ns.Set(k, nil) end
+	local np = panels[1]
+	if np then np.psFree = nil end
+	mark()
+end
+
+local function npcCombat(on)
+	npcState.combat = on
+	if panels[1] then TP.Refresh() end
+end
+ns.RegisterEvent("PLAYER_REGEN_DISABLED", function() npcCombat(true) end)
+ns.RegisterEvent("PLAYER_REGEN_ENABLED", function() npcCombat(false) end)
+local function npcInside()
+	local C = ns.Compat
+	local ok, inside, kind = false, false, nil
+	if C and C.IsInInstance then ok, inside, kind = pcall(C.IsInInstance) end
+	local now = (ok and inside and NPC_INSIDE[kind]) and true or false
+	if now ~= npcState.inside then
+		npcState.inside = now
+		mark()
+	end
+end
+ns.RegisterEvent("PLAYER_ENTERING_WORLD", npcInside)
+ns.RegisterEvent("ZONE_CHANGED_NEW_AREA", npcInside)
 Theme.OnChanged(function() if panels[1] then mark() end end)
 
 local hooked = {}

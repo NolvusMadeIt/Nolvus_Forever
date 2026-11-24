@@ -1091,8 +1091,8 @@ local function layoutTab(b)
 	b.Range:SetPoint("LEFT", b.Icon, "RIGHT", 6 + (titleW >= 1 and titleW + TAB_RANGE_GAP or 0), 0)
 end
 
+-- (also in the quest tracker's spot: Grow upward pins the bottom there too, TrackerSlot.Place)
 local function barsBottom()
-	if GF.Docked and GF.Docked() then return false end
 	return ns.Get("ui.growUp") and ns.Get("ui.barsBottom") and true or false
 end
 
@@ -2077,7 +2077,7 @@ local function placeBars(showFoot)
 end
 
 local function roomAbove()
-	if not ns.Get("ui.growUp") or (GF.Docked and GF.Docked()) then return nil end
+	if not ns.Get("ui.growUp") then return nil end
 	local top = UIParent:GetTop()
 	local scale, uiScale = F:GetEffectiveScale(), UIParent:GetEffectiveScale()
 	if not (top and scale and uiScale and scale > 0) then return nil end
@@ -3356,7 +3356,12 @@ local APPLY = {
 	["ui.compact"] = function() GF.ApplyCompact() end,
 	["ui.width"] = function() GF.ApplyWidth() end,
 	["ui.pos"] = function() GF.ApplyPosition(); if ns.Get("ui.growUp") then GF.Layout() end end,
-	["ui.growUp"] = function() GF.SavePosition(); GF.Layout() end,
+	["ui.growUp"] = function()
+		-- in the quest tracker's spot: pin it where it is now (top, or bottom for Grow upward)
+		local TS = ns.TrackerSlot
+		if GF.Docked() and TS and TS.SaveDrag then TS.SaveDrag(F) else GF.SavePosition() end
+		GF.Layout()
+	end,
 	["ui.barsBottom"] = function() GF.Layout() end,
 	["ui.upcoming"] = function() GF.Render() end,
 	["ui.upcomingOpen"] = function() GF.Render() end,
