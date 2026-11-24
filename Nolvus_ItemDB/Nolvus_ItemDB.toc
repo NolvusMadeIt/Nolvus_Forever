@@ -3,7 +3,7 @@
 ## Notes: Item facts for Nolvus Guides's gear advice. Loaded on demand. Forever 1.60.1.71037. No invented weapon damage or armour.
 ## Author: Nolvus Guides
 ## X-License: catalog sources; see CREDITS.md
-## Version: 2.1.1
+## Version: 2.1.2
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

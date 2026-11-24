@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Collector
 ## Notes: Records what your game client already sees, to help improve Nolvus data. On unless you switch it off in Nolvus Options.
 ## Author: Nolvus Guides
-## Version: 2.1.1
+## Version: 2.1.2
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides

@@ -3,7 +3,7 @@
 ## Notes: Leveling guides for World of Warcraft: Forever.
 ## Author: Nolvus Guides
 ## X-License: GPL-3.0-only
-## Version: 2.1.1
+## Version: 2.1.2
 ## Category: Nolvus Guides
 ## IconTexture: Interface\AddOns\Nolvus_Guides\Media\UI\logo
 ## AddonCompartmentFunc: Nolvus_OnAddonCompartmentClick

@@ -3,7 +3,7 @@
 ## Notes: Records quests, routes and world data while you play, for authoring Nolvus Guides guides. /ngrec
 ## Author: Nolvus Guides
 ## X-License: GPL-3.0-only
-## Version: 2.1.1
+## Version: 2.1.2
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## SavedVariables: NolvusRecorderDB

@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Collections
 ## Notes: Part of Nolvus Guides: Armour Sets and Pets & Mounts tabs. Loaded on demand.
 ## Author: Nolvus Guides
-## Version: 2.1.1
+## Version: 2.1.2
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

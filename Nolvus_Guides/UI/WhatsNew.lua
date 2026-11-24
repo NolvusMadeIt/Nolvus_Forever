@@ -14,9 +14,15 @@ for key, since in pairs({
 	["page:thanks"] = "2.1.0",
 	["page:appearance"] = "2.1.0",
 	["opt:ui.menuScale"] = "2.1.0",
+	["opt:maps.serviceRing"] = "2.1.2",
 }) do ns.NEW[key] = since end
 
 WN.NOTES = {
+	{ version = "2.1.2", date = "2026-11-24",
+		new = {
+			"NPC service circles on the minimap and map can be turned on or off, resized, lightened, recoloured, switched between dashed and solid, and highlighted when you hover them, under Settings > Map > Rares & travel > NPC services. The default is the current white dashed circle.",
+		},
+	},
 	{ version = "2.1.1", date = "2026-11-24",
 		new = {
 			"Guides, Tools, Create, Settings, Community and Help & news are buttons along the top. The left list shows only that category's pages. Options, What's New, Discord, and the version with Alpha sit in a fixed bar at the bottom.",
