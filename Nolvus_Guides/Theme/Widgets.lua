@@ -1966,6 +1966,15 @@ function W.Scroll(parent)
 	return sf
 end
 
+-- the bar's distance from the scroll area's right edge (5 by default)
+function W.ScrollBarInset(sf, right)
+	local bar = sf and sf.Bar
+	if not bar then return end
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPRIGHT", sf, "TOPRIGHT", -right, -4)
+	bar:SetPoint("BOTTOMRIGHT", sf, "BOTTOMRIGHT", -right, 4)
+end
+
 function W.SetScrollContent(sf, contentHeight, viewHeight)
 	sf.psContent = contentHeight
 	sf.psView = viewHeight

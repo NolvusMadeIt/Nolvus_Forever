@@ -1168,7 +1168,10 @@ local function friendsFrame(f)
 	local a = opacity(f)
 	local fill = P.fill(f)
 	fill:ClearAllPoints()
-	fill:SetPoint("TOPLEFT", f, "TOPLEFT", FRIENDS_FILL, -FRIENDS_FILL)
+	-- (left: the game's own Bg left for this border, 7 (ButtonFrameTemplate_UpdateAnchors, no
+	-- portrait): its left metal sits 5 px further in than the portrait layout's, so a 2 px fill showed
+	-- past it along the whole left side)
+	fill:SetPoint("TOPLEFT", f, "TOPLEFT", FRIENDS_BG_L, -FRIENDS_FILL)
 	fill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FRIENDS_FILL, FRIENDS_FILL)
 	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
 	shade:ClearAllPoints()
@@ -1186,6 +1189,48 @@ local function friendsFrame(f)
 		st:Hide()
 	end
 	f.psFrameInset = FRIENDS_BG_L
+	return true
+end
+
+-- The guide window's own look on another frame (its slide-out panels): the same NineSlice metal
+-- border (ButtonFrameTemplateNoPortrait) and the same solid darkened stone inside it, at the same
+-- insets; drawn on its own keys, so it holds whatever the skin paints (or clears) under it.
+-- Reach outside the frame: the border's art, left 8, right 4, top 16, bottom 3 (its corners' offsets).
+Theme.TRACKER_BORDER_OUT = { l = 8, r = 4, t = 16, b = 3 }
+function Theme.TrackerBackdrop(f, on)
+	local k = store(f)
+	if not on then
+		for _, key in ipairs({ "tbNine", "tbFill", "tbShade" }) do hideKey(f, key) end
+		return false
+	end
+	local ns9 = k.tbNine
+	if not ns9 and NineSliceUtil and NineSliceUtil.ApplyLayoutByName and NineSliceLayouts
+		and NineSliceLayouts.ButtonFrameTemplateNoPortrait then
+		ns9 = CreateFrame("Frame", nil, f, "NineSlicePanelTemplate")
+		ns9:EnableMouse(false)
+		NineSliceUtil.ApplyLayoutByName(ns9, "ButtonFrameTemplateNoPortrait")
+		k.tbNine = ns9
+	end
+	if ns9 then
+		ns9:ClearAllPoints()
+		ns9:SetAllPoints(f)
+		ns9:SetFrameLevel(f:GetFrameLevel() + 20)
+		local shown, r, g, b = borderArt()
+		ns9:SetShown(shown)
+		if shown and ns9.SetVertexColor then ns9:SetVertexColor(r or 1, g or 1, b or 1, 1) end
+	end
+	local a = opacity(f)
+	local t = tex(f, "tbFill", "BACKGROUND", -7)
+	file(t, ROCK, true)
+	t:SetVertexColor(0.55, 0.5, 0.45, a)
+	t:ClearAllPoints()
+	t:SetPoint("TOPLEFT", f, "TOPLEFT", FRIENDS_BG_L, -FRIENDS_FILL)
+	t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FRIENDS_FILL, FRIENDS_FILL)
+	local sh = tex(f, "tbShade", "BACKGROUND", -5)
+	file(sh, Theme.Media("white"))
+	sh:SetVertexColor(0, 0, 0, 0.35 * a)
+	sh:ClearAllPoints()
+	sh:SetAllPoints(t)
 	return true
 end
 

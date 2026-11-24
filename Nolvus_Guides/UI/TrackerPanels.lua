@@ -31,6 +31,9 @@ local function textWidth(fs)
 end
 local TICK = 30
 local TAB_W, TAB_H, TAB_GAP, TAB_TOP = 22, 58, 0, 8
+-- the tab tucks this far under the frame's border beside it (it reads as part of the tracker)
+local TAB_TUCK = 3
+local NO_EDGE = { l = 0, r = 0, t = 0, b = 0 }
 local SIDE_CHECK = 1
 local TAB_MIN_W = 220
 local SLIDE = 0.2
@@ -963,22 +966,27 @@ local function openSide(host)
 	return "LEFT"
 end
 
+-- (the panel's border art reaches past it: the clip holds that reach too; closed, the whole of it
+-- sits past the clip's host-side edge)
 local function place(t)
 	local p = statsP
 	local w = p.tabW or TAB_MIN_W
+	local m = drawer.edge or NO_EDGE
 	local left = drawer.side == "LEFT"
-	local off = floor(w * (1 - t) + 0.5)
+	local full = w + m.l + m.r
+	local off = floor(full * (1 - t) + 0.5)
 	p:ClearAllPoints()
 	if left then
-		p:SetPoint("TOPRIGHT", clip, "TOPRIGHT", off, 0)
+		p:SetPoint("TOPRIGHT", clip, "TOPRIGHT", off - m.r, -m.t)
 	else
-		p:SetPoint("TOPLEFT", clip, "TOPLEFT", -off, 0)
+		p:SetPoint("TOPLEFT", clip, "TOPLEFT", -off + m.l, -m.t)
 	end
+	-- the tab against the panel's outer border edge (closed: against the tracker's), tucked under it
 	tab:ClearAllPoints()
 	if left then
-		tab:SetPoint("TOPRIGHT", clip, "TOPRIGHT", off - w, -TAB_TOP)
+		tab:SetPoint("TOPRIGHT", clip, "TOPRIGHT", off - full + TAB_TUCK, -m.t - TAB_TOP)
 	else
-		tab:SetPoint("TOPLEFT", clip, "TOPLEFT", w - off, -TAB_TOP)
+		tab:SetPoint("TOPLEFT", clip, "TOPLEFT", full - off - TAB_TUCK, -m.t - TAB_TOP)
 	end
 	p:SetShown(t > 0)
 end
@@ -1045,6 +1053,23 @@ local function buildTab()
 		t:SetPoint("BOTTOMLEFT", tab, "BOTTOM", -7 + (i - 1) * 5, (TAB_H - 17) / 2)
 		tab.Bars[i] = t
 	end
+	-- the tracker's own stone and a bronze edge: a tab of the tracker, not a loose icon
+	tab.Bg = tab:CreateTexture(nil, "BACKGROUND", nil, -7)
+	tab.Bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+	if tab.Bg.SetHorizTile then tab.Bg:SetHorizTile(true); tab.Bg:SetVertTile(true) end
+	tab.Bg:SetVertexColor(0.55, 0.5, 0.45, 1)
+	tab.Bg:SetPoint("TOPLEFT", tab, "TOPLEFT", 2, -2)
+	tab.Bg:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -2, 2)
+	tab.Shade = tab:CreateTexture(nil, "BACKGROUND", nil, -5)
+	tab.Shade:SetColorTexture(0, 0, 0, 0.35)
+	tab.Shade:SetAllPoints(tab.Bg)
+	tab.Edge = CreateFrame("Frame", nil, tab, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	tab.Edge:SetAllPoints(tab)
+	tab.Edge:EnableMouse(false)
+	if tab.Edge.SetBackdrop then
+		tab.Edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
+		tab.Edge:SetBackdropBorderColor(0.6, 0.45, 0.25, 1)
+	end
 	tab.Hi = tab:CreateTexture(nil, "HIGHLIGHT")
 	tab.Hi:SetAllPoints()
 	tab.Hi:SetTexture(Theme.Media("white"))
@@ -1069,6 +1094,10 @@ function TP.LayoutTab()
 	p:SetClampedToScreen(false)
 	p.inTab = true
 	paintHead(p)
+	-- the tracker's own background and border (kit looks; the skin leaves the panel bare there)
+	local framed = kitLook() and not host.psBare and Theme.TrackerBackdrop and Theme.TrackerBackdrop(p, true) or false
+	if not framed and Theme.TrackerBackdrop then Theme.TrackerBackdrop(p, false) end
+	drawer.edge = framed and Theme.TRACKER_BORDER_OUT or NO_EDGE
 	local ok, h = pcall(layoutStats, p, p.tabW or TAB_MIN_W)
 	if not ok then
 		if geterrorhandler then geterrorhandler()(h) end
@@ -1080,12 +1109,17 @@ function TP.LayoutTab()
 	clip:SetParent(host)
 	clip:SetFrameLevel(host:GetFrameLevel() + 5)
 	clip:ClearAllPoints()
+	-- flush against the tracker's border (its art reaches 8 past the guide window's left, 4 past its
+	-- right; the other trackers' bronze 4 each side)
+	local m = drawer.edge
+	local hostL = host.psBare and 0 or (host.psHeadInside and 8 or 4)
+	local hostR = host.psBare and 0 or 4
 	if drawer.side == "LEFT" then
-		clip:SetPoint("TOPRIGHT", host, "TOPLEFT", -TAB_GAP, 0)
+		clip:SetPoint("TOPRIGHT", host, "TOPLEFT", -TAB_GAP - hostL, m.t)
 	else
-		clip:SetPoint("TOPLEFT", host, "TOPRIGHT", TAB_GAP, 0)
+		clip:SetPoint("TOPLEFT", host, "TOPRIGHT", TAB_GAP + hostR, m.t)
 	end
-	clip:SetSize(w, h)
+	clip:SetSize(w + m.l + m.r, h + m.t + m.b)
 	clip:Show()
 	tab:SetParent(host)
 	tab:SetFrameLevel(host:GetFrameLevel() + 6)
@@ -1117,6 +1151,7 @@ local function hideTab()
 	tab:Hide()
 	clip:Hide()
 	if statsP and statsP.inTab then
+		if Theme.TrackerBackdrop then Theme.TrackerBackdrop(statsP, false) end
 		statsP.inTab = nil
 		statsP:Hide()
 		statsP:SetClampedToScreen(true)

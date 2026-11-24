@@ -2165,7 +2165,11 @@ function GF.Layout()
 	if QT and QT.Embedded and QT.Embedded() then
 		local outer = (F.psGuideHeadH or 0) + (showStrip and TAB_H or 0) + NAV_H + ((state == "steps" or state == "complete") and PROG_H or 0)
 		local cap = min(GF.FixedHeight() or capHeight(), roomAbove() or math.huge)
-		y = stack(QT.Section(body), y, QT.LayoutIn(width, cap - outer - y))
+		-- (clear of the frame's edges: its header and list in from both sides, its scrollbar off the right)
+		local qs = QT.Section(body)
+		local edge = (Theme.Kit() and not transparent()) and 8 or 0
+		qs.psStackX = edge
+		y = stack(qs, y, QT.LayoutIn(width - 2 * edge, cap - outer - y))
 	elseif QT and QT.HideSection then
 		QT.HideSection(body)
 	end
@@ -4038,6 +4042,7 @@ local function build()
 	Anim.Anchor(card, "TOPLEFT", body, "TOPLEFT", 0, 0)
 
 	goals = W.Scroll(card)
+	W.ScrollBarInset(goals, 11)  -- (off the frame's right edge)
 	goals:SetHeight(0.01)
 	goals:EnableMouseWheel(false)
 	goals:SetScript("OnMouseWheel", goalsWheel)
