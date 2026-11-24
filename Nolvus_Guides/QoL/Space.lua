@@ -28,12 +28,28 @@ function Space.Count()
 	return f, t
 end
 
+local WEAPON, ARMOR = 2, 4
+
+-- A white weapon or armour piece the gear check rates below what is worn, that sells
+-- for something and that no guide step keeps, counts as junk too.
+local function whiteDowngrade(info)
+	if info.quality ~= Client.QUALITY_COMMON or info.hasNoValue or not info.hyperlink then return false end
+	local classID = Client.ItemKind(info.itemID)
+	if classID ~= WEAPON and classID ~= ARMOR then return false end
+	if (Client.SellPrice(info.itemID) or 0) <= 0 then return false end
+	if QoL.Kept and QoL.Kept(info.itemID) then return false end
+	local Gear = ns.Gear
+	local r = Gear and Gear.CompareToEquipped and Gear.CompareToEquipped(info.hyperlink)
+	return r ~= nil and r.usable and not r.equipped and not r.empty and r.delta ~= nil and r.delta < 0
+end
+
 local function candidate(info)
 	if not info or info.isLocked or not info.itemID then return false end
 	local Marks = QoL.Marks
 	if Marks.Protected(info.itemID) then return false end
 	if info.quality == Client.QUALITY_POOR then return true end
-	return Marks.Junk(info.itemID) and info.quality ~= nil and info.quality <= Client.QUALITY_COMMON
+	if Marks.Junk(info.itemID) and info.quality ~= nil and info.quality <= Client.QUALITY_COMMON then return true end
+	return whiteDowngrade(info)
 end
 
 function Space.Cheapest()
@@ -157,6 +173,7 @@ end
 ns.OnLogin(Space.Refresh)
 ns.RegisterEvent("BAG_UPDATE_DELAYED", refreshSoon)
 ns.On("ITEM_MARKS", refreshSoon)
+ns.On("GEAR_UPDATED", refreshSoon)
 ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "qol" or path == "qol.bagSpace" or path == "qol.bagsLow" then refreshSoon() end
 end)
