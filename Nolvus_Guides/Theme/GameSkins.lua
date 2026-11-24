@@ -1197,6 +1197,26 @@ end
 -- insets; drawn on its own keys, so it holds whatever the skin paints (or clears) under it.
 -- Reach outside the frame: the border's art, left 8, right 4, top 16, bottom 3 (its corners' offsets).
 Theme.TRACKER_BORDER_OUT = { l = 8, r = 4, t = 16, b = 3 }
+
+-- The tracker's one style sheet (t3956u): the guide window (the tracker) and every window that is
+-- part of it (NPC & Tips, the Statistics slide-out) read their frame, title row, header buttons and
+-- padding from here, so a change here changes all of them. Title row: the Friends window's
+-- TitleContainer, (0, -titleY) across, titleH high; the content starts headGap under it (30 down).
+Theme.TRACKER_STYLE = {
+	border = Theme.TRACKER_BORDER_OUT,
+	inset = FRIENDS_BG_L, fill = FRIENDS_FILL,
+	titleY = 1, titleH = 20, headGap = 9,
+	titleFont = "GameFontNormal", titleColor = { 1, 0.82, 0 },
+	-- content padding: the guidePad metric plus this under the skin's frame (sides), and the bottom's
+	kitPad = 4, padB = 14,
+	-- header buttons: the tracker's icon buttons, this size, this far in from the frame's right edge
+	btnSize = 20, btnInset = 4,
+	-- a framed window never drawn shorter than this (the border's corners)
+	minH = 34,
+}
+function Theme.TrackerPadX()
+	return (Theme.Metric and Theme.Metric("guidePad", 14) or 14) + Theme.TRACKER_STYLE.kitPad
+end
 function Theme.TrackerBackdrop(f, on)
 	local k = store(f)
 	if not on then
@@ -1255,18 +1275,19 @@ local function citadelGuide(f, kit)
 		-- the guide window: its name is the frame's own top row, inside the bronze (no floating bar);
 		-- the window tells its tabs and steps to start under it (psGuideHeadH)
 		local ins = max(f.psFrameInset or 0, 8)
+		local S = Theme.TRACKER_STYLE
 		if friends then
-			-- the Friends window's title row: TitleContainer at (0, -1) across, 20 high (no portrait);
-			-- the tabs and steps start where they did (30 down)
-			bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -1)
-			bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -1)
-			ins = 10
+			-- the Friends window's title row (the shared style's): TitleContainer at (0, -1) across,
+			-- 20 high (no portrait); the tabs and steps start where they did (30 down)
+			bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -S.titleY)
+			bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -S.titleY)
+			ins = S.titleY + S.headGap
 		else
 			bar:SetPoint("TOPLEFT", f, "TOPLEFT", ins, -ins)
 			bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -ins, -ins)
 		end
-		bar:SetHeight(20)
-		f.psGuideHeadH = ins + 20
+		bar:SetHeight(S.titleH)
+		f.psGuideHeadH = ins + S.titleH
 		hideKey(f, "citadelBd")
 	else
 		bar:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 10, 2)
@@ -1277,7 +1298,12 @@ local function citadelGuide(f, kit)
 	end
 	bar:SetFrameLevel(f:GetFrameLevel() + 2)
 	bar.Text:SetText(f.psTitle or "Nolvus Guides")
-	bar.Text:SetTextColor(1, 0.82, 0, 1)
+	do
+		local S = Theme.TRACKER_STYLE
+		local tf = _G[S.titleFont]
+		if type(tf) == "table" and tf.GetFont then bar.Text:SetFontObject(tf) end
+		bar.Text:SetTextColor(S.titleColor[1], S.titleColor[2], S.titleColor[3], 1)
+	end
 	bar:Show()
 end
 

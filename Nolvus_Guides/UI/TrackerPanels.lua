@@ -93,16 +93,32 @@ end
 
 local function isOpen(p) return p.inTab or ns.Get(p.openKey) ~= false end
 
--- The panel's padding: in the tracker's frame (the stats slide-out, t3950u) the header is the metal's
--- own title row (21, as the guide window's) and the content keeps the tracker's padding off every
--- edge; otherwise the plain panel's
-local FRAMED_HEAD_H, FRAMED_GAP, FRAMED_PAD_B = 21, 9, 14
+-- The panel's padding: in the tracker's frame (the Statistics slide-out, NPC & Tips) the header is
+-- the metal's own title row and the content keeps the tracker's padding off every edge, all from the
+-- tracker's shared style (Theme.TRACKER_STYLE); otherwise the plain panel's
+local function style() return Theme.TRACKER_STYLE end
 local function pads(p)
-	if p.inTab and p.psTabFramed then
-		local x = (Theme.Metric and Theme.Metric("guidePad", 14) or 14) + 4
-		return x, FRAMED_HEAD_H, FRAMED_GAP, FRAMED_PAD_B
+	local S = p.psFramed and style()
+	if S then
+		return Theme.TrackerPadX(), S.titleY + S.titleH, S.headGap, S.padB
 	end
 	return PAD, HEAD_H, 2, PAD
+end
+
+-- The tracker's own frame on a panel (its border, solid stone and title row), when the tracker wears
+-- it; false otherwise (the skin's own look)
+local function frameAs(p, want)
+	want = want and kitLook() and Theme.TrackerBackdrop and style() and true or nil
+	p.psFramed = want
+	local paint = p.psPaintHead
+	if paint then paint(p) end
+	local framed = want and Theme.TrackerBackdrop(p, true) or false
+	if not framed and Theme.TrackerBackdrop then Theme.TrackerBackdrop(p, false) end
+	if (framed and true or nil) ~= want then
+		p.psFramed = framed and true or nil
+		if paint then paint(p) end
+	end
+	return framed
 end
 
 local function paintHead(p)
@@ -111,19 +127,37 @@ local function paintHead(p)
 		p.psBare = kit or nil
 		Theme.Repaint(p)
 	end
-	local framed = p.inTab and p.psTabFramed
+	local framed = p.psFramed
+	local S = framed and style()
 	local padX, headH, gap = pads(p)
-	head:SetHeight(headH)
+	head:ClearAllPoints()
+	if S then
+		-- the tracker's title row
+		head:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -S.titleY)
+		head:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -S.titleY)
+		head:SetHeight(S.titleH)
+		-- over the border art (its top corners), as the game's own title row and close button
+		head:SetFrameLevel(p:GetFrameLevel() + 21)
+	else
+		head:SetFrameLevel(p:GetFrameLevel() + 1)
+		head:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
+		head:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, 0)
+		head:SetHeight(headH)
+	end
 	p.body:ClearAllPoints()
 	p.body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", padX, -gap)
 	p.body:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -padX, -gap)
 	head.Bg:SetShown(kit and not framed)
 	if framed then
-		-- the tracker's own header: the gold name centred in the metal's title row
-		local tf = fontObj("GameFontNormal")
+		-- the tracker's own header: its gold name centred in the metal's title row, its icon buttons
+		local tf = fontObj(S.titleFont, "GameFontNormal")
 		if tf then head.Title:SetFontObject(tf) end
-		head.Title:SetTextColor(1, 0.82, 0)
+		head.Title:SetTextColor(S.titleColor[1], S.titleColor[2], S.titleColor[3])
 		head.Title:SetJustifyH("CENTER")
+		head.Toggle:SetSize(S.btnSize, S.btnSize)
+		head.Toggle:ClearAllPoints()
+		head.Toggle:SetPoint("RIGHT", head, "RIGHT", -S.btnInset, 0)
+		W.SetIcon(head.Toggle, isOpen(p) and "chevron-up" or "chevron-down")
 	elseif kit then
 		head.Bg:SetAtlas("ui-questtracker-primary-objective-header", false)
 		local hf = fontObj("ObjectiveTrackerHeaderFont", "GameFontNormalMed2", "GameFontNormal")
@@ -138,8 +172,13 @@ local function paintHead(p)
 		W.Color(head.Title, "title")
 		W.SetIcon(head.Toggle, isOpen(p) and "chevron-up" or "chevron-down")
 	end
-	head.Min:SetShown(kit and not p.inTab)
-	head.Toggle:SetShown(not kit and not p.inTab)
+	if not framed then
+		head.Toggle:SetSize(20, 20)
+		head.Toggle:ClearAllPoints()
+		head.Toggle:SetPoint("RIGHT", head, "RIGHT", -4, 0)
+	end
+	head.Min:SetShown(kit and not framed and not p.inTab)
+	head.Toggle:SetShown((framed or not kit) and not p.inTab)
 	head:EnableMouse(not p.inTab)
 	local grab = head.Grab
 	if not grab then
@@ -152,7 +191,18 @@ local function paintHead(p)
 			head.Title:SetPoint("RIGHT", head, "RIGHT", -30, 0)
 		end
 	end
-	if grab then
+	if grab and framed then
+		-- centred over the whole row, clear of the buttons on its right (the same inset both sides)
+		local free = detached(p)
+		grab:SetShown(free)
+		grab:ClearAllPoints()
+		grab:SetPoint("RIGHT", head.Toggle, "LEFT", -2, 0)
+		local reserve = S.btnInset + S.btnSize + (free and (2 + grab:GetWidth()) or 0) + 4
+		local inset = max(padX, reserve)
+		head.Title:ClearAllPoints()
+		head.Title:SetPoint("LEFT", head, "LEFT", inset, 0)
+		head.Title:SetPoint("RIGHT", head, "RIGHT", -inset, 0)
+	elseif grab then
 		local free = detached(p)
 		grab:SetShown(free)
 		grab:ClearAllPoints()
@@ -209,6 +259,7 @@ local function newPanel(name, title, openKey)
 	head.Title:SetPoint("LEFT", head, "LEFT", PAD, 0)
 	head.Title:SetPoint("RIGHT", head, "RIGHT", -30, 0)
 	p.head = head
+	p.psPaintHead = function(self) paintHead(self) end
 	p.body = CreateFrame("Frame", nil, p)
 	p.body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", PAD, -2)
 	p.body:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -PAD, -2)
@@ -580,13 +631,22 @@ local function layoutNpc(p, width)
 	if wantNpc then meet("target") end
 	local open = isOpen(p)
 	p.body:SetShown(open)
-	if p.Grip then p.Grip:SetShown(open and detached(p) and not ns.Get("ui.locked")) end
+	local padX, headH, gap, padB = pads(p)
+	if p.Grip then
+		p.Grip:SetShown(open and detached(p) and not ns.Get("ui.locked"))
+		-- inside the tracker's frame (over its metal) when it wears it
+		local S = p.psFramed and style()
+		local inX, inY = S and (S.fill + 2) or 1, S and (S.fill + 2) or 1
+		p.Grip:ClearAllPoints()
+		p.Grip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -inX, inY)
+		p.Grip:SetFrameLevel(p:GetFrameLevel() + (S and 25 or 10))
+	end
 	if not open then
 		pcall(p.Model.ClearModel, p.Model)
 		p.psModelKey = nil
-		return HEAD_H
+		return headH
 	end
-	local inner = max(60, width - PAD * 2)
+	local inner = max(60, width - padX * 2)
 	local y, n, used = 0, 0, {}
 	local function put(role, color, text, w, center)
 		n = n + 1
@@ -622,7 +682,7 @@ local function layoutNpc(p, width)
 	end
 	if modelKey or icon then
 		if detached(p) then
-			imgH = max(60, floor(p:GetHeight() - HEAD_H - 2 - PAD - textH - 6))
+			imgH = max(60, floor(p:GetHeight() - headH - gap - padB - textH - 6))
 		else
 			imgH = min(240, floor(inner * 0.8))
 		end
@@ -666,7 +726,7 @@ local function layoutNpc(p, width)
 	end
 	y = textH + off
 	p.body:SetHeight(max(1, y))
-	return floor(HEAD_H + 2 + y + PAD - LINE_GAP + 0.5)
+	return floor(headH + gap + y + padB - LINE_GAP + 0.5)
 end
 
 
@@ -760,7 +820,7 @@ local function layoutStats(p, width)
 	p.statCols = cols
 	local barH = layoutStatsXp(p, inner, y)
 	if barH > 0 then
-		y = y + barH + ((p.inTab and p.psTabFramed) and 0 or BAR_PAD)
+		y = y + barH + (p.psFramed and 0 or BAR_PAD)
 		p.body:SetHeight(max(1, y))
 		return floor(headH + gap + y + padB + 0.5)
 	end
@@ -1146,15 +1206,8 @@ function TP.LayoutTab()
 	if p:GetParent() ~= clip then p:SetParent(clip) end
 	p:SetClampedToScreen(false)
 	p.inTab = true
-	p.psTabFramed = (kitLook() and not host.psBare and Theme.TrackerBackdrop) and true or nil
-	paintHead(p)
 	-- the tracker's own background and border (kit looks; the skin leaves the panel bare there)
-	local framed = p.psTabFramed and Theme.TrackerBackdrop(p, true) or false
-	if not framed and Theme.TrackerBackdrop then Theme.TrackerBackdrop(p, false) end
-	if (framed and true or nil) ~= p.psTabFramed then
-		p.psTabFramed = framed and true or nil
-		paintHead(p)
-	end
+	local framed = frameAs(p, not host.psBare)
 	drawer.edge = framed and Theme.TRACKER_BORDER_OUT or NO_EDGE
 	-- the tab tucks under the metal it meets (the guide window's, the panel's), else just under the edge
 	drawer.tuckC = (not host.psBare and host.psHeadInside) and TAB_TUCK_METAL or TAB_TUCK
@@ -1214,7 +1267,7 @@ local function hideTab()
 	clip:Hide()
 	if statsP and statsP.inTab then
 		if Theme.TrackerBackdrop then Theme.TrackerBackdrop(statsP, false) end
-		statsP.inTab, statsP.psTabFramed = nil, nil
+		statsP.inTab, statsP.psFramed = nil, nil
 		statsP:Hide()
 		statsP:SetClampedToScreen(true)
 	end
@@ -1424,12 +1477,15 @@ function TP.Refresh()
 				p.psFree = true
 				npcPlace(p, host)
 			end
-			paintHead(p)
+			-- NPC & Tips is part of the tracker: its frame, header and padding as the tracker's
+			frameAs(p, not host.psBare)
 			local ok, res = pcall(p.layout, p, p:GetWidth())
 			if not ok and geterrorhandler then geterrorhandler()(res) end
+			local _, headH = pads(p)
+			local minH = p.psFramed and style().minH or headH
 			if ok and not isOpen(p) then
-				p:SetHeight(HEAD_H)
-			elseif ok and p:GetHeight() <= HEAD_H + 1 then
+				p:SetHeight(max(headH, minH))
+			elseif ok and p:GetHeight() <= max(headH, minH) + 1 then
 				local _, h = npcClamp(p:GetWidth(), type(ns.Get("ui.npcH")) == "number" and ns.Get("ui.npcH") or 340)
 				p:SetHeight(h)
 			end
@@ -1438,15 +1494,24 @@ function TP.Refresh()
 		elseif host and on then
 			if p.psFree then p.psFree = nil end
 			if p:GetParent() ~= host then p:SetParent(host) end
-			if not p.noHead then paintHead(p) end
+			if p == panels[1] then frameAs(p, not host.psBare)
+			elseif not p.noHead then paintHead(p) end
 			local ok, res = pcall(p.layout, p, width)
 			if ok then h = res elseif geterrorhandler then geterrorhandler()(res) end
+			if h and p.psFramed then h = max(h, style().minH) end
 		end
 		if free then
 		elseif h then
+			-- (clear of the frame art above and of its own: the tracker's border reaches past the frame)
+			local S, y = style(), -GAP
+			if S then
+				local aboveFramed = above.psFramed or (above == host and kitLook() and host.psHeadInside and not host.psBare)
+				if aboveFramed then y = y - S.border.b end
+				if p.psFramed then y = y - S.border.t end
+			end
 			p:ClearAllPoints()
-			p:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -GAP)
-			p:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -GAP)
+			p:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, y)
+			p:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, y)
 			p:SetHeight(h)
 			p.psW = width
 			p:Show()

@@ -36,7 +36,7 @@ local function readMetrics()
 	PROG_H = Theme.Metric("guideFoot", 26)
 	-- the skin's frame: the content clear of the frame's edge
 	if Theme.Kit() then
-		PAD = PAD + 4
+		PAD = PAD + (Theme.TRACKER_STYLE and Theme.TRACKER_STYLE.kitPad or 4)
 	end
 	TEXT_X = PAD + ICON + Theme.Metric("guideIconGap", 10)
 	ROW_MIN = Theme.Metric("guideRow", 24)
