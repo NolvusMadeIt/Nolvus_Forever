@@ -1317,6 +1317,21 @@ local function buildMenu()
 	menu:SetClampedToScreen(true)
 	menu:EnableMouse(true)
 	Theme.Skin(menu, "panel")
+	-- FlareUI's popups (Dialog.lua's frame): the tooltip border on near-black, over the house panel
+	-- while the menu belongs to one of the settings-style windows on the game-kit skin
+	menu.Flare = CreateFrame("Frame", nil, menu, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	menu.Flare:SetAllPoints()
+	menu.Flare:SetFrameLevel(menu:GetFrameLevel() + 1)
+	if menu.Flare.SetBackdrop then
+		menu.Flare:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+		menu.Flare:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		menu.Flare:SetBackdropBorderColor(0.60, 0.45, 0.25, 1)
+	end
+	menu.Flare:Hide()
+	menu.Top = CreateFrame("Frame", nil, menu)
+	menu.Top:SetAllPoints()
+	menu.Top:SetFrameLevel(menu:GetFrameLevel() + 2)
 	menu.rows = {}
 	menu.seps = {}
 	menu:SetScript("OnHide", function() catcher:Hide() end)
@@ -1343,6 +1358,7 @@ local function menuRow(i)
 	local row = menu.rows[i]
 	if row then return row end
 	row = CreateFrame("Button", nil, menu)
+	row:SetFrameLevel(menu:GetFrameLevel() + 3)
 	row:SetHeight(MENU_ROW)
 	hoverTexture(row)
 	row.Icon = row:CreateTexture(nil, "ARTWORK")
@@ -1370,13 +1386,24 @@ function W.ShowMenu(anchor, items, opts)
 	for i = 1, #items do if items[i].icon then anyIcon = true end end
 	for i = 1, #menu.rows do menu.rows[i]:Hide() end
 	for i = 1, #menu.seps do menu.seps[i]:Hide() end
+	local flare = false
+	if Theme.Kit() then
+		local o, depth = anchor, 0
+		while o and depth < 30 do
+			if rawget(o, "psDarkTips") then flare = true break end
+			o = o.GetParent and o:GetParent()
+			depth = depth + 1
+		end
+	end
+	menu.Flare:SetShown(flare)
+	if flare then pad = max(pad, 6) end
 	for i = 1, #items do
 		local item = items[i]
 		if item.separator then
 			nsep = nsep + 1
 			local sep = menu.seps[nsep]
 			if not sep then
-				sep = W.Divider(menu)
+				sep = W.Divider(menu.Top)
 				menu.seps[nsep] = sep
 			end
 			sep:ClearAllPoints()
@@ -2038,8 +2065,92 @@ function W.HideModal()
 	if modal and modal:IsShown() then modal:Hide() end
 end
 
+-- FlareUI's dialog (Dialog.lua, MIT) for the game-kit skin: 360 wide at the top of the screen, the
+-- tooltip border on near-black, Blizzard's alert mark, the question centred in white GameFontHighlight,
+-- UIPanelButtonTemplate answers 130 x 24, 12 apart, centred under it
+local flareDlg
+local FD_W, FD_PAD, FD_BW, FD_BH, FD_GAP = 360, 18, 130, 24, 12
+local function flareAnswer(accept)
+	local spec = flareDlg.psSpec
+	flareDlg.psSpec = nil
+	flareDlg:Hide()
+	if PlaySound and SOUNDKIT then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+	local fn = spec and (accept and spec.onAccept or (not accept and spec.onCancel))
+	if fn then fn() end
+end
+local function buildFlareDialog()
+	local f = CreateFrame("Frame", "NolvusDialog", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	f:SetWidth(FD_W)
+	f:SetPoint("TOP", UIParent, "TOP", 0, -135)
+	f:SetFrameStrata("FULLSCREEN_DIALOG")
+	f:SetToplevel(true)
+	f:SetClampedToScreen(true)
+	f:EnableMouse(true)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+		f:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		f:SetBackdropBorderColor(0.60, 0.45, 0.25, 1)
+	end
+	f:Hide()
+	f.Alert = f:CreateTexture(nil, "ARTWORK")
+	f.Alert:SetTexture("Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew")
+	f.Alert:SetSize(32, 32)
+	f.Alert:SetPoint("TOPLEFT", FD_PAD, -FD_PAD + 4)
+	f.Title = W.Flare.Text(f, "GameFontNormal", "CENTER")
+	f.Text = W.Flare.Text(f, "GameFontHighlight", "CENTER")
+	f.Text:SetSpacing(2)
+	f.Button1 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	f.Button1:SetSize(FD_BW, FD_BH)
+	f.Button1:SetScript("OnClick", function() flareAnswer(true) end)
+	f.Button2 = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	f.Button2:SetSize(FD_BW, FD_BH)
+	f.Button2:SetScript("OnClick", function() flareAnswer(false) end)
+	f:EnableKeyboard(true)
+	f:SetScript("OnKeyDown", function(self, key)
+		local esc = key == "ESCAPE"
+		if self.SetPropagateKeyboardInput and not (InCombatLockdown and InCombatLockdown()) then
+			self:SetPropagateKeyboardInput(not esc)
+		end
+		if esc then flareAnswer(false) end
+	end)
+	flareDlg = f
+end
+local function flareDialog(spec)
+	if not flareDlg then buildFlareDialog() end
+	W.HideMenu()
+	local f = flareDlg
+	f.psSpec = spec
+	local alert = spec.danger and 20 or 0
+	local side = 2 * (FD_PAD + alert)
+	local width = math.max(FD_W, side + 2 * FD_BW + FD_GAP)
+	f:SetWidth(width)
+	f.Alert:SetShown(spec.danger and true or false)
+	f.Title:ClearAllPoints()
+	f.Title:SetPoint("TOP", f, "TOP", alert, -FD_PAD)
+	f.Title:SetWidth(width - side)
+	f.Title:SetText(spec.title or "")
+	local h = FD_PAD
+	if (spec.title or "") ~= "" then h = h + f.Title:GetStringHeight() + 8; f.Title:Show() else f.Title:Hide() end
+	f.Text:ClearAllPoints()
+	f.Text:SetPoint("TOP", f, "TOP", alert, -h)
+	f.Text:SetWidth(width - side)
+	f.Text:SetText(spec.text or "")
+	if (spec.text or "") ~= "" then h = h + f.Text:GetStringHeight(); f.Text:Show() else f.Text:Hide() end
+	f.Button1:SetText(spec.action or L["OK"])
+	f.Button2:SetText(spec.cancel or L["Cancel"])
+	f.Button1:ClearAllPoints()
+	f.Button1:SetPoint("TOP", f, "TOP", alert - (FD_BW + FD_GAP) / 2, -h - 16)
+	f.Button2:ClearAllPoints()
+	f.Button2:SetPoint("LEFT", f.Button1, "RIGHT", FD_GAP, 0)
+	f:SetHeight(h + 16 + FD_BH + FD_PAD)
+	f:Show()
+	f:Raise()
+	return f
+end
+
 function W.ModalShown()
-	return modal ~= nil and modal:IsShown()
+	return (modal ~= nil and modal:IsShown()) or (flareDlg ~= nil and flareDlg:IsShown()) or false
 end
 
 local function closeModal(accept)
@@ -2105,6 +2216,7 @@ local function buildModal()
 end
 
 function W.Modal(spec)
+	if Theme.Kit() and W.Flare then return flareDialog(spec) end
 	if not modal then buildModal() end
 	W.HideMenu()
 	local box = modal.Box
@@ -2980,6 +3092,7 @@ function W.Shell(name, opts)
 	local Wd, Hd = opts.width or SHELL.width, opts.height or SHELL.height
 	local SB = opts.sidebar or SHELL.sidebar
 	local f = CreateFrame("Frame", name, UIParent)
+	f.psDarkTips = true
 	f.psSidebar = SB
 	f:SetSize(Wd, Hd)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)

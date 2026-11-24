@@ -808,3 +808,43 @@ function K.NewBadge(parent)
 	end
 	return badge
 end
+
+-- FlareUI's DarkTooltips (Settings/Panel.lua, MIT): the game's own tooltip, its centre painted black
+-- while it belongs to one of these windows (the game-kit skin only; the guide window keeps its own)
+local function wantsDark(owner)
+	if not (Theme.Kit and Theme.Kit()) then return false end
+	local depth = 0
+	while owner and depth < 30 do
+		if owner.IsForbidden and owner:IsForbidden() then return false end
+		if rawget(owner, "psDarkTips") then return true end
+		owner = owner.GetParent and owner:GetParent()
+		depth = depth + 1
+	end
+	return false
+end
+function K.DarkTooltips(tooltip)
+	local nine = tooltip and tooltip.NineSlice
+	if not nine or rawget(tooltip, "psNolvusDark") ~= nil then return end
+	tooltip.psNolvusDark = false
+	local painting = false
+	local function paint()
+		if painting then return end
+		painting = true
+		if tooltip.psNolvusDark then pcall(nine.SetCenterColor, nine, 0, 0, 0, 1) end
+		painting = false
+	end
+	if nine.SetCenterColor then hooksecurefunc(nine, "SetCenterColor", paint) end
+	if nine.Center and nine.Center.SetVertexColor then hooksecurefunc(nine.Center, "SetVertexColor", paint) end
+	tooltip:HookScript("OnShow", function(self)
+		local ok, owner = pcall(self.GetOwner, self)
+		if ok and wantsDark(owner) then
+			self.psNolvusDark = true
+			paint()
+		elseif self.psNolvusDark then
+			self.psNolvusDark = false
+			local c = TOOLTIP_DEFAULT_BACKGROUND_COLOR
+			if c then pcall(nine.SetCenterColor, nine, c.r, c.g, c.b, c.a or 1) end
+		end
+	end)
+end
+if GameTooltip then K.DarkTooltips(GameTooltip) end
