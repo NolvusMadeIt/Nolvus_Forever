@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Rares
 ## Notes: Part of Nolvus Guides: rare spawns near you, with map pins, alerts and a Rares tab.
 ## Author: Nolvus Guides
-## Version: 2.0.10
+## Version: 2.1.1
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides

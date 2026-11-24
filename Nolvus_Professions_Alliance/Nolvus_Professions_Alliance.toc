@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Professions (Alliance)
 ## Notes: Alliance profession guides of Nolvus Guides. Loaded on demand for Alliance characters.
 ## Author: Nolvus Guides
-## Version: 2.0.10
+## Version: 2.1.1
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

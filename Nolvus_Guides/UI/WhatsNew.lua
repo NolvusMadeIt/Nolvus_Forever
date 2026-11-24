@@ -17,6 +17,18 @@ for key, since in pairs({
 }) do ns.NEW[key] = since end
 
 WN.NOTES = {
+	{ version = "2.1.1", date = "2026-11-24",
+		new = {
+			"Guides, Tools, Create, Settings, Community and Help & news are buttons along the top. The left list shows only that category's pages. Options, What's New, Discord, and the version with Alpha sit in a fixed bar at the bottom.",
+			"Nolvus Macros is in Create: pick spells, add conditions and sequences, preview the text, and save into a real macro slot.",
+			"Bags & Looting, an XP bar, a new minimap, tooltips and chat, each under Quality of Life or Trackers, off by default.",
+			"Pets & Mounts can be turned and zoomed. Dungeons and raids use map cards; the dungeon map can be dragged. Rares are split more evenly with markers and models. Characters use cards (duplicates removed) and open the character window. Events has list, stacked, compact, details and a calendar like the game's, plus a button that opens the real calendar to create an event.",
+			"Built-in sources for most pets, mounts, and many items, recipes and tabards.",
+		},
+		fixed = {
+			"A divider sits above Community Guides.",
+		},
+	},
 	{ version = "2.1.0", date = "2026-11-24",
 		new = {
 			"One window for everything: guides, tools and every settings page share one list, in the game's own look built on FlareUI's window kit: rock and bronze, Friz Quadrata, the game's buttons, checkboxes and full-colour icons.",

@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides World Data
 ## Notes: Vendors, trainers, flight masters, innkeepers, rares, gather nodes, dungeon entrances and recipes from NGForeverDB. Loaded on demand. Not wired into Nolvus_Guides yet.
 ## Author: Nolvus Guides
-## Version: 2.0.9
+## Version: 2.1.1
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1
