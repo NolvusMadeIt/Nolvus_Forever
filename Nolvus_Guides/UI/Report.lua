@@ -799,6 +799,7 @@ end
 
 local function build()
 	F = CreateFrame("Frame", "NolvusReport", UIParent)
+	F.psDarkTips = true
 	F:SetFrameStrata("DIALOG")
 	F:SetToplevel(true)
 	F:SetClampedToScreen(true)

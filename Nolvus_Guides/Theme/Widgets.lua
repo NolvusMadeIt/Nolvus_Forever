@@ -42,10 +42,31 @@ end
 local colored = setmetatable({}, { __mode = "k" })
 local painters = setmetatable({}, { __mode = "k" })
 
+-- FlareUI's text colours (Settings/Panel.lua: TEXT_WHITE, GREY, TITLE_YELLOW) for words inside the
+-- settings-style windows on the game-kit skin; the guide window keeps the house palette
+local FLARE_TEXT = {
+	text = { 1, 1, 1 }, rowLabel = { 1, 1, 1 }, ink = { 1, 1, 1 },
+	textDim = { 0.5, 0.5, 0.5 }, textMuted = { 0.5, 0.5, 0.5 }, textOff = { 0.5, 0.5, 0.5 },
+	title = { 1, 0.82, 0 }, accent = { 1, 0.82, 0 },
+}
+local function inFlareShell(region)
+	if not (Theme.Kit and Theme.Kit()) then return false end
+	local o, depth = region.GetParent and region:GetParent(), 0
+	while o and depth < 30 do
+		if rawget(o, "psDarkTips") then return true end
+		o = o.GetParent and o:GetParent()
+		depth = depth + 1
+	end
+	return false
+end
+W.InFlareShell = inFlareShell
+
 function W.Color(region, name, alpha)
 	colored[region] = name
 	region.psAlpha = alpha
 	local r, g, b, a = Theme.Color(name)
+	local fl = FLARE_TEXT[name]
+	if fl and region:GetObjectType() == "FontString" and inFlareShell(region) then r, g, b = fl[1], fl[2], fl[3] end
 	a = (a or 1) * (alpha or 1)
 	if region:GetObjectType() == "Texture" then
 		region:SetVertexColor(r, g, b, a)

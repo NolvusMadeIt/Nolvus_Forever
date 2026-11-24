@@ -969,7 +969,12 @@ end
 
 local retextQueued = false
 
+-- FlareUI's type scale (22 / 17 / 13 / 12 / 11) inside the settings-style windows on the game-kit skin:
+-- the in-between house sizes take FlareUI's nearest step; the guide window keeps its own
+local FLARE_ROLE = { title = "display", name = "display", goal = "body" }
 local function paintFont(fs, role)
+	local W = ns.Widgets
+	if FLARE_ROLE[role] and W and W.InFlareShell and W.InFlareShell(fs) then role = FLARE_ROLE[role] end
 	local path, size, flags = Theme.FontSpec(role)
 	local text = fs.GetText and fs:GetText()
 	local script = Theme.ScriptFont(text)
