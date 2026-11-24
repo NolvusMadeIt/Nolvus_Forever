@@ -12,7 +12,7 @@ local GOLD = { 1, 0.82, 0 }
 -- preview, then the hovered option's name, text and tip). The skins keep their own window art.
 local LOOKS = {
 	bag = { left = 8, top = 62, right = 8, bottom = 30, gap = 6, head = 72, info = 270, search = "row" },
-	citadel = { left = 14, top = 62, right = 14, bottom = 14, gap = 8, head = 72, info = 280, band = 48, search = "band" },
+	citadel = { left = 14, top = 62, right = 14, bottom = 14, gap = 8, head = 60, info = 280, band = 48, search = "band" },
 	flat = { left = 8, top = 8, right = 8, bottom = 8, gap = 8, head = 72, info = 280, search = "head", brand = true },
 	-- a game-art window with its own title along the top (WoW Forever)
 	flatKit = { left = 8, top = 34, right = 8, bottom = 8, gap = 8, head = 72, info = 280, search = "head", brand = true },

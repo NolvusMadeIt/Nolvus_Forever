@@ -16,7 +16,8 @@ local SIDE_W = SH.sidebar
 local SIDE_MIN = 264
 local function readSizes()
 	local side = Theme.Metric("pickerSidebar", SH.sidebar)
-	local extra = max(0, SIDE_MIN - side)
+	-- FlareUI's list is 200 wide: no minimum under the game-kit window
+	local extra = Theme.SkinKey() == "citadel" and 0 or max(0, SIDE_MIN - side)
 	WIN_W = Theme.Metric("pickerW", 1120) + extra
 	DETAIL_W = Theme.Metric("pickerDetail", 372)
 	SIDE_W = side + extra
@@ -2177,7 +2178,8 @@ renderHub = function()
 		local pct = tot > 0 and floor((t.done or 0) / tot * 100 + 0.5) or 0
 		return string.format(L["Tab %d  \194\183  %d%%"], i, pct)
 	end
-	local per = max(1, floor((width + LIST_GAP) / (CARD_MIN_W + LIST_GAP)))
+	-- one guide per row, full width (a list, as FlareUI's pages)
+	local per = 1
 	local cw = floor((width - LIST_GAP * (per - 1)) / per)
 	local col = 0
 	local function endRow()

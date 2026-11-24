@@ -16,8 +16,17 @@ end
 
 -- The settings window's tight rows (as FlareUI's pages): a lower least height and less padding
 W.DENSE_H, W.DENSE_PAD = 30, 5
+-- FlareUI's settings rows (Settings/Panel.lua, MIT): 36 px rows, the label 6 px in (GameFontHighlight,
+-- white), 6 px of padding, the control at the row's right end; used by the game-kit window's dense rows
+W.FLARE_ROW_H, W.FLARE_PAD = 36, 6
+local function flareRow(row)
+	if not rawget(row, "psDense") then return false end
+	local kit = Theme.Kit and Theme.Kit()
+	return kit and kit.look == "citadel" and true or false
+end
+W.FlareRow = flareRow
 local function rowLeast(row)
-	if rawget(row, "psDense") then return W.DENSE_H end
+	if rawget(row, "psDense") then return flareRow(row) and W.FLARE_ROW_H or W.DENSE_H end
 	return W.RowH()
 end
 W.RowLeast = rowLeast
@@ -682,8 +691,14 @@ function W.LayoutRow(row, width)
 	label:SetWidth(lw)
 	local lh = math.ceil(label:GetStringHeight())
 	local dense = rawget(row, "psDense")
-	local least = dense and W.DENSE_H or (Theme.SkinKey() == "nolvus" and ROW_MIN or W.RowH())
-	local pad = dense and W.DENSE_PAD or ROW_PAD
+	local flare = flareRow(row)
+	local least = flare and W.FLARE_ROW_H or dense and W.DENSE_H or (Theme.SkinKey() == "nolvus" and ROW_MIN or W.RowH())
+	local pad = flare and W.FLARE_PAD or dense and W.DENSE_PAD or ROW_PAD
+	if flare then
+		W.Uncolor(label)
+		label:SetTextColor(1, 1, 1, 1)
+		if help then W.Uncolor(help); help:SetTextColor(0.72, 0.70, 0.66, 1) end
+	end
 	local h, top
 	if help:IsShown() then
 		help:SetWidth(min(lw, HELP_MAX))
@@ -695,6 +710,17 @@ function W.LayoutRow(row, width)
 		top = floor((h - lh) / 2)
 	end
 	label:SetPoint("TOPLEFT", row, "TOPLEFT", inset, -top)
+	local dot = rawget(row, "ModDot")
+	if dot then
+		dot:ClearAllPoints()
+		if flare then
+			-- the changed mark right after the name, on its first line's middle (clear of the box edge)
+			local x = math.min(math.ceil(label:GetStringWidth() or 0), lw) + 7
+			dot:SetPoint("CENTER", label, "TOPLEFT", x, -7)
+		else
+			dot:SetPoint("RIGHT", label, "TOPLEFT", -6, -8)
+		end
+	end
 	local c = row.psConnector
 	if c then
 		local px = Theme.Pixel(row)
@@ -872,6 +898,15 @@ end
 local function toggleRefresh(self)
 	local on = toggleValue(self)
 	local enabled = W.Enabled(self)
+	if self.psRow and rawget(self, "Track") then
+		-- FlareUI's checkbox ends 4 px inside the row (its art sits 2 px in); ours otherwise 12
+		local x = flareRow(self) and -4 or -12
+		if self.psTrackX ~= x then
+			self.psTrackX = x
+			self.Track:ClearAllPoints()
+			self.Track:SetPoint("RIGHT", self, "RIGHT", x, 0)
+		end
+	end
 	if self.SetHeight and self.psRow then self:SetHeight(max(rowLeast(self), self.psDetails and self.psLaidH or 0)) end
 	dimRow(self, enabled)
 	if gameCheck(self, on) then
@@ -915,7 +950,7 @@ function W.Toggle(parent, label, path, desc, depends, opts)
 		row.Gear:SetPoint("RIGHT", row.Track, "LEFT", -GEAR_GAP, 0)
 		fitLabel(row, row.Gear, function() return 12 + TOGGLE_W + GEAR_GAP + GEAR + 10 end)
 	else
-		fitLabel(row, row.Track, function() return 12 + TOGGLE_W + 10 end)
+		fitLabel(row, row.Track, function(r) return (flareRow(r) and 4 or 12) + TOGGLE_W + 10 end)
 	end
 	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetScript("OnClick", function(self, button)
@@ -1021,7 +1056,16 @@ function W.SkinSlider(self)
 		self.Track:Hide()
 		self.Fill:Hide()
 		if s.psBorder then for i = 1, 4 do s.psBorder[i]:Hide() end end
-		if self.Value then W.Color(self.Value, "accent") end
+		if self.Value then
+			if flareRow(self) then
+				-- GameFontNormal: Blizzard's gold at 13
+				Theme.Font(self.Value, "body")
+				W.Uncolor(self.Value)
+				self.Value:SetTextColor(1, 0.82, 0, 1)
+			else
+				W.Color(self.Value, "accent")
+			end
+		end
 		return
 	end
 	self.Track:Show()
@@ -1074,7 +1118,36 @@ local function sliderParts(owner, parent, width)
 	return s
 end
 
+local FLARE_SLIDER_W, FLARE_SLIDER_HALF = 234, 150
+local function flareSliderSpan(row, width)
+	-- FlareUI's range row: the value (GameFontNormal, 48 to 96 px) 6 px from the right, the slider
+	-- with its steppers 10 px left of it, 234 px (150 on a half line)
+	local v = row.Value
+	local shown = v:GetText()
+	local need = max(textWidth(v, sliderText(row, row.psMin)), textWidth(v, sliderText(row, row.psMax)))
+	v:SetText(shown or "")
+	local valueW = min(96, max(48, math.ceil(need) + 2))
+	v:SetWidth(valueW)
+	local d = row.psDefault
+	v:ClearAllPoints()
+	if d then
+		d:ClearAllPoints()
+		d:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+		v:SetPoint("RIGHT", d, "LEFT", -8, 0)
+	else
+		v:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+	end
+	local fixed = 6 + valueW + (d and d:GetWidth() + 8 or 0) + 10 + 20
+	local want = width < 400 and FLARE_SLIDER_HALF or FLARE_SLIDER_W
+	local trackW = max(SLIDER_MIN, min(want, width - 12 - fixed - math.ceil(textWidth(row.Label))))
+	row.Slider:SetWidth(trackW)
+	row.psTrackW = trackW
+	sliderPaint(row)
+	return fixed + trackW
+end
+
 local function sliderSpan(row, width)
+	if flareRow(row) then return flareSliderSpan(row, width) end
 	local v = row.Value
 	local shown = v:GetText()
 	local need = max(textWidth(v, sliderText(row, row.psMin)), textWidth(v, sliderText(row, row.psMax)))
@@ -1393,6 +1466,26 @@ local function dropdownRefresh(self)
 	b.Arrow:ClearAllPoints()
 	b.Arrow:SetPoint("RIGHT", b, "RIGHT", bliz and (Theme.Kit() and -3 or 0) or -Theme.Metric("chevronInset", 9), 0)
 	if bliz then W.Uncolor(b.Arrow); b.Arrow:SetVertexColor(1, 1, 1, 1) else W.Color(b.Arrow, "textDim") end
+	if flareRow(self) and Theme.KitDraw and Theme.KITS and Theme.KITS.citadel then
+		-- FlareUI's box: a gold down chevron 10 px in at the right (Blizzard's own chevron), the text
+		-- centred 26 px clear of both ends, white
+		W.Uncolor(b.Arrow)
+		if Theme.KitDraw(b.Arrow, Theme.KITS.citadel, "uitools-icon-chevron-down") then
+			b.Arrow:SetSize(12, 12)
+			b.Arrow:ClearAllPoints()
+			b.Arrow:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+			b.Arrow:SetVertexColor(1, 0.82, 0, 1)
+		else
+			b.Arrow:Show()
+		end
+		b.Label:ClearAllPoints()
+		b.Label:SetPoint("LEFT", b, "LEFT", 26, 0)
+		b.Label:SetPoint("RIGHT", b, "RIGHT", -26, 0)
+		b.Label:SetJustifyH("CENTER")
+		Theme.Font(b.Label, "body")
+		W.Uncolor(b.Label)
+		b.Label:SetTextColor(1, 1, 1, 1)
+	end
 	dimRow(self, W.Enabled(self))
 end
 
@@ -1418,8 +1511,18 @@ local function widestWord(row)
 	return w
 end
 
+local FLARE_BOX_W, FLARE_BOX_HALF = 200, 150
 local function dropdownSpan(row, width)
 	local b = row.Button
+	if flareRow(row) then
+		-- FlareUI's dropdown row: Blizzard's dropdown box 6 px from the right, 200 px (150 on a half line)
+		local bw = max(DROPDOWN_MIN, min(width < 400 and FLARE_BOX_HALF or FLARE_BOX_W, width - 6 - 10 - 12 - math.ceil(widestWord(row))))
+		b:SetWidth(bw)
+		b:ClearAllPoints()
+		b:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+		row.psBoxW = bw
+		return 6 + bw + 10
+	end
 	local shown = b.Label:GetText()
 	local need = 0
 	for _, c in ipairs(choicesOf(row)) do need = max(need, textWidth(b.Label, c.text)) end
@@ -2095,6 +2198,21 @@ function W.ShellStatus(f)
 		room = room - mark:GetWidth() - 8
 	end
 	local chip = W.SetStageChip(f.Stage)
+	local look = W.ShellLook and W.ShellLook(f)
+	if look and look.band and chip > 0 then
+		-- the game-kit window: a small "Alpha" pill in the window's bottom right corner
+		f.Stage:SetParent(f)
+		f.Stage:SetFrameLevel(f:GetFrameLevel() + 20)
+		f.Stage:SetScale(0.8)
+		f.Stage:ClearAllPoints()
+		f.Stage:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -24 / 0.8, 20 / 0.8)
+		chip = 0
+	elseif f.Stage:GetParent() ~= f.Dock then
+		f.Stage:SetParent(f.Dock)
+		f.Stage:SetScale(1)
+		f.Stage:ClearAllPoints()
+		f.Stage:SetPoint("LEFT", f.Status, "RIGHT", 8, 0)
+	end
 	if chip > 0 then room = room - chip - 8 end
 	status:SetWidth(0)
 	local text = statusText()
@@ -2715,6 +2833,12 @@ function placeHeaderText(f)
 		if crumb then crumb:SetAlpha(0) end
 		local icon = rawget(f, "PageIcon")
 		local ix = (icon and icon:IsShown()) and 46 or 0
+		-- FlareUI's page title: GameFontNormalHuge (22); its line under it GameFontHighlightSmall (12)
+		if not f.psHugeTitle then
+			f.psHugeTitle = true
+			Theme.Font(title, "hero")
+			if rawget(f, "Subtitle") then Theme.Font(f.Subtitle, "note") end
+		end
 		title:ClearAllPoints()
 		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad + ix, -14)
 		if tools and tools:IsShown() then
@@ -2726,7 +2850,12 @@ function placeHeaderText(f)
 		if thanks and thanks.IsShown and thanks:IsShown() then
 			thanks:ClearAllPoints()
 			local sub = rawget(f, "Subtitle")
-			thanks:SetPoint("TOPLEFT", (sub and sub:IsShown()) and sub or title, "BOTTOMLEFT", 0, -4)
+			if tools and tools:IsShown() then
+				-- just under the menu scale, right-aligned with it
+				thanks:SetPoint("TOPRIGHT", tools, "BOTTOMRIGHT", 0, -4)
+			else
+				thanks:SetPoint("TOPLEFT", (sub and sub:IsShown()) and sub or title, "BOTTOMLEFT", 0, -4)
+			end
 		end
 		return
 	end
@@ -2749,7 +2878,12 @@ function placeHeaderText(f)
 		thanks:ClearAllPoints()
 		local sub = rawget(f, "Subtitle")
 		local anchor = (sub and sub:IsShown()) and sub or title
-		thanks:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
+		local tools = rawget(f, "HeaderTools")
+		if tools and tools:IsShown() then
+			thanks:SetPoint("TOPRIGHT", tools, "BOTTOMRIGHT", 0, -4)
+		else
+			thanks:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
+		end
 	end
 end
 
@@ -3358,6 +3492,8 @@ do
 		if on and label then
 			badge:ClearAllPoints()
 			local x = math.min(label:GetStringWidth() or 0, label:GetWidth() or 0) + NEW_GAP + 3
+			local dot = rawget(row, "ModDot")
+			if dot and dot:IsShown() and flareRow(row) then x = x + 12 end
 			badge:SetPoint("LEFT", label, "LEFT", x / NEW_SCALE, 0)
 		end
 	end

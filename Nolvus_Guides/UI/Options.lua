@@ -988,7 +988,7 @@ local function makeControl(parent, c)
 end
 O.Control = makeControl
 
-local ROW_INSET, CHILD_INSET, SECTION_GAP, BOX_ROW_INSET = 16, 40, 22, 8
+local ROW_INSET, CHILD_INSET, SECTION_GAP, BOX_ROW_INSET = 16, 40, 22, 6
 
 local function helpOf(c)
 	local h = c.help
@@ -1064,7 +1064,12 @@ local function visible(section)
 end
 
 local FOLDED = {}
-local BOX_PAD, BOX_HEAD, COL_GAP, BOX_GAP = 8, 30, 14, 8
+-- FlareUI's section boxes (Settings/Panel.lua, MIT): a 34 px heading inside the box (title 17 px gold,
+-- 24 px in and 8 up, its chevron 5 px left of it, a bronze line 2 px up), rows 10 px in from the box
+-- (SEC_X) with 4 px between them (ROW_GAP), half rows 8 px apart, 2 px under the heading, 10 px of box
+-- under the last row and 10 px between boxes
+local BOX_PAD, BOX_HEAD, COL_GAP, BOX_GAP = 10, 34, 8, 10
+local ROW_GAP, SEC_TOP, SEC_BOTTOM = 4, 2, 10
 -- kinds that take half a line: two to a line, as FlareUI's two columns
 local HALF = { toggle = true, dropdown = true, color = true }
 
@@ -1078,24 +1083,22 @@ local function sectionBox(view, n)
 	head:SetHeight(BOX_HEAD)
 	head:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 	head:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
-	head.Chevron = head:CreateTexture(nil, "ARTWORK")
-	head.Chevron:SetSize(12, 12)
-	head.Chevron:SetPoint("LEFT", head, "LEFT", BOX_PAD + 2, 0)
 	head.Title = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	head.Title:SetPoint("LEFT", head.Chevron, "RIGHT", 6, 0)
-	head.Title:SetPoint("RIGHT", head, "RIGHT", -BOX_PAD, 0)
+	Theme.Font(head.Title, "display")
+	head.Title:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 24, 8)
+	head.Title:SetPoint("RIGHT", head, "RIGHT", -8, 0)
 	head.Title:SetJustifyH("LEFT")
+	head.Title:SetWordWrap(false)
+	head.Chevron = head:CreateTexture(nil, "OVERLAY")
+	head.Chevron:SetSize(14, 14)
+	head.Chevron:SetPoint("RIGHT", head.Title, "LEFT", -5, 0)
 	head.Rule = head:CreateTexture(nil, "ARTWORK")
 	head.Rule:SetTexture(Theme.Media("white"))
 	head.Rule:SetHeight(1)
-	head.Rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", BOX_PAD, 0)
-	head.Rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -BOX_PAD, 0)
+	head.Rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 2)
+	head.Rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 2)
 	head.Rule:SetVertexColor(0.65, 0.49, 0.27, 0.6)
-	head.Hl = head:CreateTexture(nil, "HIGHLIGHT")
-	head.Hl:SetTexture(Theme.Media("white"))
-	head.Hl:SetPoint("TOPLEFT", head, "TOPLEFT", 3, -3)
-	head.Hl:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -3, 1)
-	head.Hl:SetVertexColor(0.98, 0.74, 0.36, 0.08)
+	-- (no hover light on the heading, as FlareUI's; the click still folds it)
 	head:SetScript("OnClick", function(self)
 		FOLDED[self.psKey] = not FOLDED[self.psKey] or nil
 		if win and win.psOnLayout then win.psOnLayout() end
@@ -1122,7 +1125,14 @@ local function boxedSections(view, groups, y)
 		local folded = FOLDED[key] and true or false
 		box.Head.psKey = key
 		box.Head.Title:SetText(g.name ~= "" and g.name or (current and current.name) or "")
-		box.Head.Chevron:SetTexture(Theme.Media(folded and "chevron-right" or "chevron-down"))
+		-- Blizzard's own chevron: down open, right folded
+		if not (Theme.KitDraw and Theme.KITS and Theme.KitDraw(box.Head.Chevron, Theme.KITS.citadel,
+			folded and "uitools-icon-chevron-right" or "uitools-icon-chevron-down")) then
+			box.Head.Chevron:SetTexture(Theme.Media(folded and "chevron-right" or "chevron-down"))
+			box.Head.Chevron:SetTexCoord(0, 1, 0, 1)
+		end
+		box.Head.Chevron:SetSize(14, 14)
+		box.Head.Chevron:Show()
 		if dark then
 			local tr, tg, tb = Theme.Color("title")
 			box.Head.Chevron:SetVertexColor(tr, tg, tb, 1)
@@ -1136,7 +1146,7 @@ local function boxedSections(view, groups, y)
 		box:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -y)
 		box:SetWidth(width)
 		local top = y
-		y = y + BOX_HEAD + (folded and 0 or 4)
+		y = y + BOX_HEAD + (folded and 0 or SEC_TOP)
 		if not folded then
 			local i, list = 1, g.controls
 			while i <= #list do
@@ -1155,7 +1165,8 @@ local function boxedSections(view, groups, y)
 						if w.Rule then w.Rule:Hide() end
 					end
 					local h = max(W.LayoutRow(a, colW), W.LayoutRow(b2, colW))
-					y = y + h
+					a:SetHeight(h); b2:SetHeight(h)
+					y = y + h + ROW_GAP
 					i = i + 2
 				else
 					local w = rowOf(view, c, view.cache)
@@ -1164,17 +1175,18 @@ local function boxedSections(view, groups, y)
 					w:Show()
 					if w.Refresh then w:Refresh() end
 					if w.Rule then w.Rule:Hide() end
-					y = y + W.LayoutRow(w, inner)
+					y = y + W.LayoutRow(w, inner) + ROW_GAP
 					i = i + 1
 				end
 			end
-			y = y + 6
+			y = y - ROW_GAP + SEC_BOTTOM
 		end
 		box:SetHeight(max(BOX_HEAD, y - top))
 		if dark then
 			Theme.KitThinBox(box, "box", nil, 0.36, 0.25, 0.1, 0.1, 0)
 		else
-			Theme.KitThinBox(box, "box", nil, 0.06, 0.05, 0.038, 0.7, 0)
+			-- FlareUI's Box(b, 0.25): the thin bronze edge over black at a quarter
+			Theme.KitThinBox(box, "box", nil, 0, 0, 0, 0.25, 0)
 		end
 		box:Show()
 		if gi < #groups then y = y + BOX_GAP end

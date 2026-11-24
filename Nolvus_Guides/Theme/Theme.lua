@@ -859,10 +859,13 @@ for _, k in ipairs({ "forever", "foreverclassic", "citadel" }) do
 	SKIN_ROLES[k] = SKIN_ROLES.hearth
 end
 -- the game's own window type sizes (Friz Quadrata): 22 for the window's name, 17 for page titles
-SKIN_ROLES.citadel = { hero = { "semibold", 22 }, display = { "semibold", 17 } }
+-- FlareUI's window fonts: 22 window/page title (GameFontNormalHuge), 17 section titles (GameFontNormalLarge),
+-- 13 rows and buttons (GameFontHighlight / its button font), 12 notes, 11 small grey text
+SKIN_ROLES.citadel = { hero = { "semibold", 22 }, display = { "semibold", 17 }, label = { "medium", 13 } }
 METRICS.forever = setmetatable({ guidePad = 18, guideLitInset = 10, guideRowPad = 4, guideCheckIn = 10, guideCheckMiddle = true }, { __index = METRICS.hearth })
 METRICS.foreverclassic = setmetatable({}, { __index = METRICS.forever })
-METRICS.citadel = setmetatable({ shellW = 1180, shellH = 730, shellSidebar = 200, row = 36 }, { __index = METRICS.forever })
+METRICS.citadel = setmetatable({ shellW = 1180, shellH = 730, shellSidebar = 200, row = 36,
+	pickerW = 1180, pickerH = 730, pickerSidebar = 200 }, { __index = METRICS.forever })
 Theme.METRICS = METRICS
 
 function Theme.Metric(key, house)

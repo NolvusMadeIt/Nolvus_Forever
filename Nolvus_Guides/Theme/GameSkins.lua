@@ -1058,7 +1058,11 @@ end
 Theme.KitThinBox = thinBox
 
 local function citadelWindow(f, kit, small)
-	for _, key in ipairs({ "streaks", "frame", "dialog", "plate", "metalArt", "guideBd", "titleBar", "watchBg", "watchHead" }) do hideKey(f, key) end
+	-- every other look's backing too (their dark plates and insets reach past the window: the
+	-- tooltip/inset backdrops and the old metal inset sit up to 21 px outside it)
+	for _, key in ipairs({ "streaks", "frame", "dialog", "plate", "metalArt", "guideBd", "titleBar", "watchBg", "watchHead",
+		"insetArt", "edge", "band", "slim", "tipBd", "insetFrame", "ddHost", "ddArt" }) do hideKey(f, key) end
+	if f.psShadow then f.psShadow:Hide() end
 	local a = opacity(f)
 	local t = body(f, 1, 1, 1, a)
 	file(t, ROCK, true)
@@ -1246,11 +1250,14 @@ function Theme.KitCheck(owner, host, anchor, on)
 	end
 	box:Show()
 	draw(box, kit, kit.check)
-	box:SetSize(26, 25)
+	-- FlareUI's Switch: Blizzard's minimal checkbox at 30 x 29, the gold tick at its own size, centred
+	box:SetSize(30, 29)
 	box:ClearAllPoints()
 	box:SetPoint("CENTER", anchor, "CENTER", 0, 0)
-	draw(box.Check, kit, kit.checkOn)
-	box.Check:SetAllPoints(box)
+	local cw, ch = draw(box.Check, kit, kit.checkOn)
+	box.Check:ClearAllPoints()
+	box.Check:SetPoint("CENTER", box, "CENTER", 0, 0)
+	if cw and ch and cw > 0 then box.Check:SetSize(cw, ch) else box.Check:SetAllPoints(box) end
 	box.Check:SetShown(on and true or false)
 	return box
 end
@@ -1390,39 +1397,29 @@ function Theme.KitPlateTab(b, active, label)
 	return true
 end
 
--- the settings list's open page in every skin: a warm plate with a gold rim
--- The open page in the list (FlareUI's look, the game's own pieces): a bronze tooltip edge, a warm
--- plate fading to the right and a gold bar at its left edge
-local function navLit(r, key, inset)
-	local host = child(r, key .. "Host", -1)
-	host:EnableMouse(false)
-	host:ClearAllPoints()
-	host:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)
-	host:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 0)
-	local o = Theme.KitThinBox(r, key .. "Box", host, 0, 0, 0, 0, 0)
-	if o.SetBackdropColor then o:SetBackdropColor(0, 0, 0, 0) end
-	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1) end
-	o:Show()
-	local fillT = tex(r, key .. "Fill", "BACKGROUND", -3)
-	file(fillT, Theme.Media("white"))
-	fillT:ClearAllPoints()
-	fillT:SetPoint("TOPLEFT", host, "TOPLEFT", 3, -3)
-	fillT:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -3, 3)
-	if fillT.SetGradient and CreateColor then
-		fillT:SetVertexColor(1, 1, 1, 1)
-		fillT:SetGradient("HORIZONTAL", CreateColor(0.80, 0.60, 0.34, 0.75), CreateColor(0.32, 0.24, 0.13, 0.40))
-	else
-		fillT:SetVertexColor(0.6, 0.45, 0.25, 0.55)
+-- The open page in the list (FlareUI's look, the game's own pieces): one soft, light, warm plate
+-- across the whole row, rounded (the game's settings-list highlight, desaturated and tinted
+-- FlareUI's warm gold 1, 0.84, 0.50), no rim and no bar. Hover is the same plate, fainter.
+local NAV_WARM = { 1, 0.84, 0.50 }
+local NAV_LIT_A, NAV_HOVER_A = 0.34, 0.22
+local function warmPlate(t, kit, atlas, alpha)
+	if not draw(t, kit, atlas) then
+		file(t, Theme.Media("white"))
+		alpha = alpha * 0.6
 	end
+	if t.SetDesaturated then t:SetDesaturated(true) end
+	t:SetBlendMode("BLEND")
+	t:SetVertexColor(NAV_WARM[1], NAV_WARM[2], NAV_WARM[3], alpha)
+end
+local function navLit(r, key, inset)
+	local kit = Theme.Kit() or Theme.KITS.citadel
+	for _, k in ipairs({ "Box", "Bar", "Host" }) do hideKey(r, key .. k) end
+	local fillT = tex(r, key .. "Fill", "BACKGROUND", -3)
+	fillT:ClearAllPoints()
+	fillT:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)
+	fillT:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 0)
+	warmPlate(fillT, kit, kit.navLit or "Options_List_Active", NAV_LIT_A)
 	fillT:Show()
-	local bar = tex(r, key .. "Bar", "ARTWORK", 2)
-	file(bar, Theme.Media("white"))
-	bar:SetVertexColor(1, 0.84, 0.50, 1)
-	bar:ClearAllPoints()
-	bar:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -5)
-	bar:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 5)
-	bar:SetWidth(3)
-	bar:Show()
 	return true
 end
 local function navUnlit(r, key)
@@ -1452,12 +1449,19 @@ function Theme.KitRowLit(r, shown, key, inset)
 	end
 	if key == "navLit" and kit.navHover then
 		local hv = tex(r, key .. "Hover", "HIGHLIGHT", 0)
-		draw(hv, kit, kit.navHover)
-		hv:SetBlendMode("ADD")
 		hv:ClearAllPoints()
-		hv:SetPoint("LEFT", r, "LEFT", inset or 4, 0)
-		hv:SetPoint("RIGHT", r, "RIGHT", -(inset or 4), 0)
-		hv:SetHeight(24)
+		if kit.navPlate then
+			-- FlareUI's hover: the warm plate across the whole row, fainter than the open page's
+			warmPlate(hv, kit, kit.navHover, NAV_HOVER_A)
+			hv:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)
+			hv:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 0)
+		else
+			draw(hv, kit, kit.navHover)
+			hv:SetBlendMode("ADD")
+			hv:SetPoint("LEFT", r, "LEFT", inset or 4, 0)
+			hv:SetPoint("RIGHT", r, "RIGHT", -(inset or 4), 0)
+			hv:SetHeight(24)
+		end
 	end
 	if not shown then
 		hideKey(r, key)

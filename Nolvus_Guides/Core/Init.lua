@@ -3,7 +3,7 @@ Nolvus = ns
 
 ns.name = ADDON
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
-ns.stage = "Alpha - test"
+ns.stage = "Alpha"
 ns.routesBeta = true
 
 function ns.DocsURL()
