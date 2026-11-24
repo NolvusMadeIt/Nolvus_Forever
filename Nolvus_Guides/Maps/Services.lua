@@ -33,7 +33,11 @@ function Maps.ServiceIcon(category, size)
 	return string.format("|T%s:%d:%d|t", path, size or 16, size or 16)
 end
 
-ns.RegisterDefaults("maps", { servicePins = false, serviceMinimap = false, serviceFilters = filters })
+ns.RegisterDefaults("maps", {
+	servicePins = false, serviceMinimap = false, serviceFilters = filters,
+	serviceRing = true, serviceRingSize = 1, serviceRingAlpha = 1,
+	serviceRingColor = { 1, 1, 1 }, serviceRingStyle = "dashed", serviceRingHighlight = true,
+})
 
 local function rolesOf(record)
 	local roles = {}
@@ -67,6 +71,33 @@ Maps.ServiceColor = function()
 	local r, g, b = rgb("npc")
 	return { r, g, b, 1 }
 end
+
+
+local RING_PAD = 11
+local function serviceRingOpts()
+	if ns.Get("maps.serviceRing") ~= true then return nil end
+	local c, a = ns.Get("maps.serviceRingColor"), tonumber(ns.Get("maps.serviceRingAlpha")) or 1
+	local r, g, b = 1, 1, 1
+	if type(c) == "table" then
+		r, g, b = c[1] or c.r or 1, c[2] or c.g or 1, c[3] or c.b or 1
+		if type(c[4] or c.a) == "number" then a = a * (c[4] or c.a) end
+	end
+	local scale = tonumber(ns.Get("maps.serviceRingSize")) or 1
+	return {
+		ring2 = { r, g, b, a },
+		ring2Pad = RING_PAD * scale,
+		ring2Solid = ns.Get("maps.serviceRingStyle") == "solid",
+		ringHighlight = ns.Get("maps.serviceRingHighlight") == true,
+	}
+end
+
+local function applyServiceRing(p)
+	local o = serviceRingOpts()
+	if not o then return p end
+	p.ring2, p.ring2Pad, p.ring2Solid, p.ringHighlight = o.ring2, o.ring2Pad, o.ring2Solid, o.ringHighlight
+	return p
+end
+Maps.ApplyServiceRing = applyServiceRing
 
 function Maps.BuildServicePins(records)
 	local pins, seen = {}, {}
@@ -110,6 +141,7 @@ function Maps.BuildServicePins(records)
 								name = name, subName = record.subName,
 								map = map, x = x, y = y, f = spawn.f, icon = selected.icon, menuIcon = selected.icon,
 								size = 16, minimapSize = 16, color = { 1, 1, 1, 1 }, medal = false, priority = 1 }
+								applyServiceRing(p)
 							p.tooltip = function(tip)
 								tip:SetText(name, rgb("text"))
 								if record.subName and record.subName ~= "" then tip:AddLine(record.subName, rgb("textDim")) end
@@ -240,6 +272,29 @@ local controls = {
 local function servicesOff()
 	return not ns.Get("maps.servicePins") and not ns.Get("maps.serviceMinimap")
 end
+local function ringOff()
+	return servicesOff() or ns.Get("maps.serviceRing") ~= true
+end
+local function percent(v)
+	return string.format("%d%%", math.floor((tonumber(v) or 0) * 100 + 0.5))
+end
+controls[#controls + 1] = { kind = "toggle", key = "maps.serviceRing", label = L["Service circles"],
+	help = L["White dashed circles around NPC service icons on the map and minimap. The default matches the current look."],
+	child = true, disabled = servicesOff }
+controls[#controls + 1] = { kind = "slider", key = "maps.serviceRingSize", label = L["Circle size"],
+	min = 0.5, max = 2, step = 0.05, format = percent, child = true, disabled = ringOff,
+	help = L["How large the circle is around each service icon."] }
+controls[#controls + 1] = { kind = "slider", key = "maps.serviceRingAlpha", label = L["Circle opacity"],
+	min = 0.1, max = 1, step = 0.05, format = percent, child = true, disabled = ringOff,
+	help = L["How light or dark the circle is. Lower is lighter."] }
+controls[#controls + 1] = { kind = "color", key = "maps.serviceRingColor", label = L["Circle colour"],
+	child = true, disabled = ringOff, help = L["Colour of the circle around each service icon."] }
+controls[#controls + 1] = { kind = "dropdown", key = "maps.serviceRingStyle", label = L["Circle style"],
+	choices = { { value = "dashed", label = L["Dashed"] }, { value = "solid", label = L["Solid"] } },
+	child = true, disabled = ringOff, help = L["Dashed is the current look; solid is a continuous ring."] }
+controls[#controls + 1] = { kind = "toggle", key = "maps.serviceRingHighlight", label = L["Highlight on hover"],
+	help = L["Brightens the circle and adds a glow when you hover a service icon, and on the nearest service to you."],
+	child = true, disabled = ringOff }
 for _, category in ipairs(CATEGORIES) do
 	controls[#controls + 1] = { kind = "toggle", key = "maps.serviceFilters." .. category.key, label = category.label,
 		help = category.key == "class" and L["Shows trainers for your character's class."] or L["Shows this service category on the map and minimap."],
@@ -249,7 +304,8 @@ ns.RegisterOptions({ page = L["Map"], tab = L["Rares & travel"], section = L["NP
 
 ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "maps" or path == "maps.servicePins" or path == "maps.serviceMinimap"
-		or path == "maps.serviceFilters" or (type(path) == "string" and path:sub(1, 20) == "maps.serviceFilters.") then refresh() end
+		or path == "maps.serviceFilters" or (type(path) == "string" and path:sub(1, 20) == "maps.serviceFilters.")
+		or (type(path) == "string" and path:sub(1, 16) == "maps.serviceRing") then refresh() end
 end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", refresh)
 ns.RegisterEvent("ADDON_LOADED", function(_, name)

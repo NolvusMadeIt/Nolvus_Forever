@@ -87,6 +87,7 @@ local function pile(members, detail)
 			end)
 		end
 	end
+	if Maps.ApplyServiceRing then Maps.ApplyServiceRing(group) end
 	group.icon = group.stack[1]
 	group.tooltip = function(tip)
 		local info = C_Map.GetMapInfo(detail)

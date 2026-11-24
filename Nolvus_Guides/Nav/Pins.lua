@@ -357,7 +357,8 @@ local function showParts(f, p, clamped)
 	f.icon:SetShown(not clamped and icon)
 	f.back:SetShown(not clamped and icon and (p.backdrop or skinDisc()) and true or false)
 	f.mark:SetShown(not clamped and type(p.ring) == "table")
-	f.glow:SetShown(not clamped and p.glow and true or false)
+	f.ring2:SetShown(not clamped and type(p.ring2) == "table")
+	f.glow:SetShown(not clamped and (p.glow or f.ringGlow) and true or false)
 	f.edge:SetShown(clamped and true or false)
 	f.text:SetShown(not clamped and p.text ~= nil)
 end
@@ -392,7 +393,9 @@ local function applyMark(f, p, size, path)
 	end
 	if type(p.ring2) == "table" then
 		local rr, rg, rb, ra = rgba(p.ring2)
-		f.ring2:SetSize(medal + RING2_PAD, medal + RING2_PAD)
+		local pad = tonumber(p.ring2Pad) or RING2_PAD
+		f.ring2:SetTexture(p.ring2Solid and (MAP_MEDIA .. "ring") or (MAP_MEDIA .. "ring-dashed"))
+		f.ring2:SetSize(medal + pad, medal + pad)
 		f.ring2:SetVertexColor(rr, rg, rb, ra * a)
 	end
 	f.glow:SetTexture(MAP_MEDIA .. "glow")
@@ -456,6 +459,15 @@ local function applyLook(f, p, size)
 		f.mark:SetSize(disc, disc)
 		f.mark:SetVertexColor(ring[1] or ring.r or 1, ring[2] or ring.g or 1, ring[3] or ring.b or 1, ring[4] or ring.a or 1)
 	end
+	if type(p.ring2) == "table" then
+		local rr, rg, rb, ra = rgba(p.ring2)
+		local pad = tonumber(p.ring2Pad) or RING2_PAD
+		f.ring2:SetTexture(p.ring2Solid and (MAP_MEDIA .. "ring") or (MAP_MEDIA .. "ring-dashed"))
+		f.ring2:SetSize(size + pad, size + pad)
+		f.ring2:SetVertexColor(rr, rg, rb, ra * a)
+	else
+		f.ring2:Hide()
+	end
 	if p.glow then
 		f.glow:SetSize(size * 1.8, size * 1.8)
 		f.glow:SetVertexColor(r, g, b, 0.5)
@@ -482,6 +494,29 @@ local function setHit(f, hit)
 	if inset ~= f.hitInset then
 		f.hitInset = inset
 		f:SetHitRectInsets(inset, inset, inset, inset)
+	end
+end
+
+
+local function paintRingHover(f, on)
+	local p = f.pin or (f.data and f.data.pin)
+	if not (p and p.ringHighlight and type(p.ring2) == "table" and f.ring2) then return end
+	local rr, rg, rb, ra = rgba(p.ring2)
+	if on then
+		f.ring2:SetVertexColor(rr, rg, rb, min(1, ra * 1.35))
+		local w = f.ring2:GetWidth() or 0
+		if w > 0 then
+			f.glow:SetTexture(MAP_MEDIA .. "glow")
+			f.glow:SetBlendMode("BLEND")
+			f.glow:SetSize(w * 1.2, w * 1.2)
+			f.glow:SetVertexColor(rr, rg, rb, min(1, ra * 0.9))
+			f.ringGlow = true
+			f.glow:Show()
+		end
+	else
+		f.ring2:SetVertexColor(rr, rg, rb, ra)
+		f.ringGlow = nil
+		if not p.glow then f.glow:Hide() end
 	end
 end
 
@@ -832,10 +867,12 @@ do
 		f:EnableMouse(true)
 		f:SetScript("OnEnter", function(self)
 			mousePin = self
+			paintRingHover(self, true)
 			showTooltip(self, self.data.pin)
 		end)
 		f:SetScript("OnLeave", function(self)
 			if mousePin == self then mousePin = nil end
+			paintRingHover(self, false)
 			GameTooltip:Hide()
 		end)
 		passRightButton(f)
@@ -1500,8 +1537,14 @@ local function acquireMinimap()
 	if not f then
 		f = ns.CreateFrameUnder("Frame", nil, Minimap)
 		buildLook(f)
-		f:SetScript("OnEnter", function(self) showTooltip(self, self.pin) end)
-		f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		f:SetScript("OnEnter", function(self)
+			paintRingHover(self, true)
+			showTooltip(self, self.pin)
+		end)
+		f:SetScript("OnLeave", function(self)
+			paintRingHover(self, false)
+			GameTooltip:Hide()
+		end)
 		f:SetScript("OnMouseUp", function(self, button) click(self.pin, button, self) end)
 	end
 	mmActive[#mmActive + 1] = f
