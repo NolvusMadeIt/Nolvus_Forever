@@ -586,6 +586,28 @@ local function guideRow(i)
 	return r
 end
 
+local CHIP_GAP = 6
+
+local function placeStepChips(row, x0, x1, chips)
+	local fs = row.Step
+	local reserve = 0
+	for i = 1, #chips do
+		reserve = reserve + chips[i]:GetWidth() + CHIP_GAP
+	end
+	fs:SetWidth(0)
+	local textW = floor(fs:GetStringWidth() + 1)
+	local room = max(0, x1 - x0 - reserve)
+	local used = min(textW, room)
+	fs:SetWidth(max(1, used))
+	local prev, gap = fs, used > 0 and CHIP_GAP or 0
+	for i = 1, #chips do
+		local c = chips[i]
+		c:ClearAllPoints()
+		c:SetPoint("LEFT", prev, "RIGHT", gap, 0)
+		prev, gap = c, CHIP_GAP
+	end
+end
+
 local function paintRow(r, g, note, width)
 	r.psGuide = g
 	r.psTip = loadHint()
@@ -601,8 +623,9 @@ local function paintRow(r, g, note, width)
 	r.Title:SetWidth(0)
 	r.Title:SetText(g.title or g.id)
 	W.Color(r.Title, sel and "text" or ((done or gate) and "textDim" or "text"))
-	local groupW = g.group == true and (W.SetChip(r.Group, L["Group"], "accent") + 8) or 0
-	r.Group:SetShown(groupW > 0)
+	local group = g.group == true
+	if group then W.SetChip(r.Group, L["Group"], "accent") end
+	r.Group:SetShown(group)
 	local pack = packOf(g)
 	if pack and not pack.imported and not (view == "browse" and category == PACK .. pack.id) then
 		note = note and (note .. DOT .. (pack.title or pack.id)) or (pack.title or pack.id)
@@ -619,12 +642,11 @@ local function paintRow(r, g, note, width)
 	setPrimary(r.Action, not done)
 	r.Action:SetShown(not newTabMode)
 	local actW = r.Action:IsShown() and (r.Action:GetWidth() + 10) or 0
-	local room = width - TEXT_X * 2 - 14 - 8 - (note and (noteW + 8) or 0) - groupW - actW
+	local room = width - TEXT_X * 2 - 14 - 8 - (note and (noteW + 8) or 0) - actW
 	r.Title:SetWidth(max(40, min(room, floor(r.Title:GetStringWidth() + 1))))
 	if r.Action:IsShown() then
 		r.Note:ClearAllPoints()
 		r.Note:SetPoint("RIGHT", r.Action, "LEFT", -8, 17 - LIST_H / 2)
-		if groupW > 0 then r.Group:ClearAllPoints(); r.Group:SetPoint("RIGHT", r.Note, "LEFT", -8, 0) end
 	else
 		r.Note:ClearAllPoints()
 		r.Note:SetPoint("RIGHT", r, "TOPRIGHT", -TEXT_X, -17)
@@ -638,7 +660,9 @@ local function paintRow(r, g, note, width)
 		parts[#parts + 1] = g.stepCount == 1 and L["1 Step"] or string.format(L["%d Steps"], g.stepCount)
 	end
 	r.Step:SetText(table.concat(parts, DOT))
-	r.Step:SetWidth(width - TEXT_X * 2)
+	local x1 = width - TEXT_X
+	if r.Action:IsShown() then x1 = x1 - (r.Action:GetWidth() or 0) - 8 end
+	placeStepChips(r, TEXT_X, x1, group and { r.Group } or {})
 	r:SetWidth(width)
 end
 
@@ -781,11 +805,15 @@ local function layoutCards(tabs, active, byId, y)
 		c:SetWidth(cw)
 		W.SetProgress(c.Line, frac, cw - TEXT_X * 2)
 		c.Note:SetText(string.format(L["Tab %d"], i))
-		local groupW = c.psGuide.group == true and (W.SetChip(c.Group, L["Group"], "accent") + 8) or 0
-		c.Group:SetShown(groupW > 0)
+		local group = c.psGuide.group == true
+		if group then W.SetChip(c.Group, L["Group"], "accent") end
+		c.Group:SetShown(group)
 		local actW = (c.Action:GetWidth() or 0) + 16 + 16
-		local room = cw - TEXT_X * 2 - 14 - 8 - c.Note:GetStringWidth() - 8 - groupW - actW
+		local room = cw - TEXT_X * 2 - 14 - 8 - c.Note:GetStringWidth() - 8 - actW
 		c.Title:SetWidth(max(40, floor(room)))
+		local pctW = floor((c.Pct:GetStringWidth() or 0) + 1)
+		local x1 = cw - 6 - 16 - 6 - (c.Action:GetWidth() or 0) - 8 - pctW - 8
+		placeStepChips(c, TEXT_X, x1, group and { c.Group } or {})
 		c:ClearAllPoints()
 		c:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0, -(y + (n - 1) * (rowH + 6)))
 		c:Show()
