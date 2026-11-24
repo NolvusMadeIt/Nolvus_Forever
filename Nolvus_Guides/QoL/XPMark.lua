@@ -21,7 +21,12 @@ function Mark.Label(level, target, frac)
 	return format(L["Guide: %d (%d levels)"], target, target - level)
 end
 
+-- the bar the mark sits on: the XP Bar (QoL/FlareXPBar.lua) while it shows XP, else Blizzard's;
+-- returns the holder and the status bar
 local function xpBar()
+	local XPB = QoL.FlareNS and QoL.FlareNS.XPBar
+	local host = XPB and XPB.MarkHost and XPB.MarkHost()
+	if host then return host, host end
 	local info = StatusTrackingBarInfo
 	local exp = type(info) == "table" and type(info.BarsEnum) == "table" and info.BarsEnum.Experience
 	local manager = StatusTrackingBarManager
@@ -30,7 +35,7 @@ local function xpBar()
 	for i = 1, #containers do
 		local bars = containers[i].bars
 		local bar = type(bars) == "table" and bars[exp]
-		if type(bar) == "table" and bar.StatusBar and bar.IsShown and bar:IsShown() then return bar end
+		if type(bar) == "table" and bar.StatusBar and bar.IsShown and bar:IsShown() then return bar, bar.StatusBar end
 	end
 	return nil
 end
@@ -78,17 +83,17 @@ local function build(bar)
 	return frame
 end
 
-local function attach(bar)
+local function attach(bar, status)
 	if not frame then build(bar) end
 	if frame.bar ~= bar then
 		frame.bar = bar
 		frame:SetParent(bar)
 		frame:ClearAllPoints()
-		frame:SetAllPoints(bar.StatusBar)
+		frame:SetAllPoints(status or bar)
 	end
-	frame:SetFrameStrata("MEDIUM")
+	frame:SetFrameStrata(bar:GetFrameStrata() == "LOW" and "LOW" or "MEDIUM")
 	local over = bar.OverlayFrame
-	frame:SetFrameLevel(((over and over:GetFrameLevel()) or bar:GetFrameLevel() or 1) + 1)
+	frame:SetFrameLevel(((over and over:GetFrameLevel()) or bar:GetFrameLevel() or 1) + 3)
 	return frame
 end
 
@@ -104,12 +109,13 @@ function Mark.Refresh()
 			if text and target == level then share = frac end
 		end
 	end
-	local bar = text and xpBar()
+	local bar, status
+	if text then bar, status = xpBar() end
 	if not bar then
 		if frame then frame:Hide() end
 		return
 	end
-	attach(bar).Label:SetText(text)
+	attach(bar, status).Label:SetText(text)
 	if frame.share ~= share then
 		frame.share = share
 		place(share)

@@ -34,7 +34,7 @@ NS.RegisterDefaults("qol", {
 })
 
 -- Flare's settings that hold tables: kept as saved tables of their own
-local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true }
+local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true, xpBarLayouts = true }
 
 local tweaks = setmetatable({}, {
 	__index = function(_, k)
@@ -180,6 +180,22 @@ function F.Conditions.Set(value, spec)
 		for a, b in pairs(spec.rivals) do if set[a] and set[b] then set[b] = nil end end
 	end
 	return set
+end
+function F.Conditions.Has(value, token)
+	for t in tostring(value or ""):gmatch("[^,]+") do if t == token then return true end end
+	return false
+end
+
+-- Hide past any hook on the frame's own Hide/Show (the Frame method itself)
+local RAW_HIDE = CreateFrame("Frame").Hide
+function F.RawHide(frame) RAW_HIDE(frame) end
+
+-- one screen pixel in the region's own units
+function F.PixelSize(region)
+	local _, h = GetPhysicalScreenSize()
+	local scale = region and region.GetEffectiveScale and region:GetEffectiveScale() or 1
+	if not h or h <= 0 or scale <= 0 then return 1 end
+	return 768 / h / scale
 end
 
 ---------------------------------------------------------------------------

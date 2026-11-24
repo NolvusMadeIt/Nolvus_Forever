@@ -539,9 +539,94 @@ register(QOL, L["Vendors"], L["Trainers"], {
 register(QOL, L["Trackers"], L["Experience"], {
 	{ kind = "toggle", key = "qol.xpTracker", label = L["XP tracker"],
 		help = L["XP per hour, time, kills and quests to level, and level splits (/nolvus xp)."], search = "experience, xp per hour, exp, leveling speed, time to level" },
-	{ kind = "toggle", key = "qol.xpTargetMark", label = L["Guide level on the XP bar"],
-		help = L["A mark at the end of the game's XP bar with the level the guide wants you to reach before it moves on, and how many levels away that is when it is more than one."],
-		search = "experience bar, exp bar, target level" },
 	{ kind = "button", icon = "reset", button = L["Reset"], label = L["Reset session"], help = L["Start this session's XP per hour from zero."], search = "xp, experience",
 		onClick = function() if QoL.XP then QoL.XP.ResetSession() end end },
 })
+
+-- XP Bar (FlareUI's: QoL/FlareXPBar.lua)
+do
+	local function XPB() return QoL.FlareNS and QoL.FlareNS.XPBar end
+	local function barOff() return ns.Get("qol.xpBar") == "off" end
+	local function has(token)
+		local C = QoL.FlareNS and QoL.FlareNS.Conditions
+		return C and C.Has(ns.Get("qol.xpBarText"), token) or false
+	end
+	-- XP Text: when (Always or Mouseover), then any of the numbers, saved as "hover,value,max"
+	local function setText(when, part, on)
+		local parts = {}
+		for _, p in ipairs({ "percent", "value", "max", "remaining" }) do
+			local keep = has(p)
+			if p == part then keep = on end
+			if keep then parts[#parts + 1] = p end
+		end
+		table.insert(parts, 1, when or (has("always") and "always" or "hover"))
+		ns.Set("qol.xpBarText", table.concat(parts, ","))
+	end
+	local function part(token, label)
+		return { kind = "toggle", label = label, child = true, disabled = barOff,
+			get = function() return has(token) end,
+			set = function(on)
+				if on == nil then on = token == "value" or token == "max" end
+				setText(nil, token, on and true or false)
+			end }
+	end
+	local function swatch(key, label)
+		return { kind = "color", key = "qol.xpColor" .. key:sub(1, 1):upper() .. key:sub(2), label = label, child = true, disabled = barOff,
+			shown = function()
+				local X = XPB()
+				local c = X and X.DefaultColor(key) or { 1, 1, 1 }
+				return c[1], c[2], c[3]
+			end }
+	end
+	local function standing(n, fallback) return (GetText and GetText("FACTION_STANDING_LABEL" .. n, UnitSex and UnitSex("player") or 2)) or fallback end
+
+	register(QOL, L["Trackers"], L["XP Bar"], {
+		{ kind = "dropdown", key = "qol.xpBar", label = L["Bar Style"],
+			choices = { { value = "off", label = L["Off"] }, { value = "single", label = L["Single"] }, { value = "split", label = L["Split"] }, { value = "double", label = L["Double"] } },
+			help = Flare.Help(L["An XP bar in place of Blizzard's, with your watched reputation or honor:\n* Off: Blizzard's bars\n* Single: one bar, XP (reputation or honor at max level)\n* Split: XP and reputation side by side\n* Double: two bars, the second below the first"] .. " " .. L["Move and size it in Edit Mode (/nolvus move). Going back to Off needs a reload."]),
+			search = "experience bar, exp bar, xp bar, reputation bar, honor bar" },
+		{ kind = "toggle", key = "qol.xpTargetMark", label = L["Guide level on the XP bar"],
+			help = L["A mark on the XP bar (this one, or Blizzard's with Bar Style Off) with the level the guide wants you to reach before it moves on, and how many levels away that is when it is more than one."],
+			search = "experience bar, exp bar, target level" },
+		{ kind = "dropdown", key = "qol.xpBarText", label = L["XP Text"], disabled = barOff,
+			choices = { { value = "always", label = L["Always"] }, { value = "hover", label = L["Mouseover"] } },
+			get = function() return has("always") and "always" or "hover" end,
+			set = function(v) setText(v == "always" and "always" or "hover") end,
+			help = L["The numbers in the middle of the XP bar. Pick when they show, then tick any of the numbers. They're split by \" / \"."] .. " " .. L["Reputation and honor use the same numbers."] },
+		part("percent", L["Percent"]),
+		part("value", L["Value"]),
+		part("max", L["Max"]),
+		part("remaining", L["Remaining"]),
+		{ kind = "dropdown", key = "qol.xpBarQuest", label = L["Quest XP"], disabled = barOff,
+			choices = { { value = "off", label = L["Off"] }, { value = "all", label = L["All Quests"] }, { value = "done", label = L["Completed Quests"] }, { value = "zone", label = L["Quests in This Zone"] } },
+			help = L["The XP your quests will give, in gold on the XP bar. Quests in progress show paler. The total also shows in the bar's text."] },
+		{ kind = "dropdown", key = "qol.xpBarBubbles", label = L["Separators"], disabled = barOff,
+			choices = { { value = 0, label = L["Off"] }, { value = 10, label = "10" }, { value = 20, label = "20" } },
+			help = L["Lines that split the XP bar into equal parts, as on the classic XP bar: 20 of 5% each, or 10 of 10%. Reputation and honor get them too."] },
+		{ kind = "toggle", key = "qol.xpBarTooltip", label = L["Show Tooltip"], disabled = barOff,
+			help = L["Point at the XP bar for its details: XP to the next level, rested XP, quest XP and XP per hour. Reputation and honor show theirs."] },
+		{ kind = "slider", key = "qol.xpBarWidth", label = L["Width"], min = 200, max = 1200, step = 1, disabled = barOff,
+			help = L["How wide the XP bar is. Edit Mode has the same slider."] },
+		{ kind = "slider", key = "qol.xpBarHeight", label = L["Height"], min = 6, max = 30, step = 1, disabled = barOff,
+			help = L["How tall the XP bar is. Edit Mode has the same slider."] },
+		{ kind = "dropdown", key = "qol.xpBarTexture", label = L["Bar Texture"], disabled = barOff,
+			choices = { { value = "blizzard", label = L["Blizzard"] }, { value = "flat", label = L["Flat"] }, { value = "raid", label = L["Raid Frames"] }, { value = "skills", label = L["Skills"] } },
+			help = L["The fill of the XP bar, from the game's own bar textures."] },
+		{ kind = "dropdown", key = "qol.xpBarBorder", label = L["Border"], disabled = barOff,
+			choices = { { value = "none", label = L["None"] }, { value = "thin", label = L["Thin"] }, { value = "tooltip", label = L["Tooltip"] } },
+			help = L["The frame round the XP bar."] },
+		swatch("xp", L["XP"]),
+		swatch("rested", L["Rested XP"]),
+		swatch("restBonus", L["Rested Bonus"]),
+		swatch("quest", L["Quest XP"]),
+		swatch("repHostile", standing(2, "Hostile")),
+		swatch("repUnfriendly", standing(3, "Unfriendly")),
+		swatch("repNeutral", standing(4, "Neutral")),
+		swatch("repFriendly", standing(5, "Friendly")),
+		swatch("renown", L["Renown"]),
+		swatch("honor", HONOR or "Honor"),
+		{ kind = "button", button = L["Edit Mode"], label = L["Move frames"], disabled = barOff,
+			help = L["Opens Blizzard's Edit Mode, where the XP bar can be moved and sized. Click it there for its settings."],
+			search = "move, edit mode, position", onClick = function() local F = QoL.FlareNS if F and F.LEM then F.LEM:Open() end end },
+	})
+end

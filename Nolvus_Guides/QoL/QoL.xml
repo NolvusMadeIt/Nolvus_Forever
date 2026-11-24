@@ -36,5 +36,6 @@
 	<Script file="FlareLootWindow.lua"/>
 	<Script file="FlareLootRolls.lua"/>
 	<Script file="FlareLootFeed.lua"/>
+	<Script file="FlareXPBar.lua"/>
 	<Script file="Options.lua"/>
 </Ui>
