@@ -23,6 +23,7 @@ end
 W.RowLeast = rowLeast
 function W.SetDense(row, on)
 	row.psDense = on and true or nil
+	if on and row.psMakeDefault then row:psMakeDefault() end
 end
 
 ---------------------------------------------------------------------------
@@ -975,6 +976,7 @@ local function sliderPaint(self, value)
 	local frac = hi > lo and (v - lo) / (hi - lo) or 0
 	self.Fill:SetWidth(max(0.01, w * frac))
 	self.Value:SetText(sliderText(self, v))
+	if self.psDefault then self.psDefault:Paint(v) end
 end
 
 local function sliderValue(self)
@@ -1080,11 +1082,69 @@ local function sliderSpan(row, width)
 	local valueW = max(VALUE_W, math.ceil(need))
 	v:SetWidth(valueW)
 	local fixed = 12 + valueW + 8 + 10
+	local d = row.psDefault
+	if d then fixed = fixed + d:GetWidth() + 8 end
 	local trackW = max(SLIDER_MIN, min(SLIDER_W, width - 12 - fixed - math.ceil(textWidth(row.Label))))
 	row.Slider:SetWidth(trackW)
 	row.psTrackW = trackW
 	sliderPaint(row)
 	return fixed + trackW
+end
+
+-- The settings window's sliders: a gold "Default" beside the value. Dim while the value is the
+-- default; bright and clickable (back to the default) once it is changed. Right-click and the
+-- reset button keep working as before.
+local function defaultPaint(d, v)
+	local row = d.psRow
+	local at = sameValue(v, ns.GetDefault(row.psPath))
+	d.psAt = at
+	local r, g, b = 1, 0.82, 0
+	if W.DarkInk and W.DarkInk() then r, g, b = Theme.Color("title") end
+	if d.psLit and not at then r, g, b = 1, 1, 1 end
+	d.Text:SetTextColor(r, g, b, at and 0.45 or 1)
+	d:EnableMouse(true)
+end
+
+local function defaultEnter(d)
+	d.psLit = true
+	d:Paint(d.psRow.Slider:GetValue())
+	if not d.psAt then simpleTip(d) end
+end
+
+local function defaultLeave(d)
+	d.psLit = nil
+	d:Paint(d.psRow.Slider:GetValue())
+	hideTip(d)
+end
+
+local function defaultClick(d)
+	local row = d.psRow
+	if d.psAt or not W.Enabled(row) then return end
+	row.psPending = nil
+	sliderWrite(row, nil)
+	if row.Refresh then row:Refresh() end
+end
+
+local function sliderDefault(row)
+	if row.psDefault then return end
+	local d = CreateFrame("Button", nil, row)
+	d.psRow = row
+	d.Text = d:CreateFontString(nil, "OVERLAY")
+	Theme.Font(d.Text, "note")
+	d.Text:SetWordWrap(false)
+	d.Text:SetPoint("RIGHT", d, "RIGHT", 0, 0)
+	d.Text:SetText(L["Default"])
+	d:SetSize(math.max(24, math.ceil(textWidth(d.Text)) + 2), 16)
+	d:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+	d.psTip = L["Reset to default"]
+	d.Paint = defaultPaint
+	d:SetScript("OnEnter", defaultEnter)
+	d:SetScript("OnLeave", defaultLeave)
+	d:SetScript("OnClick", defaultClick)
+	row.psDefault = d
+	row.Value:ClearAllPoints()
+	row.Value:SetPoint("RIGHT", d, "LEFT", -8, 0)
+	d:Paint(row.Slider:GetValue())
 end
 
 function W.Slider(parent, label, path, lo, hi, stepSize, fmt, desc, depends, opts)
@@ -1127,6 +1187,9 @@ function W.Slider(parent, label, path, lo, hi, stepSize, fmt, desc, depends, opt
 	row:SetScript("OnEnter", rowEnter)
 	row:SetScript("OnLeave", hideTip)
 	row.Refresh = sliderRefresh
+	if path and not (opts and opts.get) and ns.GetDefault and ns.GetDefault(path) ~= nil then
+		row.psMakeDefault = sliderDefault
+	end
 	return W.Bind(row, path, depends)
 end
 

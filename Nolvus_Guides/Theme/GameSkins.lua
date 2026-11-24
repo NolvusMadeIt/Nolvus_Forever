@@ -369,6 +369,37 @@ local function edgeScale()
 end
 Theme.KitEdgeScale = edgeScale
 
+-- Window border and Border colour (Appearance > Windows) for the game-art skins: off hides the
+-- art edge, a colour of your own (or the accent) tints it; the default leaves the art untouched.
+local function borderArt()
+	local shown = true
+	if Theme.WindowBorder then shown = Theme.WindowBorder() end
+	local get = ns.Get
+	local c = get and get("ui.borderColor")
+	if (type(c) == "table" and type(c[1]) == "number") or (get and get("ui.borderAccent")) then
+		local r, g, b = Theme.Color("windowBorder")
+		return shown, r, g, b
+	end
+	return shown
+end
+Theme.KitBorderArt = borderArt
+
+-- after the art is drawn: hide it, or tint it by vertex colour
+local function edgeArt(list, keys, shown, r, g, b)
+	if not list then return end
+	for _, key in ipairs(keys) do
+		local t = list[key]
+		if t and t.SetVertexColor then
+			if not shown then
+				t:Hide()
+			else
+				t:SetVertexColor(r or 1, g or 1, b or 1, 1)
+			end
+		end
+	end
+end
+local EDGE_OF_NINE = { 1, 2, 3, 4, 6, 7, 8, 9 }
+
 local scaledTips = {}
 local function tooltipSpec()
 	local k = edgeScale()
@@ -386,6 +417,14 @@ end
 local NINE_PARTS = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
 local function scaleNine(nine9)
 	if not nine9 then return end
+	local shown, r, g, b = borderArt()
+	for _, key in ipairs(NINE_PARTS) do
+		local t = nine9[key]
+		if t and t.SetShown then
+			t:SetShown(shown)
+			if t.SetVertexColor then t:SetVertexColor(r or 1, g or 1, b or 1, 1) end
+		end
+	end
 	local k = edgeScale()
 	for _, key in ipairs(NINE_PARTS) do
 		local t = nine9[key]
@@ -536,7 +575,8 @@ local function framed(f, spec, r, g, b, a, er, eg, eb)
 	P.fill(f):Hide()
 	for _, key in ipairs({ "edge", "band", "slim" }) do hideKey(f, key) end
 	local o = backdrop(f, "guideBd", spec, r, g, b, a * opacity(f), 0, 0)
-	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(er or 1, eg or 1, eb or 1, 1) end
+	local shown, tr, tg, tb = borderArt()
+	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(tr or er or 1, tg or eg or 1, tb or eb or 1, shown and 1 or 0) end
 	return o
 end
 
@@ -565,7 +605,8 @@ local GUIDE = {
 		if bar.SetBackdrop then
 			bar:SetBackdrop(TOOLTIP)
 			bar:SetBackdropColor(0.06, 0.06, 0.06, 0.94 * opacity(f))
-			bar:SetBackdropBorderColor(0.8, 0.8, 0.8, 1)
+			local shown, tr, tg, tb = borderArt()
+			bar:SetBackdropBorderColor(tr or 0.8, tg or 0.8, tb or 0.8, shown and 1 or 0)
 		end
 		bar.text:SetText("Nolvus Guides")
 		bar.text:SetTextColor(1, 0.82, 0, 1)
@@ -592,7 +633,8 @@ local function bigMetal(f, kit)
 	local o = child(f, "metal", 500)
 	o:EnableMouse(false)
 	o:SetAllPoints(frame)
-	nine(f, "metalArt", kit, kit.metal, o, kit.metalOut, "OVERLAY", 0, kit.metalSize)
+	local art = nine(f, "metalArt", kit, kit.metal, o, kit.metalOut, "OVERLAY", 0, kit.metalSize)
+	edgeArt(art, EDGE_OF_NINE, borderArt())
 	local fs = title(f, o, "TOP", o, 0, -5)
 	fs:SetPoint("LEFT", o, "LEFT", 60, 0)
 	fs:SetPoint("RIGHT", o, "RIGHT", -60, 0)
@@ -1004,8 +1046,11 @@ local function citadelWindow(f, kit, small)
 	o:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 4, -4)
 	local k = edgeScale()
 	local edge = floor((small and 16 or 24) * k + 0.5)
-	nineOf(f, "citadelFrame", kit, "heavybronze-frame-basic", 0.3, 0.3, edge, edge, o, nil, "BORDER", 0, true)
+	local frame = nineOf(f, "citadelFrame", kit, "heavybronze-frame-basic", 0.3, 0.3, edge, edge, o, nil, "BORDER", 0, true)
 	brackets(f, o, floor((small and 24 or 32) * k + 0.5), small and 4 or 6)
+	local shown, r, g, b = borderArt()
+	edgeArt(frame, EDGE_OF_NINE, shown, r, g, b)
+	edgeArt(store(f).citadelBrackets, { 1, 2, 3, 4 }, shown, r, g, b)
 	return o
 end
 
