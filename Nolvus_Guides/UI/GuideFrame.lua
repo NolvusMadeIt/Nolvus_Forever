@@ -34,6 +34,14 @@ local function readMetrics()
 	TAB_H = Theme.Metric("guideTabs", 28)
 	NAV_H = Theme.Metric("guideNav", 34)
 	PROG_H = Theme.Metric("guideFoot", 26)
+	-- the Journey-style tracker theme: more room inside its boxes, a taller step bar, a short foot (its
+	-- progress bar sits under the header); the skin's frame: the content clear of the frame's edge
+	local TT = ns.UI and ns.UI.TrackerTheme
+	if TT and TT.Active() then
+		PAD, NAV_H, PROG_H = PAD + TT.PAD_PLUS, NAV_H + TT.NAV_PLUS, TT.FOOT_H
+	elseif Theme.Kit() then
+		PAD = PAD + 4
+	end
 	TEXT_X = PAD + ICON + Theme.Metric("guideIconGap", 10)
 	ROW_MIN = Theme.Metric("guideRow", 24)
 	CHECK = Theme.Metric("guideCheck", 18)
@@ -2031,13 +2039,14 @@ local function placeBars(showFoot)
 	nav.Rule:SetPoint(edge .. "LEFT", nav, edge .. "LEFT", 0, 0)
 	nav.Rule:SetPoint(edge .. "RIGHT", nav, edge .. "RIGHT", 0, 0)
 	local hh = F.psGuideHeadH or 0
+	local jg = F.psJourneyGap or 0
 	if flip then
 		strip:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 0, 0)
 		strip:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
 		nav:SetPoint("BOTTOMLEFT", strip, "TOPLEFT", 0, 0)
 		nav:SetPoint("BOTTOMRIGHT", strip, "TOPRIGHT", 0, 0)
-		foot:SetPoint("BOTTOMLEFT", nav, "TOPLEFT", 0, 0)
-		foot:SetPoint("BOTTOMRIGHT", nav, "TOPRIGHT", 0, 0)
+		foot:SetPoint("BOTTOMLEFT", nav, "TOPLEFT", 0, jg)
+		foot:SetPoint("BOTTOMRIGHT", nav, "TOPRIGHT", 0, jg)
 		body:SetPoint("TOPLEFT", F, "TOPLEFT", 0, -hh)
 		body:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, -hh)
 		band:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 1, 1)
@@ -2047,8 +2056,8 @@ local function placeBars(showFoot)
 		strip:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, -hh)
 		nav:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 0)
 		nav:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", 0, 0)
-		body:SetPoint("TOPLEFT", nav, "BOTTOMLEFT", 0, 0)
-		body:SetPoint("TOPRIGHT", nav, "BOTTOMRIGHT", 0, 0)
+		body:SetPoint("TOPLEFT", nav, "BOTTOMLEFT", 0, -jg)
+		body:SetPoint("TOPRIGHT", nav, "BOTTOMRIGHT", 0, -jg)
 		foot:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 0, 0)
 		foot:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
 		band:SetPoint("TOPLEFT", F, "TOPLEFT", 1, -1)
@@ -2059,6 +2068,7 @@ local function placeBars(showFoot)
 		b.Bar:SetPoint(edge .. "LEFT", b, edge .. "LEFT", 0, 0)
 		b.Bar:SetPoint(edge .. "RIGHT", b, edge .. "RIGHT", 0, 0)
 	end
+	if F.psJourneyArt and UI.TrackerTheme then UI.TrackerTheme.Place(F, flip) end
 end
 
 local function roomAbove()
@@ -2093,7 +2103,11 @@ function GF.Layout()
 	strip:SetShown(showStrip)
 	strip:SetHeight(showStrip and TAB_H or 0.01)
 	local steps = nav.Steps:IsShown()
-	nav.Title:SetShown((not (showStrip or showSide) or not steps) and nav.Title:GetText() ~= nil and nav.Title:GetText() ~= "")
+	-- (not a second copy of the name the title row already shows)
+	local own = F.psJourneyArt and F.psJourneyArt.head:IsShown()
+	local navTitle = nav.Title:GetText()
+	nav.Title:SetShown((not (showStrip or showSide) or not steps) and navTitle ~= nil and navTitle ~= ""
+		and not own and not (F.psGuideHeadH and navTitle == L["Nolvus Guides"]))
 	local skipW = nav.Skip:IsShown() and nav.Skip:GetWidth() + 4 or 0
 	local reportW = nav.Report:IsShown() and nav.Report:GetWidth() or 0
 	local nearbyW = nav.Nearby:IsShown() and nav.Nearby:GetWidth() or 0
@@ -2153,7 +2167,7 @@ function GF.Layout()
 	end
 	local QT = ns.QuestTracker
 	if QT and QT.Embedded and QT.Embedded() then
-		local outer = (showStrip and TAB_H or 0) + NAV_H + ((state == "steps" or state == "complete") and PROG_H or 0)
+		local outer = (F.psGuideHeadH or 0) + (F.psJourneyGap or 0) + (showStrip and TAB_H or 0) + NAV_H + ((state == "steps" or state == "complete") and PROG_H or 0)
 		local cap = min(GF.FixedHeight() or capHeight(), roomAbove() or math.huge)
 		y = stack(QT.Section(body), y, QT.LayoutIn(width, cap - outer - y))
 	elseif QT and QT.HideSection then
@@ -2162,7 +2176,7 @@ function GF.Layout()
 	local showFoot = state == "steps" or state == "complete"
 	foot:SetShown(showFoot)
 	local stripH = showStrip and TAB_H or 0
-	fit.outer = (F.psGuideHeadH or 0) + stripH + NAV_H + (showFoot and PROG_H or 0)
+	fit.outer = (F.psGuideHeadH or 0) + (F.psJourneyGap or 0) + stripH + NAV_H + (showFoot and PROG_H or 0)
 	fit.limit = roomAbove()
 	if fit.from then
 		fit.h = y - fit.from
@@ -2202,6 +2216,7 @@ function GF.PaintProgress(animate)
 	W.SetProgress(foot.Line, frac, w, animate)
 	GF.PaintStatus(frac, foot.Pct:GetText())
 	foot.psDone, foot.psTotal = done, total
+	if F.psJourneyArt and UI.TrackerTheme then UI.TrackerTheme.Progress(F, frac) end
 end
 
 ---------------------------------------------------------------------------
@@ -2412,6 +2427,7 @@ local function navigatorFor(guide, index)
 	nav.Nearby:SetPoint("RIGHT", guide and nav.Report or nav.Menu, "LEFT", -4, 0)
 	anchorSkip()
 	nav.Steps:SetShown(guide ~= nil)
+	if F.psJourneyArt and UI.TrackerTheme then UI.TrackerTheme.Title(F, guide or false) end
 	nav.Title:ClearAllPoints()
 	if guide then
 		nav.Title:SetPoint("LEFT", nav.Steps, "RIGHT", 12, 0)
@@ -3190,12 +3206,15 @@ function GF.ApplyStyle()
 	F.psBare = clear
 	Theme.Repaint(F)
 	local skin = Theme.SkinKey()
-	band:SetShown(not clear and skin == "nolvus")
-	nav.TitleBar:SetShown(not clear and skin == "hearth")
-	Theme.KitStrip(strip, not clear)
-	Theme.KitHeader(person, not clear)
-	strip.Rule:SetShown(not clear)
-	nav.Rule:SetShown(not clear)
+	-- the Journey-style theme draws its own header and step box: the skin's bands and lines stay off
+	local own = F.psJourneyArt and F.psJourneyArt.head:IsShown() or false
+	band:SetShown(not clear and not own and skin == "nolvus")
+	nav.TitleBar:SetShown(not clear and not own and skin == "hearth")
+	Theme.KitStrip(strip, not clear and not own)
+	Theme.KitHeader(person, not clear and not own)
+	strip.Rule:SetShown(not clear and not own)
+	nav.Rule:SetShown(not clear and not own)
+	foot:SetAlpha(own and 0 or 1)
 	W.Painter(foot.Line.Track, paintTrack)
 	if GF.here then W.Painter(GF.here.Panel, GF.PaintHerePanel) end
 	for i = 1, #texts do Theme.SetOutline(texts[i], clear) end
@@ -3328,7 +3347,8 @@ local APPLY = {
 	["ui.scale"] = function() GF.ApplyScale() end,
 	["ui.opacity"] = function() GF.ApplyAlpha(false) end,
 	["ui.bgOpacity"] = function() GF.ApplyStyle() end,
-	["ui.style"] = function() GF.ApplyStyle() end,
+	["ui.style"] = function() GF.ApplySkin(); GF.ApplyStyle() end,
+	["ui.trackerTheme"] = function() GF.ApplySkin(); GF.ApplyStyle() end,
 	["ui.locked"] = function() GF.ApplyLock() end,
 	["ui.compact"] = function() GF.ApplyCompact() end,
 	["ui.width"] = function() GF.ApplyWidth() end,
@@ -3463,7 +3483,7 @@ function GF.ApplySkin()
 	end
 	nav.Skip:SetHeight(nb)
 	nav.Steps:SetHeight(nb)
-	nav.Steps:SetPoint("LEFT", nav, "LEFT", PAD - 6, 0)
+	nav.Steps:SetPoint("LEFT", nav, "LEFT", PAD - 6 + (F.psJourneyLeft or 0), 0)
 	W.Painter(nav.Rule, function(t)
 		local k = Theme.SkinKey()
 		if k == "halo" then
@@ -3574,7 +3594,10 @@ local function dragStart()
 	F:StartMoving()
 end
 
-local function dragStop()
+local dragStop
+GF.DragStart = function() dragStart() end
+GF.DragStop = function() dragStop() end
+function dragStop()
 	if not F.psDragging then return end
 	F.psDragging = nil
 	F:StopMovingOrSizing()
@@ -3667,6 +3690,7 @@ local function openMenu(button)
 		{ separator = true },
 		{ text = L["Reset guide progress"], icon = "reset", confirm = true, disabled = not hasGuide, tip = L["Clears your manual check-offs and skipped steps for this guide."],
 			onClick = function() if E and E.ResetProgress then E.ResetProgress() end end },
+		{ text = L["Tracker settings"], icon = "sliders", onClick = function() if UI.ShowTrackerSettings then UI.ShowTrackerSettings() end end },
 		{ text = L["Options"], icon = "gear", onClick = function() UI.ShowOptions() end },
 		{ text = L["Hide window"], icon = "close", onClick = function()
 			ns.Set("ui.shown", false)
@@ -3678,6 +3702,8 @@ local function openMenu(button)
 	end
 	W.ShowMenu(button, items)
 end
+
+GF.OpenMenu = openMenu
 
 function GF.PinItems(v)
 	local E, C, out, seen = Engine(), ns.Compat, {}, {}
@@ -3863,6 +3889,7 @@ local function build()
 	F:EnableMouse(true)
 	F:SetSize(ns.Get("ui.width") or 340, 200)
 	F.psHeadInside = true   -- the window's name sits inside its frame's top, not above it
+	F.psOwnLookable = true  -- the tracker themes (UI.TrackerTheme) may give it a look of its own
 	Theme.Skin(F, "window")
 	F:SetScript("OnEnter", function() GF.HoverIn() end)
 	GF.frame = F
@@ -4242,6 +4269,7 @@ local function build()
 	foot:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
 	foot:SetHeight(PROG_H)
 	draggable(foot)
+	GF.parts = { strip = strip, nav = nav, body = body, foot = foot }
 	foot.Line = W.ProgressLine(foot, 3)
 	foot.Line:SetPoint("LEFT", foot, "LEFT", PAD, 0)
 	foot.Pct = T(foot, "number", "textDim")

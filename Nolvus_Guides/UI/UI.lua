@@ -14,6 +14,7 @@ ns.RegisterDefaults("ui", {
 	barsBottom = false,
 	compact = false,
 	style = "standard",
+	trackerTheme = "nolvus",
 	scale = 1,
 	opacity = 1,
 	bgOpacity = 0.94,

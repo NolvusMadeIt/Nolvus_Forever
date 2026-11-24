@@ -1543,12 +1543,19 @@ Theme.Paint = { fill = fill, hoverWash = hoverWash, bare = bare, hideBorder = hi
 local function paint(frame, kind)
 	frame.psSkin = frame.psSkin or {}
 	local skin = Theme.SkinKey()
-	if frame.psSkin.skin ~= skin then
+	-- a window with a look of its own (the guide window's Journey-style tracker theme): the skin's
+	-- pieces are cleared and the look paints itself; back to the skin, its pieces go again
+	local lookable = kind == "window" and rawget(frame, "psOwnLookable") and Theme.OwnLookPaint
+	local own = lookable and not frame.psBare and Theme.OwnLook and Theme.OwnLook(frame) or nil
+	local key = own and ("own:" .. own) or skin
+	if frame.psSkin.skin ~= key then
 		if frame.psSkin.skin then clearSkin(frame) end
-		frame.psSkin.skin = skin
+		frame.psSkin.skin = key
 	end
-	local own = SKIN_PAINT[skin]
-	local fn = (own and own[kind]) or HOUSE_PAINT[kind] or HOUSE_PAINT.panel
+	if lookable then Theme.OwnLookPaint(frame, own) end
+	if own then return end
+	local painters = SKIN_PAINT[skin]
+	local fn = (painters and painters[kind]) or HOUSE_PAINT[kind] or HOUSE_PAINT.panel
 	fn(frame)
 end
 

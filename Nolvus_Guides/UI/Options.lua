@@ -151,9 +151,21 @@ local function trainReminder()
 		choices = { { value = "2", label = L["Every 2 levels"] }, { value = "1", label = L["Every level"] }, { value = "off", label = L["Off"] } } }
 end
 
-local BUILTIN = {
-	{ page = GUIDE, key = "guide", icon = "window", order = 10, tab = L["Window"], section = L["What it shows"],
-		subtitle = L["The guide window, the arrow and its routes, and what Nolvus Guides does for you."], controls = {
+-- the guide window's (the tracker's) own settings: its window (UI.TrackerTheme) shows these, the
+-- main Options no longer does
+O.TRACKER = {
+	{ name = L["Appearance"], controls = {
+		{ kind = "dropdown", key = "ui.trackerTheme", label = L["Tracker theme"], search = "journey, theme, look, tracker style",
+			help = L["The look of the guide window. Journey style: the guide in dark boxes with a silver edge under a gold-edged header, a round badge with the gear menu at its left and a thin progress bar under the header."],
+			choices = { { value = "nolvus", label = L["Nolvus Guides"] }, { value = "journey", label = L["Journey style"] } } },
+		{ kind = "dropdown", key = "ui.style", label = L["Style"], help = L["Transparent drops every background and border; text is outlined and the controls appear when you hover the window."],
+			choices = { { value = "standard", label = L["Standard"] }, { value = "transparent", label = L["Transparent"] } } },
+		{ kind = "slider", key = "ui.scale", label = L["Window scale"], min = 0.6, max = 1.6, step = 0.05, format = percent, search = "size, bigger, smaller, zoom" },
+		{ kind = "slider", key = "ui.width", label = L["Width"], min = 260, max = 560, step = 10, format = "%d", search = "wide, wider, size" },
+		{ kind = "slider", key = "ui.opacity", label = L["Window opacity"], min = 0.3, max = 1, step = 0.05, format = percent, search = "transparency, alpha, see through",
+			help = L["The whole guide window, text included. The background's own opacity is under Colour & type."] },
+	} },
+	{ name = L["What it shows"], controls = {
 		{ kind = "toggle", key = "ui.shown", label = L["Show the window"], help = L["Also /nolvus, or the key binding."], search = "show guide, hide guide, toggle window, open window" },
 		{ kind = "toggle", key = "ui.compact", label = L["Compact mode"], help = L["Only the header and the current step's goals."], search = "minimal, small, smaller window, simple" },
 		{ kind = "toggle", key = "ui.wholeStep", label = L["Show the whole step"],
@@ -166,7 +178,7 @@ local BUILTIN = {
 		{ kind = "slider", key = "ui.upcoming", label = L["Upcoming steps"], min = 0, max = 6, step = 1, format = "%d", help = L["How many steps the Up next list holds; 0 turns it off."] },
 		{ kind = "toggle", key = "ui.upcomingOpen", label = L["Expand Up next"], help = L["Start with the upcoming steps listed instead of collapsed."] },
 	} },
-	{ page = GUIDE, tab = L["Window"], section = L["Dynamic Questing"], controls = {
+	{ name = L["Dynamic Questing"], controls = {
 		{ kind = "toggle", key = "behavior.whileHere", label = L["Dynamic Questing"],
 			help = L["Suggests objectives from later steps when you are near them, from your quest log and what is around you. They show under the step in a \"While you're here\" panel: click one to point the arrow there; right-click to dismiss it around here (dismissed twice, it stays away for the zone)."],
 			search = "while you're here, nearby objective, grab it now, on the way, later step, opportunistic, detour" },
@@ -182,17 +194,17 @@ local BUILTIN = {
 			search = "chime, sound, audio, ding, alert",
 			child = true, disabled = function() return not ns.Get("behavior.whileHere") end },
 	} },
-	{ page = GUIDE, tab = L["Window"], section = L["Combat"], controls = {
+	{ name = L["Combat"], controls = {
 		{ kind = "dropdown", key = "ui.combat", label = L["In combat"], help = L["What the window does while you fight."], search = "hide in combat, fade in combat, fighting",
 			choices = { { value = "show", label = L["Keep visible"] }, { value = "fade", label = L["Fade out"] }, { value = "hide", label = L["Hide"] } } },
 	} },
-	{ page = GUIDE, tab = L["Window"], section = L["Dungeons and battlegrounds"], controls = {
+	{ name = L["Dungeons and battlegrounds"], controls = {
 		{ kind = "dropdown", key = "ui.instance", label = L["In dungeons and battlegrounds"],
 			help = L["What the window, its buttons and alerts do in dungeons, raids, battlegrounds and arenas. /nolvus or the key binding opens it there until you leave."],
 			search = "dungeon, raid, battleground, arena, instance, hide, pvp, healer",
 			choices = { { value = "show", label = L["Keep visible"] }, { value = "hide", label = L["Hide"] } } },
 	} },
-	{ page = GUIDE, tab = L["Window"], section = L["Tracker windows"], controls = {
+	{ name = L["Tracker windows"], controls = {
 		{ kind = "toggle", key = "ui.npcPanel", label = L["NPC & Tips window"],
 			help = L["A window with the current step's NPC: portrait, name, their title and level once you have seen them, what you do there and where, in words. Then the items the step needs (what the game says of them and where they come from) and the step's tips. Only what the game and the guide say. With no guide running it shows your target's NPC. Click its header to fold it. It hides when the tracker is hidden."],
 			search = "npc, tips, notes, portrait, model, target, npc window, tips window" },
@@ -212,7 +224,7 @@ local BUILTIN = {
 			help = L["A thin bar for the reputation you watch (set it in the game's Reputation window)."],
 			search = "reputation bar, renown, faction bar, thin bar" },
 	} },
-	{ page = GUIDE, tab = L["Window"], section = L["Position"], controls = {
+	{ name = L["Position"], controls = {
 		{ kind = "toggle", key = "ui.locked", label = L["Lock window"], help = L["Prevents moving and resizing."], search = "lock, move, drag, resize, unlock" },
 		{ kind = "toggle", key = "ui.lockHud", label = L["Lock arrow and buttons"],
 			help = L["Stops stray drags on the arrow, the action buttons and the flight and instance timers. Shift-drag still moves them."] },
@@ -221,7 +233,11 @@ local BUILTIN = {
 			child = true, disabled = function() return not ns.Get("ui.growUp") end },
 		{ kind = "button", icon = "reset", button = L["Reset"], label = L["Reset position"], help = L["Put the guide window back in its corner."], onClick = function() ns.Set("ui.pos", nil) end },
 	} },
-	{ page = GUIDE, tab = L["Arrow & routes"], section = L["Arrow"], controls = {
+}
+
+local BUILTIN = {
+	{ page = GUIDE, key = "guide", icon = "window", order = 10, tab = L["Arrow & routes"], section = L["Arrow"],
+		subtitle = L["The guide window, the arrow and its routes, and what Nolvus Guides does for you."], controls = {
 		H({ kind = "toggle", key = "nav.arrow", label = L["Show arrow"], help = L["Points to the current goal. Its look and colours are under Appearance, Arrow."],
 			search = "arrow, waypoint, pointer, direction, compass, navigation, hud" }),
 		H({ kind = "toggle", key = "nav.hideArrowWithGuide", label = L["Hide the arrow with the guide"], help = L["When the guide window is hidden, hide the arrow too."],
@@ -383,14 +399,6 @@ local BUILTIN = {
 			help = L["In screen pixels; a thicker border grows outward. Right-click to reset."] },
 		{ kind = "toggle", key = "ui.band", label = L["Faction banner"], needs = never, help = L["Your faction's banner across the top of every window. Off: the plain background."] },
 		{ kind = "toggle", key = "ui.shadow", label = L["Window shadow"], needs = never, help = L["The soft shadow under every window."] },
-	} },
-	{ page = LOOK, tab = L["Windows"], section = L["Guide window"], controls = {
-		{ kind = "dropdown", key = "ui.style", label = L["Style"], help = L["Transparent drops every background and border; text is outlined and the controls appear when you hover the window."],
-			choices = { { value = "standard", label = L["Standard"] }, { value = "transparent", label = L["Transparent"] } } },
-		{ kind = "slider", key = "ui.scale", label = L["Window scale"], min = 0.6, max = 1.6, step = 0.05, format = percent, search = "size, bigger, smaller, zoom" },
-		{ kind = "slider", key = "ui.width", label = L["Width"], min = 260, max = 560, step = 10, format = "%d", search = "wide, wider, size" },
-		{ kind = "slider", key = "ui.opacity", label = L["Window opacity"], min = 0.3, max = 1, step = 0.05, format = percent, search = "transparency, alpha, see through",
-			help = L["The whole guide window, text included. The background's own opacity is under Colour & type."] },
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Menus"], controls = {
 		{ kind = "slider", key = "ui.menuScale", label = L["Menu scale"], min = 0.7, max = 1.4, step = 0.05, format = percent, release = true,
@@ -778,7 +786,7 @@ add({ page = ABOUT, key = "about", icon = "info", order = 100, subtitle = L["Abo
 
 -- the game icons of the settings list and the page header, by page key (Interface\Icons)
 local GAME_ICON = {
-	guide = "INV_Misc_Book_11", appearance = "INV_Misc_Gem_Variety_02", map = "INV_Misc_Map_01",
+	guide = "INV_Misc_Book_11", tracker = "Ability_Tracking", appearance = "INV_Misc_Gem_Variety_02", map = "INV_Misc_Map_01",
 	questing = "INV_Misc_Note_01", gear = "INV_Helmet_03", discovery = "INV_Misc_Spyglass_03",
 	qualityoflife = "INV_Misc_PocketWatch_01", gamepad = "INV_Gizmo_02", integrations = "Trade_Engineering",
 	guidepacks = "INV_Misc_Book_07", thanks = "INV_Misc_Gift_01", recorder = "INV_Scroll_03",
@@ -790,7 +798,7 @@ end
 O.GameIcon = gameIconOf
 
 local ALIASES = {
-	guidewindow = { "guide", L["Window"] }, general = { "guide", L["Window"] }, window = { "guide", L["Window"] },
+	guidewindow = { "tracker" }, general = { "tracker" }, window = { "tracker" }, tracker = { "tracker" },
 	navigation = { "guide", L["Arrow & routes"] }, nav = { "guide", L["Arrow & routes"] }, arrow = { "guide", L["Arrow & routes"] },
 	automation = { "guide", L["Automation"] }, behavior = { "guide", L["Automation"] }, behaviour = { "guide", L["Automation"] },
 	quests = { "questing", L["Quests"] }, gear = { "questing", L["Rewards & gear"] },
@@ -2013,6 +2021,11 @@ local function navItems()
 			group = g
 			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, gameIcon = gameIconOf(p.key), dot = p.dot and p.dot() or nil, newKey = "page:" .. p.key,
 				newAny = function() return O.PageHasNew(p) end }
+			-- the tracker's own settings window, listed under the guide's page (it opens beside this one)
+			if p.key == "guide" and UI.ShowTrackerSettings then
+				items[#items + 1] = { key = "tracker", label = L["Tracker settings"], icon = "window", gameIcon = gameIconOf("tracker"), psOwn = true,
+					onClick = function() UI.ShowTrackerSettings() end }
+			end
 		end
 	end
 	return items
@@ -2048,7 +2061,7 @@ O.MarkPageSeen = markPageSeen
 function O.NavItems()
 	local list = navItems()
 	for _, it in ipairs(list) do
-		if not it.separator and not it.heading then
+		if not it.separator and not it.heading and not it.psOwn then
 			local key = it.key
 			it.onClick = function() UI.ShowOptions(key) end
 		end
@@ -2307,6 +2320,8 @@ Theme.OnChanged(function()
 end)
 
 function UI.ShowOptions(section)
+	local alias = section and ALIASES[section]
+	if alias and alias[1] == "tracker" and UI.ShowTrackerSettings then return UI.ShowTrackerSettings() end
 	if not win then build() end
 	local hub = UI.Picker and UI.Picker.frame
 	if hub and hub:IsShown() then

@@ -5,6 +5,7 @@
 	<Script file="ZoneArtOverlays.lua"/>
 	<Script file="NameTargets.lua"/>
 	<Script file="GuideFrame.lua"/>
+	<Script file="TrackerTheme.lua"/>
 	<Script file="TrackerSlot.lua"/>
 	<Script file="QuestTracker.lua"/>
 	<Script file="TrackerPanels.lua"/>

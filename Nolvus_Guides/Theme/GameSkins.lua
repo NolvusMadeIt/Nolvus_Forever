@@ -1140,6 +1140,9 @@ end
 -- UI-Background-Rock inside at TOPLEFT (7, -21) / BOTTOMRIGHT (-2, 2) and _UI-Frame-TopTileStreaks
 -- at TOPLEFT (6, -21) / TOPRIGHT (-2, -21). False when the game's NineSlice code isn't there.
 local FRIENDS_BG_L, FRIENDS_BG_T, FRIENDS_BG_R, FRIENDS_BG_B = 7, 21, 2, 2
+-- (t3921u) the stone reaches the border on every side, its title strip too: 2 px in, all under the
+-- frame's edge art (drawn over it, its corners reaching past the window), so none shows outside
+local FRIENDS_FILL = 2
 local function friendsFrame(f)
 	if not (NineSliceUtil and NineSliceUtil.ApplyLayoutByName and NineSliceLayouts
 		and NineSliceLayouts.ButtonFrameTemplateNoPortrait) then return false end
@@ -1165,8 +1168,8 @@ local function friendsFrame(f)
 	local a = opacity(f)
 	local fill = P.fill(f)
 	fill:ClearAllPoints()
-	fill:SetPoint("TOPLEFT", f, "TOPLEFT", FRIENDS_BG_L, -FRIENDS_BG_T)
-	fill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FRIENDS_BG_R, FRIENDS_BG_B)
+	fill:SetPoint("TOPLEFT", f, "TOPLEFT", FRIENDS_FILL, -FRIENDS_FILL)
+	fill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FRIENDS_FILL, FRIENDS_FILL)
 	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
 	shade:ClearAllPoints()
 	shade:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
