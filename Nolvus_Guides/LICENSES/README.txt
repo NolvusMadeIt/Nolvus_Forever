@@ -13,8 +13,8 @@ FlareUI (https://github.com/malkkav/FlareUI)
     Module code ported from FlareUI (QoL/Flare*.lua, Core/Automation.lua): JunkDelete.lua,
     ItemStats.lua, Fishing.lua, Tweaks.lua, TweaksCVars.lua, ZoneText.lua, GamepadMode.lua and
     FlightDestinations.lua, Bags.lua, LootWindow.lua, LootRolls.lua, LootFeed.lua, XPBar.lua,
-    Minimap.lua, MinimapBag.lua, MinimapEye.lua, MinimapVehicle.lua and MinimapDurability.lua, with
-    translations from its Locales/. FlareUI's Edit Mode library is not included: QoL/FlareCompat.lua
+    Minimap.lua, MinimapBag.lua, MinimapEye.lua, MinimapVehicle.lua, MinimapDurability.lua and
+    Tooltips.lua, with translations from its Locales/. FlareUI's Edit Mode library is not included: QoL/FlareCompat.lua
     has Nolvus Guides' own small stand-in for moving those frames in Blizzard's Edit Mode.
 
 Account Wide Interface Settings (https://github.com/NinerBull/AccWideUILayoutSelection)

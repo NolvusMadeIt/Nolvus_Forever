@@ -35,7 +35,8 @@ NS.RegisterDefaults("qol", {
 
 -- Flare's settings that hold tables: kept as saved tables of their own
 local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true, xpBarLayouts = true,
-	mmButtonMoves = true, mmButtonSpots = true, mmBagLeave = true, mmBagOrder = true, mmNoticeSeen = true }
+	mmButtonMoves = true, mmButtonSpots = true, mmBagLeave = true, mmBagOrder = true, mmNoticeSeen = true,
+	ttMouseoverKinds = true, ttForcedCVars = true }
 
 local tweaks = setmetatable({}, {
 	__index = function(_, k)
@@ -98,6 +99,80 @@ F.db.profile.minimap = setmetatable({}, {
 	end,
 })
 F.MinimapDB = F.db.profile.minimap
+
+-- One of Flare's module tables (db.profile.<module>) as qol.<prefix><Field>: Flare's own settings only
+-- (a default or a saved table); fixed[field] answers with a constant; subs[field] = { key = suffix }
+-- is a nested table of plain settings (visibility.worldUnits -> qol.ttVisWorldUnits)
+function F.ModuleDB(prefix, fixed, subs)
+	local function path(k) return prefix .. (k:gsub("^%l", string.upper)) end
+	local function known(key) return TABLES[key] or NS.GetDefault("qol." .. key) ~= nil end
+	local nested = {}
+	for field, map in pairs(subs or {}) do
+		nested[field] = setmetatable({}, {
+			__index = function(_, k) return map[k] and tweaks[map[k]] or nil end,
+			__newindex = function(_, k, v) if map[k] then tweaks[map[k]] = v end end,
+		})
+	end
+	return setmetatable({}, {
+		__index = function(_, k)
+			if type(k) ~= "string" then return nil end
+			if nested[k] then return nested[k] end
+			if fixed and fixed[k] ~= nil then return fixed[k] end
+			local key = path(k)
+			if known(key) then return tweaks[key] end
+			return nil
+		end,
+		__newindex = function(_, k, v)
+			if type(k) ~= "string" or nested[k] or (fixed and fixed[k] ~= nil) then return end
+			local key = path(k)
+			if known(key) then tweaks[key] = v end
+		end,
+	})
+end
+
+-- Tooltips (QoL/FlareTooltips.lua): Flare's tooltips.<field> as qol.tt<Field>; off until switched on
+NS.RegisterDefaults("qol", {
+	ttEnabled = false, ttScale = 1, ttCursorX = 0, ttCursorY = 0, ttCorner = "auto", ttOpacity = 1,
+	ttBorderByReaction = true, ttBorderByClass = true, ttBorderByQuality = true,
+	ttHideHealthBar = true, ttHealthBarPlace = "below", ttNameColor = "class",
+	ttShowThreat = false, ttShowTarget = false, ttShowGuild = true, ttShowPvP = true, ttShowGuildRank = false,
+	ttShowFaction = true, ttItemLevel = false, ttCompareShift = false, ttShowItemID = false, ttShowSpellID = false,
+	ttMouseover = false,
+	ttVisWorldUnits = "always", ttVisWorldObjects = "always", ttVisFrameUnits = "always", ttVisActionBars = "always",
+	ttVisOther = "always", ttVisAuras = "always", ttVisGroupAuras = "always",
+})
+F.db.profile.tooltips = F.ModuleDB("tt", {
+	-- (no old anchor settings to convert; the font pickers are not ported)
+	mouseoverSet = true,
+	anchor = "default", anchorFrames = "default", anchorAuras = "default", anchorGroupAuras = "default",
+	-- Simplified Item Stats is Nolvus Guides' own switch (QoL/FlareItemStats.lua), with or without this module
+	shortItemStats = false, healingDamage = "off",
+}, {
+	visibility = { worldUnits = "ttVisWorldUnits", worldObjects = "ttVisWorldObjects", frameUnits = "ttVisFrameUnits",
+		actionBars = "ttVisActionBars", other = "ttVisOther", auras = "ttVisAuras", groupAuras = "ttVisGroupAuras" },
+})
+
+-- aura icons of the ported modules: "solo" or "group", for Tooltips' At the Cursor on Buffs/Debuffs and
+-- Party/Raid Auras (only noted, never written on the buttons)
+F.auraTipKind = setmetatable({}, { __mode = "k" })
+function F.MarkAuraTooltip(button, kind) if button then F.auraTipKind[button] = kind end end
+
+-- an enemy's level colour as Blizzard's target frame has it: the server's difficulty for the unit
+function F.SetFontObjectFace(fontObject, path, size, flags)
+	if fontObject and fontObject.SetFont then pcall(fontObject.SetFont, fontObject, path or F.GetFontPath(), size or 12, flags or "") end
+end
+
+function F.LevelDifficultyColor(unit, level)
+	local api = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer
+	if api and GetDifficultyColor and unit then
+		local ok, difficulty = pcall(api, unit)
+		if ok and (not canaccessvalue or canaccessvalue(difficulty)) and difficulty ~= nil then
+			local color = GetDifficultyColor(difficulty)
+			if color then return color end
+		end
+	end
+	return level and GetQuestDifficultyColor and GetQuestDifficultyColor(level) or nil
+end
 
 function F.CharDB()
 	local s = QoL.State()

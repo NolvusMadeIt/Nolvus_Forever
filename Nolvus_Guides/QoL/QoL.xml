@@ -42,5 +42,6 @@
 	<Script file="FlareMinimapEye.lua"/>
 	<Script file="FlareMinimapVehicle.lua"/>
 	<Script file="FlareMinimapDurability.lua"/>
+	<Script file="FlareTooltips.lua"/>
 	<Script file="Options.lua"/>
 </Ui>

@@ -522,15 +522,125 @@ do
 	})
 end
 
-register(QOL, L["Extras"], L["Item tooltips"], {
-	{ kind = "toggle", key = "qol.flareItemStats", label = L["Simplified Item Stats"],
+-- Tooltips (FlareUI's module: QoL/FlareTooltips.lua; Simplified Item Stats: QoL/FlareItemStats.lua)
+do
+	local TT = L["Tooltips"]
+	local function off() return not QoL.On("ttEnabled") end
+	local function TIP() local f = QoL.FlareNS return f and f.Tooltips end
+	local function pct(lo, hi, step)
+		return function(v) return math.floor(v * 100 + 0.5) .. "%" end
+	end
+	local SHOW = { { value = "never", label = L["Never"] }, { value = "always", label = L["Always"] }, { value = "combat", label = L["Hide in Combat"] } }
+	local SHIFT = L["Hold Shift to see a hidden tooltip."]
+	local function both(keys)
+		return function() return ns.Get(keys[1]) end, function(v)
+			for _, k in ipairs(keys) do ns.Set(k, v) end
+		end
+	end
+
+	local hbGet = function()
+		if ns.Get("qol.ttHideHealthBar") then return "off" end
+		return ns.Get("qol.ttHealthBarPlace") == "inside" and "inside" or "below"
+	end
+	local hbSet = function(v)
+		if v == nil then v = "off" end
+		ns.Set("qol.ttHideHealthBar", v == "off")
+		if v ~= "off" then ns.Set("qol.ttHealthBarPlace", v) end
+	end
+	register(QOL, TT, L["Look"], {
+		{ kind = "toggle", key = "qol.ttEnabled", label = L["Tooltips"],
+			help = Flare.Help(L["Tooltips in Forever's bronze: coloured borders, class-coloured names, a health bar, and where and when each kind shows."] .. " " .. L["Every option below needs it on. Turning it off takes effect after a reload."]),
+			search = "tooltip, tooltips, tooltip border, tooltip scale, tooltip position, mouseover tooltip" },
+		{ kind = "slider", key = "qol.ttScale", label = L["Scale"], min = 0.5, max = 1.5, step = 0.1, format = pct(), disabled = off,
+			help = L["The size of every tooltip."] },
+		{ kind = "slider", key = "qol.ttOpacity", label = L["Background Opacity"], min = 0, max = 1, step = 0.05, format = pct(), disabled = off,
+			help = L["How dark the tooltips' background is."] },
+		{ kind = "dropdown", key = "qol.ttHideHealthBar", label = L["Health Bar"], get = hbGet, set = hbSet, disabled = off,
+			choices = { { value = "off", label = L["Off"] }, { value = "below", label = L["Below"] }, { value = "inside", label = L["Inside"] } },
+			help = L["A health bar on unit tooltips:\n* Below: under the tooltip\n* Inside: at the tooltip's bottom, which grows to hold it"] .. " " .. L["Its border takes the tooltip's border colour."] },
+	})
+
+	local pos = {
+		{ kind = "dropdown", key = "qol.ttCorner", label = L["Tooltip Corner"], disabled = off,
+			choices = { { value = "auto", label = L["Automatic"] }, { value = "BOTTOMRIGHT", label = L["Bottom Right"] }, { value = "BOTTOMLEFT", label = L["Bottom Left"] },
+				{ value = "TOPRIGHT", label = L["Top Right"] }, { value = "TOPLEFT", label = L["Top Left"] } },
+			help = L["Which corner of the HUD Tooltip box the tooltip grows from. Automatic: Blizzard picks the nearest one, so the tooltip can switch sides when you move the box."] .. " " .. L["Only for tooltips in the HUD Tooltip box. Tooltips at your mouse use Offset X and Offset Y instead."],
+			search = "anchor, tooltip position, hud tooltip, grow" },
+	}
+	for _, k in ipairs({ { "world", L["World"] }, { "frames", L["Unit Frames"] }, { "bars", L["Action/Data Bars"] },
+		{ "auras", L["Buffs/Debuffs"] }, { "groupAuras", L["Party/Raid Auras"] }, { "other", L["Everything Else"] } }) do
+		pos[#pos + 1] = { kind = "toggle", label = L["At the Cursor"] .. ": " .. k[2], disabled = off,
+			get = function() local t = TIP() return t and t.Mouseover and t.Mouseover(k[1]) or false end,
+			set = function(on) local t = TIP() if t and t.SetKindMouseover then t.SetKindMouseover(k[1], on and true or false) end end,
+			help = L["Which tooltips appear at your mouse and follow it. The rest stay in Blizzard's spot, the HUD Tooltip box you move in Edit Mode."],
+			search = "cursor, mouse, follow mouse, anchor, tooltip position" }
+	end
+	local function noCursor()
+		if off() then return true end
+		local t = TIP()
+		if not (t and t.Mouseover) then return true end
+		for _, kind in ipairs({ "world", "frames", "bars", "auras", "groupAuras", "other" }) do if t.Mouseover(kind) then return false end end
+		return true
+	end
+	pos[#pos + 1] = { kind = "slider", key = "qol.ttCursorX", label = L["Offset X"], min = -50, max = 50, step = 2, format = "%d", disabled = noCursor,
+		help = L["How far a mouseover tooltip sits from your mouse, left (-) or right (+), in pixels."] }
+	pos[#pos + 1] = { kind = "slider", key = "qol.ttCursorY", label = L["Offset Y"], min = -50, max = 50, step = 2, format = "%d", disabled = noCursor,
+		help = L["How far a mouseover tooltip sits from your mouse, down (-) or up (+), in pixels."] }
+	register(QOL, TT, L["Position"], pos)
+
+	local worldGet, worldSet = both({ "qol.ttVisWorldUnits", "qol.ttVisWorldObjects" })
+	register(QOL, TT, L["Visibility"], {
+		{ kind = "dropdown", key = "qol.ttVisWorldUnits", label = L["World"], choices = SHOW, get = worldGet, set = function(v) worldSet(v or "always") end, disabled = off,
+			help = L["Units and objects in the world."] .. " " .. SHIFT },
+		{ kind = "dropdown", key = "qol.ttVisFrameUnits", label = L["Unit Frames"], choices = SHOW, disabled = off,
+			help = L["Your unit frames: you, your target, your party and more."] .. " " .. SHIFT },
+		{ kind = "dropdown", key = "qol.ttVisActionBars", label = L["Action/Data Bars"], choices = SHOW, disabled = off,
+			help = L["Action buttons and the XP bar."] .. " " .. SHIFT },
+		{ kind = "dropdown", key = "qol.ttVisAuras", label = L["Buffs/Debuffs"], choices = SHOW, disabled = off,
+			help = L["Buff and debuff icons."] .. " " .. SHIFT },
+		{ kind = "dropdown", key = "qol.ttVisGroupAuras", label = L["Party/Raid Auras"], choices = SHOW, disabled = off,
+			help = L["Tooltips on the buff and debuff icons of party and raid frames. Never: pointing at an icon counts as pointing at the frame."] .. " " .. L["While an icon shows its tooltip, mouseover macros don't reach the frame. Hide in Combat keeps them working in fights."] },
+		{ kind = "dropdown", key = "qol.ttVisOther", label = L["Everything Else"], choices = SHOW, disabled = off,
+			help = L["Other tooltips in Blizzard's spot: the minimap, menus and more."] .. " " .. SHIFT },
+	})
+
+	local function bordersGet() return ns.Get("qol.ttBorderByReaction") end
+	register(QOL, TT, L["Tweaks"], {
+		{ kind = "toggle", label = L["Coloured Borders"], disabled = off, get = bordersGet,
+			set = function(on) if on == nil then on = true end for _, k in ipairs({ "qol.ttBorderByReaction", "qol.ttBorderByClass", "qol.ttBorderByQuality" }) do ns.Set(k, on and true or false) end end,
+			help = L["Tooltip borders in the colour of:\n* A player's class\n* A creature's reaction\n* An item's quality"] },
+		{ kind = "toggle", label = L["Class-Coloured Names"], disabled = off,
+			get = function() return ns.Get("qol.ttNameColor") == "class" end,
+			set = function(on) if on == nil then on = true end ns.Set("qol.ttNameColor", on and "class" or "none") end,
+			help = L["Player names in their class colour."] },
+		{ kind = "toggle", key = "qol.ttShowGuild", label = L["Show Guild Name"], disabled = off, help = L["The guild line on players' tooltips."] },
+		{ kind = "toggle", key = "qol.ttShowGuildRank", label = L["Show Guild Ranks"], disabled = function() return off() or not ns.Get("qol.ttShowGuild") end,
+			help = L["Adds the player's rank after their guild's name."] .. " " .. L["Needs Show Guild Name."] },
+		{ kind = "toggle", key = "qol.ttShowPvP", label = L["Show PvP"], disabled = off,
+			help = L["The \"PvP\" line on players and creatures flagged for PvP, like enemy city guards."] },
+		{ kind = "toggle", key = "qol.ttShowFaction", label = L["Show Faction"], disabled = off, help = L["The Alliance or Horde line on tooltips."] },
+		{ kind = "toggle", key = "qol.ttShowTarget", label = L["Show Target"], disabled = off, help = L["Adds \"Target: Name\" to unit tooltips."] },
+		{ kind = "toggle", key = "qol.ttShowThreat", label = L["Show Threat"], disabled = off, help = L["Your threat on an enemy, as a percent, in its tooltip."] },
+		{ kind = "toggle", label = L["Show IDs"], disabled = off, get = function() return ns.Get("qol.ttShowItemID") end,
+			set = function(on) if on == nil then on = false end ns.Set("qol.ttShowItemID", on and true or false) ns.Set("qol.ttShowSpellID", on and true or false) end,
+			help = L["Adds item and spell IDs."] .. " " .. L["Handy for macros and bug reports."] },
+	})
+
+	register(QOL, TT, L["Items"], {
+		{ kind = "toggle", key = "qol.ttItemLevel", label = L["Show Item Level"], disabled = off,
+			help = L["A weapon's or armour's item level at the bottom of its tooltip."] },
+		{ kind = "toggle", key = "qol.ttCompareShift", label = L["Compare with Shift"], disabled = off,
+			help = L["Your worn gear shows beside an item's tooltip only while you hold Shift."] .. " " .. L["Turning it off restores your own setting."] },
+		{ kind = "toggle", key = "qol.flareItemStats", label = L["Simplified Item Stats"],
 		help = Flare.Help(L["Short item stats, like \"+12 Spell Power\" instead of the long \"Equip: Increases…\" line. Set bonuses are shortened too."]),
 		search = "short stats, item stats, equip lines, tooltip" },
 	{ kind = "dropdown", key = "qol.flareHealDamage", label = L["Healing & Damage"],
 		help = L["How Simplified Item Stats shortens lines with both healing and damage:\n* Off: the long line, unchanged\n* Spell Healing / Spell Damage: both numbers as they are\n* Spell Healing / Spell Power: the damage as Spell Power, plus the extra healing"],
 		child = true, disabled = function() return not QoL.On("flareItemStats") end,
 		choices = { { value = "off", label = L["Off"] }, { value = "damage", label = L["Spell Healing / Spell Damage"] }, { value = "power", label = L["Spell Healing / Spell Power"] } } },
-})
+	})
+end
+
 register(QOL, L["Extras"], L["Fishing"], {
 	{ kind = "toggle", key = "qol.flareFishCast", label = L["Double-Click to Fish"],
 		help = Flare.Help(L["With a fishing pole equipped, right-click the world twice quickly to cast Fishing."] .. " " .. L["Doesn't work in combat or in the Gamepad UI."]),
