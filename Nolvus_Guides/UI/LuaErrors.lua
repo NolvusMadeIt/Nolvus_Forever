@@ -258,7 +258,7 @@ local function build()
 		F.Status.psShot = true
 		if Screenshot then
 			if C_Timer and C_Timer.After then
-				C_Timer.After(0.1, Screenshot)
+				C_Timer.After(0.1, function() Screenshot() end)
 			else
 				Screenshot()
 			end
