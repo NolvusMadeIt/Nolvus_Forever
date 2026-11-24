@@ -12,7 +12,10 @@ local GOLD = { 1, 0.82, 0 }
 -- preview, then the hovered option's name, text and tip). The skins keep their own window art.
 local LOOKS = {
 	bag = { left = 8, top = 62, right = 8, bottom = 30, gap = 6, head = 72, info = 270, search = "row" },
-	citadel = { left = 14, top = 62, right = 14, bottom = 14, gap = 8, head = 60, info = 280, band = 48, search = "band" },
+	-- FlareUI's window (Panel.lua 13-18 via Theme.FLARE): the boxes 14 px from the window's edge (EDGE),
+	-- 8 px apart (GAP), the right-hand column 280 wide (RIGHT_W); the band above them holds the name
+	citadel = { left = Theme.FLARE.EDGE, top = 62, right = Theme.FLARE.EDGE, bottom = Theme.FLARE.EDGE,
+		gap = Theme.FLARE.GAP, head = 60, info = Theme.FLARE.RIGHT_W, band = 48, search = "band" },
 	flat = { left = 8, top = 8, right = 8, bottom = 8, gap = 8, head = 72, info = 280, search = "head", brand = true },
 	-- a game-art window with its own title along the top (WoW Forever)
 	flatKit = { left = 8, top = 34, right = 8, bottom = 8, gap = 8, head = 72, info = 280, search = "head", brand = true },
@@ -79,13 +82,13 @@ local function brandBand(f)
 	band.Logo.Glyph:SetTexture(Theme.Media("logo"))
 	band.Logo.Glyph:SetSize(30, 30)
 	band.Logo.Art:Hide()
-	band.Name = band:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+	band.Name = band:CreateFontString(nil, "OVERLAY", "NolvusFlare_TitleHuge")
 	band.Name:SetPoint("LEFT", band.Logo, "RIGHT", 10, 1)
 	-- the window's name in Friz Quadrata 22, the game's yellow, as FlareUI's header
 	Theme.Font(band.Name, "hero")
 	band.Name:SetTextColor(1, 0.82, 0, 1)
 	band.Name:SetText("Nolvus Guides")
-	band.Version = band:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	band.Version = band:CreateFontString(nil, "OVERLAY", "NolvusFlare_GreySmall")
 	band.Version:SetPoint("BOTTOMLEFT", band.Name, "BOTTOMRIGHT", 8, 1)
 	band.Version:SetTextColor(0.64, 0.6, 0.54, 1)
 	band.Tabs = {}
@@ -98,7 +101,7 @@ local function bandTab(band, i)
 	if b then return b end
 	b = CreateFrame("Button", nil, band)
 	b:SetHeight(30)
-	b.Label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	b.Label = b:CreateFontString(nil, "OVERLAY", "NolvusFlare_Gold")
 	b.Hl = b:CreateTexture(nil, "HIGHLIGHT")
 	b.Hl:SetTexture(Theme.Media("white"))
 	b.Hl:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -7)
@@ -142,7 +145,7 @@ local function moneyBar(f)
 	m = CreateFrame("Frame", nil, f)
 	m:SetHeight(17)
 	m:SetFrameLevel(f:GetFrameLevel() + 4)
-	m.Text = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	m.Text = m:CreateFontString(nil, "OVERLAY", "NolvusFlare_TextSmall")
 	m.Text:SetPoint("RIGHT", m, "RIGHT", -8, 0)
 	m.Text:SetJustifyH("RIGHT")
 	function m.Update()
@@ -213,19 +216,19 @@ local function infoColumn(f)
 	info.Art = ringed(info, INFO_PIC)
 	info.Art:SetPoint("TOP", info, "TOP", 0, -INFO_PAD)
 	info.Art.Glyph:Hide()
-	info.Title = info:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	info.Title = info:CreateFontString(nil, "OVERLAY", "NolvusFlare_Title")
 	info.Title:SetPoint("TOPLEFT", info, "TOPLEFT", INFO_PAD, -(INFO_PAD + INFO_PIC + 14))
 	info.Title:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
 	info.Title:SetJustifyH("LEFT")
 	info.Title:SetWordWrap(true)
-	info.Desc = info:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	info.Desc = info:CreateFontString(nil, "OVERLAY", "NolvusFlare_Text")
 	info.Desc:SetPoint("TOPLEFT", info.Title, "BOTTOMLEFT", 0, -8)
 	info.Desc:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
 	info.Desc:SetJustifyH("LEFT")
 	info.Desc:SetJustifyV("TOP")
 	info.Desc:SetSpacing(3)
 	info.Desc:SetWordWrap(true)
-	info.Tip = info:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	info.Tip = info:CreateFontString(nil, "OVERLAY", "NolvusFlare_Gold")
 	info.Tip:SetPoint("TOPLEFT", info.Desc, "BOTTOMLEFT", 0, -12)
 	info.Tip:SetPoint("RIGHT", info, "RIGHT", -INFO_PAD, 0)
 	info.Tip:SetJustifyH("LEFT")
@@ -379,7 +382,7 @@ function W.ShellChrome(f)
 		side:Show()
 		main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
 		main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
-		f.psRail, f.psChromeV, f.psHeadH, f.psInfoOn = 0, nil, nil, nil
+		f.psRail, f.psChromeV, f.psHeadH, f.psInfoOn, f.psFitHeadH = 0, nil, nil, nil, nil
 		if band then band:Hide() end
 		if money then money:Hide() end
 		if info then info:Hide() end
@@ -426,7 +429,7 @@ function W.ShellChrome(f)
 		f.psRail = wd - sb - 2 - mainW
 		f.psChromeV = t + b
 		f.psHeadH = f.psInfoWanted and look.head or nil
-		f.Header:SetHeight(f.psHeadH or SHELL.header)
+		f.Header:SetHeight(f.psHeadH or f.psFitHeadH or SHELL.header)
 		mainInset(f, look)
 		setBrand(f, look.brand and true or false)
 		if rawget(f, "SideRule") then f.SideRule:SetShown(look.brand and true or false) end
@@ -545,7 +548,8 @@ local PANEL_FACE = CJK_LOCALE[LOCALE] and (STANDARD_TEXT_FONT or "Fonts\\FRIZQT_
 	or (LOCALE == "ruRU" and "Fonts\\FRIZQT___CYR.TTF" or "Fonts\\FRIZQT__.TTF")
 local TEXT_WHITE, TITLE_YELLOW, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.5, 0.5, 0.5 }
 K.TITLE_YELLOW, K.GOLD = TITLE_YELLOW, { 1, 0.84, 0.50 }
-K.EDGE_COLOR, K.EDGE_HOVER = { 0.65, 0.49, 0.27 }, { 0.98, 0.74, 0.36 }
+K.S = Theme.FLARE   -- the style sheet (Theme.lua)
+K.EDGE_COLOR, K.EDGE_HOVER = K.S.BRONZE, K.S.EDGE_HOVER
 
 -- the window's own font objects (never copies of Blizzard's: a copy would change the game's text)
 local function PanelFont(name, size, color)
@@ -559,22 +563,23 @@ local function PanelFont(name, size, color)
 end
 K.FONT = {}
 for blizzard, def in pairs({
-	GameFontHighlight = { "Text", 13, TEXT_WHITE },
-	GameFontHighlightSmall = { "TextSmall", 12, TEXT_WHITE },
-	GameFontNormal = { "Gold", 13, TITLE_YELLOW },
-	GameFontNormalSmall = { "GoldSmall", 12, TITLE_YELLOW },
-	GameFontDisable = { "Grey", 13, GREY },
-	GameFontDisableSmall = { "GreySmall", 11, GREY },
-	GameFontNormalLarge = { "Title", 17, TITLE_YELLOW },
-	GameFontNormalHuge = { "TitleHuge", 22, TITLE_YELLOW },
+	-- FlareUI's sizes, each one point larger in these windows (asked for twice)
+	GameFontHighlight = { "Text", Theme.FLARE.Size("Normal"), TEXT_WHITE },
+	GameFontHighlightSmall = { "TextSmall", Theme.FLARE.Size("Small"), TEXT_WHITE },
+	GameFontNormal = { "Gold", Theme.FLARE.Size("Normal"), TITLE_YELLOW },
+	GameFontNormalSmall = { "GoldSmall", Theme.FLARE.Size("Small"), TITLE_YELLOW },
+	GameFontDisable = { "Grey", Theme.FLARE.Size("Normal"), GREY },
+	GameFontDisableSmall = { "GreySmall", Theme.FLARE.Size("Tiny"), GREY },
+	GameFontNormalLarge = { "Title", Theme.FLARE.Size("Large"), TITLE_YELLOW },
+	GameFontNormalHuge = { "TitleHuge", Theme.FLARE.Size("Huge"), TITLE_YELLOW },
 }) do
 	local name = "NolvusFlare_" .. def[1]
 	PanelFont(name, def[2], def[3])
 	K.FONT[blizzard] = name
 end
 local BUTTON_FONTS = {
-	[false] = { PanelFont("NolvusFlare_Button", 13, TITLE_YELLOW), PanelFont("NolvusFlare_ButtonHover", 13, TEXT_WHITE), PanelFont("NolvusFlare_ButtonOff", 13, GREY) },
-	[true] = { PanelFont("NolvusFlare_ButtonSmall", 11, TITLE_YELLOW), PanelFont("NolvusFlare_ButtonSmallHover", 11, TEXT_WHITE), PanelFont("NolvusFlare_ButtonSmallOff", 11, GREY) },
+	[false] = { PanelFont("NolvusFlare_Button", Theme.FLARE.Size("Button"), TITLE_YELLOW), PanelFont("NolvusFlare_ButtonHover", Theme.FLARE.Size("Button"), TEXT_WHITE), PanelFont("NolvusFlare_ButtonOff", Theme.FLARE.Size("Button"), GREY) },
+	[true] = { PanelFont("NolvusFlare_ButtonSmall", Theme.FLARE.Size("ButtonSmall"), TITLE_YELLOW), PanelFont("NolvusFlare_ButtonSmallHover", Theme.FLARE.Size("ButtonSmall"), TEXT_WHITE), PanelFont("NolvusFlare_ButtonSmallOff", Theme.FLARE.Size("ButtonSmall"), GREY) },
 }
 
 function K.Text(parent, font, justify)
@@ -611,7 +616,7 @@ end
 
 -- a dark box with the thin bronze edge (FlareUI's Box: black at alpha, default 0.28)
 function K.Box(f, alpha, key)
-	return Theme.KitThinBox(f, key or "flareBox", nil, 0, 0, 0, alpha or 0.28, 0)
+	return Theme.KitThinBox(f, key or "flareBox", nil, 0, 0, 0, alpha or K.S.BOX_ALPHA, 0)
 end
 
 -- a highlight or a selection: the warm rounded plate (the game's settings-list highlight,
@@ -708,7 +713,7 @@ function K.SkinButton(b)
 end
 function K.Button(parent, text, width, height)
 	local b = K.SkinButton(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
-	b:SetSize(width or 120, height or 22)
+	b:SetSize(width or 120, height or K.S.BUTTON_H)
 	if text then b:SetText(text) end
 	return b
 end
@@ -716,13 +721,13 @@ function K.ButtonWidth(text, least)
 	local fs = K.Measure or UIParent:CreateFontString(nil, "OVERLAY", "NolvusFlare_Button")
 	K.Measure = fs
 	fs:SetText(text or "")
-	return math.max(least or 90, math.ceil(fs:GetStringWidth() or 0) + 40)
+	return math.max(least or 90, math.ceil(fs:GetStringWidth() or 0) + K.S.BUTTON_TEXT_PAD)
 end
 
 -- FlareUI's Switch: Blizzard's minimal checkbox, the gold tick
 function K.Switch(parent)
 	local s = CreateFrame("CheckButton", nil, parent)
-	s:SetSize(30, 29)
+	s:SetSize(K.S.SWITCH_W, K.S.SWITCH_H)
 	s:SetNormalAtlas("checkbox-minimal")
 	s:SetPushedAtlas("checkbox-minimal")
 	local tick = s:CreateTexture(nil, "ARTWORK")
@@ -773,6 +778,7 @@ function K.Dropdown(parent, width)
 	local ok, dd = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle2DropdownTemplate")
 	if not ok or not dd or not dd.SetupMenu then return nil end
 	dd:SetWidth(width or 200)
+	if dd.Text and _G.NolvusFlare_Text then dd.Text:SetFontObject(_G.NolvusFlare_Text) end
 	K.BoxArrow(dd)
 	return dd
 end
@@ -781,7 +787,7 @@ end
 function K.Slider(parent, width)
 	local ok, holder = pcall(CreateFrame, "Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
 	if not ok or not holder or not holder.Slider then return nil end
-	holder:SetSize(width or 234, 20)
+	holder:SetSize(width or K.S.SLIDER_W, K.S.SLIDER_H)
 	local slider = holder.Slider
 	slider:SetValueStep(1)
 	slider:SetObeyStepOnDrag(true)
@@ -790,7 +796,7 @@ function K.Slider(parent, width)
 end
 
 -- Blizzard's NEW label, smaller, its text at the frame's left (FlareUI's NewBadge)
-K.NEW_SCALE, K.NEW_GAP, K.NEW_W = 0.65, 3, 20
+K.NEW_SCALE, K.NEW_GAP, K.NEW_W = K.S.NEW_SCALE, K.S.NEW_GAP, K.S.NEW_W
 function K.NewBadge(parent)
 	local ok, badge = pcall(CreateFrame, "Frame", nil, parent, "NewFeatureLabelNoAnimateTemplate")
 	if not ok or not badge or not badge.Label then return W.NewBadge and W.NewBadge(parent) end
@@ -835,15 +841,28 @@ function K.DarkTooltips(tooltip)
 	end
 	if nine.SetCenterColor then hooksecurefunc(nine, "SetCenterColor", paint) end
 	if nine.Center and nine.Center.SetVertexColor then hooksecurefunc(nine.Center, "SetVertexColor", paint) end
+	-- the larger size never outlives the tooltip's time over these windows
+	tooltip:HookScript("OnHide", function(self)
+		if self.psNolvusScale then self:SetScale(self.psNolvusScale); self.psNolvusScale = nil end
+	end)
 	tooltip:HookScript("OnShow", function(self)
 		local ok, owner = pcall(self.GetOwner, self)
 		if ok and wantsDark(owner) then
+			if not self.psNolvusScale then
+				-- one point larger, as the rest of these windows (13 -> 14 on the game's tooltip font)
+				self.psNolvusScale = self:GetScale()
+				local F = Theme.FLARE
+				self:SetScale((self.psNolvusScale or 1) * F.Size("Normal") / F.FONT.Normal)
+			end
 			self.psNolvusDark = true
 			paint()
-		elseif self.psNolvusDark then
-			self.psNolvusDark = false
-			local c = TOOLTIP_DEFAULT_BACKGROUND_COLOR
-			if c then pcall(nine.SetCenterColor, nine, c.r, c.g, c.b, c.a or 1) end
+		else
+			if self.psNolvusScale then self:SetScale(self.psNolvusScale); self.psNolvusScale = nil end
+			if self.psNolvusDark then
+				self.psNolvusDark = false
+				local c = TOOLTIP_DEFAULT_BACKGROUND_COLOR
+				if c then pcall(nine.SetCenterColor, nine, c.r, c.g, c.b, c.a or 1) end
+			end
 		end
 	end)
 end

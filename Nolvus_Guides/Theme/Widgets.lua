@@ -18,7 +18,8 @@ end
 W.DENSE_H, W.DENSE_PAD = 30, 5
 -- FlareUI's settings rows (Settings/Panel.lua, MIT): 36 px rows, the label 6 px in (GameFontHighlight,
 -- white), 6 px of padding, the control at the row's right end; used by the game-kit window's dense rows
-W.FLARE_ROW_H, W.FLARE_PAD = 36, 6
+local FS = Theme.FLARE   -- FlareUI's style sheet (Theme.lua)
+W.FLARE_ROW_H, W.FLARE_PAD = FS.ROW_H, FS.ROW_LABEL_X
 local function flareRow(row)
 	if not rawget(row, "psDense") then return false end
 	local kit = Theme.Kit and Theme.Kit()
@@ -1346,7 +1347,7 @@ local function buildMenu()
 	if menu.Flare.SetBackdrop then
 		menu.Flare:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 			edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-		menu.Flare:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		menu.Flare:SetBackdropColor(FS.DIALOG_BG[1], FS.DIALOG_BG[2], FS.DIALOG_BG[3], FS.DIALOG_BG[4])
 		menu.Flare:SetBackdropBorderColor(0.60, 0.45, 0.25, 1)
 	end
 	menu.Flare:Hide()
@@ -2092,7 +2093,7 @@ end
 -- tooltip border on near-black, Blizzard's alert mark, the question centred in white GameFontHighlight,
 -- UIPanelButtonTemplate answers 130 x 24, 12 apart, centred under it
 local flareDlg
-local FD_W, FD_PAD, FD_BW, FD_BH, FD_GAP = 360, 18, 130, 24, 12
+local FD_W, FD_PAD, FD_BW, FD_BH, FD_GAP = FS.DIALOG_W, FS.DIALOG_PAD, FS.DIALOG_BUTTON_W, FS.DIALOG_BUTTON_H, FS.DIALOG_BUTTON_GAP
 local function flareAnswer(accept)
 	local spec = flareDlg.psSpec
 	flareDlg.psSpec = nil
@@ -2104,7 +2105,7 @@ end
 local function buildFlareDialog()
 	local f = CreateFrame("Frame", "NolvusDialog", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	f:SetWidth(FD_W)
-	f:SetPoint("TOP", UIParent, "TOP", 0, -135)
+	f:SetPoint("TOP", UIParent, "TOP", 0, -FS.DIALOG_TOP)
 	f:SetFrameStrata("FULLSCREEN_DIALOG")
 	f:SetToplevel(true)
 	f:SetClampedToScreen(true)
@@ -2112,7 +2113,7 @@ local function buildFlareDialog()
 	if f.SetBackdrop then
 		f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 			edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-		f:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+		f:SetBackdropColor(FS.DIALOG_BG[1], FS.DIALOG_BG[2], FS.DIALOG_BG[3], FS.DIALOG_BG[4])
 		f:SetBackdropBorderColor(0.60, 0.45, 0.25, 1)
 	end
 	f:Hide()
@@ -2538,7 +2539,8 @@ end
 -- The list as FlareUI lays it out with the game's own pieces: 30 px rows 6 px in from the box, the
 -- round game icon (24 px in its bronze ring) 10 px in, the name 36 px in; small bronze-grey group
 -- names with 20 px above them; the open page gold, the others warm white. (FlareUI's layout, MIT.)
-local FLARE_NAV_H, FLARE_HEAD_H, FLARE_X, FLARE_ICON = 30, 38, 6, 24
+-- (the heading row: FlareUI's 30 px group step plus its 8 px label inset)
+local FLARE_NAV_H, FLARE_HEAD_H, FLARE_X, FLARE_ICON = FS.NAV_H, FS.NAV_GROUP_STEP + FS.NAV_GROUP_X, FS.NAV_X, FS.NAV_RING_ICON
 function W.FlareNavRow(b, item, on, gameIcon, empty)
 	local indent = item.indent and 14 or 0
 	if item.heading then
@@ -2547,9 +2549,9 @@ function W.FlareNavRow(b, item, on, gameIcon, empty)
 		Theme.Font(b.Label, "caption")
 		b.Label:SetText(item.label or "")
 		b.Label:ClearAllPoints()
-		b.Label:SetPoint("TOPLEFT", b, "TOPLEFT", FLARE_X + 8, -20)
-		b.Label:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 8), 0)
-		b.Label:SetTextColor(0.66, 0.55, 0.36, 1)
+		b.Label:SetPoint("TOPLEFT", b, "TOPLEFT", FLARE_X + FS.NAV_GROUP_X, -(FS.NAV_GROUP_Y + FS.NAV_GROUP_X))
+		b.Label:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + FS.NAV_GROUP_X), 0)
+		b.Label:SetTextColor(FS.NAV_GROUP_COLOR[1], FS.NAV_GROUP_COLOR[2], FS.NAV_GROUP_COLOR[3], 1)
 		Theme.KitRowLit(b, false, "navLit", FLARE_X)
 		if rawget(b, "NewBadge") then b.NewBadge:Hide() end
 		b.psNewW = 0
@@ -2561,27 +2563,27 @@ function W.FlareNavRow(b, item, on, gameIcon, empty)
 	if rawget(b, "Selected") then b.Selected:Hide() end
 	if rawget(b, "Bar") then b.Bar:Hide() end
 	b.Icon:ClearAllPoints()
-	b.Icon:SetPoint("LEFT", b, "LEFT", FLARE_X + 10 + indent, 0)
+	b.Icon:SetPoint("LEFT", b, "LEFT", FLARE_X + FS.NAV_ICON_X + indent, 0)
 	-- only the game's own icons in the list: a row without one shows its name alone
 	b.Icon:SetShown(gameIcon and true or false)
 	if gameIcon then
 		b.Icon:SetSize(FLARE_ICON, FLARE_ICON)
 		if rawget(b, "Ring") then
 			b.Ring:SetSize(FLARE_ICON + 2, FLARE_ICON + 2)
-			b.Ring:SetVertexColor(0.80, 0.60, 0.34, 1)
+			b.Ring:SetVertexColor(FS.RING_TINT[1], FS.RING_TINT[2], FS.RING_TINT[3], 1)
 		end
 	else
 		b.Icon:SetSize(16, 16)
 	end
 	local toggle = item.header and 24 or 0
 	b.Label:ClearAllPoints()
-	b.Label:SetPoint("LEFT", b, "LEFT", FLARE_X + (gameIcon and 36 or 12) + indent, 0)
-	b.Label:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 6 + toggle + (rawget(b, "psNewW") or 0)
+	b.Label:SetPoint("LEFT", b, "LEFT", FLARE_X + (gameIcon and FS.NAV_TEXT_X or 12) + indent, 0)
+	b.Label:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + FS.NAV_RIGHT + toggle + (rawget(b, "psNewW") or 0)
 		+ ((b.Count:IsShown() and math.ceil(textWidth(b.Count)) + 8) or (b.Dot:IsShown() and 14) or 0)), 0)
 	W.Uncolor(b.Label)
-	if on then b.Label:SetTextColor(1, 0.84, 0.50, 1)
+	if on then b.Label:SetTextColor(FS.NAV_SELECTED[1], FS.NAV_SELECTED[2], FS.NAV_SELECTED[3], 1)
 	elseif empty then b.Label:SetTextColor(0.5, 0.5, 0.5, 1)
-	else b.Label:SetTextColor(0.85, 0.80, 0.70, 1) end
+	else b.Label:SetTextColor(FS.NAV_ON[1], FS.NAV_ON[2], FS.NAV_ON[3], 1) end
 	b.Count:ClearAllPoints()
 	b.Count:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 8 + toggle), 0)
 	b.Dot:ClearAllPoints()
@@ -2666,10 +2668,10 @@ local function layoutBody(f)
 	f.Content:ClearAllPoints()
 	f.Content:SetPoint("TOPLEFT", tabs and f.TabRow or f.Header, "BOTTOMLEFT", 0, 0)
 	f.Content:SetPoint("BOTTOMRIGHT", f.Footer, foot and "TOPRIGHT" or "BOTTOMRIGHT", 0, 0)
-	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - (f.psHeadH or SHELL.header) - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
+	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - (f.psHeadH or f.psFitHeadH or SHELL.header) - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0)
 end
 
-local placeHeaderText
+local placeHeaderText, flareHeader
 
 function W.ShellLayout(f)
 	if not f then return end
@@ -2783,14 +2785,18 @@ function W.ShellTabs(f, tabs, active, onSelect)
 	f.psOnTab = onSelect
 	local n = tabs and #tabs or 0
 	if n == 1 and not f.psKeepOneTab then n = 0 end
-	local x = SHELL.pad - 12
+	-- FlareUI's module tabs (Panel.lua): Plates 26 high on the row's bottom edge, the first 4 px in from
+	-- the page (10 px in), 4 apart, each its name plus 28
+	local flareTabs = rawget(f, "psChrome") and true or false
+	local x = flareTabs and (FS.INNER + FS.TAB_LEFT) or (SHELL.pad - 12)
 	for i = 1, n do
 		local t = shellTab(f, i)
 		t.psKey = tabs[i].key
 		t.Label:SetText(tabs[i].label)
 		local on = tabs[i].key == active
 		Theme.SetTabSelected(t, on)
-		local plate = rawget(f, "psInfoWanted") and rawget(f, "psChrome") and true or false
+		local plate = flareTabs
+		t:SetHeight(plate and FS.TAB_H or SHELL.tabs)
 		local kit
 		if plate then
 			kit = Theme.KitPlateTab(t, on, t.Label)
@@ -2818,7 +2824,7 @@ function W.ShellTabs(f, tabs, active, onSelect)
 		else
 			Theme.Font(t.Label, kit and "small" or "label")
 		end
-		t:SetWidth(floor(t.Label:GetStringWidth() + (plate and 32 or kit and 40 or 20) + 0.5))
+		t:SetWidth(floor(t.Label:GetStringWidth() + (plate and FS.TAB_PAD or kit and 40 or 20) + 0.5))
 		t.psFlareOn, t.psFlarePlate = on, plate
 		if plate and not t.psFlareHooked then
 			t.psFlareHooked = true
@@ -2836,7 +2842,7 @@ function W.ShellTabs(f, tabs, active, onSelect)
 		t:ClearAllPoints()
 		t:SetPoint("BOTTOMLEFT", f.TabRow, "BOTTOMLEFT", x, 0)
 		t:Show()
-		x = x + t:GetWidth() + (plate and 6 or 4)
+		x = x + t:GetWidth() + (plate and FS.TAB_GAP or 4)
 	end
 	for i = n + 1, #f.tabButtons do f.tabButtons[i]:Hide() end
 	f.TabRow:SetShown(n > 0 or f.psKeepTabRow and true or false)
@@ -2973,6 +2979,77 @@ local function headerRight(f)
 	return f.Header, "RIGHT", -(12 + 28 + 12)
 end
 
+
+-- FlareUI's page header (Settings/Panel.lua BuildWindow / UpdateHeader, MIT), to its pixels: the page
+-- 10 px in (INNER); a 42 px plate 2 px down at the left (here Back and Forward stand in it); the
+-- title in GameFontNormalHuge 12 px right of the plate and 2 px down; the description
+-- (GameFontHighlightSmall, 0.64 0.6 0.54) 4 px under the title; the header max(52, title + 4 +
+-- description + 10) high; then the tab row (26 px tabs on its bottom edge, 32 high) and the page 10 px
+-- under it. A wider window only widens the text.
+local FH_INNER, FH_PLATE, FH_GAP = FS.INNER, FS.HEAD_PLATE, FS.HEAD_TITLE_GAP
+function flareHeader(f)
+	local head, title, crumb = f.Header, f.Title, rawget(f, "Crumb")
+	local sub, tools, thanks = rawget(f, "Subtitle"), rawget(f, "HeaderTools"), rawget(f, "ThanksLink")
+	local back, fwd, hit = rawget(f, "Back"), rawget(f, "Forward"), rawget(f, "BackHit")
+	if crumb then crumb:SetAlpha(0) end
+	if not rawget(f, "psFlareHead") then
+		f.psFlareHead = true
+		Theme.Font(title, "hero")
+		if sub then
+			Theme.Font(sub, "note")
+			W.Uncolor(sub)
+		end
+	end
+	W.Uncolor(title)
+	title:SetTextColor(1, 0.82, 0, 1)
+	if sub then sub:SetTextColor(FS.HEAD_DESC_COLOR[1], FS.HEAD_DESC_COLOR[2], FS.HEAD_DESC_COLOR[3], 1) end
+	-- the plate's room is kept whether Back shows or not, so the title never shifts
+	local plate = back ~= nil
+	local x = FH_INNER + (plate and (FH_PLATE + FH_GAP) or 0)
+	if plate then
+		back:ClearAllPoints()
+		back:SetPoint("TOPLEFT", head, "TOPLEFT", FH_INNER - 1, -(FH_INNER + FS.HEAD_PLATE_Y + (FH_PLATE - 22) / 2))
+		if fwd then
+			fwd:ClearAllPoints()
+			fwd:SetPoint("LEFT", back, "RIGHT", -2, 0)
+		end
+	end
+	if hit then hit:SetAlpha(0); hit:EnableMouse(false) end
+	-- the right end: the menu scale where FlareUI keeps its Edit Mode button (TOPRIGHT, 2 down)
+	local rightW = 0
+	if tools and tools:IsShown() then
+		tools:ClearAllPoints()
+		tools:SetPoint("TOPRIGHT", head, "TOPRIGHT", -FH_INNER, -(FH_INNER + FS.HEAD_PLATE_Y))
+		rightW = tools:GetWidth() or 0
+	end
+	if thanks and thanks.IsShown and thanks:IsShown() then
+		thanks:ClearAllPoints()
+		if tools and tools:IsShown() then
+			thanks:SetPoint("TOPRIGHT", tools, "BOTTOMRIGHT", 0, -4)
+		else
+			thanks:SetPoint("TOPRIGHT", head, "TOPRIGHT", -FH_INNER, -(FH_INNER + FS.HEAD_PLATE_Y))
+		end
+		rightW = max(rightW, thanks:GetWidth() or 0)
+	end
+	local room = max(120, (head:GetWidth() or 600) - x - FH_INNER - (rightW > 0 and rightW + 16 or 0))
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", head, "TOPLEFT", x, -(FH_INNER + FS.HEAD_PLATE_Y + FS.HEAD_TITLE_Y))
+	title:SetWidth(room)
+	local h = math.ceil(title:GetStringHeight() or 22) + FS.HEAD_DESC_GAP
+	if sub then
+		sub:ClearAllPoints()
+		sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -FS.HEAD_DESC_GAP)
+		sub:SetWidth(room)
+		if sub:IsShown() and (sub:GetText() or "") ~= "" then h = h + math.ceil(sub:GetStringHeight() or 0) end
+	end
+	local need = FH_INNER + max(FS.HEAD_MIN, h + FS.HEAD_BOTTOM)
+	if f.psFitHeadH ~= need then
+		f.psFitHeadH = need
+		head:SetHeight(need)
+		layoutBody(f)
+	end
+end
+
 function placeHeaderText(f)
 	placeHeaderCluster(f)
 	local title, head, crumb = f.Title, f.Header, rawget(f, "Crumb")
@@ -3008,6 +3085,12 @@ function placeHeaderText(f)
 			end
 		end
 		return
+	end
+	if f.psChrome then return flareHeader(f) end
+	if f.psFitHeadH then
+		f.psFitHeadH = nil
+		head:SetHeight(SHELL.header)
+		layoutBody(f)
 	end
 	if crumb then crumb:SetAlpha(1) end
 	-- Leave a tool row (back/forward and search) at the top, then typography below it.

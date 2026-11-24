@@ -8,6 +8,63 @@ local format = string.format
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
 ---------------------------------------------------------------------------
+-- FlareUI's style sheet (FlareUI 7.0.11, MIT, credited in LICENSES/): every layout and style value
+-- of its settings window, copied once here and read by every page and widget of the main and
+-- settings windows. Source lines are FlareUI's Settings/Panel.lua (P.n) and Dialog.lua (D.n).
+-- A wider window keeps these spacings; only the content widens. Type sizes: FlareUI's + FONT_BUMP.
+---------------------------------------------------------------------------
+local FS = {
+	-- window (P.13-18, P.31)
+	WIDTH = 1180, HEIGHT = 730, HEADER_H = 46, FOOTER_H = 34, FOOTER_RISE = 8,
+	LEFT_W = 200, RIGHT_W = 280, PAD = 12, EDGE = 14, GAP = 8, INNER = 10, SCROLL_GUTTER = 14,
+	-- rows and sections (P.19-29)
+	ROW_H = 36, SECTION_H = 34, ROW_GAP = 4, HALF_GAP = 8,
+	SEC_X = 10, SEC_TOP = 2, SEC_BOTTOM = 10, SEC_GAP = 10, INDENT = 0,
+	BOX_W = 200, BOX_HALF_W = 150,
+	ROW_LABEL_X = 6, ROW_CONTROL_R = 4, ROW_BOX_R = 6, ROW_LABEL_GAP = 10,   -- P.766-800, P.1269, P.1325
+	ROW_HOVER = { 1, 0.84, 0.50, 0.26 },          -- P.783 goldHighlight hover plate
+	-- section heading (P.1851-1910): title 24 in (6 without chevron), 8 up; chevron 14, 5 left; line 2 up
+	SECTION_TITLE_X = 24, SECTION_TITLE_X_PLAIN = 6, SECTION_TITLE_Y = 8, SECTION_CHEVRON = 14,
+	SECTION_CHEVRON_GAP = 5, SECTION_LINE_Y = 2, SECTION_RESET_R = 8, SECTION_RESET_Y = 6,
+	SECTION_BOX_ALPHA = 0.25,                      -- P.1962 Box(b, 0.25)
+	BOX_ALPHA = 0.28,                              -- P.386 Box default
+	-- controls (P.458 Switch, P.1065 range, P.1325 button, P.1392 key button, P.1492 button groups)
+	SWITCH_W = 30, SWITCH_H = 29,
+	SLIDER_W = 234, SLIDER_HALF_W = 150, SLIDER_H = 20, SLIDER_R = 58, VALUE_W = 48, VALUE_R = 6,
+	BUTTON_W = 200, BUTTON_H = 22, BUTTON_GAP = 6, BUTTON_TEXT_PAD = 40,
+	KEY_W = 170, KEY_H = 24,
+	SWATCH = 18, SWATCH_RIM = 2, SWATCH_RIM_COLOR = { 0.65, 0.49, 0.27 },   -- ColorPicker.lua 700-706
+	-- plates and tabs (P.423 Plate, P.3254-3266, P.2169)
+	PLATE_TEXT_PAD = 8, TAB_H = 26, TAB_ROW_H = 32, TAB_LEFT = 4, TAB_GAP = 4, TAB_PAD = 28, TAB_PAD_MIN = 12,
+	TAB_LINE = { 0.50, 0.38, 0.21, 1 },
+	-- page header (P.3183-3235, P.2108-2111): plate 42 at (0,-2); title 12 right, 2 down; desc 4 under;
+	-- height max(52, title + 4 + desc + 10); the page 10 under the header
+	HEAD_PLATE = 42, HEAD_PLATE_Y = 2, HEAD_ICON = 26, HEAD_TITLE_GAP = 12, HEAD_TITLE_Y = 2,
+	HEAD_DESC_GAP = 4, HEAD_MIN = 52, HEAD_BOTTOM = 10, PAGE_TOP = 10,
+	HEAD_DESC_COLOR = { 0.64, 0.6, 0.54 },
+	-- the list on the left (P.2462, P.2580-2640)
+	NAV_H = 30, NAV_TEXT_X = 36, NAV_RIGHT = 6, NAV_ICON = 18, NAV_RING_ICON = 24, NAV_ICON_X = 10,
+	NAV_X = 6, NAV_GROUP_Y = 12, NAV_GROUP_STEP = 30, NAV_GROUP_X = 8, NAV_BAR_Y = 5,
+	NAV_GROUP_COLOR = { 0.66, 0.55, 0.36 }, NAV_ON = { 0.85, 0.80, 0.70 }, NAV_SELECTED = { 1, 0.84, 0.50 },
+	-- NEW label (P.44)
+	NEW_SCALE = 0.65, NEW_GAP = 3, NEW_W = 20,
+	-- colours (P.40, P.244, P.272, P.340-341, P.449-452, P.2031)
+	TEXT_WHITE = { 1, 1, 1 }, GREY = { 0.5, 0.5, 0.5 }, TITLE_YELLOW = { 1, 0.82, 0 },
+	GOLD_HIGHLIGHT = { 1, 0.84, 0.50 }, BRONZE = { 0.65, 0.49, 0.27 }, EDGE_HOVER = { 0.98, 0.74, 0.36 },
+	RING_TINT = { 0.80, 0.60, 0.34 },
+	-- type (P.241-300): Friz Quadrata in FlareUI's sizes
+	FONT = { Huge = 22, Large = 17, Normal = 13, Small = 12, Tiny = 11, Button = 13, ButtonSmall = 11 },
+	-- the dialog (D.32-36, D.240-266)
+	DIALOG_W = 360, DIALOG_PAD = 18, DIALOG_BUTTON_W = 130, DIALOG_BUTTON_H = 24, DIALOG_BUTTON_GAP = 12,
+	DIALOG_BG = { 0.05, 0.05, 0.05, 0.95 }, DIALOG_TOP = 135, DIALOG_EDGE = 16, DIALOG_INSET = 4,
+}
+-- the user asked twice for the windows' words one point larger than FlareUI's
+FS.FONT_BUMP = 1
+function FS.Size(key) return (FS.FONT[key] or 13) + FS.FONT_BUMP end
+Theme.FLARE = FS
+ns.FlareStyle = FS
+
+---------------------------------------------------------------------------
 -- Palette data
 ---------------------------------------------------------------------------
 
@@ -864,8 +921,11 @@ end
 SKIN_ROLES.citadel = { hero = { "semibold", 22 }, display = { "semibold", 17 }, label = { "medium", 13 } }
 METRICS.forever = setmetatable({ guidePad = 18, guideLitInset = 10, guideRowPad = 4, guideCheckIn = 10, guideCheckMiddle = true }, { __index = METRICS.hearth })
 METRICS.foreverclassic = setmetatable({}, { __index = METRICS.forever })
-METRICS.citadel = setmetatable({ shellW = 1180, shellH = 730, shellSidebar = 200, row = 36,
-	pickerW = 1180, pickerH = 730, pickerSidebar = 200 }, { __index = METRICS.forever })
+-- the game-kit windows take FlareUI's window from the style sheet: its size, its 200 px list and
+-- the page 10 px in from its box (INNER) on every page
+METRICS.citadel = setmetatable({ shellW = FS.WIDTH, shellH = FS.HEIGHT, shellSidebar = FS.LEFT_W, row = FS.ROW_H,
+	shellPad = FS.INNER, shellTabs = FS.TAB_ROW_H,
+	pickerW = FS.WIDTH, pickerH = FS.HEIGHT, pickerSidebar = FS.LEFT_W }, { __index = METRICS.forever })
 Theme.METRICS = METRICS
 
 function Theme.Metric(key, house)
@@ -974,8 +1034,11 @@ local retextQueued = false
 local FLARE_ROLE = { title = "display", name = "display", goal = "body" }
 local function paintFont(fs, role)
 	local W = ns.Widgets
-	if FLARE_ROLE[role] and W and W.InFlareShell and W.InFlareShell(fs) then role = FLARE_ROLE[role] end
+	local shell = W and W.InFlareShell and W.InFlareShell(fs)
+	if shell and FLARE_ROLE[role] then role = FLARE_ROLE[role] end
 	local path, size, flags = Theme.FontSpec(role)
+	-- the main and settings windows read one point larger than FlareUI's scale (asked for twice)
+	if shell and type(size) == "number" then size = size + FS.FONT_BUMP end
 	local text = fs.GetText and fs:GetText()
 	local script = Theme.ScriptFont(text)
 	scripted[fs] = script or false

@@ -238,7 +238,7 @@ local function panel(parent, title, note)
 	-- the thin bronze edge, the heading in Blizzard's yellow GameFontNormalLarge 8 px over a bronze line
 	-- 2 px up, the note small and grey at the heading's right
 	local p = CreateFrame("Frame", nil, parent)
-	W.Flare.Box(p, 0.25)
+	W.Flare.Box(p, ns.Theme.FLARE.SECTION_BOX_ALPHA)   -- FlareUI section box, Panel.lua 1851
 	p.Title = W.Flare.Text(p, "GameFontNormalLarge")
 	p.Title:SetText(title)
 	p.Title:SetPoint("BOTTOMLEFT", p, "TOPLEFT", 16, -(PANEL_HEAD - 12))

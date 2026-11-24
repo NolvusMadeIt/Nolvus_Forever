@@ -25,12 +25,53 @@ local function readSizes()
 	MID_W = MAIN_W - DETAIL_W
 end
 
-local ROW_X = 12
-local TEXT_X = SH.pad - ROW_X
-local ROW_H, FOLDER_H, CARD_H, CARD_GAP = 28, 34, 78, 10
+local FS = ns.Theme.FLARE   -- FlareUI's style sheet (Theme.lua)
+-- the list 10 px in from the page box (INNER), each row's controls 6 px in from its right (P.1269)
+local ROW_X = FS.INNER
+local TEXT_X = FS.ROW_BOX_R
+local ROW_H, FOLDER_H, CARD_H, CARD_GAP = 28, FS.SECTION_H, 78, FS.SEC_GAP
 local CARD_MIN_W = 220
 -- FlareUI rows with a line under the name (its crumb rows: ROW_H + 12) and its 4 px ROW_GAP
-local LIST_H, LIST_GAP = 48, 4
+local LIST_H, LIST_GAP = FS.ROW_H + 12, FS.ROW_GAP
+-- one column of action buttons: one width for Continue and Load guide, one right edge for the
+-- list and the Continue cards (the cards' close cross sits in the 16 px beside it), centred on the row
+local ACT_R = TEXT_X + 16 + TEXT_X
+local ACT_W
+local function actionWidth(b)
+	if not ACT_W then
+		local w = 0
+		for _, t in ipairs({ L["Continue"], L["Load guide"] }) do
+			b.psFixedWidth = nil
+			W.SetButtonText(b, t)
+			w = max(w, b:GetWidth() or 0)
+		end
+		ACT_W = math.ceil(w)
+	end
+	return ACT_W
+end
+-- the line under a guide's name: its tab as a small pill right after the name, then the percent
+local function placeTitleLine(r, room, tabI, pct)
+	local x = 0
+	if tabI then
+		x = x + W.SetChip(r.TabPill, string.format(L["Tab %d"], tabI)) + 8
+	else
+		r.TabPill:Hide()
+	end
+	if pct then
+		r.Pct:SetText(pct .. "%")
+		r.Pct:Show()
+		x = x + floor((r.Pct:GetStringWidth() or 0) + 1) + 8
+	else
+		r.Pct:SetText("")
+		r.Pct:Hide()
+	end
+	r.Title:SetWidth(0)
+	r.Title:SetWidth(max(40, min(room - x, floor(r.Title:GetStringWidth() + 1))))
+	r.TabPill:ClearAllPoints()
+	r.TabPill:SetPoint("LEFT", r.Title, "RIGHT", 8, 0)
+	r.Pct:ClearAllPoints()
+	if tabI then r.Pct:SetPoint("LEFT", r.TabPill, "RIGHT", 8, 0) else r.Pct:SetPoint("LEFT", r.Title, "RIGHT", 8, 0) end
+end
 local ART_H = SH.top
 local DETAIL_HEAD = 52
 local DPAD = SH.side
@@ -539,12 +580,12 @@ local function folderRow(i)
 	f = CreateFrame("Frame", nil, win.Body)
 	f:SetHeight(FOLDER_H)
 	f.Text = W.Flare.Text(f, "GameFontNormalLarge")
-	f.Text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 8)
+	f.Text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", FS.SECTION_TITLE_X_PLAIN, FS.SECTION_TITLE_Y)
 	f.Count = W.Flare.Text(f, "GameFontDisableSmall", "RIGHT")
-	f.Count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 9)
+	f.Count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FS.SECTION_RESET_R, FS.SECTION_TITLE_Y + 1)
 	f.Rule = W.Flare.Line(f)
-	f.Rule:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 2)
-	f.Rule:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 2)
+	f.Rule:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, FS.SECTION_LINE_Y)
+	f.Rule:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, FS.SECTION_LINE_Y)
 	folderPool[i] = f
 	return f
 end
@@ -640,10 +681,11 @@ local function guideRow(i)
 	r.Title = W.Text(r, "body", "text")
 	r.Title:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -9)
 	r.Note = W.Text(r, "small", "textMuted")
-	r.Note:SetJustifyH("RIGHT")
-	r.Note:SetPoint("RIGHT", r, "TOPRIGHT", -TEXT_X, -17)
+	r.Note:Hide()
+	r.TabPill = W.Chip(r)
+	r.TabPill:Hide()
+	r.Pct = W.Text(r, "small", "textDim")
 	r.Group = W.Chip(r)
-	r.Group:SetPoint("RIGHT", r.Note, "LEFT", -8, 0)
 	r.Group:Hide()
 	r.Step = W.Text(r, "small", "textDim")
 	r.Step:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -28)
@@ -653,7 +695,8 @@ local function guideRow(i)
 		uiState().pickerSelected = row.psGuide.id
 		P.LoadSelected()
 	end, { compact = true, primary = true })
-	r.Action:SetPoint("RIGHT", r, "RIGHT", -TEXT_X, 0)
+	r.Action.psFixedWidth = actionWidth(r.Action)
+	r.Action:SetPoint("RIGHT", r, "RIGHT", -ACT_R, 0)
 	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	r:SetScript("OnClick", rowClick)
 	r:SetScript("OnDoubleClick", rowDoubleClick)
@@ -686,7 +729,7 @@ local function placeStepChips(row, x0, x1, chips)
 	end
 end
 
-local function paintRow(r, g, note, width)
+local function paintRow(r, g, tabI, pct, width)
 	r.psGuide = g
 	r.psTip = loadHint()
 	local sel = P.Selected() == g.id
@@ -705,13 +748,10 @@ local function paintRow(r, g, note, width)
 	if group then W.SetChip(r.Group, L["Group"], "accent") end
 	r.Group:SetShown(group)
 	local pack = packOf(g)
+	local packNote
 	if pack and not pack.imported and not (view == "browse" and category == PACK .. pack.id) then
-		note = note and (note .. DOT .. (pack.title or pack.id)) or (pack.title or pack.id)
+		packNote = pack.title or pack.id
 	end
-	r.Note:SetWidth(0)
-	r.Note:SetText(note or "")
-	local noteW = note and min(floor(r.Note:GetStringWidth() + 1), floor(width * 0.35)) or 0
-	r.Note:SetWidth(noteW)
 	local tabs, active = tabsInfo()
 	local open
 	for _, t in ipairs(tabs or {}) do if t.guideId == g.id then open = t end end
@@ -719,16 +759,10 @@ local function paintRow(r, g, note, width)
 	W.SetButtonText(r.Action, act)
 	setPrimary(r.Action, not done)
 	r.Action:SetShown(not newTabMode)
-	local actW = r.Action:IsShown() and (r.Action:GetWidth() + 10) or 0
-	local room = width - 46 - TEXT_X - (note and (noteW + 8) or 0) - actW
-	r.Title:SetWidth(max(40, min(room, floor(r.Title:GetStringWidth() + 1))))
-	if r.Action:IsShown() then
-		r.Note:ClearAllPoints()
-		r.Note:SetPoint("RIGHT", r.Action, "LEFT", -8, 17 - LIST_H / 2)
-	else
-		r.Note:ClearAllPoints()
-		r.Note:SetPoint("RIGHT", r, "TOPRIGHT", -TEXT_X, -17)
-	end
+	r.Action.psFixedWidth = actionWidth(r.Action)
+	W.SetButtonText(r.Action, act)
+	local actW = r.Action:IsShown() and (ACT_W + ACT_R + 10) or TEXT_X
+	placeTitleLine(r, width - 46 - actW, tabI, pct)
 	local parts = {}
 	local lv = UI.LevelRange(g.minLevel, g.maxLevel)
 	if lv then parts[#parts + 1] = lv end
@@ -737,9 +771,10 @@ local function paintRow(r, g, note, width)
 	elseif type(g.stepCount) == "number" and g.stepCount > 0 then
 		parts[#parts + 1] = g.stepCount == 1 and L["1 Step"] or string.format(L["%d Steps"], g.stepCount)
 	end
+	if packNote then parts[#parts + 1] = packNote end
 	r.Step:SetText(table.concat(parts, DOT))
 	local x1 = width - TEXT_X
-	if r.Action:IsShown() then x1 = x1 - (r.Action:GetWidth() or 0) - 8 end
+	if r.Action:IsShown() then x1 = width - ACT_R - ACT_W - 8 end
 	placeStepChips(r, 46, x1, group and { r.Group } or {})
 	r:SetWidth(width)
 	flareRowLook(r, sel, done or gate, g.category or categoryOf(g))
@@ -802,7 +837,7 @@ local function card(i)
 	c.Note = W.Text(c, "small", "textMuted")
 	c.Note:SetJustifyH("RIGHT")
 	c.Close = W.IconButton(c, "close", 16, L["Close tab"], function(self) closeCard(self:GetParent()) end, 9)
-	c.Close:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+	c.Close:SetPoint("RIGHT", c, "RIGHT", -TEXT_X, 0)
 	c.Close:SetAlpha(0)
 	c.Close.psOnEnter = function(b) b:SetAlpha(1) end
 	c.Close.psOnLeave = function(b) if not b:GetParent():IsMouseOver() then b:SetAlpha(0) end end
@@ -812,16 +847,16 @@ local function card(i)
 		uiState().pickerSelected = row.psGuide.id
 		P.LoadSelected()
 	end, { compact = true, primary = true })
-	c.Action:SetPoint("RIGHT", c.Close, "LEFT", -6, 0)
-	c.Note:SetPoint("RIGHT", c.Action, "LEFT", -8, 12)
+	c.Action.psFixedWidth = actionWidth(c.Action)
+	c.Action:SetPoint("RIGHT", c, "RIGHT", -ACT_R, 0)
+	c.Note:Hide()
+	c.TabPill = W.Chip(c)
+	c.TabPill:Hide()
 	c.Group = W.Chip(c)
-	c.Group:SetPoint("RIGHT", c.Note, "LEFT", -8, 0)
 	c.Group:Hide()
 	c.Step = W.Text(c, "small", "textDim")
 	c.Step:SetPoint("TOPLEFT", c, "TOPLEFT", 46, -30)
-	c.Pct = W.Text(c, "number", "textDim")
-	c.Pct:SetJustifyH("RIGHT")
-	c.Pct:SetPoint("RIGHT", c.Action, "LEFT", -8, -10)
+	c.Pct = W.Text(c, "small", "textDim")
 	c.Line = W.ProgressLine(c, 2)
 	c.Line:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 46, 8)
 	c.Line:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -TEXT_X, 8)
@@ -879,20 +914,16 @@ local function layoutCards(tabs, active, byId, y)
 			c.Step:SetText("")
 		end
 		local frac = total > 0 and (t.done or 0) / total or 0
-		c.Pct:SetText(floor(frac * 100 + 0.5) .. "%")
+		c.Action.psFixedWidth = actionWidth(c.Action)
 		W.SetButtonText(c.Action, L["Continue"])
 		setPrimary(c.Action, true)
 		c:SetWidth(cw)
 		W.SetProgress(c.Line, frac, cw - TEXT_X * 2)
-		c.Note:SetText(string.format(L["Tab %d"], i))
 		local group = c.psGuide.group == true
 		if group then W.SetChip(c.Group, L["Group"], "accent") end
 		c.Group:SetShown(group)
-		local actW = (c.Action:GetWidth() or 0) + 16 + 16
-		local room = cw - 46 - TEXT_X - c.Note:GetStringWidth() - 8 - actW
-		c.Title:SetWidth(max(40, floor(room)))
-		local pctW = floor((c.Pct:GetStringWidth() or 0) + 1)
-		local x1 = cw - 6 - 16 - 6 - (c.Action:GetWidth() or 0) - 8 - pctW - 8
+		placeTitleLine(c, cw - 46 - (ACT_W + ACT_R + 10), i, floor(frac * 100 + 0.5))
+		local x1 = cw - ACT_R - ACT_W - 8
 		placeStepChips(c, 46, x1, group and { c.Group } or {})
 		flareRowLook(c, sel, false, t.category)
 		c:ClearAllPoints()
@@ -905,7 +936,7 @@ local function layoutCards(tabs, active, byId, y)
 	if #order > preview then
 		W.SetButtonText(more, allCards and L["Show fewer"] or string.format(L["Show all (%d)"], #order))
 		more:ClearAllPoints()
-		more:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0 + TEXT_X - 8, -(y - 4))
+		more:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0, -(y - 4))
 		more:Show()
 		y = y + more:GetHeight()
 	else
@@ -2225,7 +2256,8 @@ renderHub = function()
 	W.ShellTitle(win, title, subtitle, crumb)
 
 	local width = MID_W - ROW_X * 2
-	local y, nf, ng, nc = 8, 0, 0, 0
+	-- the page starts 10 px under the tab row (FlareUI: the scroll 10 px under the header)
+	local y, nf, ng, nc = FS.PAGE_TOP, 0, 0, 0
 	visibleIds = {}
 	local function folder(text, count)
 		nf = nf + 1
@@ -2236,7 +2268,7 @@ renderHub = function()
 		f:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X, -y)
 		f:SetWidth(width)
 		f:Show()
-		y = y + FOLDER_H + 4
+		y = y + FOLDER_H + FS.SEC_TOP
 	end
 	local function tabNote(id, withPct)
 		local i = openIndex[id]
@@ -2257,10 +2289,17 @@ renderHub = function()
 			y = y + LIST_H + LIST_GAP
 		end
 	end
-	local function row(g, note)
+	local function pctOf(id)
+		local i = openIndex[id]
+		local t = i and tabs[i]
+		if not t then return nil end
+		local tot = t.total or t.stepCount or 0
+		return tot > 0 and floor((t.done or 0) / tot * 100 + 0.5) or 0
+	end
+	local function row(g, tabI, pct)
 		ng = ng + 1
 		local r = guideRow(ng)
-		paintRow(r, g, note, cw)
+		paintRow(r, g, tabI, pct, cw)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X + col * (cw + LIST_GAP), -y)
 		r:Show()
@@ -2279,7 +2318,7 @@ renderHub = function()
 				folder(e.text, e.count)
 				lastFolder = true
 			else
-				row(e.guide, tabNote(e.guide.id))
+				row(e.guide, openIndex[e.guide.id])
 			end
 		end
 		endRow()
@@ -2323,7 +2362,7 @@ renderHub = function()
 		local sugg = suggestions(byId, tabs, openIndex)
 		if #sugg > 0 then
 			folder(L["Suggested for you"], #sugg)
-			for _, g in ipairs(sugg) do row(g, tabNote(g.id)) end
+			for _, g in ipairs(sugg) do row(g, openIndex[g.id]) end
 		end
 		if nc == 0 and #sugg == 0 then empty = L["Nothing open yet. Pick a category on the left to find a guide."] end
 	elseif view == "current" then
@@ -2331,7 +2370,7 @@ renderHub = function()
 			folder(L["Open tabs"], #tabs)
 			for i, t in ipairs(tabs) do
 				local g = byId[t.guideId]
-				if g then row(g, tabNote(g.id, true)) end
+				if g then row(g, openIndex[g.id], pctOf(g.id)) end
 			end
 		else
 			empty = L["No guide is open. Load one and it shows up here."]
@@ -2341,7 +2380,7 @@ renderHub = function()
 		for _, id in ipairs(P.Recent()) do if byId[id] then recent[#recent + 1] = byId[id] end end
 		if #recent > 0 then
 			folder(L["Recently loaded"], #recent)
-			for _, g in ipairs(recent) do row(g, tabNote(g.id)) end
+			for _, g in ipairs(recent) do row(g, openIndex[g.id]) end
 		else
 			empty = L["Guides you load show up here."]
 		end
@@ -2504,8 +2543,9 @@ local function build()
 	win.Footer:SetPoint("BOTTOMRIGHT", main, "BOTTOMRIGHT", 0, 0)
 	W.ShellFooter(win, nil, nil)
 
+	-- on the tab row's bottom edge, as tall as FlareUI's 26 px tabs, 10 px in from the page's right
 	local b = CreateFrame("Button", nil, win.TabRow)
-	b:SetHeight(22)
+	b:SetHeight(FS.TAB_H)
 	W.Hover(b)
 	Theme.Skin(b, "button")
 	b.Label = W.Text(b, "small", "text")
@@ -2515,7 +2555,7 @@ local function build()
 	b.Arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
 	b.Arrow:SetTexture(Theme.Media("chevron-down"))
 	W.Color(b.Arrow, "textDim")
-	b:SetPoint("RIGHT", win.TabRow, "RIGHT", -(SH.pad - 12), 0)
+	b:SetPoint("BOTTOMRIGHT", win.TabRow, "BOTTOMRIGHT", -FS.INNER, 0)
 	b.psTip = L["Faction filter"]
 	b:SetScript("OnEnter", W.SimpleTip)
 	b:SetScript("OnLeave", W.HideTip)

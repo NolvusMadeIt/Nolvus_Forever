@@ -1022,7 +1022,8 @@ end
 -- rounded light under the pointer, 36 px tall. The controls are FlareUI's: the minimal checkbox,
 -- Blizzard's dropdown box with its menu, Blizzard's stepper slider with the value on the right and
 -- the grey-faced panel button. Colours and key bindings keep their own pickers in the same row.
-local FROW_H, FBOX_W, FBOX_HALF_W, FSLIDER_W, FSLIDER_HALF_W = 36, 200, 150, 234, 150
+local FS = ns.Theme.FLARE   -- FlareUI's style sheet (Theme.lua)
+local FROW_H, FBOX_W, FBOX_HALF_W, FSLIDER_W, FSLIDER_HALF_W = FS.ROW_H, FS.BOX_W, FS.BOX_HALF_W, FS.SLIDER_W, FS.SLIDER_HALF_W
 local FK = W.Flare
 
 local function controlValue(c)
@@ -1133,7 +1134,7 @@ local function flareRow(parent, c)
 	f.psControl, f.psDense, f.psFlare = c, true, true
 	f.hover = f:CreateTexture(nil, "BACKGROUND")
 	f.hover:SetAllPoints()
-	FK.Rounded(f.hover, 1, 0.84, 0.50, 0.26)
+	FK.Rounded(f.hover, FS.ROW_HOVER[1], FS.ROW_HOVER[2], FS.ROW_HOVER[3], FS.ROW_HOVER[4])
 	f.hover:Hide()
 	f.Label = FK.Text(f, "GameFontHighlight")
 	f.Label:SetWordWrap(true)
@@ -1158,7 +1159,7 @@ local function flareRow(parent, c)
 	local kind = c.kind
 	if kind == "toggle" then
 		local check = FK.Switch(f)
-		check:SetPoint("RIGHT", -4, 0)
+		check:SetPoint("RIGHT", -FS.ROW_CONTROL_R, 0)
 		check:SetScript("OnClick", function(self)
 			local on = self:GetChecked() and true or false
 			PlaySound(on and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -1191,8 +1192,8 @@ local function flareRow(parent, c)
 		local n = math.max(1, floor((hi - lo) / step + 0.5))
 		slider:SetMinMaxValues(0, n)
 		f.value = FK.Text(f, "GameFontNormal", "RIGHT")
-		f.value:SetPoint("RIGHT", -6, 0)
-		f.value:SetWidth(48)
+		f.value:SetPoint("RIGHT", -FS.VALUE_R, 0)
+		f.value:SetWidth(FS.VALUE_W)
 		f.value:SetWordWrap(false)
 		local function valueAt(i) return lo + floor(i + 0.5) * step end
 		local function commit(i)
@@ -1219,7 +1220,7 @@ local function flareRow(parent, c)
 	elseif kind == "dropdown" then
 		local dd = FK.Dropdown(f, FBOX_W)
 		if not dd then return nil end
-		dd:SetPoint("RIGHT", -6, 0)
+		dd:SetPoint("RIGHT", -FS.ROW_BOX_R, 0)
 		dd:SetupMenu(function(_, root)
 			local list = choicesOf(c)
 			if #list > 20 and root.SetScrollMode then root:SetScrollMode(20 * 20) end
@@ -1232,8 +1233,8 @@ local function flareRow(parent, c)
 		f.control = dd
 	elseif kind == "button" then
 		local text = c.button or L["Run"]
-		local b = FK.Button(f, text, FK.ButtonWidth(text, 120), 22)
-		b:SetPoint("RIGHT", -4, 0)
+		local b = FK.Button(f, text, FK.ButtonWidth(text, 120), FS.BUTTON_H)
+		b:SetPoint("RIGHT", -FS.ROW_CONTROL_R, 0)
 		b:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 			if not c.confirm then return c.onClick() end
@@ -1249,15 +1250,15 @@ local function flareRow(parent, c)
 		-- and grey beside it; a click opens Blizzard's colour picker, a right-click gives the default back
 		f.psPath, f.psShown, f.psSource, f.psLinked = c.key, c.shown, c.source, c.linked
 		local sw = CreateFrame("Button", nil, f)
-		sw:SetSize(18, 18)
-		sw:SetPoint("RIGHT", -6, 0)
+		sw:SetSize(FS.SWATCH, FS.SWATCH)
+		sw:SetPoint("RIGHT", -FS.ROW_BOX_R, 0)
 		sw:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		local rim = sw:CreateTexture(nil, "ARTWORK", nil, 1)
 		rim:SetAllPoints()
-		rim:SetColorTexture(0.65, 0.49, 0.27)
+		rim:SetColorTexture(FS.SWATCH_RIM_COLOR[1], FS.SWATCH_RIM_COLOR[2], FS.SWATCH_RIM_COLOR[3])
 		f.Swatch = sw:CreateTexture(nil, "ARTWORK", nil, 2)
-		f.Swatch:SetPoint("TOPLEFT", 2, -2)
-		f.Swatch:SetPoint("BOTTOMRIGHT", -2, 2)
+		f.Swatch:SetPoint("TOPLEFT", FS.SWATCH_RIM, -FS.SWATCH_RIM)
+		f.Swatch:SetPoint("BOTTOMRIGHT", -FS.SWATCH_RIM, FS.SWATCH_RIM)
 		sw:SetScript("OnClick", function(_, button)
 			if not frowEnabled(f) then return end
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
@@ -1274,8 +1275,8 @@ local function flareRow(parent, c)
 		if not (G and G.BindingClick) then return nil end
 		f.psBinding, f.psChords = c.action, G.ChordAllowed(c.action)
 		local b = CreateFrame("Button", nil, f, "UIMenuButtonStretchTemplate")
-		b:SetSize(170, 24)
-		b:SetPoint("RIGHT", -4, 0)
+		b:SetSize(FS.KEY_W, FS.KEY_H)
+		b:SetPoint("RIGHT", -FS.ROW_CONTROL_R, 0)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		b:SetScript("OnClick", function(_, button)
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
@@ -1307,24 +1308,24 @@ local function flareRow(parent, c)
 			self.value:SetWidth(valueW)
 			self.control:SetWidth(half and FSLIDER_HALF_W or FSLIDER_W)
 			self.control:ClearAllPoints()
-			self.control:SetPoint("RIGHT", -(valueW + 10), 0)
+			self.control:SetPoint("RIGHT", -(valueW + FS.ROW_LABEL_GAP), 0)
 		elseif c.kind == "dropdown" then
 			self.control:SetWidth(half and FBOX_HALF_W or FBOX_W)
 		end
 		-- the room left of the control (its right inset, width and FlareUI's 10 px gap, the label 6 px in)
 		local used
 		if self.slider then
-			used = self.value:GetWidth() + 10 + self.control:GetWidth()
+			used = self.value:GetWidth() + FS.ROW_LABEL_GAP + self.control:GetWidth()
 		elseif c.kind == "toggle" then
-			used = 4 + 30 + (self.Gear and 28 or 0)
+			used = FS.ROW_CONTROL_R + FS.SWITCH_W + (self.Gear and 28 or 0)
 		elseif c.kind == "dropdown" then
-			used = 6 + self.control:GetWidth()
+			used = FS.ROW_BOX_R + self.control:GetWidth()
 		elseif c.kind == "color" then
-			used = 6 + 18 + 6 + math.ceil(self.Hex:GetStringWidth() or 0)
+			used = FS.ROW_BOX_R + FS.SWATCH + FS.ROW_BOX_R + math.ceil(self.Hex:GetStringWidth() or 0)
 		else
-			used = 4 + self.control:GetWidth()
+			used = FS.ROW_CONTROL_R + self.control:GetWidth()
 		end
-		local room = math.max(1, width - used - 10 - 6)
+		local room = math.max(1, width - used - FS.ROW_LABEL_GAP - FS.ROW_LABEL_X)
 		self.Label:SetWidth(room)
 		local showHelp = not win.psInfoOn and (self.psDesc or "") ~= ""
 		self.Help:SetShown(showHelp)
@@ -1333,14 +1334,14 @@ local function flareRow(parent, c)
 		if showHelp then
 			self.Help:SetWidth(room)
 			local content = lh + 2 + math.ceil(self.Help:GetStringHeight())
-			h = math.max(FROW_H, content + 12)
+			h = math.max(FROW_H, content + 2 * FS.ROW_LABEL_X)
 			top = floor((h - content) / 2)
 		else
 			h = math.max(FROW_H, lh + 6)
 			top = floor((h - lh) / 2)
 		end
 		self.Label:ClearAllPoints()
-		self.Label:SetPoint("TOPLEFT", self, "TOPLEFT", 6, -top)
+		self.Label:SetPoint("TOPLEFT", self, "TOPLEFT", FS.ROW_LABEL_X, -top)
 		self.Help:ClearAllPoints()
 		self.Help:SetPoint("TOPLEFT", self.Label, "BOTTOMLEFT", 0, -2)
 		if self.ModDot then
@@ -1413,8 +1414,8 @@ local FOLDED = {}
 -- 24 px in and 8 up, its chevron 5 px left of it, a bronze line 2 px up), rows 10 px in from the box
 -- (SEC_X) with 4 px between them (ROW_GAP), half rows 8 px apart, 2 px under the heading, 10 px of box
 -- under the last row and 10 px between boxes
-local BOX_PAD, BOX_HEAD, COL_GAP, BOX_GAP = 10, 34, 8, 10
-local ROW_GAP, SEC_TOP, SEC_BOTTOM = 4, 2, 10
+local BOX_PAD, BOX_HEAD, COL_GAP, BOX_GAP = FS.SEC_X, FS.SECTION_H, FS.HALF_GAP, FS.SEC_GAP
+local ROW_GAP, SEC_TOP, SEC_BOTTOM = FS.ROW_GAP, FS.SEC_TOP, FS.SEC_BOTTOM
 -- kinds that take half a line: two to a line, as FlareUI's two columns
 local HALF = { toggle = true, dropdown = true, color = true }
 
@@ -1430,19 +1431,19 @@ local function sectionBox(view, n)
 	head:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
 	head.Title = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	Theme.Font(head.Title, "display")
-	head.Title:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 24, 8)
-	head.Title:SetPoint("RIGHT", head, "RIGHT", -8, 0)
+	head.Title:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", FS.SECTION_TITLE_X, FS.SECTION_TITLE_Y)
+	head.Title:SetPoint("RIGHT", head, "RIGHT", -FS.SECTION_RESET_R, 0)
 	head.Title:SetJustifyH("LEFT")
 	head.Title:SetWordWrap(false)
 	head.Chevron = head:CreateTexture(nil, "OVERLAY")
-	head.Chevron:SetSize(14, 14)
-	head.Chevron:SetPoint("RIGHT", head.Title, "LEFT", -5, 0)
+	head.Chevron:SetSize(FS.SECTION_CHEVRON, FS.SECTION_CHEVRON)
+	head.Chevron:SetPoint("RIGHT", head.Title, "LEFT", -FS.SECTION_CHEVRON_GAP, 0)
 	head.Rule = head:CreateTexture(nil, "ARTWORK")
 	head.Rule:SetTexture(Theme.Media("white"))
 	head.Rule:SetHeight(1)
-	head.Rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, 2)
-	head.Rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, 2)
-	head.Rule:SetVertexColor(0.65, 0.49, 0.27, 0.6)
+	head.Rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, FS.SECTION_LINE_Y)
+	head.Rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, FS.SECTION_LINE_Y)
+	head.Rule:SetVertexColor(FS.BRONZE[1], FS.BRONZE[2], FS.BRONZE[3], 0.6)
 	-- (no hover light on the heading, as FlareUI's; the click still folds it)
 	head:SetScript("OnClick", function(self)
 		FOLDED[self.psKey] = not FOLDED[self.psKey] or nil
@@ -1476,7 +1477,7 @@ local function boxedSections(view, groups, y)
 			box.Head.Chevron:SetTexture(Theme.Media(folded and "chevron-right" or "chevron-down"))
 			box.Head.Chevron:SetTexCoord(0, 1, 0, 1)
 		end
-		box.Head.Chevron:SetSize(14, 14)
+		box.Head.Chevron:SetSize(FS.SECTION_CHEVRON, FS.SECTION_CHEVRON)
 		box.Head.Chevron:Show()
 		if dark then
 			local tr, tg, tb = Theme.Color("title")
