@@ -13,6 +13,13 @@ local floor, max, min, ipairs, type, pcall = math.floor, math.max, math.min, ipa
 --   badge   the minimap button ring (Interface\Minimap\MiniMap-TrackingBorder on UI-Minimap-Background)
 --           holding our own N; the gear (Interface\Worldmap\Gear_64Grey) on a small ring at its foot
 --   menu    UI-DropDownRadioChecks, UI-QuestTitleHighlight, ChatFrameExpandArrow
+-- "restedxp": laid out the way the RestedXP Guides addon lays out its guide window (its method only:
+-- none of its code, text or art): a dark navy panel, a header bar (35 px, overlapping the panel's top)
+-- with a centred two-line title and a round badge at its left corner, the step in a card with a small
+-- "Step N" tab on its top edge, a 20 px footer with the gear menu, the version and the resize grip;
+-- right-click on the header or the footer opens the guide menu. Its art is the game's too:
+--   edges   Interface\Tooltips\UI-Tooltip-Border (light blue) on flat navy; the header a steel-blue
+--           gradient; the class mark Interface\TargetingFrame\UI-Classes-Circles (CLASS_ICON_TCOORDS)
 local TT = {}
 UI.TrackerTheme = TT
 
@@ -37,15 +44,35 @@ local SUB_ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 -- progress bar sits in it), the step box's room under its last line
 TT.HEAD_H, TT.LEFT, TT.TABS_X, TT.GAP, TT.BADGE = 24, 18, 24, 10, 1.5
 TT.PAD_PLUS, TT.FOOT_H, TT.NAV_PLUS = 6, 12, 6
+-- the RestedXP-style layout (px): header, its overlap onto the panel, the footer, the gap that holds
+-- the step card's tab, the badge's scale
+TT.R_HEAD, TT.R_OVER, TT.R_FOOT, TT.R_GAP, TT.R_BADGE = 36, 9, 22, 12, 1.4
+-- per look: added padding, added step bar height, the foot's height (GuideFrame's readMetrics)
+local METRICS = {
+	journey = { pad = TT.PAD_PLUS, nav = TT.NAV_PLUS, foot = TT.FOOT_H },
+	restedxp = { pad = 4, nav = 2, foot = TT.R_FOOT },
+}
 
 function TT.Theme()
 	local t = ns.Get("ui.trackerTheme")
-	return t == "journey" and "journey" or "nolvus"
+	if t == "journey" or t == "restedxp" then return t end
+	return "nolvus"
 end
 
+-- the look in use (false: the skin's frame); Transparent comes first
 function TT.Active()
-	return TT.Theme() == "journey" and ns.Get("ui.style") ~= "transparent"
+	local t = TT.Theme()
+	if t == "nolvus" or ns.Get("ui.style") == "transparent" then return false end
+	return t
 end
+
+function TT.Metrics()
+	local t = TT.Active()
+	return t and METRICS[t] or nil
+end
+
+-- the look the guide window shows now (nil: none of ours)
+function TT.Shown(f) return f and f.psOwnShown or nil end
 
 local function alpha(f)
 	return min(1, (f.psBgAlpha or Theme.GroundAlpha()) / 0.94)
@@ -62,6 +89,25 @@ local function glue(f, edge)
 	end
 end
 TT.Glue = glue
+
+local NAVY, CARD, EDGE = { 0.05, 0.05, 0.11 }, { 0.075, 0.075, 0.16 }, { 0.55, 0.72, 0.95 }
+local STEEL_TOP, STEEL_BOT = { 0.27, 0.38, 0.56 }, { 0.15, 0.22, 0.36 }
+local R_BOX = {
+	bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+}
+local function navy(f, bg, a)
+	if not f.SetBackdrop then return end
+	bg = bg or NAVY
+	f:SetBackdrop(R_BOX)
+	f:SetBackdropColor(bg[1], bg[2], bg[3], a or 1)
+	f:SetBackdropBorderColor(EDGE[1], EDGE[2], EDGE[3], 1)
+end
+
+-- the menus and the settings window take the picked look's box
+local function box(f)
+	if TT.Theme() == "restedxp" then navy(f, NAVY, 0.97) else glue(f) end
+end
 
 local function version()
 	return "Nolvus Guides " .. tostring(ns.version or "")
@@ -183,7 +229,7 @@ local function menuFrame(level)
 	m:EnableMouse(true)
 	m.psLevel = level
 	m.rows = {}
-	glue(m)
+	box(m)
 	m:Hide()
 	m:SetScript("OnHide", function(self)
 		local sub = menus[self.psLevel + 1]
@@ -253,6 +299,7 @@ function showList(level, items, anchor)
 			m:SetPoint("LEFT", anchor, "RIGHT", 3, 0)
 		end
 	end
+	if level == 1 then box(m) end
 	-- taller than the screen: scaled to fit (as Journey's menu)
 	local room = UIParent:GetHeight() - 25
 	if m:GetHeight() > room then m:SetScale(room / m:GetHeight()) end
@@ -278,6 +325,24 @@ local function load(id)
 	if P and P.Load then P.Load(id) end
 end
 
+-- the guide folders, a submenu each (both looks' gear menus)
+local function guideFolders(items, cur)
+	local P = UI.Picker
+	local okE, entries = pcall(function() return P and P.Entries and P.Entries(UI.PlayerFaction(), "", "All") end)
+	if not (okE and type(entries) == "table") then return end
+	local folder
+	for _, e in ipairs(entries) do
+		if e.kind == "folder" then
+			folder = { text = e.text, sub = {} }
+			items[#items + 1] = folder
+		elseif e.kind == "guide" and folder then
+			local g = e.guide
+			folder.sub[#folder.sub + 1] = { text = g.title or g.id, text2 = UI.LevelRange(g.minLevel, g.maxLevel), checked = cur == g.id,
+				func = function() load(g.id) end }
+		end
+	end
+end
+
 local function menuItems(gear)
 	local items = { { text = version(), title = true }, { text = " ", title = true } }
 	local cur = currentId()
@@ -290,22 +355,13 @@ local function menuItems(gear)
 			func = function() load(rec.id) end }
 		items[#items + 1] = { text = " ", title = true }
 	end
-	local P = UI.Picker
-	local okE, entries = pcall(function() return P and P.Entries and P.Entries(UI.PlayerFaction(), "", "All") end)
-	if okE and type(entries) == "table" and #entries > 0 then
-		items[#items + 1] = { text = L["Guides"], title = true }
-		local folder
-		for _, e in ipairs(entries) do
-			if e.kind == "folder" then
-				folder = { text = e.text, sub = {} }
-				items[#items + 1] = folder
-			elseif e.kind == "guide" and folder then
-				local g = e.guide
-				folder.sub[#folder.sub + 1] = { text = g.title or g.id, text2 = UI.LevelRange(g.minLevel, g.maxLevel), checked = cur == g.id,
-					func = function() load(g.id) end }
-			end
-		end
+	local n = #items
+	items[n + 1] = { text = L["Guides"], title = true }
+	guideFolders(items, cur)
+	if #items > n + 1 then
 		items[#items + 1] = { text = " ", title = true }
+	else
+		items[n + 1] = nil
 	end
 	items[#items + 1] = { text = L["Options"], title = true }
 	items[#items + 1] = { text = L["Hide window"], checked = false, func = function() ns.Set("ui.shown", false) end }
@@ -326,10 +382,54 @@ local function menuItems(gear)
 	return items
 end
 
-function TT.ToggleMenu(gear)
+-- RestedXP style, the gear: the guides, then Options..., Import guide, Close
+local function restedGear()
+	local items = { { text = L["Available guides"], title = true } }
+	guideFolders(items, currentId())
+	items[#items + 1] = { text = " ", title = true }
+	items[#items + 1] = { text = L["Options..."], func = function() TT.ShowSettings() end }
+	if UI.Import and UI.Import.Show then
+		items[#items + 1] = { text = L["Import guide"], func = function() UI.Import.Show() end }
+	end
+	items[#items + 1] = { text = CLOSE or L["Close"], func = function() end }
+	return items
+end
+
+-- RestedXP style, right-click: back to the live step, another guide, reload, options, feedback, close
+local function restedContext()
+	local E = ns.Engine
+	local g = E and E.GetGuide and E.GetGuide()
+	local items = {}
+	if g then
+		local live = E.GetLiveStep and E.GetLiveStep()
+		local at = E.GetStepIndex and E.GetStepIndex()
+		if type(live) == "number" and live ~= at and E.Goto then
+			items[#items + 1] = { text = string.format(L["Go to step %d"], UI.StepNo(live) or live), func = function() E.Goto(live) end }
+		end
+	end
+	items[#items + 1] = { text = L["Select another guide"], func = function() if UI.ShowPicker then UI.ShowPicker() end end }
+	if g and E.SetGuide then
+		local id = g.id
+		items[#items + 1] = { text = L["Reload guide"], func = function() E.SetGuide(id) end }
+	end
+	items[#items + 1] = { text = L["Options..."], func = function() TT.ShowSettings() end }
+	if g and UI.ShowReport then
+		items[#items + 1] = { text = L["Give feedback for this step"], func = function() UI.ShowReport() end }
+	end
+	items[#items + 1] = { text = CLOSE or L["Close"], func = function() end }
+	return items
+end
+
+function TT.ToggleMenu(gear, context)
 	local m = menus[1]
 	if m and m:IsShown() then return hideMenus() end
-	showList(1, menuItems(gear), gear)
+	local items
+	if TT.Theme() == "restedxp" then
+		items = context and restedContext() or restedGear()
+	else
+		items = menuItems(gear)
+	end
+	showList(1, items, gear)
 end
 
 ---------------------------------------------------------------------------
@@ -386,31 +486,120 @@ local function artOf(f)
 	return J
 end
 
-local function showArt(J, on)
-	for _, k in ipairs({ "head", "body", "drag", "track", "fill", "badge", "gear" }) do J[k]:SetShown(on) end
-end
 
--- Theme.lua's paint asks: which own look the window takes (nil: the skin's)
--- (only the guide window asks: it alone carries psOwnLookable)
-function Theme.OwnLook(f)
-	if TT.Active() then return "journey" end
-	return nil
-end
-
-function Theme.OwnLookPaint(f, own)
-	local J = f.psJourneyArt
-	if own ~= "journey" then
-		if J and J.head:IsShown() then
-			showArt(J, false)
-			hideMenus()
-			-- (the skin's painter sets its own title row and inset again)
-			f.psGuideHeadH, f.psFrameInset = nil, nil
-		end
-		f.psJourneyLeft, f.psJourneyGap = nil, nil
-		if f.SetClampRectInsets then f:SetClampRectInsets(0, 0, 0, 0) end
-		return
+-- the RestedXP-style pieces of the guide window
+local function restedArt(f)
+	local R = f.psRestedArt
+	if R then return R end
+	R = {}
+	f.psRestedArt = R
+	local tpl = BackdropTemplateMixin and "BackdropTemplate" or nil
+	R.panel = CreateFrame("Frame", nil, f, tpl)
+	R.panel:SetAllPoints(f)
+	R.card = CreateFrame("Frame", nil, f, tpl)
+	R.head = CreateFrame("Frame", nil, f, tpl)
+	R.head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	R.head:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+	R.head:SetHeight(TT.R_HEAD)
+	R.steel = R.head:CreateTexture(nil, "BORDER")
+	R.steel:SetPoint("TOPLEFT", R.head, "TOPLEFT", 3, -3)
+	R.steel:SetPoint("BOTTOMRIGHT", R.head, "BOTTOMRIGHT", -3, 3)
+	R.steel:SetColorTexture(1, 1, 1, 1)
+	if R.steel.SetGradient and CreateColor then
+		R.steel:SetGradient("VERTICAL", CreateColor(STEEL_BOT[1], STEEL_BOT[2], STEEL_BOT[3], 1), CreateColor(STEEL_TOP[1], STEEL_TOP[2], STEEL_TOP[3], 1))
+	else
+		R.steel:SetVertexColor(STEEL_TOP[1], STEEL_TOP[2], STEEL_TOP[3], 1)
 	end
-	J = artOf(f)
+	R.title = R.head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	R.sub = R.head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	for _, t in ipairs({ R.title, R.sub }) do
+		t:SetWordWrap(false)
+		t:SetJustifyH("CENTER")
+	end
+	R.sub:SetTextColor(0.78, 0.84, 0.95)
+	-- the header and the footer: left drag moves the window, right-click opens the guide menu
+	local function grab(fr)
+		fr:EnableMouse(true)
+		fr:SetScript("OnMouseDown", function(self, button)
+			if button == "RightButton" then return TT.ToggleMenu(self, true) end
+			local GF = UI.GuideFrame
+			if GF and GF.DragStart then GF.DragStart() end
+		end)
+		fr:SetScript("OnMouseUp", function(self, button)
+			if button == "RightButton" then return end
+			local GF = UI.GuideFrame
+			if GF and GF.DragStop then GF.DragStop() end
+		end)
+	end
+	R.drag = CreateFrame("Frame", nil, f)
+	R.drag:SetAllPoints(R.head)
+	grab(R.drag)
+	R.foot = CreateFrame("Frame", nil, f, tpl)
+	R.footHit = CreateFrame("Frame", nil, f)
+	R.footHit:SetAllPoints(R.foot)
+	grab(R.footHit)
+	R.version = R.footHit:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	R.version:SetPoint("LEFT", R.foot, "LEFT", 26, 0)
+	R.version:SetPoint("RIGHT", R.foot, "RIGHT", -26, 0)
+	R.version:SetJustifyH("LEFT")
+	R.version:SetWordWrap(false)
+	R.version:SetTextColor(0.78, 0.84, 0.95)
+	R.gear = CreateFrame("Button", nil, f)
+	R.gear:SetSize(18, 18)
+	R.gear:SetPoint("LEFT", R.foot, "LEFT", 5, 0)
+	R.gear.Icon = R.gear:CreateTexture(nil, "ARTWORK")
+	R.gear.Icon:SetTexture(GEAR)
+	R.gear.Icon:SetAllPoints()
+	R.gear:SetHighlightTexture(RING_LIT, "ADD")
+	R.gear:RegisterForClicks("AnyUp")
+	R.gear:SetScript("OnClick", function(self) TT.ToggleMenu(self) end)
+	R.gear:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L["Menu"], 1, 0.82, 0)
+		GameTooltip:Show()
+	end)
+	R.gear:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+	R.tab = CreateFrame("Frame", nil, f, tpl)
+	R.tab:SetHeight(16)
+	R.tabText = R.tab:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	R.tabText:SetPoint("CENTER", R.tab, "CENTER", 0, 0)
+	R.badge = ring(f, TT.R_BADGE)
+	R.badge.Icon:SetTexture(Theme.Media("emblem"))
+	R.badge.Icon:SetSize(18, 18)
+	R.badge.Icon:SetVertexColor(1, 0.82, 0, 1)
+	R.badge:EnableMouse(false)
+	R.class = R.badge:CreateTexture(nil, "OVERLAY", nil, 7)
+	R.class:SetSize(13, 13)
+	R.class:SetPoint("CENTER", R.badge, "BOTTOMRIGHT", -3, 5)
+	local _, cls = UnitClass("player")
+	local tc = CLASS_ICON_TCOORDS and cls and CLASS_ICON_TCOORDS[cls]
+	if tc then
+		R.class:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+		R.class:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+	else
+		R.class:SetAlpha(0)
+	end
+	return R
+end
+
+local ART_KEYS = {
+	journey = { "head", "body", "drag", "track", "fill", "badge", "gear" },
+	restedxp = { "panel", "card", "head", "drag", "foot", "footHit", "gear", "tab", "badge" },
+}
+
+local function artTable(f, look)
+	if look == "journey" then return f.psJourneyArt end
+	if look == "restedxp" then return f.psRestedArt end
+end
+
+local function setArt(f, look, on)
+	local A = artTable(f, look)
+	if not A then return end
+	for _, k in ipairs(ART_KEYS[look]) do A[k]:SetShown(on) end
+end
+
+local function paintJourney(f)
+	local J = artOf(f)
 	local lvl = f:GetFrameLevel()
 	J.head:SetFrameLevel(lvl)
 	J.body:SetFrameLevel(lvl)
@@ -423,18 +612,71 @@ function Theme.OwnLookPaint(f, own)
 	J.head:SetBackdropColor(GLUE_BG, GLUE_BG, GLUE_BG, a)
 	J.body:SetBackdropColor(GLUE_BG, GLUE_BG, GLUE_BG, a)
 	f.psGuideHeadH, f.psFrameInset = TT.HEAD_H, TT.TABS_X
-	f.psJourneyLeft, f.psJourneyGap = TT.LEFT, TT.GAP
+	f.psOwnLeft, f.psOwnGap = TT.LEFT, TT.GAP
 	-- the badge reaches past the window's left edge: kept on screen with it
 	if f.SetClampRectInsets then f:SetClampRectInsets(-floor(15 * TT.BADGE + 0.5), 0, 0, 0) end
-	showArt(J, true)
+end
+
+local function paintRested(f)
+	local R = restedArt(f)
+	local lvl = f:GetFrameLevel()
+	-- the panel under the header, the card and the footer (all under the window's own parts)
+	R.panel:SetFrameLevel(max(0, lvl - 1))
+	R.card:SetFrameLevel(lvl)
+	R.head:SetFrameLevel(lvl)
+	R.foot:SetFrameLevel(lvl)
+	R.tab:SetFrameLevel(lvl + 3)
+	R.drag:SetFrameLevel(lvl + 2)
+	R.footHit:SetFrameLevel(lvl + 2)
+	R.badge:SetFrameLevel(lvl + 30)
+	R.gear:SetFrameLevel(lvl + 32)
+	local a = alpha(f)
+	navy(R.panel, NAVY, a)
+	navy(R.card, CARD, a)
+	navy(R.head, NAVY, a)
+	navy(R.foot, CARD, a)
+	navy(R.tab, CARD, 1)
+	R.steel:SetAlpha(a)
+	R.version:SetText(version())
+	f.psGuideHeadH, f.psFrameInset = TT.R_HEAD, 6
+	f.psOwnLeft, f.psOwnGap = 0, TT.R_GAP
+	if f.SetClampRectInsets then f:SetClampRectInsets(-floor(7 * TT.R_BADGE + 0.5), 0, 0, 0) end
+end
+
+-- Theme.lua's paint asks: which own look the window takes (nil: the skin's)
+-- (only the guide window asks: it alone carries psOwnLookable)
+function Theme.OwnLook(f)
+	return TT.Active() or nil
+end
+
+function Theme.OwnLookPaint(f, own)
+	local was = f.psOwnShown
+	if was and was ~= own then
+		setArt(f, was, false)
+		hideMenus()
+		f.psOwnShown = nil
+		-- (the skin's painter sets its own title row and inset again)
+		f.psGuideHeadH, f.psFrameInset = nil, nil
+	end
+	if not own then
+		f.psOwnLeft, f.psOwnGap = nil, nil
+		if f.SetClampRectInsets then f:SetClampRectInsets(0, 0, 0, 0) end
+		return
+	end
+	if own == "journey" then paintJourney(f) else paintRested(f) end
+	f.psOwnShown = own
+	setArt(f, own, true)
 	TT.Place(f)
 	TT.Title(f)
 end
 
--- placed with the window's bars (GuideFrame's placeBars); flip: the header at the bottom
+local placeRested
+
 function TT.Place(f, flip)
+	local look = f and f.psOwnShown
+	if not look then return end
+	if look == "restedxp" then return placeRested(f, flip) end
 	local J = f.psJourneyArt
-	if not (J and J.head:IsShown()) then return end
 	local GF = UI.GuideFrame
 	local parts = GF and GF.parts
 	local nav = parts and parts.nav
@@ -479,8 +721,8 @@ function TT.Place(f, flip)
 end
 
 function TT.Progress(f, frac)
-	local J = f and f.psJourneyArt
-	if not (J and J.track:IsShown()) then return end
+	if not (f and f.psOwnShown == "journey") then return end
+	local J = f.psJourneyArt
 	if frac then J.psFrac = frac end
 	local w = J.track:GetWidth() or 0
 	local p = J.psFrac or 0
@@ -489,13 +731,17 @@ function TT.Progress(f, frac)
 	J.track:SetAlpha(p >= 1 and 0 or 0.5)
 end
 
+local titleRested
+
 function TT.Title(f, guide)
-	local J = f and f.psJourneyArt
-	if not (J and J.title:IsShown()) then return end
+	local look = f and f.psOwnShown
+	if not look then return end
 	if guide == nil then
 		local E = ns.Engine
 		guide = E and E.GetGuide and E.GetGuide() or false
 	end
+	if look == "restedxp" then return titleRested(f, guide) end
+	local J = f.psJourneyArt
 	local text
 	if guide then
 		text = guide.title or guide.id
@@ -505,6 +751,71 @@ function TT.Title(f, guide)
 	if J.psText ~= text then
 		J.psText = text
 		J.title:SetText(text)
+	end
+end
+
+-- the RestedXP-style pieces follow the window's parts: the card around the step (its tab on top),
+-- the footer on the foot; the header always heads the window
+function placeRested(f, flip)
+	local R = f.psRestedArt
+	local GF = UI.GuideFrame
+	local parts = GF and GF.parts
+	if not (R and parts and parts.body and parts.foot) then return end
+	if flip == nil then flip = ns.Get("ui.growUp") and ns.Get("ui.barsBottom") and true or false end
+	R.card:ClearAllPoints()
+	R.card:SetPoint("TOPLEFT", parts.body, "TOPLEFT", 4, 2)
+	R.card:SetPoint("BOTTOMRIGHT", parts.body, "BOTTOMRIGHT", -4, -2)
+	R.foot:ClearAllPoints()
+	R.foot:SetPoint("TOPLEFT", parts.foot, "TOPLEFT", 0, 0)
+	R.foot:SetPoint("BOTTOMRIGHT", parts.foot, "BOTTOMRIGHT", 0, 0)
+	R.tab:ClearAllPoints()
+	R.tab:SetPoint("BOTTOMLEFT", R.card, "TOPLEFT", 8, -4)
+	R.psFlip = flip
+	R.badge:ClearAllPoints()
+	R.badge:SetPoint("CENTER", R.head, "LEFT", 14, 0)
+	titleRested(f)
+end
+
+function titleRested(f, guide)
+	local R = f.psRestedArt
+	if not R then return end
+	if guide == nil then
+		local E = ns.Engine
+		guide = E and E.GetGuide and E.GetGuide() or false
+	end
+	local t1, t2
+	if guide then
+		t1 = guide.title or guide.id
+		t2 = UI.GuideMeta and UI.GuideMeta(guide) or ""
+	else
+		t1, t2 = L["Welcome to Nolvus Guides"], L["Right-click to pick a guide"]
+	end
+	if R.psT1 ~= t1 or R.psT2 ~= t2 then
+		R.psT1, R.psT2 = t1, t2
+		R.title:SetText(t1)
+		R.sub:SetText(t2)
+		R.title:ClearAllPoints()
+		R.sub:ClearAllPoints()
+		local two = t2 ~= nil and t2 ~= ""
+		R.title:SetPoint("LEFT", R.head, "LEFT", 32, two and 7 or 0)
+		R.title:SetPoint("RIGHT", R.head, "RIGHT", -8, two and 7 or 0)
+		R.sub:SetPoint("LEFT", R.head, "LEFT", 32, -7)
+		R.sub:SetPoint("RIGHT", R.head, "RIGHT", -8, -7)
+		R.sub:SetShown(two)
+	end
+	-- the step card's tab: the step in view (none without a guide, nor in inverted mode)
+	local E = ns.Engine
+	local i = guide and E and E.GetStepIndex and E.GetStepIndex()
+	if type(i) == "number" and not R.psFlip then
+		local text = string.format(L["Step %d"], UI.StepNo(i) or i)
+		if R.psTab ~= text then
+			R.psTab = text
+			R.tabText:SetText(text)
+			R.tab:SetWidth(floor(R.tabText:GetStringWidth() + 14))
+		end
+		R.tab:Show()
+	else
+		R.tab:Hide()
 	end
 end
 
@@ -524,8 +835,8 @@ end
 
 local function paintSettings()
 	if not sw then return end
-	if TT.Theme() == "journey" then
-		glue(sw)
+	if TT.Theme() ~= "nolvus" then
+		box(sw)
 	elseif sw.SetBackdrop then
 		-- FlareUI's popups (its Dialog frame): the tooltip edge on near-black, the bronze border
 		local FS = Theme.FLARE or {}
