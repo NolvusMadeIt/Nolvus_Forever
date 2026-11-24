@@ -188,6 +188,7 @@ L["Shortest Path Forever is guiding. Turn off \"Hand guiding to Shortest Path Fo
 L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."] = "La guía está oculta y «Ocultar la flecha con la guía» está activado, así que la flecha también: /nolvus show las vuelve a mostrar."
 
 L["Search here"] = "Busca aquí"
+L["In the objective area"] = "En la zona del objetivo"
 L["Arrived"] = "Has llegado"
 L["Click the arrow for the next spot"] = "Haz clic en la flecha para ir al siguiente punto"
 L["Unknown zone"] = "Zona desconocida"

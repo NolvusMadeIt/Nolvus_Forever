@@ -217,6 +217,7 @@ L["Shortest Path Forever is guiding. Turn off \"Hand guiding to Shortest Path Fo
 L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."] = "O guia está oculto e \"Ocultar a seta com o guia\" está ligado, então a seta também está: /nolvus show traz os dois de volta."
 
 L["Search here"] = "Procure aqui"
+L["In the objective area"] = "Na área do objetivo"
 L["Arrived"] = "Chegou"
 L["Click the arrow for the next spot"] = "Clique na seta para o próximo local"
 L["Unknown zone"] = "Zona desconhecida"

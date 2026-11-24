@@ -462,6 +462,365 @@ do
 	end
 end
 
+---------------------------------------------------------------------------
+-- Objective routing (as retail Core/Leveling.lua): the game's quest markers,
+-- the nearest open objective spot of a step, and its auto points
+---------------------------------------------------------------------------
+local function onQuest(q) return C().IsOnQuest(q) end
+local function turnedIn(q) return C().IsQuestCompleted(q) end
+
+function Lv.QuestPOI(questID)
+	local Q = C_QuestLog
+	if not (Q and questID) then return nil end
+	if Q.GetNextWaypoint then
+		local ok, m, x, y = pcall(Q.GetNextWaypoint, questID)
+		if ok and m and x and y and x > 0 and y > 0 then return m, x * 100, y * 100 end
+	end
+	local map = C().GetPlayerMapPosition and C().GetPlayerMapPosition()
+	if map and Q.GetQuestsOnMap then
+		local ok, list = pcall(Q.GetQuestsOnMap, map)
+		if ok and type(list) == "table" then
+			for _, q in ipairs(list) do
+				if q.questID == questID and q.x and q.y and q.x > 0 then return map, q.x * 100, q.y * 100 end
+			end
+		end
+	end
+	return nil
+end
+
+function Lv.QuestStart(questID, mapID)
+	local QL = C_QuestLine
+	if not (QL and QL.GetQuestLineInfo and questID and mapID) then return nil end
+	local ok, info = pcall(QL.GetQuestLineInfo, questID, mapID)
+	if ok and type(info) == "table" and type(info.x) == "number" and type(info.y) == "number"
+		and info.x > 0 and info.y > 0 and info.x < 1 and info.y < 1 then
+		return mapID, info.x * 100, info.y * 100
+	end
+	return nil
+end
+
+function Lv.AutoPoint(g, step, isDone)
+	local goals = step.goals or {}
+	for _, kind in ipairs({ "turnin", "complete" }) do
+		for gi, goal in ipairs(goals) do
+			if goal.t == kind and goal.quest and onQuest(goal.quest) and not (isDone and isDone(gi)) then
+				local m, x, y = Lv.QuestPOI(goal.quest)
+				if m then return { map = m, x = x, y = y, label = goal.title, goal = gi } end
+			end
+		end
+	end
+	local here = C().GetPlayerMapPosition and C().GetPlayerMapPosition()
+	local maps = { here, g and g.zone }
+	for gi, goal in ipairs(goals) do
+		if goal.t == "accept" and goal.quest and not onQuest(goal.quest) and not turnedIn(goal.quest) then
+			for _, m in ipairs(maps) do
+				local mm, x, y = Lv.QuestStart(goal.quest, m)
+				if mm then return { map = mm, x = x, y = y, label = goal.title, goal = gi } end
+			end
+		end
+	end
+	return nil
+end
+
+Lv.VISIT_YARDS = 30
+Lv.SWITCH_SHARE, Lv.SWITCH_YARDS = 0.85, 8
+
+local STOP = {}
+for w in ("speak talk with kill slay defeat recruit meet find collect gather free near then the and from into onto from around report return take use help hear reports investigate mark place destroy steal examine recover deal confront focus explore search apply listen witness enter close yank control approx area areas zone map nearby your their them this that these those also first further inside outside back left right north south east west optional"):gmatch("%a+") do STOP[w] = true end
+
+local function stems(text, out)
+	out = out or {}
+	for w in tostring(text or ""):lower():gsub("'s%f[%A]", ""):gsub("'", ""):gmatch("%a+") do
+		if #w >= 4 and not STOP[w] then out[w:sub(1, 5)] = true end
+	end
+	return out
+end
+
+local spotMemo = setmetatable({}, { __mode = "k" })
+function Lv.NoteSpots(step)
+	local memo = spotMemo[step]
+	if memo then return memo end
+	local list = {}
+	local note = type(step) == "table" and type(step.note) == "string" and step.note or ""
+	local map = type(step) == "table" and type(step.atPoint) == "table" and step.atPoint.map
+	if map then
+		local pos, last = 1, 1
+		while true do
+			local s, e, open, xs, ys, close = note:find("([%[%(])%s*(%d+%.?%d*)%s*,%s*(%d+%.?%d*)%s*([%]%)])", pos)
+			if not s then break end
+			pos = e + 1
+			local ok = (open == "[" and close == "]") or (open == "(" and close == ")")
+			local before = note:sub(1, s - 1)
+			local after = note:sub(e + 1)
+			if before:find("~%s*$") then ok = false end
+			if after:find("^ %u") then ok = false end
+			local seg = before:sub(last)
+			local cut = 0
+			for i = #seg, 1, -1 do
+				local ch = seg:sub(i, i)
+				if ch == "," or ch == ";" or ch == ":" or ch == "(" or ch == ")" or ch == "." then cut = i break end
+			end
+			local label = seg:sub(cut + 1):gsub("^%s*and%s+", ""):gsub("^%s*then%s+", "")
+			local tag = after:match("^%s*%((%a[%a ]*)%)")
+			local part = (label .. " " .. (tag or "")):lower()
+			if part:find("optional") or seg:lower():find("optional") or after:match("^%s*optional") then ok = false end
+			local x, y = tonumber(xs), tonumber(ys)
+			if ok and x and y and x > 0 and x < 100 and y > 0 and y < 100 then
+				local words = stems(label .. " " .. (tag or ""))
+				label = label:gsub("^%s+", ""):gsub("%s+$", "")
+				local prev = list[#list]
+				if next(words) == nil and prev and label == "" then words, label = prev.words, prev.label end
+				list[#list + 1] = { map = map, x = x, y = y, label = label, words = words }
+			end
+			last = e + 1
+		end
+	end
+	spotMemo[step] = list
+	return list
+end
+
+local questSpots
+function Lv.QuestSpots(quest)
+	if not questSpots then
+		questSpots = {}
+		for _, id in ipairs(order) do
+			for _, st in ipairs(defs[id] and defs[id].steps or {}) do
+				local q, n = nil, 0
+				for _, goal in ipairs(st.goals or {}) do
+					if goal.t == "complete" and goal.quest then q, n = goal.quest, n + 1 end
+				end
+				if n == 1 and not questSpots[q] and #Lv.NoteSpots(st) >= 2 then questSpots[q] = Lv.NoteSpots(st) end
+			end
+		end
+	end
+	return questSpots[quest]
+end
+
+local function stepQuests(step, goalDone)
+	local out = {}
+	for gi, goal in ipairs(step.goals or {}) do
+		if goal.t == "complete" and goal.quest and onQuest(goal.quest) and not (goalDone and goalDone(gi)) then
+			out[#out + 1] = { gi = gi, quest = goal.quest }
+		end
+	end
+	return out
+end
+
+function Lv.SpotObjective(spot, quests)
+	local bestQ, bestI, bestN, tie = nil, nil, 0, false
+	for _, q in ipairs(quests) do
+		for i, o in ipairs(q.objs or {}) do
+			local w = stems(C().ObjectiveLabel(o.text))
+			local n = 0
+			for k in pairs(spot.words) do if w[k] then n = n + 1 end end
+			if n > bestN then bestQ, bestI, bestN, tie = q, i, n, false
+			elseif n > 0 and n == bestN then tie = true end
+		end
+	end
+	if bestN == 0 or tie then return nil end
+	return bestQ, bestI
+end
+
+local function visitedSet(quest, create)
+	local st = ns.CharState and ns.CharState()
+	if not st then return nil end
+	if create and type(st.levelingVisited) ~= "table" then st.levelingVisited = {} end
+	local all = st.levelingVisited
+	if type(all) ~= "table" then return nil end
+	if create and type(all[quest]) ~= "table" then all[quest] = {} end
+	return all[quest]
+end
+local function spotKey(sp) return string.format("%.1f:%.1f", sp.x, sp.y) end
+
+function Lv.ObjectiveSpots(step, goalDone)
+	local quests = stepQuests(step, goalDone)
+	if #quests == 0 then return nil end
+	local spots = Lv.NoteSpots(step)
+	if #spots < 2 and #quests == 1 then spots = Lv.QuestSpots(quests[1].quest) or spots end
+	if #spots < 2 then return nil end
+	local any = false
+	for _, q in ipairs(quests) do
+		q.objs = C().GetQuestObjectives(q.quest)
+		if q.objs then any = true end
+	end
+	if not any then return nil end
+	local out, uses = {}, {}
+	for _, sp in ipairs(spots) do
+		local q, oi = Lv.SpotObjective(sp, quests)
+		if q then
+			local k = q.quest .. ":" .. oi
+			uses[k] = (uses[k] or 0) + 1
+		end
+		out[#out + 1] = { spot = sp, q = q, oi = oi }
+	end
+	local claimed = {}
+	for _, r in ipairs(out) do
+		if r.q then
+			if r.q == quests[1] then claimed[r.oi] = true end
+		end
+	end
+	local rows = {}
+	for _, r in ipairs(out) do
+		if r.q and uses[r.q.quest .. ":" .. r.oi] > 1 then
+			local v = visitedSet(r.q.quest)
+			rows[#rows + 1] = { spot = r.spot, quest = r.q.quest, gi = r.q.gi,
+				done = r.q.objs[r.oi].finished or (v and v[spotKey(r.spot)] == true) }
+		elseif r.q then
+			local o = r.q.objs[r.oi]
+			rows[#rows + 1] = { spot = r.spot, quest = r.q.quest, gi = r.q.gi, oi = r.oi, done = o.finished }
+		elseif #quests == 1 then
+			local q = quests[1]
+			local open, any = false, false
+			for i, o in ipairs(q.objs or {}) do
+				if not claimed[i] then
+					any = true
+					if not o.finished then open = true end
+				end
+			end
+			if any then
+				local v = visitedSet(q.quest)
+				rows[#rows + 1] = { spot = r.spot, quest = q.quest, gi = q.gi, done = not open or (v and v[spotKey(r.spot)] == true) }
+			end
+		end
+	end
+	if #rows == 0 then return nil end
+	return rows, quests
+end
+
+local function yardsTo(sp, c, px, py)
+	local sc, sx, sy = C().MapToWorld(sp.map, sp.x, sp.y)
+	if not sc or sc ~= c then return nil end
+	return ((sx - px) ^ 2 + (sy - py) ^ 2) ^ 0.5
+end
+
+Lv.objPick = setmetatable({}, { __mode = "k" })
+function Lv.PickSpot(step, rows)
+	local c, px, py = C().GetPlayerWorldPosition()
+	local cur = Lv.objPick[step]
+	local curRow, curD, best, bestD, first
+	for _, r in ipairs(rows) do
+		if not r.done then
+			first = first or r
+			local d = c and yardsTo(r.spot, c, px, py)
+			if r.spot == cur then curRow, curD = r, d end
+			if d and (not bestD or d < bestD) then best, bestD = r, d end
+		end
+	end
+	local fighting = C().InCombat and C().InCombat()
+	local pick
+	if curRow and (fighting or not best or not curD
+		or not (bestD < curD * Lv.SWITCH_SHARE and bestD < curD - Lv.SWITCH_YARDS)) then
+		pick = curRow
+	else
+		pick = best or first
+	end
+	Lv.objPick[step] = pick and pick.spot or nil
+	return pick
+end
+
+function Lv.ObjectiveTarget(wp, step, s, goalDone)
+	local rows = Lv.ObjectiveSpots(step, goalDone)
+	if not rows then return nil end
+	local r = Lv.PickSpot(step, rows)
+	if r then
+		local goal = step.goals[r.gi]
+		return { map = r.spot.map, x = r.spot.x, y = r.spot.y, label = r.spot.label ~= "" and r.spot.label or (wp and wp.label),
+			stepIndex = s, goalIndex = r.gi, kind = goal and goal.t, quest = r.quest, r = 10, point = true, objSpot = true }
+	end
+	local first = rows[1]
+	local m, x, y = Lv.QuestPOI(first.quest)
+	if m then
+		return { map = m, x = x, y = y, label = wp and wp.label, stepIndex = s, goalIndex = first.gi,
+			kind = "complete", quest = first.quest, r = 40, point = true, auto = true }
+	end
+	return nil
+end
+
+function Lv.Moved(step, goalDone)
+	if not step then return false end
+	local before = Lv.objPick[step]
+	if before == nil then return false end
+	local rows = Lv.ObjectiveSpots(step, goalDone)
+	if not rows then return false end
+	local r = Lv.PickSpot(step, rows)
+	return (r and r.spot) ~= before
+end
+
+local counts = {}
+function Lv.NoteProgress(step, goalDone)
+	if not step then return false end
+	local rows, quests = Lv.ObjectiveSpots(step, goalDone)
+	if not rows then return false end
+	local rose = {}
+	for _, q in ipairs(quests) do
+		local prev = counts[q.quest]
+		local now = {}
+		for i, o in ipairs(q.objs or {}) do
+			now[i] = o.numFulfilled or 0
+			if prev and prev[i] and now[i] > prev[i] then rose[q.quest] = true end
+		end
+		counts[q.quest] = now
+	end
+	local c, px, py = C().GetPlayerWorldPosition()
+	if not c then return false end
+	local hit, hitD
+	for _, r in ipairs(rows) do
+		if not r.oi and not r.done and rose[r.quest] then
+			local d = yardsTo(r.spot, c, px, py)
+			if d and d <= Lv.VISIT_YARDS and (not hitD or d < hitD) then hit, hitD = r, d end
+		end
+	end
+	if not hit then return false end
+	visitedSet(hit.quest, true)[spotKey(hit.spot)] = true
+	return true
+end
+
+function Lv.ClearVisited(quest)
+	local st = ns.CharState and ns.CharState()
+	if st and type(st.levelingVisited) == "table" then st.levelingVisited[quest] = nil end
+	counts[quest] = nil
+end
+
+function Lv.Route(wp, guide, step, s, goalDone)
+	if not (guide and step) then return wp end
+	local spotWp = (not wp or wp.stepIndex == s) and Lv.ObjectiveTarget(wp, step, s, goalDone)
+	if spotWp then
+		wp = spotWp
+	elseif wp and wp.stepIndex == s then
+		local goal = step.goals[wp.goalIndex]
+		if goal and goal.t == "complete" and not goal.map and goal.quest then
+			local m, x, y = Lv.QuestPOI(goal.quest)
+			if m then
+				wp = { map = m, x = x, y = y, label = wp.label, stepIndex = s, goalIndex = wp.goalIndex,
+					kind = wp.kind, quest = goal.quest, r = 40, point = true, auto = true }
+			end
+		end
+	elseif not wp then
+		local p = Lv.AutoPoint(guide, step, goalDone)
+		if p then
+			local goal = step.goals[p.goal]
+			wp = { map = p.map, x = p.x, y = p.y, label = p.label, stepIndex = s, goalIndex = p.goal,
+				kind = goal and goal.t, quest = goal and goal.quest, r = 15, point = true, auto = true }
+		end
+	end
+	return wp
+end
+
+local function onLog()
+	local E = ns.Engine
+	local g = E and E.GetGuide and E.GetGuide()
+	if not (g and g.pack == Lv.PACK and g.steps) then return end
+	local step = g.steps[E.GetStepIndex() or 0]
+	if step and Lv.NoteProgress(step) and E.RequestUpdate then E.RequestUpdate() end
+end
+ns.RegisterEvent("QUEST_LOG_UPDATE", onLog)
+ns.RegisterEvent("UNIT_QUEST_LOG_CHANGED", function(_, unit) if unit == "player" then onLog() end end)
+ns.RegisterEvent("QUEST_ACCEPTED", function(_, a, b)
+	local q = type(b) == "number" and b or a
+	if type(q) == "number" then Lv.ClearVisited(q) end
+end)
+
+
 do
 	local GAME = "F"
 	local PUBKEYS = { [1] = "ea403c3f1451069bc5daf9becfc9f44d035c91219150a66573de15c2bdc6b388" }

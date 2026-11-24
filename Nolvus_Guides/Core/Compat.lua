@@ -145,6 +145,10 @@ function Compat.IsOnTaxi()
 	return readable(UnitOnTaxi and UnitOnTaxi("player")) and true or false
 end
 
+function Compat.IsInVehicle()
+	return readable(UnitInVehicle and UnitInVehicle("player")) and true or false
+end
+
 function Compat.GetPlayerUnitPosition()
 	if not UnitPosition then return nil end
 	local ok, x, y, z, instance = pcall(UnitPosition, "player")
@@ -239,8 +243,11 @@ end
 ---------------------------------------------------------------------------
 
 function Compat.IsQuestCompleted(questID)
-	if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
-		return C_QuestLog.IsQuestFlaggedCompleted(questID) and true or false
+	local QL = C_QuestLog
+	if not (QL and QL.IsQuestFlaggedCompleted) then return false end
+	if QL.IsQuestFlaggedCompleted(questID) then return true end
+	if QL.IsAccountQuest and QL.IsQuestFlaggedCompletedOnAccount and QL.IsAccountQuest(questID) then
+		return QL.IsQuestFlaggedCompletedOnAccount(questID) and true or false
 	end
 	return false
 end
@@ -390,6 +397,13 @@ function Compat.IsQuestTrivial(qlvl, level)
 		if type(range) == "number" then return level - qlvl > range end
 	end
 	return qlvl <= greyLevel(level)
+end
+
+function Compat.IsQuestTrivialByID(questID)
+	local QL = C_QuestLog
+	if type(questID) ~= "number" or not (QL and QL.IsQuestTrivial) then return false end
+	local ok, v = pcall(QL.IsQuestTrivial, questID)
+	return ok and Compat.Readable(v) == true
 end
 
 function Compat.GetQuestLevel(questID)

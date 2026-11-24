@@ -427,6 +427,7 @@ L["Player"] = "Jugador"
 L["Cursor"] = "Cursor"
 
 L["Search here"] = "Busca aquí"
+L["In the objective area"] = "En la zona del objetivo"
 L["Arrived"] = "Llegaste"
 L["Click the arrow for the next spot"] = "Haz clic en la flecha para el siguiente lugar"
 L["Unknown zone"] = "Zona desconocida"

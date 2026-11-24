@@ -62,6 +62,7 @@ local generation = 0
 local logReady = false
 
 local arrived = setmetatable({}, { __mode = "k" })
+Own.passedLead = setmetatable({}, { __mode = "k" })
 
 local function Compat() return ns.Compat end
 
@@ -75,11 +76,126 @@ local function refreshPlayer()
 end
 
 local function stepApplies(step)
-	return Guides.Matches(step.only, player) and (step.when == nil or Own.whenHolds(step))
+	if Guides.Matches(step.only, player) and (step.when == nil or Own.whenHolds(step)) then return not Own.travelLeft(step) end
+	return Own.stepHeld(step)
 end
 
+Own.logMemo = {}
+function Own.inLog(q)
+	local v = Own.logMemo[q]
+	if v == nil then
+		v = Compat().IsOnQuest(q) and true or false
+		Own.logMemo[q] = v
+	end
+	return v
+end
+
+Own.heldMemo = setmetatable({}, { __mode = "k" })
+function Own.questHeld(q)
+	return q ~= nil and Own.inLog(q) and not Own.questSkipped(q)
+end
+Own.ownQuestsMemo = setmetatable({}, { __mode = "k" })
+function Own.ownQuests(g)
+	local key = player and ((player.class or "") .. "/" .. (player.race or "") .. "/" .. (player.faction or "") .. "/" .. tostring(player.level or "")) or ""
+	local m = Own.ownQuestsMemo[g]
+	if m and m.key == key then return m.set end
+	local set = {}
+	for _, st in ipairs(g.steps or {}) do
+		if st.only == nil or (player and Guides.Matches(st.only, player)) then
+			for _, goal in ipairs(st.goals) do
+				if goal.quest then set[goal.quest] = true end
+			end
+		end
+	end
+	Own.ownQuestsMemo[g] = { key = key, set = set }
+	return set
+end
+function Own.stepHeld(step)
+	local v = Own.heldMemo[step]
+	if v ~= nil then return v end
+	v = false
+	local own = step.only ~= nil and guide and Own.ownQuests(guide) or nil
+	for _, goal in ipairs(step.goals) do
+		local t = goal.t
+		if goal.quest and t ~= "abandon" and t ~= "note" and Own.questHeld(goal.quest)
+			and not (own and own[goal.quest]) then v = true break end
+	end
+	Own.heldMemo[step] = v
+	return v
+end
+
+Own.donePos, Own.doneNeg, Own.posAt, Own.chainMemo = {}, {}, 0, {}
+function Own.forgetDone(all)
+	Own.doneNeg, Own.chainMemo = {}, {}
+	Own.logMemo, Own.heldMemo, Own.progMemo = {}, setmetatable({}, { __mode = "k" }), {}
+	if all then Own.donePos, Own.posAt = {}, GetTime() end
+end
 local function questDone(q)
-	return turnedIn[q] or Compat().IsQuestCompleted(q)
+	if turnedIn[q] or Own.donePos[q] then return true end
+	if Own.doneNeg[q] then return false end
+	if Compat().IsQuestCompleted(q) then
+		if GetTime() - Own.posAt > 60 then Own.donePos, Own.posAt = {}, GetTime() end
+		Own.donePos[q] = true
+		return true
+	end
+	Own.doneNeg[q] = true
+	return false
+end
+
+function Own.chainIndex()
+	if Own.chains then return Own.chains end
+	if Own.chainsBuilding or type(ns.QuestLines) ~= "table" then return nil end
+	Own.chainsBuilding = true
+	local idx, chunks, c = {}, ns.QuestLines, 0
+	local function step()
+		for _ = 1, 2 do
+			c = c + 1
+			local chunk = chunks[c]
+			if not chunk then
+				Own.chains, Own.chainsBuilding = idx, nil
+				Own.forgetDone()
+				if Engine.RequestUpdate then Engine.RequestUpdate() end
+				return
+			end
+			for list in string.gmatch(chunk, "[^;]+") do
+				local line, n = {}, 0
+				for q in string.gmatch(list, "%d+") do
+					n = n + 1
+					q = tonumber(q)
+					line[n] = q
+					local at = idx[q]
+					if not at then at = {} idx[q] = at end
+					at[#at + 1] = line
+					at[#at + 1] = n
+				end
+			end
+		end
+		ns.After(0, step)
+	end
+	if ns.After then ns.After(0, step) else while not Own.chains do step() end end
+	return nil
+end
+
+function Own.chainPassed(q)
+	local m = Own.chainMemo
+	local v = m[q]
+	if v ~= nil then return v end
+	v = false
+	local idx = Own.chainIndex()
+	local at = idx and idx[q]
+	if at and not questDone(q) and not Compat().IsOnQuest(q) then
+		local C = Compat()
+		for i = 1, #at, 2 do
+			local line = at[i]
+			for j = at[i + 1] + 1, #line do
+				local later = line[j]
+				if questDone(later) or C.IsOnQuest(later) then v = true break end
+			end
+			if v then break end
+		end
+	end
+	m[q] = v
+	return v
 end
 
 local function missingPre(goal)
@@ -180,14 +296,20 @@ local function chainNeeds(g, level)
 	local c = chainNeedsCache[g]
 	local set = c[level]
 	if set then return set end
-	local C = Compat()
 	local open = {}
 	for _, goal in ipairs(chain.accepts) do
-		if not (goal.qlvl and C.IsQuestTrivial(tonumber(goal.qlvl), level)) then open[#open + 1] = goal end
+		if not Own.isGrey(goal, level) then open[#open + 1] = goal end
 	end
 	set = Own.needsFrom(chain.pres, open)
 	c[level] = set
 	return set
+end
+
+function Own.isGrey(goal, level)
+	local C = Compat()
+	local qlvl = tonumber(goal.qlvl)
+	if qlvl then return C.IsQuestTrivial(qlvl, level) end
+	return goal.quest ~= nil and C.IsQuestTrivialByID ~= nil and C.IsQuestTrivialByID(goal.quest) or false
 end
 
 function Own.everyStep(g)
@@ -195,10 +317,10 @@ function Own.everyStep(g)
 end
 
 local function greyNeed(goal)
-	if not (goal.t == "accept" or goal.direct) or not goal.qlvl or not ns.Get("behavior.skipGrey") or Own.everyStep(guide) then return nil end
+	if not (goal.t == "accept" or goal.direct) or not goal.quest or not ns.Get("behavior.skipGrey") or Own.everyStep(guide) then return nil end
 	local C = Compat()
 	local level = player.level or 1
-	if not C.IsQuestTrivial(tonumber(goal.qlvl), level) then return nil end
+	if not Own.isGrey(goal, level) then return nil end
 	local q = goal.quest
 	if C.IsOnQuest(q) or questDone(q) then return nil end
 	return chainNeeds(guide, level)[q] or false
@@ -272,6 +394,7 @@ local function orphaned(goal)
 	if not q or goal.t == "accept" or goal.t == "abandon" or goal.direct or not guide then return false end
 	local C = Compat()
 	if C.IsOnQuest(q) or questDone(q) then return false end
+	if Own.chainPassed(q) then return true end
 	local l = layoutOf(guide)
 	local s = l.stepOf[goal]
 	if not s then return false end
@@ -286,8 +409,9 @@ local function orphaned(goal)
 end
 
 local function goalApplies(goal)
-	if not Guides.Matches(goal.only, player) or Own.barred(goal) then return false end
-	if goal.when and not (goal.quest and Compat().IsOnQuest(goal.quest) and not Own.questSkipped(goal.quest)) then
+	local held = goal.quest and Own.questHeld(goal.quest)
+	if not held and (not Guides.Matches(goal.only, player) or Own.barred(goal)) then return false end
+	if goal.when and not held then
 		for _, p in ipairs(goal.when) do
 			if not Own.predicateHolds(p) then return false end
 		end
@@ -310,6 +434,23 @@ local function goalApplies(goal)
 		if why == "log" and not C.IsQuestReadyForTurnIn(q) or why ~= "log" and not C.IsOnQuest(q) then return false end
 	end
 	return greyNeed(goal) ~= false and not orphaned(goal)
+end
+
+function Own.travelLeft(step)
+	local anyQuest, gated = false, false
+	for _, goal in ipairs(step.goals) do
+		if goal.quest and goal.t ~= "note" then
+			anyQuest = true
+			if goal.when or goal.only then gated = true end
+		elseif goal.t ~= "note" and goal.t ~= "goto" then
+			return false
+		end
+	end
+	if not (anyQuest and gated) then return false end
+	for _, goal in ipairs(step.goals) do
+		if goal.quest and goal.t ~= "note" and goalApplies(goal) then return false end
+	end
+	return true
 end
 
 Own.leftOut = {}
@@ -1090,7 +1231,7 @@ function Own.latchWhen(s)
 	local state = ns.CharState()
 	local held, skipped = state.when[guide.id], state.skipped[guide.id]
 	if (held and held[s]) or (skipped and skipped[s]) then return end
-	local field = Own.whenFails(step) == nil and "when" or "skipped"
+	local field = (Own.whenFails(step) == nil or Own.stepHeld(step)) and "when" or "skipped"
 	local t = state[field][guide.id]
 	if not t then
 		t = {}
@@ -1984,6 +2125,7 @@ function Own.abandonedByGuide(q, s)
 end
 
 function Own.lostHeld(q, s)
+	if not Own.HOLD_LOST then return false end
 	local all = ns.CharState().lostQuests
 	local mine = all and guide and all[guide.id]
 	local upTo = mine and mine[q]
@@ -2002,10 +2144,40 @@ function Own.laterQuestDone(s, g)
 	return false
 end
 
+function Own.acceptHeld(s, g, goal)
+	if checked(s, g) then return true end
+	local q = goal.quest
+	return Compat().IsOnQuest(q) or questDone(q) or Own.abandonedByGuide(q, s) or Own.lostHeld(q, s) or Own.chainPassed(q)
+end
+Own.answeredMemo = {}
+function Own.stepAnswered(s)
+	local id = guide and guide.id
+	local head = id and string.sub(id, 1, 5)
+	if head ~= "nolg/" and head ~= "nolt/" then return false end
+	local m = Own.answeredMemo
+	if m.gen ~= generation or m.guide ~= guide then
+		m = { gen = generation, guide = guide }
+		Own.answeredMemo = m
+	end
+	local v = m[s]
+	if v ~= nil then return v end
+	m[s] = false
+	local any, all = false, true
+	for g, goal in ipairs(guide.steps[s].goals) do
+		if (goal.doneIf or goal.quest) and not goal.optional and goal.t ~= "note" and goalApplies(goal) then
+			any = true
+			if not goalDone(s, g, goal) then all = false break end
+		end
+	end
+	v = any and all
+	m[s] = v
+	return v
+end
+
 goalDone = function(s, g, goal)
 	local t = goal.t
 	local C = Compat()
-	if t ~= "accept" and checked(s, g) then return true end
+	if checked(s, g) then return true end
 	local now = Own.passedNow[guide.id]
 	if now and now[Own.key(s, g)] then return true end
 	if goal.doneIf then
@@ -2015,16 +2187,20 @@ goalDone = function(s, g, goal)
 			if not Own.predicateHolds(p) then holds = false break end
 		end
 		Own.inDone = false
-		return holds
+		if holds then return true end
+		return not Own.anchoring and s < Own.anchorNow()
 	end
+	if not Own.anchoring and isManual(goal) and (s < Own.anchorNow() or Own.stepAnswered(s)) then return true end
 	if t == "accept" then
-		return C.IsOnQuest(goal.quest) or questDone(goal.quest) or Own.abandonedByGuide(goal.quest, s) or Own.lostHeld(goal.quest, s)
+		return Own.acceptHeld(s, g, goal)
 	elseif t == "turnin" then
 		if goal.direct then return (C.IsQuestCompleted(goal.quest) or Own.laterQuestDone(s, g)) and true or false end
 		return questDone(goal.quest) and true or false
 	elseif t == "complete" then
 		if questDone(goal.quest) or C.IsQuestReadyForTurnIn(goal.quest) then return true end
-		if goal.future and not C.IsOnQuest(goal.quest) then return false end
+		if goal.future and not C.IsOnQuest(goal.quest) then
+			return false
+		end
 		if goal.oi then
 			local d, oc, om = objectiveState(goal)
 			if d then return true end
@@ -2178,7 +2354,23 @@ function Own.goalsDone(s)
 		local goal = goals[g]
 		if Own.holds(s, goal) and goalApplies(goal) and not unavailableFor(goal) and not goalDone(s, g, goal) then return false end
 	end
-	return true
+	return not Own.optionalHeld(s)
+end
+
+function Own.optionalHeld(s)
+	local goals = guide.steps[s].goals
+	local held = false
+	for g = 1, #goals do
+		local goal = goals[g]
+		if goalApplies(goal) then
+			if Own.holds(s, goal) then return false end
+			if not held and goal.optional and not goal.sticky and goal.quest and goal.t ~= "accept" and goal.t ~= "note"
+				and Own.questHeld(goal.quest) and not Own.goalSkipped(s, g) and not goalDone(s, g, goal) then
+				held = true
+			end
+		end
+	end
+	return held
 end
 
 local function stepDone(s)
@@ -2227,20 +2419,81 @@ function Own.nextStepDone(s)
 	return false
 end
 
+Own.WEAK_REACH = 25
 local function anchorStep()
 	local steps = guide.steps
+	local weak
 	for s = #steps, 1, -1 do
 		local step = steps[s]
 		if not step.only then
 			for g, goal in ipairs(step.goals) do
 				if not goal.only and not goal.optional and isQuestGoal(goal) and goalApplies(goal) then
 					local done, cur = goalDone(s, g, goal)
-					if done or (goal.oi and (cur or 0) > 0) then return s end
+					local q = goal.quest
+					if done and goal.t == "accept" and not questDone(q) and Own.inLog(q)
+						and not ((cur or 0) > 0) and not Own.questProgress(q) then
+						weak = weak or s
+					elseif done or (goal.oi and (cur or 0) > 0) then
+						if weak and weak - s <= Own.WEAK_REACH then return weak end
+						return s
+					end
+				elseif goal.doneIf and not goal.optional and goalApplies(goal) and stepApplies(step)
+					and Own.goalDoneSelf(s, g, goal) and Own.saysProgress(goal) then
+					if weak and weak - s <= Own.WEAK_REACH then return weak end
+					return s
 				end
 			end
 		end
 	end
-	return 0
+	return weak or 0
+end
+
+Own.progMemo = {}
+function Own.questProgress(q)
+	local v = Own.progMemo[q]
+	if v ~= nil then return v end
+	local C = Compat()
+	v = C.IsQuestReadyForTurnIn(q) and true or false
+	if not v then
+		local objs = C.GetQuestObjectives(q)
+		for _, o in ipairs(type(objs) == "table" and objs or NONE) do
+			if o.finished or (tonumber(o.numFulfilled) or 0) > 0 then v = true break end
+		end
+	end
+	Own.progMemo[q] = v
+	return v
+end
+
+function Own.holdsByDefault(p)
+	if p.neg then return true end
+	if p.k == "x" then return true end
+	if p.k == "vehicle" or p.k == "indoors" then return not p.on end
+	if p.k == "or" then
+		for _, q in ipairs(p.ps or NONE) do
+			if Own.holdsByDefault(q) then return true end
+		end
+	end
+	return false
+end
+function Own.saysProgress(goal)
+	local idle = false
+	for _, p in ipairs(goal.doneIf) do
+		if Own.holdsByDefault(p) then idle = true break end
+	end
+	if not idle then return true end
+	local q = goal.quest
+	return q ~= nil and (questDone(q) or Own.questProgress(q)) and true or false
+end
+
+function Own.anchorNow()
+	if Own.anchorGen == generation and Own.anchorGuide == guide then return Own.anchorAt end
+	if Own.anchoring then return 0 end
+	Own.anchoring = true
+	local ok, a = pcall(anchorStep)
+	Own.anchoring = nil
+	a = ok and a or 0
+	Own.anchorGen, Own.anchorGuide, Own.anchorAt = generation, guide, a
+	return a
 end
 
 function Own.catchUp(anchor, level)
@@ -2252,13 +2505,13 @@ function Own.catchUp(anchor, level)
 	local chain = Own.chainOf(guide)
 	local function low(goal)
 		local qlvl = tonumber(goal.qlvl)
-		return qlvl ~= nil and qlvl < level - 2
+		if qlvl then return qlvl < level - 2 end
+		return Own.isGrey(goal, level)
 	end
 	local worth = {}
 	for _, goal in ipairs(chain.accepts) do
 		local s = stepOf[goal]
-		local qlvl = tonumber(goal.qlvl)
-		if not (qlvl and C.IsQuestTrivial(qlvl, level)) and not (s and s < anchor and low(goal)) then
+		if not Own.isGrey(goal, level) and not (s and s < anchor and low(goal)) then
 			worth[#worth + 1] = goal
 		end
 	end
@@ -2272,7 +2525,7 @@ function Own.catchUp(anchor, level)
 					and low(goal) and not needs[q] and not questDone(q) then
 					if C.IsOnQuest(q) then
 						if not C.IsQuestReadyForTurnIn(q) then out[q] = "log" end
-					elseif not C.IsQuestTrivial(tonumber(goal.qlvl), level) then
+					elseif not Own.isGrey(goal, level) then
 						out[q] = true
 					end
 				end
@@ -2294,7 +2547,9 @@ function Own.catchUpPast(level)
 		local targets = {}
 		for _, goal in ipairs(chain.accepts) do
 			local qlvl = tonumber(goal.qlvl)
-			if qlvl and qlvl >= level - 2 and not targets[goal.quest] then
+			local worth
+			if qlvl then worth = qlvl >= level - 2 else worth = not Own.isGrey(goal, level) end
+			if worth and not targets[goal.quest] then
 				targets[goal.quest] = true
 				local seen, queue, head = { [goal.quest] = true }, { goal.quest }, 1
 				while queue[head] do
@@ -2319,7 +2574,9 @@ function Own.catchUpPast(level)
 		if stepApplies(step) then
 			for _, goal in ipairs(step.goals) do
 				local q, qlvl = goal.quest, tonumber(goal.qlvl)
-				if (goal.t == "accept" or goal.direct) and q and qlvl and qlvl < level - 2 and not goal.optional
+				local behind
+				if qlvl then behind = qlvl < level - 2 else behind = q ~= nil and Own.isGrey(goal, level) end
+				if (goal.t == "accept" or goal.direct) and q and behind and not goal.optional
 					and Guides.Matches(goal.only, player) and not questDone(q)
 					and (counts[q] or 0) < Own.CHAIN_WORTH then
 					if not C.IsOnQuest(q) then
@@ -2452,7 +2709,7 @@ function Own.jump(s)
 		if to and to > s and Own.predicateHolds(k.when) then
 			local sk = skippedFor(guide.id, true)
 			for t = s, to - 1 do
-				if not sk[t] then sk[t] = "jump" end
+				if not sk[t] and not Own.stepHeld(guide.steps[t]) then sk[t] = "jump" end
 			end
 			return true
 		end
@@ -2558,7 +2815,7 @@ function Own.goTake(s, e)
 	local sk = skippedFor(guide.id, true)
 	if to > s then
 		for t = s + 1, to - 1 do
-			if not sk[t] and not Own.goHeld(guide.steps[t]) then sk[t] = "jump" end
+			if not sk[t] and not Own.stepHeld(guide.steps[t]) then sk[t] = "jump" end
 		end
 	else
 		local m = manualFor(guide.id)
@@ -3144,6 +3401,7 @@ local function waypointOf(g, goal, at, s, held)
 		r = goal.r or DEFAULT_RADIUS, area = area,
 		search = area and goal.spread or nil,
 		spots = many and goal.spots or nil, spot = many and Spots.index(goal) or nil,
+		point = (not area) or nil,
 	}
 end
 
@@ -3225,7 +3483,7 @@ function Own.alongAim(q)
 	return best
 end
 
-local function findWaypoint()
+function Own.findGuideWaypoint()
 	if not current or (current == computed and (Own.startGate(guide) or Own.awayStart(guide))) then return nil end
 	local goals = guide.steps[current].goals
 	if aim then
@@ -3252,6 +3510,11 @@ local function findWaypoint()
 	local grp = focus and groups[focus]
 	if not grp then return nil end
 	local cg, header = Own.currentGoal(current, groups, focus)
+	local lead = cg and Own.leadGoal(current, cg)
+	if lead then
+		local wp = waypointOf(lead, goals[lead])
+		if wp then return wp end
+	end
 	if cg and goals[cg].t == "turnin" then
 		local wp = Own.alongAim(goals[cg].quest)
 		if wp then return wp end
@@ -3269,12 +3532,83 @@ local function findWaypoint()
 			end
 		end
 	end
+	local cgoal = cg and goals[cg]
+	if cgoal and WHO_VERBS[cgoal.t] then
+		local who = npcOf(cgoal)
+		for g = cg + 1, #goals do
+			local nx = goals[g]
+			if nx.t ~= "accept" and nx.t ~= "turnin" then break end
+			local other = npcOf(nx)
+			if other and other ~= who then break end
+			local map, x, y, f, _, z = posOf(nx)
+			if map and x and y then
+				wp = waypointOf(cg, cgoal, { map = map, x = x, y = y, f = f, z = z })
+				if wp then return wp end
+				break
+			end
+		end
+	end
 	local quest = cg and goals[cg].quest
 	if quest then
 		if grp.map then return waypointOf(cg, goals[cg], grp) end
 		for i = focus - 1, 1, -1 do
 			local before = groups[i]
 			if before.map and Own.dealsWith(before, goals, quest) then return waypointOf(cg, goals[cg], before) end
+		end
+	end
+	return nil
+end
+
+function Own.levelRoute(wp)
+	local Lv = ns.Leveling
+	if not (Lv and guide and current and guide.pack == Lv.PACK) then return wp end
+	if current == computed and (Own.startGate(guide) or Own.awayStart(guide)) then return wp end
+	local s = current
+	local step = guide.steps[s]
+	local ok, out = pcall(Lv.Route, wp, guide, step, s, function(g)
+		local goal = step.goals[g]
+		return goal == nil or not goalApplies(goal) or goalDone(s, g, goal)
+	end)
+	if ok then return out end
+	return wp
+end
+
+function Own.levelMoved()
+	local Lv = ns.Leveling
+	if not (Lv and Lv.Moved and guide and current and guide.pack == Lv.PACK) then return false end
+	local s = current
+	local step = guide.steps[s]
+	local ok, moved = pcall(Lv.Moved, step, function(g)
+		local goal = step.goals[g]
+		return goal == nil or not goalApplies(goal) or goalDone(s, g, goal)
+	end)
+	return ok and moved == true
+end
+
+local function findWaypoint()
+	return Own.levelRoute(Own.findGuideWaypoint())
+end
+
+Own.LEAD = { talk = true, interact = true, use = true }
+Own.LEAD_SAME = 0.3
+
+function Own.leadGoal(s, cg)
+	local goals = guide.steps[s].goals
+	local cur = goals[cg]
+	if not (cur and cur.map and cur.x and cur.y) then return nil end
+	for g = 1, cg - 1 do
+		local goal = goals[g]
+		if goal.optional and Own.LEAD[goal.t] and not goal.sticky and goal.map and goal.x and goal.y
+			and not Own.passedLead[goal] and goalApplies(goal) and not Own.goalSkipped(s, g) and not goalDone(s, g, goal) then
+			local far = goal.map ~= cur.map or math.abs(goal.x - cur.x) >= Own.LEAD_SAME or math.abs(goal.y - cur.y) >= Own.LEAD_SAME
+			if far then
+				local later = false
+				for j = g + 1, #goals do
+					local o = goals[j]
+					if o.t ~= "note" and not o.optional and goalApplies(o) and goalDone(s, j, o) then later = true break end
+				end
+				if not later then return g end
+			end
 		end
 	end
 	return nil
@@ -3802,6 +4136,9 @@ function Own.arriveStep(s, c, px, py)
 				arrived[goal] = true
 				hit = true
 			end
+		elseif Own.LEAD[goal.t] and goal.optional and not Own.passedLead[goal] and goalApplies(goal) and Own.reached(goal, c, px, py) then
+			Own.passedLead[goal] = true
+			hit = true
 		end
 	end
 	return hit
@@ -3836,6 +4173,7 @@ local function checkArrival()
 		Own.currentGoal(current, groups, focus)
 		if Own.nearMoved then hit = true end
 	end
+	if Own.levelMoved() then hit = true end
 	if Own.hereTick(c, px, py) then hit = true end
 	if hit then requestUpdate() end
 end
@@ -3867,6 +4205,7 @@ local function updateTicker()
 	end
 	useActive()
 	if not need then need = Spots.waypointGoal() ~= nil or (guide ~= nil and current ~= nil and Own.nearPick[guide.steps[current]] ~= nil) end
+	if not need and guide ~= nil and current ~= nil and ns.Leveling and ns.Leveling.objPick then need = ns.Leveling.objPick[guide.steps[current]] ~= nil end
 	if not need then need = Own.hereAllN > 0 or Own.hereOnN > 0 end
 	if need and not ticker then
 		ticker = ns.NewTicker(ARRIVAL_POLL, checkArrival)
@@ -4339,7 +4678,9 @@ function Own.queueSkips(s)
 	end
 end
 
+Own.HOLD_LOST = false
 function Own.holdLost(from, to)
+	if not Own.HOLD_LOST then return false end
 	local st, C = ns.CharState(), Compat()
 	local mine = st.lostQuests and st.lostQuests[guide.id]
 	local held = false
@@ -4477,7 +4818,7 @@ local function evaluateLoaded(active)
 			if to and to > 1 then
 				local sk = skippedFor(guide.id, true)
 				for t = 1, math.min(to, #guide.steps + 1) - 1 do
-					if not sk[t] and not Own.goHeld(guide.steps[t]) then sk[t] = "jump" end
+					if not sk[t] and not Own.stepHeld(guide.steps[t]) then sk[t] = "jump" end
 				end
 			end
 		end
@@ -6672,6 +7013,7 @@ function Engine.ResetProgress()
 	state.manual[guide.id] = nil
 	state.skipped[guide.id] = nil
 	state.when[guide.id] = nil
+	if type(state.go) == "table" then state.go[guide.id] = nil end
 	pin, pinDone, aim, passedUpTo, placing = nil, nil, nil, 0, GetTime() + PLACE_SECONDS
 	evaluate()
 end
@@ -6685,6 +7027,7 @@ local function onUpdateEvent() requestUpdate() end
 for _, event in ipairs({
 	"QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_LOG_UPDATE", "QUEST_WATCH_UPDATE",
 	"BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "PLAYER_MONEY",
+	"UNIT_PHASE",
 	"PLAYER_XP_UPDATE",
 	"SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
 	"LEARNED_SPELL_IN_SKILL_LINE", "SPELLS_CHANGED", "NEW_RECIPE_LEARNED",
@@ -6769,6 +7112,10 @@ ns.RegisterEvent("UNIT_QUEST_LOG_CHANGED", function(_, unit)
 	if unit == "player" then requestUpdate() end
 end)
 
+for _, event in ipairs({ "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE", "QUEST_LOG_CRITERIA_UPDATE" }) do
+	ns.RegisterEvent(event, function() Own.forgetDone() end)
+end
+ns.RegisterEvent("PLAYER_ENTERING_WORLD", function() Own.forgetDone(true) end)
 ns.RegisterEvent("QUEST_TURNED_IN", function(_, questID)
 	if questID then turnedIn[questID] = true end
 	if questID and player then

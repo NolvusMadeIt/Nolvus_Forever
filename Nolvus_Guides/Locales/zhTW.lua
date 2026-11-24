@@ -203,6 +203,7 @@ L["Shortest Path Forever is guiding. Turn off \"Hand guiding to Shortest Path Fo
 L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."] = "指南已隱藏，且「隨指南隱藏箭頭」已開啟，因此箭頭也已隱藏：/nolvus show 可恢復顯示。"
 
 L["Search here"] = "在此搜尋"
+L["In the objective area"] = "在目標區域內"
 L["Arrived"] = "已抵達"
 L["Click the arrow for the next spot"] = "點擊箭頭前往下一處"
 L["Unknown zone"] = "未知地區"

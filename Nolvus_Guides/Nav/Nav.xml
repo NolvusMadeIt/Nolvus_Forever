@@ -23,4 +23,5 @@
 	<Script file="Handoff.lua"/>
 	<Script file="Compass.lua"/>
 	<Script file="Tracked.lua"/>
+	<Script file="Objective.lua"/>
 </Ui>

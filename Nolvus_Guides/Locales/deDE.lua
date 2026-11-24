@@ -186,6 +186,7 @@ L["Levels"] = "Stufen"
 L["From %s"] = "Von %s"
 
 L["Search here"] = "Hier suchen"
+L["In the objective area"] = "Im Zielgebiet"
 L["Arrived"] = "Angekommen"
 L["Click the arrow for the next spot"] = "Klick auf den Pfeil für den nächsten Punkt"
 L["Unknown zone"] = "Unbekanntes Gebiet"

@@ -321,8 +321,9 @@ local function setMode(m)
 		skinCheck:SetVertexColor(r, g, b, 1)
 		skinDisc:SetVertexColor(0.031, 0.024, 0.016, 0.45)
 		distText:SetTextColor(Nav.RGB("arrowNearText"))
-		distText:SetText(m == "search" and L["Search here"] or L["Arrived"])
-		if m == "search" then
+		local _, inArea = Nav.Aimed()
+		distText:SetText(m == "search" and (inArea and L["In the objective area"] or L["Search here"]) or L["Arrived"])
+		if m == "search" and not inArea then
 			etaColor()
 			etaText:SetText(L["Click the arrow for the next spot"])
 			etaText:Show()

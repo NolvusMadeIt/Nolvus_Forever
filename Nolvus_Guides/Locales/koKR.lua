@@ -203,6 +203,7 @@ L["Shortest Path Forever is guiding. Turn off \"Hand guiding to Shortest Path Fo
 L["The guide is hidden and \"Hide the arrow with the guide\" is on, so the arrow is hidden too: /nolvus show brings them back."] = "가이드가 숨겨져 있고 '가이드와 함께 화살표 숨기기'가 켜져 있어 화살표도 숨겨졌습니다: /nolvus show로 다시 표시합니다."
 
 L["Search here"] = "여기서 찾기"
+L["In the objective area"] = "목표 지역 안"
 L["Arrived"] = "도착"
 L["Click the arrow for the next spot"] = "화살표를 클릭하면 다음 지점"
 L["Unknown zone"] = "알 수 없는 지역"
