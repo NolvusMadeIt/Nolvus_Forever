@@ -36,7 +36,7 @@ NS.RegisterDefaults("qol", {
 -- Flare's settings that hold tables: kept as saved tables of their own
 local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true, xpBarLayouts = true,
 	mmButtonMoves = true, mmButtonSpots = true, mmBagLeave = true, mmBagOrder = true, mmNoticeSeen = true,
-	ttMouseoverKinds = true, ttForcedCVars = true }
+	ttMouseoverKinds = true, ttForcedCVars = true, chMutedTabs = true, chHeaderOrder = true }
 
 local tweaks = setmetatable({}, {
 	__index = function(_, k)
@@ -55,7 +55,19 @@ local tweaks = setmetatable({}, {
 		NS.Set(path, v)
 	end,
 })
-F.db = { profile = { tweaks = tweaks }, global = {} }
+-- Flare's account-wide db.global: NolvusDB.flareGlobal (read when used: saved variables load after this file)
+local global = setmetatable({}, {
+	__index = function(_, k)
+		local g = NS.DB().flareGlobal
+		return type(g) == "table" and g[k] or nil
+	end,
+	__newindex = function(_, k, v)
+		local db = NS.DB()
+		if type(db.flareGlobal) ~= "table" then db.flareGlobal = {} end
+		db.flareGlobal[k] = v
+	end,
+})
+F.db = { profile = { tweaks = tweaks }, global = global }
 F.Tweaks = tweaks
 
 -- Minimap (QoL/FlareMinimap*.lua): Flare's minimap.<field> as qol.mm<Field>; off until switched on
@@ -151,6 +163,128 @@ F.db.profile.tooltips = F.ModuleDB("tt", {
 	visibility = { worldUnits = "ttVisWorldUnits", worldObjects = "ttVisWorldObjects", frameUnits = "ttVisFrameUnits",
 		actionBars = "ttVisActionBars", other = "ttVisOther", auras = "ttVisAuras", groupAuras = "ttVisGroupAuras" },
 })
+
+-- Chat (QoL/FlareChat.lua): Flare's chat.<field> as qol.ch<Field>; off until switched on
+NS.RegisterDefaults("qol", {
+	chEnabled = false, chHideCombatLog = false, chSaveHistory = true, chWhisperSound = "off",
+	chCopyButton = true, chIncreaseLineHeight = false, chFadeLines = false,
+	chFormatNPC = false, chFormatPlayer = false, chBetterTimestamps = false, chShowLevel = false,
+	chShortChannels = false, chChannelNames = "full", chRaceIcons = false, chClassIcons = false, chLinkIcons = false,
+	chWhisperMarkers = false, chHideBubblesInInstance = false,
+	chBorderTexture = "thick", chOpacity = 0.75, chUnreadGlow = "say,yell,party,raid,guild,whisper,channel",
+	chTabChannel = false, chEditBoxOpacity = 1, chEditBoxPosition = "inside", chEditBoxStyle = "modern",
+	chEditBoxBorder = "thin", chShowVolume = true, chSocialHide = false, chMenuHide = false, chChannelHide = false,
+	chTextSize = 12, chTabSize = 12, chEditBoxSize = 12,
+})
+-- a font of the chat's: the game's face ("__chat": the chat font), Flare's flags and shadow, the size picked
+local function chatFont(face, sizeKey)
+	return setmetatable({ face = face, flags = "NONE", enableShadow = true, shadowX = 1, shadowY = -1 }, {
+		__index = function(_, k) if k == "size" then return NS.Get("qol." .. sizeKey) end end,
+	})
+end
+F.db.profile.chat = F.ModuleDB("ch", {
+	-- Frame Style FlareUI needs FlareUI's quest tracker (not ported); the fading options come with the
+	-- Visibility module (not ported yet), so Keep Messages Shown has nothing to keep yet
+	frameStyle = "modern", keepMessages = false,
+	chatFont = chatFont("__chat", "chTextSize"), tabFont = chatFont(F.GLOBAL_FONT, "chTabSize"),
+	editBoxFont = chatFont(F.GLOBAL_FONT, "chEditBoxSize"),
+})
+
+-- AceHook's SecureHook / SecureHookScript and AceTimer's ScheduleTimer on a module table (hooks stay for
+-- the session, as Flare's do; a second hook on the same method is skipped, as AceHook refuses it)
+function F.EmbedHooks(obj)
+	local done = setmetatable({}, { __mode = "k" })
+	local function once(target, name)
+		local per = done[target]
+		if not per then per = {}; done[target] = per end
+		if per[name] then return false end
+		per[name] = true
+		return true
+	end
+	function obj:SecureHook(a, b, c)
+		if type(a) == "string" then
+			if once(_G, a) then hooksecurefunc(a, b) end
+		elseif a and once(a, b) then
+			hooksecurefunc(a, b, c)
+		end
+	end
+	function obj:SecureHookScript(frame, script, handler)
+		if frame and once(frame, "script:" .. script) then frame:HookScript(script, handler) end
+	end
+	function obj:ScheduleTimer(fn, delay)
+		if type(fn) == "string" then local name = fn; fn = function() obj[name](obj) end end
+		C_Timer.After(delay or 0, fn)
+	end
+end
+
+-- Keeps Blizzard's controller navigation off a frame (Blizzard's own call; in a fight it waits)
+do
+	local waiting, waiter
+	function F.IgnorePadNav(frame)
+		local mark = _G.SmartNavigation_MarkFrameIgnored
+		if not (frame and mark) then return end
+		if not InCombatLockdown() then pcall(mark, frame) return end
+		waiting = waiting or {}
+		waiting[#waiting + 1] = frame
+		waiter = waiter or CreateFrame("Frame")
+		waiter:RegisterEvent("PLAYER_REGEN_ENABLED")
+		waiter:SetScript("OnEvent", function(self)
+			self:UnregisterAllEvents()
+			local list = waiting or {}
+			waiting = nil
+			for _, f in ipairs(list) do pcall(mark, f) end
+		end)
+	end
+end
+
+-- Flare's settings panel, for the ported modules: its scroll line, and opening a module's options
+-- (Quality of Life, on that module's tab)
+F.SettingsPanel = {}
+local PANEL_TABS = { chat = "Chat" }
+function F.SettingsPanel:Open(key)
+	local UI = NS.UI
+	if not (UI and UI.ShowOptions) then return end
+	UI.ShowOptions("qol")
+	local tab = PANEL_TABS[key]
+	if tab and UI.Options and UI.Options.Select then UI.Options.Select("qol", F.L[tab]) end
+end
+-- Blizzard's own thin scroll bar in a ScrollFrame's right gutter, shown when there is something to
+-- scroll, plus mouse wheel scrolling
+function F.SettingsPanel.AttachScrollLine(scroll, parent, step)
+	local SCALE = 0.7
+	local line = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+	line:SetScale(SCALE)
+	line:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 5 / SCALE, 0)
+	line:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 5 / SCALE, 0)
+	local setting = false
+	local function Update()
+		local range = scroll:GetVerticalScrollRange() or 0
+		local h = scroll:GetHeight() or 0
+		if not scroll:IsShown() or range <= 0.5 or h <= 0 then line:Hide() return end
+		local visible = h / (h + range)
+		line:Show()
+		setting = true
+		line:SetVisibleExtentPercentage(visible)
+		line:SetPanExtentPercentage(math.max(0.01, visible * 0.25))
+		line:SetScrollPercentage(math.max(0, math.min(1, (scroll:GetVerticalScroll() or 0) / range)), true)
+		setting = false
+	end
+	line:RegisterCallback("OnScroll", function(_, position)
+		if setting then return end
+		scroll:SetVerticalScroll(math.max(0, math.min(1, position or 0)) * (scroll:GetVerticalScrollRange() or 0))
+	end, line)
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		local range = self:GetVerticalScrollRange() or 0
+		self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - delta * (step or 40))))
+	end)
+	scroll:HookScript("OnVerticalScroll", Update)
+	scroll:HookScript("OnScrollRangeChanged", Update)
+	scroll:HookScript("OnSizeChanged", Update)
+	scroll:HookScript("OnShow", Update)
+	scroll:HookScript("OnHide", Update)
+	Update()
+end
 
 -- aura icons of the ported modules: "solo" or "group", for Tooltips' At the Cursor on Buffs/Debuffs and
 -- Party/Raid Auras (only noted, never written on the buttons)

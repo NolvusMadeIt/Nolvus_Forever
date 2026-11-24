@@ -641,6 +641,135 @@ do
 	})
 end
 
+-- Chat (FlareUI's module: QoL/FlareChat.lua)
+do
+	local CH = L["Chat"]
+	local function chat() local f = QoL.FlareNS return f and f.Chat end
+	local function other() local c = chat() return c and c.GetOtherChatAddon and c:GetOtherChatAddon() end
+	local function off() return not QoL.On("chEnabled") or other() ~= nil end
+	local function pct(v) return math.floor(v * 100 + 0.5) .. "%" end
+	local enabledHelp = Flare.Help(L["Blizzard's chat windows in Forever's bronze: tabs on a header, header buttons, a copy button, links you can copy, saved history, pop-out windows and tidier lines."] .. " " .. L["Every option below needs it on. Turning it off takes effect after a reload."] .. " " .. L["Off while Chattynator is loaded: it has its own chat windows."])
+
+	register(QOL, CH, L["Frame"], {
+		{ kind = "toggle", key = "qol.chEnabled", label = L["Chat"], help = enabledHelp, disabled = function() return other() ~= nil end,
+			search = "chat, chat window, chat tabs, chat skin, chat frame, copy chat, chat history" },
+		{ kind = "slider", key = "qol.chOpacity", label = L["Background Opacity"], min = 0, max = 1, step = 0.05, format = pct, disabled = off,
+			help = L["How dark the chat's background is."] },
+		{ kind = "dropdown", key = "qol.chBorderTexture", label = L["Border"], disabled = off,
+			choices = { { value = "thick", label = L["Thick"] }, { value = "thin", label = L["Thin"] }, { value = "none", label = L["None"] } },
+			help = L["The border around the chat. None hides it."] },
+		{ kind = "toggle", label = L["Social"], disabled = off, get = function() return not ns.Get("qol.chSocialHide") end,
+			set = function(on) if on == nil then on = true end ns.Set("qol.chSocialHide", not on) end,
+			help = L["Buttons on the chat's header. Tick the ones you want:\n* Social: friends and Quick Join\n* Chat Channels: channels and voice chat\n* Chat Menu: emotes, languages and chat options\n* Volume: the game's master volume. Click to mute or unmute, mouse wheel for louder or quieter"], search = "header buttons, quick join, friends button" },
+		{ kind = "toggle", label = L["Chat Channels"], disabled = off, get = function() return not ns.Get("qol.chChannelHide") end,
+			set = function(on) if on == nil then on = true end ns.Set("qol.chChannelHide", not on) end,
+			help = L["Buttons on the chat's header. Tick the ones you want:\n* Social: friends and Quick Join\n* Chat Channels: channels and voice chat\n* Chat Menu: emotes, languages and chat options\n* Volume: the game's master volume. Click to mute or unmute, mouse wheel for louder or quieter"], search = "header buttons, channels button, voice" },
+		{ kind = "toggle", label = L["Chat Menu"], disabled = off, get = function() return not ns.Get("qol.chMenuHide") end,
+			set = function(on) if on == nil then on = true end ns.Set("qol.chMenuHide", not on) end,
+			help = L["Buttons on the chat's header. Tick the ones you want:\n* Social: friends and Quick Join\n* Chat Channels: channels and voice chat\n* Chat Menu: emotes, languages and chat options\n* Volume: the game's master volume. Click to mute or unmute, mouse wheel for louder or quieter"], search = "header buttons, chat menu, emotes, languages" },
+		{ kind = "toggle", key = "qol.chShowVolume", label = L["Volume"], disabled = off,
+			help = L["Buttons on the chat's header. Tick the ones you want:\n* Social: friends and Quick Join\n* Chat Channels: channels and voice chat\n* Chat Menu: emotes, languages and chat options\n* Volume: the game's master volume. Click to mute or unmute, mouse wheel for louder or quieter"], search = "header buttons, volume, mute" },
+	})
+
+	local function blizzBox() return off() or ns.Get("qol.chEditBoxStyle") == "flareui" end
+	register(QOL, CH, L["Edit Box"], {
+		{ kind = "slider", key = "qol.chEditBoxOpacity", label = L["Edit Box Opacity"], min = 0, max = 1, step = 0.05, format = pct, disabled = off,
+			help = L["How see-through the edit box is."] },
+		{ kind = "dropdown", key = "qol.chEditBoxStyle", label = L["Edit Box Style"], disabled = off,
+			choices = { { value = "modern", label = L["Modern"] }, { value = "flareui", label = L["Blizzard"] } },
+			help = L["How the box you type in looks:\n* Blizzard: Blizzard's own edit box, in bronze\n* Modern: a dark box with the border of your choice"] },
+		{ kind = "dropdown", key = "qol.chEditBoxBorder", label = L["Edit Box Border"], disabled = blizzBox, child = true,
+			choices = { { value = "none", label = L["None"] }, { value = "thick", label = L["Thick"] }, { value = "thin", label = L["Thin"] } },
+			help = L["The border around the Modern edit box. None leaves the dark box without an edge."] },
+		{ kind = "dropdown", key = "qol.chEditBoxPosition", label = L["Edit Box Position"], disabled = off,
+			choices = { { value = "inside", label = L["Inside"] }, { value = "below", label = L["Below"] }, { value = "above", label = L["Above"] } },
+			help = L["Where you type."] .. " " .. L["Below and Above keep the latest messages in view."] },
+	})
+
+	local glow = {}
+	for _, k in ipairs({ { "say", L["Say"] }, { "yell", L["Yell"] }, { "party", L["Party"] }, { "raid", L["Raid"] },
+		{ "guild", L["Guild"] }, { "whisper", L["Whispers"] }, { "channel", L["Channels"] } }) do
+		glow[#glow + 1] = { kind = "toggle", label = L["Tab Glow"] .. ": " .. k[2], disabled = off,
+			get = function()
+				for token in tostring(ns.Get("qol.chUnreadGlow") or ""):gmatch("[^,]+") do if token == k[1] then return true end end
+				return false
+			end,
+			set = function(on)
+				if on == nil then on = true end
+				local list = {}
+				for _, kind in ipairs({ "say", "yell", "party", "raid", "guild", "whisper", "channel" }) do
+					local has = false
+					for token in tostring(ns.Get("qol.chUnreadGlow") or ""):gmatch("[^,]+") do if token == kind then has = true end end
+					if kind == k[1] then has = on end
+					if has then list[#list + 1] = kind end
+				end
+				ns.Set("qol.chUnreadGlow", #list > 0 and table.concat(list, ",") or "none")
+			end,
+			help = L["Which messages make a chat tab glow when you're on another tab. The glow takes the colour of the newest message: green for guild, blue for party and so on."] .. " " .. L["Right-click a tab and pick Mute Tab to stop only that tab glowing."],
+			search = "tab glow, unread, flash tab, new message" }
+	end
+	glow[#glow + 1] = { kind = "dropdown", key = "qol.chWhisperSound", label = L["Whisper Sound"], disabled = off,
+		choices = { { value = "off", label = L["Off"] }, { value = "raidwarning", label = L["Raid Warning"] }, { value = "alarm", label = L["Alarm"] }, { value = "whisper", label = L["Whisper"] } },
+		help = L["A sound when someone whispers you. Picking one plays it."], search = "whisper sound, tell sound, alert" }
+	register(QOL, CH, L["Notifications"], glow)
+
+	register(QOL, CH, L["Tweaks"], {
+		{ kind = "toggle", key = "qol.chCopyButton", label = L["Copy Chat Button"], disabled = off,
+			help = L["A note icon in each chat window's top right corner. Click it to copy that window's lines."] },
+		{ kind = "toggle", key = "qol.chSaveHistory", label = L["Save History"], disabled = off,
+			help = L["Keeps your conversations through reloads and relogs: what players say, and your whispers."] .. " " .. L["Loot, money and system lines aren't kept. Old lines show the time they were said."] },
+		{ kind = "toggle", key = "qol.chHideCombatLog", label = L["Hide Combat Log"], disabled = off,
+			help = L["Removes the Combat Log tab."] .. " " .. L["Needs a reload."] },
+		{ kind = "toggle", key = "qol.chHideBubblesInInstance", label = L["Hide Bubbles in Instances"], disabled = off,
+			help = L["No chat bubbles in dungeons, raids and battlegrounds."] },
+		{ kind = "toggle", key = "qol.chIncreaseLineHeight", label = L["Increase Line Height"], disabled = off,
+			help = L["A little more space between chat lines."] },
+		{ kind = "toggle", key = "qol.chTabChannel", label = L["Tab Sets Channel"], disabled = off,
+			help = L["Clicking a chat tab that shows only one kind of chat, like Guild or Party, makes it the kind you type in."] .. " " .. L["A tab that shows several kinds keeps your current one. A Party or Raid tab sets Say while you're not in one."] },
+		{ kind = "toggle", key = "qol.chFadeLines", label = L["Fade Old Lines"], disabled = off,
+			help = L["Lines fade one by one, oldest first, a few seconds after they arrive. Pointing at the chat or typing brings them back."] },
+	})
+
+	local NOTE = " " .. L["These only work outside dungeons, raids and battlegrounds."]
+	local function icon(key, label)
+		return { kind = "toggle", key = key, label = label, disabled = off,
+			help = L["Icons in chat:\n* Item and Spell Icons: the item's or spell's icon inside its link\n* Race Icons: the sender's race icon before their name\n* Class Icons: the sender's class icon before their name"] .. NOTE, search = "chat icons, race icon, class icon, item icon" }
+	end
+	register(QOL, CH, L["Formatting"], {
+		{ kind = "dropdown", key = "qol.chChannelNames", label = L["Channel Names"], disabled = off,
+			choices = { { value = "full", label = L["Full"] }, { value = "short", label = L["Short"] }, { value = "number", label = L["Number"] } },
+			set = function(v)
+				if v == nil then v = "full" end
+				ns.Set("qol.chShortChannels", v ~= "full")
+				ns.Set("qol.chChannelNames", v)
+			end,
+			help = L["How channels show in chat:\n* Full: \"[1. General - Elwynn Forest]\"\n* Short: \"[1. General]\", \"[G]\" for Guild, \"[P]\" for Party\n* Number: \"[1]\", \"[G]\", \"[P]\""] .. NOTE,
+			search = "short channels, channel names, trade, general" },
+		icon("qol.chLinkIcons", L["Item and Spell Icons"]),
+		icon("qol.chRaceIcons", L["Race Icons"]),
+		icon("qol.chClassIcons", L["Class Icons"]),
+		{ kind = "toggle", key = "qol.chFormatPlayer", label = L["Better Player Names"], disabled = off,
+			help = L["Player names in their class colour, without the realm. Say lines start with a clickable [Say] that switches your chat to Say."] .. NOTE },
+		{ kind = "toggle", key = "qol.chFormatNPC", label = L["Better NPC Names"], disabled = off,
+			help = L["NPC speech starts with an orange [Name] instead of \"Name says:\"."] .. NOTE },
+		{ kind = "toggle", key = "qol.chWhisperMarkers", label = L["Whisper Markers"], disabled = off,
+			help = L["A green \">\" before whispers you get and a red \"<\" before ones you send, instead of \"whispers:\" and \"To\"."] .. NOTE },
+		{ kind = "toggle", key = "qol.chBetterTimestamps", label = L["Better Timestamps"], disabled = off,
+			help = L["A short time in blue before each message, like <12:30>."] .. NOTE },
+		{ kind = "toggle", key = "qol.chShowLevel", label = L["Level Before Names"], disabled = off,
+			help = L["The sender's level before their name, when known."] .. NOTE },
+	})
+
+	local function size(key, label, text)
+		return { kind = "slider", key = key, label = label, min = 8, max = 24, step = 1, format = "%d", disabled = off, help = text .. " " .. L["The game's own font, at this size."] }
+	end
+	register(QOL, CH, L["Fonts"], {
+		size("qol.chTextSize", L["Chat Text"], L["Messages in every chat window."]),
+		size("qol.chTabSize", L["Tabs"], L["Chat tab names."]),
+		size("qol.chEditBoxSize", L["Edit Box"], L["What you type."]),
+	})
+end
+
 register(QOL, L["Extras"], L["Fishing"], {
 	{ kind = "toggle", key = "qol.flareFishCast", label = L["Double-Click to Fish"],
 		help = Flare.Help(L["With a fishing pole equipped, right-click the world twice quickly to cast Fishing."] .. " " .. L["Doesn't work in combat or in the Gamepad UI."]),
