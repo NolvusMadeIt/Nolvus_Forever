@@ -3305,7 +3305,14 @@ end
 
 function GF.ApplyLock()
 	if not F then return end
-	grip:SetShown(not ns.Get("ui.locked"))
+	local locked = ns.Get("ui.locked") and true or false
+	if locked then
+		if F.psDragging then GF.DragStop() end
+		if grip:GetScript("OnUpdate") then grip:GetScript("OnMouseUp")(grip) end
+	end
+	grip:SetShown(not locked)
+	-- not movable while locked: nothing (a skin's title bar included) can start a move
+	F:SetMovable(not locked)
 end
 
 function GF.ApplyWidth()
@@ -3366,7 +3373,7 @@ local APPLY = {
 	["ui.upcoming"] = function() GF.Render() end,
 	["ui.upcomingOpen"] = function() GF.Render() end,
 	["ui.showNotes"] = function() GF.Render() end,
-	["ui.notesOpen"] = function() tipOpen = ns.Get("ui.notesOpen") and true or false; GF.Render() end,
+	["ui.notesOpen"] = function() tipOpen = ns.Get("ui.notesOpen") and true or false; GF.Render(); GF.Layout() end,
 	["ui.maxHeight"] = function() GF.Layout() end,
 	["ui.height"] = function() GF.Layout() end,
 	["ui.wholeStep"] = function() resetModel(); GF.Render() end,
@@ -3597,7 +3604,7 @@ end
 local savePosition = GF.SavePosition
 
 local function dragStart()
-	if ns.Get("ui.locked") then return end
+	if ns.Get("ui.locked") or not F:IsMovable() then return end
 	if InCombatLockdown and InCombatLockdown() and F:IsProtected() then return end
 	F.psDragging = true
 	F:StartMoving()
@@ -3894,9 +3901,11 @@ local function build()
 	F = CreateFrame("Frame", "NolvusGuideFrame", UIParent)
 	F:SetFrameStrata("MEDIUM")
 	F:SetClampedToScreen(true)
-	F:SetMovable(true)
+	F:SetMovable(not ns.Get("ui.locked"))
 	F:EnableMouse(true)
 	F:SetSize(ns.Get("ui.width") or 340, 200)
+	-- every drag of the window (its strips, a skin's title bar) goes through the lock-aware handlers
+	F.psDragStart, F.psDragStop = GF.DragStart, GF.DragStop
 	F.psHeadInside = true   -- the window's name sits inside its frame's top, not above it
 	Theme.Skin(F, "window")
 	F:SetScript("OnEnter", function() GF.HoverIn() end)

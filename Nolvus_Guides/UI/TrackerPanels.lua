@@ -649,6 +649,7 @@ local function layoutNpc(p, width)
 	local padX, headH, gap, padB = pads(p)
 	if p.Grip then
 		p.Grip:SetShown(open and detached(p) and not npcLocked())
+		p:SetMovable(detached(p) and not npcLocked())
 		-- inside the tracker's frame (over its metal) when it wears it
 		local S = p.psFramed and style()
 		local inX, inY = S and (S.fill + 2) or 1, S and (S.fill + 2) or 1
@@ -1331,12 +1332,14 @@ local function build()
 	np:SetMovable(true)
 	local function dragStart()
 		if not detached(np) or npcLocked() then return end
+		np:SetMovable(true)
 		np:StartMoving()
 	end
 	local function dragStop()
 		np:StopMovingOrSizing()
 		if detached(np) then npcSave(np) end
 	end
+	np.psDragStart, np.psDragStop = dragStart, dragStop   -- a skin's title bar too
 	np.head:RegisterForDrag("LeftButton")
 	np.head:SetScript("OnDragStart", dragStart)
 	np.head:SetScript("OnDragStop", dragStop)

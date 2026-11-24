@@ -2869,3 +2869,4 @@ L["NPC & Tips in dungeons and battlegrounds"] = "NPC & Tips em masmorras e campo
 L["What the NPC & Tips window does in dungeons, raids, battlegrounds and arenas."] = "O que a janela NPC & Tips faz em masmorras, raides, campos de batalha e arenas."
 L["Reset NPC & Tips position"] = "Redefinir a posição do NPC & Tips"
 L["Put the NPC & Tips window back beside the tracker at its default size."] = "Coloca a janela NPC & Tips de volta ao lado do rastreador no tamanho padrão."
+L["Shows each step's tip in full, with its picture, instead of one line. Clicking a tip in the tracker opens or closes it too."] = "Mostra a dica de cada etapa completa, com a imagem, em vez de uma linha. Clicar numa dica no rastreador também a abre ou fecha."

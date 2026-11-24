@@ -1005,6 +1005,9 @@ local function buildAlone()
 		local T = TS()
 		if T and T.SaveDrag then T.SaveDrag(self) end
 	end)
+	-- a skin's title bar drags through these too (Lock window, and the spot is saved)
+	F.psDragStart = function() F:GetScript("OnDragStart")(F) end
+	F.psDragStop = function() F:GetScript("OnDragStop")(F) end
 	F:Hide()
 	return F
 end

@@ -2630,3 +2630,4 @@ L["NPC & Tips in dungeons and battlegrounds"] = "地城和戰場中的 NPC & Tip
 L["What the NPC & Tips window does in dungeons, raids, battlegrounds and arenas."] = "在地城、團隊副本、戰場和競技場中 NPC & Tips 視窗的行為。"
 L["Reset NPC & Tips position"] = "重置 NPC & Tips 位置"
 L["Put the NPC & Tips window back beside the tracker at its default size."] = "將 NPC & Tips 視窗以預設大小放回追蹤器旁邊。"
+L["Shows each step's tip in full, with its picture, instead of one line. Clicking a tip in the tracker opens or closes it too."] = "完整顯示每個步驟的提示（含圖片），而不是只顯示一行。在追蹤器中點擊提示也可展開或收起。"

@@ -2941,3 +2941,4 @@ L["NPC & Tips in dungeons and battlegrounds"] = "NPC & Tips в подземел�
 L["What the NPC & Tips window does in dungeons, raids, battlegrounds and arenas."] = "Что делает окно NPC & Tips в подземельях, рейдах, на полях боя и аренах."
 L["Reset NPC & Tips position"] = "Сбросить положение NPC & Tips"
 L["Put the NPC & Tips window back beside the tracker at its default size."] = "Возвращает окно NPC & Tips к трекеру в размере по умолчанию."
+L["Shows each step's tip in full, with its picture, instead of one line. Clicking a tip in the tracker opens or closes it too."] = "Показывает совет каждого шага целиком, с картинкой, а не одной строкой. Щелчок по совету в трекере тоже разворачивает или сворачивает его."

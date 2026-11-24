@@ -586,6 +586,17 @@ local function title(f, host, point, rel, x, y)
 	return fs
 end
 
+-- a skin's title bar drags the window through the window's own handlers (f.psDragStart/Stop:
+-- the guide window's honour Lock window and save where it lands); plain movable frames as before
+function Theme.SkinDragStart(f)
+	if rawget(f, "psDragStart") then return f.psDragStart() end
+	if f:IsMovable() then f:StartMoving() end
+end
+function Theme.SkinDragStop(f)
+	if rawget(f, "psDragStop") then return f.psDragStop() end
+	f:StopMovingOrSizing()
+end
+
 local function dragBar(f, host)
 	local bar = child(f, "drag", 7, "Button")
 	bar:SetParent(host)
@@ -593,8 +604,8 @@ local function dragBar(f, host)
 	bar:EnableMouse(true)
 	bar:RegisterForDrag("LeftButton")
 	if not bar.psWired then
-		bar:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
-		bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+		bar:SetScript("OnDragStart", function() Theme.SkinDragStart(f) end)
+		bar:SetScript("OnDragStop", function() Theme.SkinDragStop(f) end)
 		bar.psWired = true
 	end
 	return bar
@@ -639,8 +650,8 @@ local GUIDE = {
 		if not bar then
 			bar = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 			bar:RegisterForDrag("LeftButton")
-			bar:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
-			bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+			bar:SetScript("OnDragStart", function() Theme.SkinDragStart(f) end)
+			bar:SetScript("OnDragStop", function() Theme.SkinDragStop(f) end)
 			local fs = bar:CreateFontString(nil, "OVERLAY")
 			Theme.Font(fs, "label")
 			fs:SetWordWrap(false)
@@ -1019,8 +1030,8 @@ local function questWatch(f, kit)
 	if not head then
 		head = CreateFrame("Button", nil, f)
 		head:RegisterForDrag("LeftButton")
-		head:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
-		head:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+		head:SetScript("OnDragStart", function() Theme.SkinDragStart(f) end)
+		head:SetScript("OnDragStop", function() Theme.SkinDragStop(f) end)
 		head.Art = head:CreateTexture(nil, "BACKGROUND")
 		head.Art:SetAllPoints(head)
 		head.Text = head:CreateFontString(nil, "OVERLAY", ObjectiveTrackerHeaderFont and "ObjectiveTrackerHeaderFont" or "GameFontNormalMed2")
@@ -1263,8 +1274,8 @@ local function citadelGuide(f, kit)
 	if not bar then
 		bar = CreateFrame("Button", nil, f)
 		bar:RegisterForDrag("LeftButton")
-		bar:SetScript("OnDragStart", function() if f:IsMovable() then f:StartMoving() end end)
-		bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+		bar:SetScript("OnDragStart", function() Theme.SkinDragStart(f) end)
+		bar:SetScript("OnDragStop", function() Theme.SkinDragStop(f) end)
 		bar.Text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		bar.Text:SetPoint("CENTER", bar, "CENTER", 0, 0)
 		bar.Text:SetWordWrap(false)
