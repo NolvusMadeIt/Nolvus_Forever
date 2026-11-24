@@ -1064,7 +1064,14 @@ local function citadelWindow(f, kit, small)
 		"insetArt", "edge", "band", "slim", "tipBd", "insetFrame", "ddHost", "ddArt" }) do hideKey(f, key) end
 	if f.psShadow then f.psShadow:Hide() end
 	local a = opacity(f)
-	local t = body(f, 1, 1, 1, a)
+	-- the stone sits inside the bronze frame's inner edge, as a NineSlice frame's own background
+	-- does: the heavy bronze corners are bevelled, so a fill to the window's full rectangle shows
+	-- as square blocks past the cut corners. Half the frame's edge in (the edge art, drawn 4 px past
+	-- the window, still covers the stone's border); flush when the frame art is turned off.
+	local k0 = edgeScale()
+	local edge0 = floor((small and 16 or 24) * k0 + 0.5)
+	local inset = borderArt() and floor(edge0 / 2) or 0
+	local t = body(f, 1, 1, 1, a, inset)
 	file(t, ROCK, true)
 	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
 	file(shade, Theme.Media("white"))
@@ -1073,12 +1080,13 @@ local function citadelWindow(f, kit, small)
 		-- the guide window keeps its own darker stone
 		t:SetVertexColor(0.55, 0.5, 0.45, a)
 		shade:SetVertexColor(0, 0, 0, 0.35 * a)
-		shade:SetAllPoints(f)
+		shade:SetPoint("TOPLEFT", f, "TOPLEFT", inset, -inset)
+		shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
 	else
 		-- the game's rock in its own colours, darkening toward the bottom (as FlareUI's window)
 		t:SetVertexColor(1, 1, 1, a)
-		shade:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
-		shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+		shade:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", inset, inset)
+		shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -inset, inset)
 		shade:SetHeight(300)
 		shade:SetVertexColor(1, 1, 1, 1)
 		if shade.SetGradient and CreateColor then
