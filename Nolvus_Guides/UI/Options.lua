@@ -372,7 +372,7 @@ local BUILTIN = {
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Frame"], controls = {
 		{ kind = "dropdown", key = "ui.skin", label = L["Skin"], search = "theme, look, style, frame",
-			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), Hearth (warm game colours), or the game's own art: WoW Forever, Blizzard and Classic. Style, compact mode and the colours you pick work in each."]
+			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), or the game's own art: WoW Forever, Forever Classic and Nolvus Citadel. Style, compact mode and the colours you pick work in each."]
 				.. " " .. L["Forever Classic looks like the game's own backpack and quest tracker. Nolvus Citadel is dark stone and bronze, with a side panel that explains each setting."],
 			choices = function()
 				local list = {}

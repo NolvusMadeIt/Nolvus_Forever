@@ -163,18 +163,6 @@ SKIN_PALETTES.forever = gamePalette({
 	separator = hex("AE9D81", 0.35), divider = hex("AE9D81", 0.35), accentLine = hex("AE9D81", 0.5),
 	border = hex("5C4A30"), windowEdge = hex("5C4A30"), hover = hex("FFD100", 0.1), selected = hex("FFD100", 0.14),
 })
-SKIN_PALETTES.blizzard = gamePalette({
-	bg = hex("000000", 0.96), bgBottom = hex("000000", 0.96), sidebar = hex("000000", 0.25),
-	icon = hex("E8E8E8"), iconHover = hex("FFFFFF"), tabRest = hex("FFD100"), rowLabel = hex("FFD100"), navRest = hex("FFD100"),
-	separator = hex("FFD100", 0.35), divider = hex("FFFFFF", 0.15), accentLine = hex("FFD100", 0.45),
-	border = hex("404040"), windowEdge = hex("404040"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
-})
-SKIN_PALETTES.classic = gamePalette({
-	bg = hex("101010", 0.85), bgBottom = hex("101010", 0.85), sidebar = hex("000000", 0),
-	icon = hex("FFD100"), iconHover = hex("FFFFFF"), tabRest = hex("FFD100"), rowLabel = hex("FFD100"), navRest = hex("FFD100"),
-	separator = hex("969696", 0.45), divider = hex("969696", 0.45), accentLine = hex("969696", 0.6),
-	border = hex("696969"), windowEdge = hex("696969"), hover = hex("FFFFFF", 0.08), selected = hex("FFD100", 0.14),
-})
 SKIN_PALETTES.foreverclassic = gamePalette({
 	bg = hex("E3CFA4", 0.98), bgBottom = hex("D6BE8E", 0.98), sidebar = hex("000000", 0),
 	panel = hex("FFF4DA", 0.35), panelAlt = hex("D9C49A"), menuBg = hex("EAD8B0", 0.98),
@@ -201,10 +189,9 @@ SKIN_PALETTES.citadel = gamePalette({
 	border = hex("6E5530"), windowEdge = hex("A67D45"), hover = hex("FABD5C", 0.1), selected = hex("FFD100", 0.14),
 })
 Theme.SKIN_PALETTES = SKIN_PALETTES
-Theme.SKIN_ORDER = { "nolvus", "halo", "hearth", "forever", "blizzard", "classic", "foreverclassic", "citadel" }
-local HIDDEN_SKINS = {}
-Theme._testShowHidden = false
-local GAME_SKINS = { hearth = true, forever = true, blizzard = true, classic = true, foreverclassic = true, citadel = true }
+Theme.SKIN_ORDER = { "nolvus", "halo", "forever", "foreverclassic", "citadel" }
+local HIDDEN_SKINS = { hearth = true }
+local GAME_SKINS = { forever = true, foreverclassic = true, citadel = true }
 Theme.GROUNDS = { "bg", "panel", "panelAlt", "sidebar", "footer", "sky" }
 
 local WASH = {
@@ -430,8 +417,13 @@ local P
 
 function Theme.SkinKey()
 	local k = get("ui.skin")
-	return (SKIN_PALETTES[k] and (Theme._testShowHidden or not HIDDEN_SKINS[k])) and k or "nolvus"
+	return (SKIN_PALETTES[k] and not HIDDEN_SKINS[k]) and k or "nolvus"
 end
+
+local GONE_SKINS = { hearth = true, blizzard = true, classic = true }
+ns.OnLogin(function()
+	if GONE_SKINS[get("ui.skin")] then ns.Set("ui.skin", "nolvus") end
+end)
 
 function Theme.GameSkin(key)
 	return GAME_SKINS[key or Theme.SkinKey()] or false
@@ -441,10 +433,7 @@ function Theme.SkinChoices()
 	return {
 		{ value = "nolvus", text = ns.L["Nolvus Guides"] },
 		{ value = "halo", text = ns.L["Halo"] },
-		{ value = "hearth", text = ns.L["Hearth"] },
 		{ value = "forever", text = ns.L["WoW Forever"] },
-		{ value = "blizzard", text = ns.L["Blizzard"] },
-		{ value = "classic", text = ns.L["Classic"] },
 		{ value = "foreverclassic", text = ns.L["Forever Classic"] },
 		{ value = "citadel", text = ns.L["Nolvus Citadel"] },
 	}
@@ -632,7 +621,7 @@ function Theme.Media(name)
 end
 
 local GAME_ICON = { bug = "flag", ["icon-goto"] = "house" }
-local SKIN_ICON = { halo = GAME_ICON, hearth = GAME_ICON, forever = GAME_ICON, blizzard = GAME_ICON, classic = GAME_ICON, foreverclassic = GAME_ICON, citadel = GAME_ICON }
+local SKIN_ICON = { halo = GAME_ICON, forever = GAME_ICON, foreverclassic = GAME_ICON, citadel = GAME_ICON }
 
 function Theme.Icon(name)
 	local own = SKIN_ICON[Theme.SkinKey()]
@@ -842,7 +831,7 @@ local OPEN_SANS = {
 }
 local FAMILIES = { opensans = OPEN_SANS, inter = FACES, fira = FIRA }
 
-local SKIN_FONT = { nolvus = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game", foreverclassic = "game", citadel = "game" }
+local SKIN_FONT = { nolvus = "game", halo = "fira", forever = "game", foreverclassic = "game", citadel = "game" }
 
 local SKIN_ROLES = {
 	halo = { hero = { "semibold", 24 } },
@@ -871,7 +860,7 @@ local METRICS = {
 		guideProgress = 14, guideGrip = 8, guideFoot = 28, guideUpRow = 20, guideUpToggle = 26, guideNavGap = 8,
 	},
 }
-for _, k in ipairs({ "forever", "blizzard", "classic", "foreverclassic", "citadel" }) do
+for _, k in ipairs({ "forever", "foreverclassic", "citadel" }) do
 	METRICS[k] = METRICS.hearth
 	SKIN_ROLES[k] = SKIN_ROLES.hearth
 end
@@ -955,7 +944,7 @@ local flat = setmetatable({}, { __mode = "k" })
 local scripted = setmetatable({}, { __mode = "k" })
 
 local HARD = { 1, -1, 1 }
-local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, hearth = HARD, forever = HARD, blizzard = HARD, classic = HARD, foreverclassic = { 0, 0, 0 }, citadel = HARD }
+local SKIN_SHADOW = { halo = { 0, -1, 0.9 }, forever = HARD, foreverclassic = { 0, 0, 0 }, citadel = HARD }
 
 local function paintShadow(fs)
 	if not fs.SetShadowOffset then return end
@@ -1465,67 +1454,6 @@ local SKIN_PAINT = {
 			local d = f.psSkin
 			d.box:SetSize(16, 16)
 			fill(d.box):SetVertexColor(Theme.Color("inputBg"))
-			Theme.Border(d.box, Theme.Color("box"))
-		end,
-	},
-	hearth = {
-		window = function(f)
-			if f.psBare then return bare(f) end
-			local a = veilAlpha(f, "bg")
-			local top, bottom = { Theme.Color("bg") }, { Theme.Color("bgBottom") }
-			top[4], bottom[4] = a, a
-			gradientFill(f, top, bottom)
-			local shown, size = Theme.WindowBorder()
-			if shown then
-				local br, bg, bb, ba = Theme.Color("windowBorder")
-				Theme.Border(f, br, bg, bb, ba, nil, size)
-			else
-				hideBorder(f)
-			end
-		end,
-		panel = function(f)
-			if f.psBare then return bare(f) end
-			local top, bottom = { Theme.Color("bg") }, { Theme.Color("bgBottom") }
-			top[4], bottom[4] = 0.97, 0.97
-			gradientFill(f, top, bottom)
-			Theme.Border(f, Theme.Color("frameEdgeDark"))
-		end,
-		tile = function(f)
-			fill(f):SetVertexColor(0, 0, 0, 0.4)
-			Theme.Border(f, Theme.Color("titleLine"))
-			hoverWash(f)
-		end,
-		sidebar = function(f)
-			fill(f):SetVertexColor(Theme.Color("sidebar"))
-		end,
-		inset = function(f)
-			fill(f):SetVertexColor(0, 0, 0, 0.45)
-		end,
-		button = function(f)
-			if f.psTextButton then return redButton(f) end
-			fill(f):SetVertexColor(0, 0, 0, 0.4)
-			Theme.Border(f, Theme.Color("titleLine"))
-			hoverWash(f)
-		end,
-		dropdown = function(f)
-			fill(f):SetVertexColor(Theme.Color("control"))
-			Theme.Border(f, Theme.Color("border"))
-			hoverWash(f)
-		end,
-		editbox = function(f)
-			fill(f):SetVertexColor(Theme.Color("inputBg"))
-			if f.psFocused then
-				local r, g, b = Theme.Accent()
-				Theme.Border(f, r, g, b, 0.8)
-			else
-				Theme.Border(f, Theme.Color("border"))
-			end
-		end,
-		checkbox = function(f)
-			HOUSE_PAINT.checkbox(f)
-			local d = f.psSkin
-			d.box:SetSize(15, 15)
-			gradientFill(d.box, { 0, 0, 0, 1 }, { 0.11, 0.11, 0.11, 1 })
 			Theme.Border(d.box, Theme.Color("box"))
 		end,
 	},

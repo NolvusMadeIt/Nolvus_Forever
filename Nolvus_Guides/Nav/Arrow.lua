@@ -19,7 +19,7 @@ local SPRITE = DIAL * 1.5
 
 ns.RegisterDefaults("nav", { arrowStyle = "skin" })
 
-local SKIN_ARROW = { nolvus = "3d", halo = "halo", hearth = "hearth", forever = "hearth", blizzard = "hearth", classic = "hearth" }
+local SKIN_ARROW = { nolvus = "3d", halo = "halo", forever = "hearth" }
 local DART = 54
 local DART_NEAR = 43.7
 local SKIN_RING = 48

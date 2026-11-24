@@ -72,13 +72,6 @@ local KITS = {
 		rowLit = "common-button-list-small-selected",
 		status = { bg = "Legacy-Progressbar-BG", fill = "Legacy-Progressbar-Fill", frame = "Legacy-Progressbar-Frame" },
 	}),
-	blizzard = settingsParts({
-		source = "retail",
-		metalOut = { 8, 16, 4, 3 },
-		closeSize = 24, closeAt = { 1, 0 },
-		headerBar = "ui-damagemeters-header-bar",
-		status = { bg = "ui-damagemeters-bar-shadowbg", edge = "ui-damagemeters-bar-shadowedge" },
-	}),
 	foreverclassic = settingsParts({
 		source = "atlas", look = "bag",
 		metalOut = { 8, 16, 2, 8 },
@@ -102,17 +95,6 @@ local KITS = {
 		navPlate = true, tabPlate = true, plainHeadings = true,
 		status = { bg = "Legacy-Progressbar-BG", fill = "Legacy-Progressbar-Fill", frame = "Legacy-Progressbar-Frame" },
 	}),
-	classic = {
-		source = "file",
-		tab = { "tab" }, tabActive = { "tabActive" },
-		check = "check", checkOn = "checkOn",
-		slThumb = "slThumb",
-		ddArrow = "ddArrow",
-		close = "close", closeDown = "closeDown", closeLit = "closeLit",
-		prev = "prev", next = "next",
-		rowLit = "rowLit", navLit = "selected",
-		scroll = { up = "scrollUp", down = "scrollDown", knob = "knob", width = 16, inset = 16 },
-	},
 }
 Theme.KITS = KITS
 
@@ -370,8 +352,6 @@ local function backdrop(f, key, spec, r, g, b, a, out, levelUp, host)
 	return o
 end
 
-local DIALOG = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-	tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } }
 local TOOLTIP = { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 	tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
 local SLIDER = { bgFile = "Interface\\Buttons\\UI-SliderBar-Background", edgeFile = "Interface\\Buttons\\UI-SliderBar-Border",
@@ -545,8 +525,6 @@ local GUIDE = {
 		bar.text:SetTextColor(1, 0.82, 0, 1)
 		bar:Show()
 	end,
-	blizzard = function(f) hideKey(f, "titleBar"); framed(f, DIALOG, 0, 0, 0, 0.92) end,
-	classic = function(f) hideKey(f, "titleBar"); framed(f, TOOLTIP, 0.063, 0.063, 0.063, 0.9, 1, 0.82, 0) end,
 }
 
 local function bigMetal(f, kit)
@@ -602,8 +580,6 @@ end
 
 local BIG = {
 	forever = bigClean(TOOLTIP, 0.06, 0.06, 0.06, 0.94, 0.8, 0.8, 0.8),
-	blizzard = bigClean(DIALOG, 0, 0, 0, 0.92),
-	classic = bigClean(TOOLTIP, 0.063, 0.063, 0.063, 0.9, 1, 0.82, 0),
 }
 
 local function panel(f, kit)
