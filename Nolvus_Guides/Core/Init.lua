@@ -628,7 +628,8 @@ local function onLogin()
 end
 
 ns.RegisterEvent("ADDON_LOADED", onAddonLoaded)
-local function onBlocked(_, addon, fn) ns.NoteBlocked(addon, fn) end
+-- (the blocked-action note went with the old error log; the Lua errors window may set it again)
+local function onBlocked(_, addon, fn) if ns.NoteBlocked then ns.NoteBlocked(addon, fn) end end
 ns.RegisterEvent("ADDON_ACTION_BLOCKED", onBlocked)
 ns.RegisterEvent("ADDON_ACTION_FORBIDDEN", onBlocked)
 ns.RegisterEvent("PLAYER_LOGIN", onLogin)
