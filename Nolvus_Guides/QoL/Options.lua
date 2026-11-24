@@ -239,6 +239,35 @@ register(QOL, L["Vendors"], L["Bags"], {
 		search = "bags, junk, mark junk, keep item, protect item, sell list" },
 })
 
+-- FlareUI modules (QoL/Flare*.lua)
+local Flare = QoL.Flare
+register(QOL, L["Vendors"], L["Looting"], {
+	{ kind = "toggle", key = "qol.flareDeleteJunk", label = L["Delete Junk When Full"],
+		help = Flare.Help(L["With your bags full, clicking an item in the loot window first deletes your cheapest grey item to make room."] .. " " .. L["Never an item a guide quest needs or one you marked to keep. The deleted item shows at the top of the screen."], "tweaks", "deleteJunkWhenFull"),
+		disabled = function() return Flare.Theirs("tweaks", "deleteJunkWhenFull") end,
+		search = "delete junk, full bags, loot, destroy grey, make room" },
+})
+register(QOL, L["Extras"], L["Item tooltips"], {
+	{ kind = "toggle", key = "qol.flareItemStats", label = L["Simplified Item Stats"],
+		help = Flare.Help(L["Short item stats, like \"+12 Spell Power\" instead of the long \"Equip: Increases…\" line. Set bonuses are shortened too."], "tooltips", "shortItemStats"),
+		disabled = function() return Flare.Theirs("tooltips", "shortItemStats") end,
+		search = "short stats, item stats, equip lines, tooltip" },
+	{ kind = "dropdown", key = "qol.flareHealDamage", label = L["Healing & Damage"],
+		help = L["How Simplified Item Stats shortens lines with both healing and damage:\n* Off: the long line, unchanged\n* Spell Healing / Spell Damage: both numbers as they are\n* Spell Healing / Spell Power: the damage as Spell Power, plus the extra healing"],
+		child = true, disabled = function() return not QoL.On("flareItemStats") or Flare.Theirs("tooltips", "shortItemStats") end,
+		choices = { { value = "off", label = L["Off"] }, { value = "damage", label = L["Spell Healing / Spell Damage"] }, { value = "power", label = L["Spell Healing / Spell Power"] } } },
+})
+register(QOL, L["Extras"], L["Fishing"], {
+	{ kind = "toggle", key = "qol.flareFishCast", label = L["Double-Click to Fish"],
+		help = Flare.Help(L["With a fishing pole equipped, right-click the world twice quickly to cast Fishing."] .. " " .. L["Doesn't work in combat or in the Gamepad UI."], "tweaks", "fishCast"),
+		disabled = function() return Flare.Theirs("tweaks", "fishCast") end,
+		search = "fishing, fish, cast, double click, right click" },
+	{ kind = "toggle", key = "qol.flareFishSound", label = L["Fishing Sounds"],
+		help = Flare.Help(L["While you fish, music and ambience go down and sound effects go up, so you hear the bobber splash."] .. " " .. L["Your volumes return when you move, fight or stop fishing for a while."], "tweaks", "fishSound"),
+		disabled = function() return Flare.Theirs("tweaks", "fishSound") end,
+		search = "fishing, sound, bobber, splash, volume, music" },
+})
+
 register(QOL, L["Vendors"], L["Trainers"], {
 	{ kind = "toggle", key = "qol.trainAll", label = L["Learn new spells"],
 		help = L["Learns every spell a class trainer offers that you can afford, and prints the total. Profession trainers are left alone. Hold Shift to skip."],

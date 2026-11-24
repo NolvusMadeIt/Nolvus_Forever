@@ -25,5 +25,9 @@
 	<Script file="Social.lua"/>
 	<Script file="Riding.lua"/>
 	<Script file="ClassQuests.lua"/>
+	<Script file="Flare.lua"/>
+	<Script file="FlareJunk.lua"/>
+	<Script file="FlareItemStats.lua"/>
+	<Script file="FlareFishing.lua"/>
 	<Script file="Options.lua"/>
 </Ui>

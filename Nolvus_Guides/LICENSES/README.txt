@@ -9,6 +9,8 @@ FlareUI (https://github.com/malkkav/FlareUI)
     rows, button faces, round game icons and NEW tags (methods and code adapted from
     Settings/Panel.lua and Settings/Registry.lua). No FlareUI art, bar textures or icons
     (Media/Art, Media/Bars, Media/Icons) are included; every texture used is the game's own.
+    Module code ported from FlareUI's Modules/ (QoL/Flare*.lua): JunkDelete.lua, ItemStats.lua,
+    Fishing.lua, with translations from its Locales/.
 
 Fonts (Media/Fonts)
     Fira Sans, Fira Mono, Inter, Open Sans - SIL Open Font License 1.1 (the *-OFL.txt files)
