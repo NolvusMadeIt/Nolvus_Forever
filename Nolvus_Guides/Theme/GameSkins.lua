@@ -1293,9 +1293,11 @@ local function paints(name)
 			if f.psBare then
 				P.bare(f)
 				for _, key in ipairs({ "edge", "band", "dialog", "frame", "metal", "streaks", "titleBar", "guideBd" }) do hideKey(f, key) end
-				-- (the guide window's inside name row goes with its frame)
+				-- (the name row goes with its frame: the guide window's inside one, and the floating strip
+				-- a panel got before it went bare, e.g. the stats slide-out's "Nolvus Guides" bar)
+				hideKey(f, "citadelBar"); hideKey(f, "citadelBd")
 				if f.psHeadInside then
-					hideKey(f, "citadelBar"); hideKey(f, "citadelBd"); hideKey(f, "friendsNine"); hideKey(f, "friendsStreaks")
+					hideKey(f, "friendsNine"); hideKey(f, "friendsStreaks")
 					f.psGuideHeadH, f.psFrameInset = nil, nil
 				end
 				return
@@ -1635,7 +1637,7 @@ function Theme.KitRowLit(r, shown, key, inset)
 		t:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 0)
 		file(t, Theme.Media("white"))
 		t:SetBlendMode("BLEND")
-		t:SetVertexColor(1, 0.82, 0, 0.16)
+		t:SetVertexColor(1, 0.82, 0, 0.07)
 		return true
 	end
 	t:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)

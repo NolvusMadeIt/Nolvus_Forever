@@ -309,6 +309,16 @@ local function rowLeave(row)
 	W.HideTooltip(row)
 end
 
+-- The current-step bar: exactly on the tracker's inner left edge, touching the border (the
+-- skin's fill inset), the one element that sits at the edge
+-- (a UI field, not a local: this chunk is at Lua's 200-local limit)
+function UI.GuideMarkEdge(m, host, top, bottom)
+	local x = F and F.psFrameInset or 0
+	m:ClearAllPoints()
+	m:SetPoint("TOPLEFT", host, "TOPLEFT", x, top)
+	m:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", x, bottom)
+end
+
 local function goalRow(i)
 	local r = rows[i]
 	if r then return r end
@@ -1757,10 +1767,7 @@ local function layoutCard(width)
 		person:ClearAllPoints()
 		person:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)
 		person:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, -y)
-		-- (the target mark inside the padding, not on the window's edge)
-		person.Mark:ClearAllPoints()
-		person.Mark:SetPoint("TOPLEFT", person, "TOPLEFT", max(0, PAD - 6), -6)
-		person.Mark:SetPoint("BOTTOMLEFT", person, "BOTTOMLEFT", max(0, PAD - 6), 4)
+		UI.GuideMarkEdge(person.Mark, person, -6, 4)
 		y = y + h
 	end
 	goals:ClearAllPoints()
@@ -1785,6 +1792,7 @@ local function layoutCard(width)
 		local edge = prev == goals.Child and "TOP" or "BOTTOM"
 		f:SetPoint("TOPLEFT", prev, edge .. "LEFT", 0, 0)
 		f:SetPoint("TOPRIGHT", prev, edge .. "RIGHT", 0, 0)
+		if f.Mark then UI.GuideMarkEdge(f.Mark, f, -3, 3) end
 		prev = f
 	end
 	local tip = card.Tip

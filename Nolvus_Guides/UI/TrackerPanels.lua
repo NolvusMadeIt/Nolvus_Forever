@@ -33,11 +33,15 @@ local TICK = 30
 local TAB_W, TAB_H, TAB_GAP, TAB_TOP = 22, 58, 0, 8
 -- the tab tucks this far under the frame's border beside it (it reads as part of the tracker)
 local TAB_TUCK = 3
+-- under the metal border (drawn over the tab): reaches 2 px past the border's 8 px outside reach, so
+-- the tab meets the border with no gap, tracker's when closed, panel's when open
+local TAB_TUCK_METAL = 10
 local NO_EDGE = { l = 0, r = 0, t = 0, b = 0 }
 local SIDE_CHECK = 1
 local TAB_MIN_W = 220
 local SLIDE = 0.2
-local LINGER = 0.35
+-- (both the tab and the panel left this long before it slides back)
+local LINGER = 0.75
 
 local panels = {}
 local detached
@@ -89,18 +93,43 @@ end
 
 local function isOpen(p) return p.inTab or ns.Get(p.openKey) ~= false end
 
+-- The panel's padding: in the tracker's frame (the stats slide-out, t3950u) the header is the metal's
+-- own title row (21, as the guide window's) and the content keeps the tracker's padding off every
+-- edge; otherwise the plain panel's
+local FRAMED_HEAD_H, FRAMED_GAP, FRAMED_PAD_B = 21, 9, 14
+local function pads(p)
+	if p.inTab and p.psTabFramed then
+		local x = (Theme.Metric and Theme.Metric("guidePad", 14) or 14) + 4
+		return x, FRAMED_HEAD_H, FRAMED_GAP, FRAMED_PAD_B
+	end
+	return PAD, HEAD_H, 2, PAD
+end
+
 local function paintHead(p)
 	local head, kit = p.head, kitLook()
 	if (p.psBare and true or false) ~= kit then
 		p.psBare = kit or nil
 		Theme.Repaint(p)
 	end
-	head.Bg:SetShown(kit)
-	if kit then
+	local framed = p.inTab and p.psTabFramed
+	local padX, headH, gap = pads(p)
+	head:SetHeight(headH)
+	p.body:ClearAllPoints()
+	p.body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", padX, -gap)
+	p.body:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -padX, -gap)
+	head.Bg:SetShown(kit and not framed)
+	if framed then
+		-- the tracker's own header: the gold name centred in the metal's title row
+		local tf = fontObj("GameFontNormal")
+		if tf then head.Title:SetFontObject(tf) end
+		head.Title:SetTextColor(1, 0.82, 0)
+		head.Title:SetJustifyH("CENTER")
+	elseif kit then
 		head.Bg:SetAtlas("ui-questtracker-primary-objective-header", false)
 		local hf = fontObj("ObjectiveTrackerHeaderFont", "GameFontNormalMed2", "GameFontNormal")
 		if hf then head.Title:SetFontObject(hf) end
 		head.Title:SetTextColor(1, 0.82, 0)
+		head.Title:SetJustifyH("LEFT")
 		local a = isOpen(p) and "ui-questtrackerbutton-collapse-all" or "ui-questtrackerbutton-expand-all"
 		head.Min:SetNormalAtlas(a)
 		head.Min:SetPushedAtlas(a .. "-pressed")
@@ -113,6 +142,16 @@ local function paintHead(p)
 	head.Toggle:SetShown(not kit and not p.inTab)
 	head:EnableMouse(not p.inTab)
 	local grab = head.Grab
+	if not grab then
+		head.Title:ClearAllPoints()
+		if framed then
+			head.Title:SetPoint("LEFT", head, "LEFT", padX, 0)
+			head.Title:SetPoint("RIGHT", head, "RIGHT", -padX, 0)
+		else
+			head.Title:SetPoint("LEFT", head, "LEFT", PAD, 0)
+			head.Title:SetPoint("RIGHT", head, "RIGHT", -30, 0)
+		end
+	end
 	if grab then
 		local free = detached(p)
 		grab:SetShown(free)
@@ -681,8 +720,9 @@ local function layoutStats(p, width)
 	if p.pairs then for _, r in ipairs(p.pairs) do r.L:Hide(); r.V:Hide() end end
 	local open = isOpen(p)
 	p.body:SetShown(open)
-	if not open then return HEAD_H end
-	local inner = max(60, width - PAD * 2)
+	local padX, headH, gap, padB = pads(p)
+	if not open then return headH end
+	local inner = max(60, width - padX * 2)
 	local rows = statRows()
 	local need, lineH = 0, 13
 	for i, row in ipairs(rows) do
@@ -697,8 +737,8 @@ local function layoutStats(p, width)
 	local cols = 1
 	if p.inTab then
 		cols = #rows > 1 and 2 or 1
-		inner = max(TAB_MIN_W - PAD * 2, cols * need + (cols - 1) * COL_GAP)
-		p.tabW = inner + PAD * 2
+		inner = max(TAB_MIN_W - padX * 2, cols * need + (cols - 1) * COL_GAP)
+		p.tabW = inner + padX * 2
 	else
 		for n = 4, 2, -1 do
 			if n * need + (n - 1) * COL_GAP <= inner then cols = n; break end
@@ -720,12 +760,12 @@ local function layoutStats(p, width)
 	p.statCols = cols
 	local barH = layoutStatsXp(p, inner, y)
 	if barH > 0 then
-		y = y + barH + BAR_PAD
+		y = y + barH + ((p.inTab and p.psTabFramed) and 0 or BAR_PAD)
 		p.body:SetHeight(max(1, y))
-		return floor(HEAD_H + 2 + y + PAD + 0.5)
+		return floor(headH + gap + y + padB + 0.5)
 	end
 	p.body:SetHeight(max(1, y))
-	return floor(HEAD_H + 2 + y + PAD - LINE_GAP + 0.5)
+	return floor(headH + gap + y + padB - LINE_GAP + 0.5)
 end
 
 local function num(n) return (BreakUpLargeNumbers and BreakUpLargeNumbers(n)) or tostring(n) end
@@ -982,11 +1022,12 @@ local function place(t)
 		p:SetPoint("TOPLEFT", clip, "TOPLEFT", -off + m.l, -m.t)
 	end
 	-- the tab against the panel's outer border edge (closed: against the tracker's), tucked under it
+	local tuck = floor((drawer.tuckC or TAB_TUCK) * (1 - t) + (drawer.tuckO or TAB_TUCK) * t + 0.5)
 	tab:ClearAllPoints()
 	if left then
-		tab:SetPoint("TOPRIGHT", clip, "TOPRIGHT", off - full + TAB_TUCK, -m.t - TAB_TOP)
+		tab:SetPoint("TOPRIGHT", clip, "TOPRIGHT", off - full + tuck, -m.t - TAB_TOP)
 	else
-		tab:SetPoint("TOPLEFT", clip, "TOPLEFT", full - off - TAB_TUCK, -m.t - TAB_TOP)
+		tab:SetPoint("TOPLEFT", clip, "TOPLEFT", full - off - tuck, -m.t - TAB_TOP)
 	end
 	p:SetShown(t > 0)
 end
@@ -1021,17 +1062,29 @@ local function slide(out)
 	setTickerFor()
 end
 
+-- open while the mouse is over the tab or the panel; slides back once both are left for LINGER
+local LINGER_TICK = 0.1
+local function lingerStop()
+	if drawer.linger then drawer.linger:Cancel() end
+	drawer.linger, drawer.away = nil, nil
+end
 local function lingerCheck()
-	drawer.lingering = false
-	if drawer.goal ~= 1 then return end
-	if (tab and tab:IsMouseOver()) or (statsP and statsP:IsShown() and statsP:IsMouseOver()) then return end
-	slide(false)
+	if drawer.goal ~= 1 then lingerStop(); return end
+	if (tab and tab:IsMouseOver()) or (statsP and statsP:IsShown() and statsP:IsMouseOver()) then
+		drawer.away = 0
+		return
+	end
+	drawer.away = (drawer.away or 0) + LINGER_TICK
+	if drawer.away >= LINGER then
+		lingerStop()
+		slide(false)
+	end
 end
 local function onLeave()
 	GameTooltip:Hide()
-	if drawer.lingering or drawer.goal ~= 1 then return end
-	drawer.lingering = true
-	C_Timer.After(LINGER, lingerCheck)
+	if drawer.linger or drawer.goal ~= 1 or not (C_Timer and C_Timer.NewTicker) then return end
+	drawer.away = 0
+	drawer.linger = C_Timer.NewTicker(LINGER_TICK, lingerCheck)
 end
 
 local function buildTab()
@@ -1093,11 +1146,19 @@ function TP.LayoutTab()
 	if p:GetParent() ~= clip then p:SetParent(clip) end
 	p:SetClampedToScreen(false)
 	p.inTab = true
+	p.psTabFramed = (kitLook() and not host.psBare and Theme.TrackerBackdrop) and true or nil
 	paintHead(p)
 	-- the tracker's own background and border (kit looks; the skin leaves the panel bare there)
-	local framed = kitLook() and not host.psBare and Theme.TrackerBackdrop and Theme.TrackerBackdrop(p, true) or false
+	local framed = p.psTabFramed and Theme.TrackerBackdrop(p, true) or false
 	if not framed and Theme.TrackerBackdrop then Theme.TrackerBackdrop(p, false) end
+	if (framed and true or nil) ~= p.psTabFramed then
+		p.psTabFramed = framed and true or nil
+		paintHead(p)
+	end
 	drawer.edge = framed and Theme.TRACKER_BORDER_OUT or NO_EDGE
+	-- the tab tucks under the metal it meets (the guide window's, the panel's), else just under the edge
+	drawer.tuckC = (not host.psBare and host.psHeadInside) and TAB_TUCK_METAL or TAB_TUCK
+	drawer.tuckO = framed and TAB_TUCK_METAL or TAB_TUCK
 	local ok, h = pcall(layoutStats, p, p.tabW or TAB_MIN_W)
 	if not ok then
 		if geterrorhandler then geterrorhandler()(h) end
@@ -1148,11 +1209,12 @@ local function hideTab()
 	if not tab then return end
 	clip:SetScript("OnUpdate", nil)
 	drawer.t, drawer.lin, drawer.goal = 0, 0, 0
+	lingerStop()
 	tab:Hide()
 	clip:Hide()
 	if statsP and statsP.inTab then
 		if Theme.TrackerBackdrop then Theme.TrackerBackdrop(statsP, false) end
-		statsP.inTab = nil
+		statsP.inTab, statsP.psTabFramed = nil, nil
 		statsP:Hide()
 		statsP:SetClampedToScreen(true)
 	end
