@@ -45,93 +45,15 @@ ns.On("SETTING_CHANGED", function(path)
 end)
 
 ---------------------------------------------------------------------------
--- Gossip
+-- Gossip: the flight map, the hearth bind, the step's option, then Skip Gossip (QoL/FlareTweaks.lua)
 ---------------------------------------------------------------------------
-
-function Toggles.SkipGossip()
-	if not QoL.On("skipGossip") or QoL.Shift() then return false end
-	local G = C_GossipInfo
-	if not (G and G.GetOptions and G.SelectOptionByIndex) then return false end
-	if (G.GetNumAvailableQuests and G.GetNumAvailableQuests() or 0) > 0 then return false end
-	if (G.GetNumActiveQuests and G.GetNumActiveQuests() or 0) > 0 then return false end
-	if G.ForceGossip and G.ForceGossip() then return false end
-	local options = G.GetOptions() or {}
-	if #options ~= 1 then return false end
-	local o = options[1]
-	if o.selectOptionWhenOnlyOption then return false end
-	if o.status and o.status ~= 0 then return false end
-	G.SelectOptionByIndex(o.orderIndex)
-	return true
-end
 
 ns.RegisterEvent("GOSSIP_SHOW", function()
-	if QoL.Flight and QoL.Flight.OnGossip() then return end
+	local FT = QoL.FlareTweaks
+	if FT and FT.TaxiMap() then return end
 	if QoL.Bind and QoL.Bind.OnGossip() then return end
 	if QoL.Gossip and QoL.Gossip.OnGossip() then return end
-	Toggles.SkipGossip()
-end)
-
----------------------------------------------------------------------------
--- Faster auto-loot
----------------------------------------------------------------------------
-
-local lastLoot = -1
-
-local function autoLootOn()
-	local on = getCVar("autoLootDefault") == "1"
-	if IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") then on = not on end
-	return on
-end
-
-function Toggles.OnLootReady(autoloot)
-	if not QoL.On("fastLoot") then return end
-	if autoloot == nil then autoloot = autoLootOn() end
-	if not autoloot then return end
-	local t = GetTime()
-	if t - lastLoot < 0.3 then return end
-	lastLoot = t
-	if not (GetNumLootItems and LootSlot) then return end
-	for slot = GetNumLootItems(), 1, -1 do LootSlot(slot) end
-end
-
-ns.RegisterEvent("LOOT_READY", function(_, autoloot) Toggles.OnLootReady(autoloot) end)
-
----------------------------------------------------------------------------
--- Combat error spam
----------------------------------------------------------------------------
-
-local SPAM = {
-	"ABILITY_COOLDOWN", "SPELL_COOLDOWN", "ITEM_COOLDOWN", "SPELL_FAILED_ANOTHER_IN_PROGRESS",
-	"OUT_OF_RAGE", "OUT_OF_ENERGY", "OUT_OF_MANA", "OUT_OF_FOCUS", "OUT_OF_COMBO_POINTS", "OUT_OF_POWER_DISPLAY",
-	"OUT_OF_RANGE", "SPELL_OUT_OF_RANGE", "GENERIC_NO_VALID_TARGETS",
-}
-Toggles.ERROR_TYPES = SPAM
-
-local hidden = {}
-
-function Toggles.ApplyErrors()
-	local f = UIErrorsFrame
-	if ns.GamepadUI() or not (f and f.SetMessageTypeEnabled) then return end
-	if QoL.On("hideErrors") then
-		local blacklisted = BLACK_LISTED_MESSAGE_TYPES
-		for i = 1, #SPAM do
-			local t = _G["LE_GAME_ERR_" .. SPAM[i]]
-			if t ~= nil and not hidden[t] and not (blacklisted and blacklisted[t]) then
-				f:SetMessageTypeEnabled(t, false)
-				hidden[t] = true
-			end
-		end
-	else
-		for t in pairs(hidden) do
-			f:SetMessageTypeEnabled(t, true)
-			hidden[t] = nil
-		end
-	end
-end
-
-ns.OnLogin(Toggles.ApplyErrors)
-ns.On("SETTING_CHANGED", function(path)
-	if path == "qol.hideErrors" or path == "qol" or path == "" then Toggles.ApplyErrors() end
+	if FT then FT.SkipGossip() end
 end)
 
 ---------------------------------------------------------------------------

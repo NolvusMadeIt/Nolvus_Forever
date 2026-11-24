@@ -27,8 +27,8 @@ local SOUNDS = {
 	Sound_SFXVolume = function(v) return math.max(v, 0.8) end,
 }
 
-local function castOn() return Flare.On("flareFishCast", "tweaks", "fishCast") end
-local function soundOn() return Flare.On("flareFishSound", "tweaks", "fishSound") end
+local function castOn() return Flare.On("flareFishCast") end
+local function soundOn() return Flare.On("flareFishSound") end
 
 local function fishingName() return C_Spell.GetSpellName(FISHING_SPELL) end
 

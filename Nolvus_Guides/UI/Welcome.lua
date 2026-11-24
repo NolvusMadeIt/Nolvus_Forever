@@ -754,8 +754,8 @@ PAGES[#PAGES + 1] = {
 		compactHero(P.Hero, L["Make it yours"],
 			(L["Three choices to start with. Everything else is in %s."]):format(cmd("/nolvus options")), true)
 		local p = P.Body
-		F.AutoQuest = toggleRow(p, L["Accept and turn in guide quests for me"], "behavior.autoAccept",
-			L["Only quests in the next steps of your open guides. Never picks between rewards. Hold Shift to skip."],
+		F.AutoQuest = toggleRow(p, L["Accept and turn in quests for me"], "behavior.autoAccept",
+			L["Grey, repeatable and daily quests wait for you, and so does a choice of rewards. Hold Shift to skip."],
 			{ get = autoQuestGet, set = autoQuestSet })
 		F.AutoGuide = toggleRow(p, L["Load a guide for me when I log in"], "behavior.autoSelectGuide",
 			L["Opens the suggested guide when no tab is open."])

@@ -16,26 +16,40 @@ function Automation.Delay()
 	return SPOKEN_DELAY
 end
 
+-- Auto Accept / Auto Turn-In (FlareUI's Tweaks.lua §13b, MIT): every quest, not only the guide's.
+-- Shift holds both back. Repeatable, daily and grey quests are never touched; a choice of rewards, a
+-- gold cost, battleground marks and a PvP quest's confirmation wait for you. Off in the Gamepad UI.
 local function canAccept()
-	return ns.Get("behavior.autoAccept") and not suppressed()
+	return ns.Get("behavior.autoAccept") and not suppressed() and not (ns.GamepadUI and ns.GamepadUI())
 end
 
 local function canTurnIn()
-	return ns.Get("behavior.autoTurnin") and not suppressed()
+	return ns.Get("behavior.autoTurnin") and not suppressed() and not (ns.GamepadUI and ns.GamepadUI())
 end
 
-local function wantsAccept(q)
-	return q and q ~= 0 and ns.Engine.WantsQuest("accept", q)
+local function repeatable(q, rep, frequency)
+	return rep or (frequency and frequency > 0) or (C_QuestLog.IsRepeatableQuest and C_QuestLog.IsRepeatableQuest(q))
 end
 
-local function wantsDirect(q)
-	return q and q ~= 0 and ns.Engine.WantsQuest("direct", q)
+local function wantsAccept(q, rep, frequency, trivial)
+	return q and q ~= 0 and not trivial and not repeatable(q, rep, frequency)
+		and not (C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(q)) and true or false
+end
+Automation.WantsAccept = wantsAccept
+
+local MARKS = { [20558] = true, [20559] = true, [20560] = true }
+local function takesMarks()
+	for i = 1, GetNumQuestItems() do
+		local link = GetQuestItemLink("required", i)
+		local itemID = link and C_Item.GetItemInfoInstant(link)
+		if itemID and MARKS[itemID] then return true end
+	end
+	return false
 end
 
-local function wantsTurnIn(q)
-	if not (q and q ~= 0) then return false end
-	if ns.Compat.IsOnQuest(q) then return ns.Engine.WantsQuest("turnin", q) end
-	return wantsDirect(q)
+local function canHandIn()
+	local cost = GetQuestMoneyToGet()
+	return not C_QuestLog.IsRepeatableQuest(GetQuestID()) and not (cost and cost > 0)
 end
 
 local function questID()
@@ -104,61 +118,48 @@ end
 -- Quest frame
 ---------------------------------------------------------------------------
 
-local function onDetail()
+local function onDetail(questStartItemID)
 	if not canAccept() then return false end
+	if (questStartItemID and questStartItemID ~= 0) or (QuestIsFromAdventureMap and QuestIsFromAdventureMap()) then return false end
 	local q = questID()
-	if not wantsAccept(q) then return false end
+	if (QuestFlagsPVP and QuestFlagsPVP()) or not wantsAccept(q) then return false end
 	if ns.Closes.HoldsOffer() then return false end
-	if QuestFlagsPVP and QuestFlagsPVP() then return false end
 	noteActed()
 	if QuestGetAutoAccept and QuestGetAutoAccept() then
-		if AcknowledgeAutoAcceptQuest then AcknowledgeAutoAcceptQuest() end
-	elseif AcceptQuest then
+		if not (QuestIsFromAreaTrigger and QuestIsFromAreaTrigger()) then AcknowledgeAutoAcceptQuest() end
+	else
 		AcceptQuest()
 	end
 	return true
 end
 
 local function onProgress()
-	if not canTurnIn() then return end
-	local q = questID()
-	if not wantsTurnIn(q) then return end
-	if IsQuestCompletable and IsQuestCompletable() and CompleteQuest then CompleteQuest() end
+	if canTurnIn() and IsQuestCompletable() and canHandIn() and not takesMarks() then CompleteQuest() end
 end
 
 local function onComplete()
-	if not canTurnIn() then return end
-	local q = questID()
-	if not wantsTurnIn(q) then return end
-	local choices = GetNumQuestChoices and GetNumQuestChoices() or 0
-	if choices > 1 then
-		ns.Print(L["Choose a reward to finish the turn-in."])
-		return
+	if not (canTurnIn() and canHandIn()) then return end
+	local choices = GetNumQuestChoices()
+	if choices <= 1 then
+		noteActed()
+		GetQuestReward(choices)
 	end
-	local money = GetQuestMoneyToGet and GetQuestMoneyToGet() or 0
-	if money and money > 0 then return end
-	noteActed()
-	if GetQuestReward then GetQuestReward(choices == 1 and 1 or 0) end
 end
 
 local function onGreeting()
-	local turnin, accept = canTurnIn(), canAccept()
-	if not (turnin or accept) then return false end
-	local numActive = GetNumActiveQuests and GetNumActiveQuests() or 0
-	if turnin and GetActiveTitle and GetActiveQuestID and SelectActiveQuest then
-		for i = 1, numActive do
+	if canTurnIn() then
+		for i = 1, GetNumActiveQuests() do
 			local _, isComplete = GetActiveTitle(i)
-			if isComplete and wantsTurnIn(GetActiveQuestID(i)) then
+			if isComplete and not C_QuestLog.IsRepeatableQuest(GetActiveQuestID(i)) then
 				SelectActiveQuest(i)
 				return true
 			end
 		end
 	end
-	local numAvailable = GetNumAvailableQuests and GetNumAvailableQuests() or 0
-	if (accept or turnin) and GetAvailableQuestInfo and SelectAvailableQuest then
-		for i = 1, numAvailable do
-			local q = select(5, GetAvailableQuestInfo(i))
-			if (accept and wantsAccept(q)) or (turnin and wantsDirect(q)) then
+	if canAccept() then
+		for i = 1, GetNumAvailableQuests() do
+			local trivial, frequency, rep, _, q = GetAvailableQuestInfo(i)
+			if wantsAccept(q, rep, frequency, trivial) then
 				SelectAvailableQuest(i)
 				return true
 			end
@@ -167,30 +168,21 @@ local function onGreeting()
 	return false
 end
 
----------------------------------------------------------------------------
--- Gossip
----------------------------------------------------------------------------
-
 local function onGossip()
 	local G = C_GossipInfo
 	if not G then return false end
-	local turnin, accept = canTurnIn(), canAccept()
-	if turnin and G.GetActiveQuests and G.SelectActiveQuest then
-		local active = G.GetActiveQuests() or {}
-		for i = 1, #active do
-			local info = active[i]
-			if info.isComplete and wantsTurnIn(info.questID) then
-				G.SelectActiveQuest(info.questID)
+	if canTurnIn() then
+		for _, quest in ipairs(G.GetActiveQuests() or {}) do
+			if quest.isComplete and not repeatable(quest.questID, quest.repeatable, quest.frequency) then
+				G.SelectActiveQuest(quest.questID)
 				return true
 			end
 		end
 	end
-	if (accept or turnin) and G.GetAvailableQuests and G.SelectAvailableQuest then
-		local available = G.GetAvailableQuests() or {}
-		for i = 1, #available do
-			local info = available[i]
-			if (accept and wantsAccept(info.questID)) or (turnin and wantsDirect(info.questID)) then
-				G.SelectAvailableQuest(info.questID)
+	if canAccept() then
+		for _, quest in ipairs(G.GetAvailableQuests() or {}) do
+			if not quest.isIgnored and wantsAccept(quest.questID, quest.repeatable, quest.frequency, quest.isTrivial) then
+				G.SelectAvailableQuest(quest.questID)
 				return true
 			end
 		end
@@ -210,16 +202,10 @@ local waits = 0
 local waitIsGossip = false
 
 local function follow(handler, kind)
-	return function()
+	return function(_, arg)
 		windows = windows + 1
 		waits = waits + 1
-		local after = gameFollowUp()
-		local function act()
-			if handler() or not (after and kind) then return end
-			local mine = windows
-			local function close() if windows == mine then closeSkipped(kind) end end
-			if C_Timer and C_Timer.After then ns.After(0, close) else close() end
-		end
+		local function act() handler(arg) end
 		local delay = Automation.Delay()
 		if not delay then return act() end
 		local mine = waits

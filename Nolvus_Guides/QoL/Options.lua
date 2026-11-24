@@ -5,6 +5,7 @@ local QoL = ns.QoL
 if not ns.RegisterOptions then return end
 
 local QUESTING, QOL = L["Questing"], L["Quality of Life"]
+local Flare = QoL.Flare
 
 local function register(page, tab, section, controls)
 	local ok, err = ns.RegisterOptions({ page = page, tab = tab, section = section, controls = controls })
@@ -31,11 +32,11 @@ end
 
 local C = {}
 function C.autoAccept()
-	return { kind = "toggle", key = "behavior.autoAccept", label = L["Accept guide quests"], help = L["Only quests in the next steps of your open guides. Hold Shift to skip."],
+	return { kind = "toggle", key = "behavior.autoAccept", label = L["Auto Accept Quests"], help = Flare.Help(L["New quests are accepted when you talk to the NPC. Grey, repeatable and daily quests wait for you."] .. " " .. L["Hold Shift as you talk to the NPC to read the quest first."]),
 		search = "auto accept, auto quest, accept quests automatically, autoaccept, pick up quests" }
 end
 function C.autoTurnin()
-	return { kind = "toggle", key = "behavior.autoTurnin", label = L["Turn in guide quests"], help = L["Never picks between rewards. Hold Shift to skip."],
+	return { kind = "toggle", key = "behavior.autoTurnin", label = L["Auto Turn-In Quests"], help = Flare.Help(L["Finished quests are turned in when you talk to the NPC. Some always wait for you: repeatable and daily quests, a reward to choose, a gold cost, or battleground marks to hand in."] .. " " .. L["Hold Shift as you talk to the NPC to turn it in yourself."]),
 		search = "auto turn in, auto complete, hand in quests automatically, turnin, autoturnin, complete quests" }
 end
 function C.instantQuestText()
@@ -44,17 +45,17 @@ function C.instantQuestText()
 		disabled = function() return not (QoL.Toggles and QoL.Toggles.InstantTextSupported()) end }
 end
 function C.skipGossip()
-	return { kind = "toggle", key = "qol.skipGossip", label = L["Skip single-option gossip"],
-		help = help("skipGossip", L["Picks the only option of NPCs without quests. Hold Shift to read it. Off, the game still skips some itself, Pick what the step asks for still picks the step's option, and flight masters follow Open the flight map."]),
+	return { kind = "toggle", key = "qol.skipGossip", label = L["Skip Gossip"],
+		help = help("skipGossip", Flare.Help(L["Bankers, vendors, trainers, innkeepers and flight masters open their window at once when they have nothing else to say."] .. " " .. L["Hold Shift to talk normally. It never skips in dungeons or raids."])),
 		search = "gossip, dialog, dialogue, chat options, skip talk, npc talk, auto gossip" }
 end
 function C.fastLoot()
-	return { kind = "toggle", key = "qol.fastLoot", label = L["Faster auto-loot"],
-		help = help("fastLoot", L["Takes the whole corpse at once when auto-loot is on."]), search = "autoloot, fast loot, quick loot, instant loot, looting" }
+	return { kind = "toggle", key = "qol.fastLoot", label = L["Faster Auto Loot"],
+		help = help("fastLoot", Flare.Help(L["Loots everything at once, without the loot window."])), search = "autoloot, fast loot, quick loot, instant loot, looting" }
 end
 function C.hideErrors()
-	return { kind = "toggle", key = "qol.hideErrors", label = L["Hide combat errors"],
-		help = help("hideErrors", L["Hides \"Not enough rage\", \"Out of range\" and cooldown messages. Other errors still show."]),
+	return { kind = "toggle", key = "qol.hideErrors", label = L["Error Messages"],
+		help = help("hideErrors", Flare.Help(L["Hides the red error text, like \"Not enough rage\"."] .. " " .. L["Bags full, not enough money and quest log full still show."])),
 		search = "error messages, red text, ui errors, spam, mana, energy, rage, range" }
 end
 function C.rewardAutoPick()
@@ -147,14 +148,14 @@ register(QUESTING, L["Quests"], L["Tooltips and quest log"], {
 		onClick = function() ns.Fire("SHOW_QUEST_ROOM") end },
 })
 
-register(QOL, L["Quests"], L["Faster questing"], { C.autoAccept(), C.autoTurnin(), C.instantQuestText(), C.skipGossip(), C.fastLoot(), C.hideErrors() })
+register(QOL, L["Quests"], L["Faster questing"], { C.autoAccept(), C.autoTurnin(), C.instantQuestText(), C.skipGossip(), C.fastLoot() })
 register(QOL, L["Quests"], L["Quest rewards"], { C.rewardAutoPick(), C.rewardEquip() })
 register(QOL, L["Quests"], L["Action buttons"], { C.itemButton(), C.stepInteract() })
 register(QOL, L["Quests"], L["Tooltips and quest log"], { C.hideQuestTracker() })
 
 register(QOL, L["Travel"], L["Flight masters"], {
-	{ kind = "toggle", key = "qol.flightAutoOpen", label = L["Open the flight map"],
-		help = L["Talking to a flight master opens the map directly. Hold Shift for the gossip."], search = "flight, taxi, flight path, gryphon, wind rider, fly" },
+	{ kind = "toggle", key = "qol.flightAutoOpen", label = L["Open Flight Map at Once"],
+		help = Flare.Help(L["Talking to a flight master opens the flight map at once, unless they have a quest for you."] .. " " .. L["Hold Shift to talk to them as usual."]), search = "flight, taxi, flight path, gryphon, wind rider, fly" },
 	{ kind = "toggle", key = "qol.flightHighlight", label = L["Mark the route's destination"],
 		help = L["Marks where the travel route flies next on the flight map. You still choose the flight."], search = "flight, taxi, flight path, highlight destination" },
 })
@@ -176,10 +177,10 @@ register(QOL, L["Travel"], L["Death"], {
 })
 
 register(QOL, L["Social"], L["Requests"], {
-	{ kind = "toggle", key = "qol.acceptSummon", label = L["Accept summons"],
-		help = L["Takes a summon at once, unless you are in combat. Hold Shift to decide yourself."], search = "summon, auto accept summon, warlock, meeting stone" },
-	{ kind = "toggle", key = "qol.acceptResurrect", label = L["Accept resurrections"],
-		help = L["Takes a resurrection as soon as it can, unless the caster is in combat. Never in Hardcore. Hold Shift to decide yourself."], search = "rez, res, resurrect, revive, auto accept" },
+	{ kind = "toggle", key = "qol.acceptSummon", label = L["Accept Summons"],
+		help = Flare.Help(L["Summons are taken for you after 10 seconds. A small window says where to, so you can cancel or go at once."]), search = "summon, auto accept summon, warlock, meeting stone" },
+	{ kind = "toggle", key = "qol.acceptResurrect", label = L["Accept Resurrections"],
+		help = Flare.Help(L["Takes a resurrection from another player at once, so you don't have to click the pop-up."] .. " " .. L["Not while you or the caster is in a fight. Then you choose."]), search = "rez, res, resurrect, revive, auto accept" },
 	{ kind = "toggle", key = "qol.acceptPartyFriends", label = L["Join friends' parties"],
 		help = help("acceptPartyFriends", L["Accepts party invitations from friends, Battle.net friends and your guild, unless joining would leave a queue. Hold Shift to decide yourself."]),
 		search = "invite, group, party, auto join, auto accept invite" },
@@ -195,14 +196,14 @@ register(QOL, L["Social"], L["Blocking"], {
 })
 
 register(QOL, L["Vendors"], L["Merchants"], {
-	{ kind = "toggle", key = "qol.sellJunk", label = L["Sell grey items"],
-		help = help("sellJunk", L["Sells Poor-quality items, and anything you marked as junk, when a merchant opens and prints the total. Never an item marked to keep or one a later step needs."]),
+	{ kind = "toggle", key = "qol.sellJunk", label = L["Auto Sell Junk"],
+		help = help("sellJunk", Flare.Help(L["Sells your grey items when you open a vendor."] .. " " .. L["Hold Shift as you open the vendor to skip it."])),
 		search = "bags, junk, sell grey, sell junk, autosell, vendor trash, poor items, vendor" },
-	{ kind = "toggle", key = "qol.autoRepair", label = L["Repair"],
-		help = help("autoRepair", L["Repairs all gear at merchants who can, when you can afford it. Hold Shift to skip."]),
+	{ kind = "toggle", key = "qol.autoRepair", label = L["Auto Repair"],
+		help = help("autoRepair", Flare.Help(L["Repairs your gear at vendors that can."])),
 		search = "repair, auto repair, autorepair, durability, broken gear, vendor" },
-	{ kind = "toggle", key = "qol.repairGuild", label = L["Guild bank first"], disabled = repairOff, child = true,
-		help = help("repairGuild", L["When your guild rank may, the guild bank pays for repairs and your money covers the rest."]), search = "guild repair, repair" },
+	{ kind = "toggle", key = "qol.repairGuild", label = L["Repair with Guild Funds"], disabled = repairOff, child = true,
+		help = help("repairGuild", L["Auto Repair uses your guild bank first, when your rank may and its daily limit covers it. Your own gold pays otherwise."]), search = "guild repair, repair" },
 	{ kind = "toggle", key = "qol.buyGoals", label = L["Buy for the guide"],
 		help = L["When the step asks you to buy something and the merchant sells it, buys what you still need after selling and repairing. Optional buys and anything over 50g are left to you. Hold Shift to skip."],
 		search = "auto buy, purchase, shopping, vendor" },
@@ -235,42 +236,76 @@ register(QOL, L["Vendors"], L["Bags"], {
 		format = function(v) return string.format(v == 1 and L["%d slot"] or L["%d slots"], math.floor(v + 0.5)) end,
 		help = L["How many free slots or fewer count as nearly full."] },
 	{ kind = "toggle", key = "qol.itemMarks", label = L["Junk and keep marks"],
-		help = L["Ctrl+Alt-click an item in your bags to mark it as junk, again to keep it, and again to clear it. Junk is sold with the grey items; a kept item is never sold or deleted."],
+		help = L["Ctrl+Alt-click an item in your bags to mark it as junk, again to keep it, and again to clear it. Bag space offers marked junk for deleting with the grey items; a kept item is never deleted, by Bag space or by Delete Junk When Full."],
 		search = "bags, junk, mark junk, keep item, protect item, sell list" },
 })
 
 -- FlareUI modules (QoL/Flare*.lua)
-local Flare = QoL.Flare
 register(QOL, L["Vendors"], L["Looting"], {
 	{ kind = "toggle", key = "qol.flareDeleteJunk", label = L["Delete Junk When Full"],
-		help = Flare.Help(L["With your bags full, clicking an item in the loot window first deletes your cheapest grey item to make room."] .. " " .. L["Never an item a guide quest needs or one you marked to keep. The deleted item shows at the top of the screen."], "tweaks", "deleteJunkWhenFull"),
-		disabled = function() return Flare.Theirs("tweaks", "deleteJunkWhenFull") end,
+		help = Flare.Help(L["With your bags full, clicking an item in the loot window first deletes your cheapest grey item to make room."] .. " " .. L["Never an item a guide quest needs or one you marked to keep. The deleted item shows at the top of the screen."]),
 		search = "delete junk, full bags, loot, destroy grey, make room" },
+	{ kind = "toggle", key = "qol.skipLootConfirm", label = L["Skip Loot Confirmations"],
+		help = Flare.Help(L["No \"will bind to you\" question when you:\n* Loot an item\n* Roll Need or Greed"]), search = "bind on pickup, loot confirm, roll, need, greed" },
+	{ kind = "toggle", key = "qol.autoDelete", label = L["Auto Type \"delete\""],
+		help = Flare.Help(L["Fills in DELETE when you destroy a valuable item."] .. " " .. L["You still press Yes yourself."]), search = "delete, destroy item, confirm" },
 })
 register(QOL, L["Extras"], L["Item tooltips"], {
 	{ kind = "toggle", key = "qol.flareItemStats", label = L["Simplified Item Stats"],
-		help = Flare.Help(L["Short item stats, like \"+12 Spell Power\" instead of the long \"Equip: Increases…\" line. Set bonuses are shortened too."], "tooltips", "shortItemStats"),
-		disabled = function() return Flare.Theirs("tooltips", "shortItemStats") end,
+		help = Flare.Help(L["Short item stats, like \"+12 Spell Power\" instead of the long \"Equip: Increases…\" line. Set bonuses are shortened too."]),
 		search = "short stats, item stats, equip lines, tooltip" },
 	{ kind = "dropdown", key = "qol.flareHealDamage", label = L["Healing & Damage"],
 		help = L["How Simplified Item Stats shortens lines with both healing and damage:\n* Off: the long line, unchanged\n* Spell Healing / Spell Damage: both numbers as they are\n* Spell Healing / Spell Power: the damage as Spell Power, plus the extra healing"],
-		child = true, disabled = function() return not QoL.On("flareItemStats") or Flare.Theirs("tooltips", "shortItemStats") end,
+		child = true, disabled = function() return not QoL.On("flareItemStats") end,
 		choices = { { value = "off", label = L["Off"] }, { value = "damage", label = L["Spell Healing / Spell Damage"] }, { value = "power", label = L["Spell Healing / Spell Power"] } } },
 })
 register(QOL, L["Extras"], L["Fishing"], {
 	{ kind = "toggle", key = "qol.flareFishCast", label = L["Double-Click to Fish"],
-		help = Flare.Help(L["With a fishing pole equipped, right-click the world twice quickly to cast Fishing."] .. " " .. L["Doesn't work in combat or in the Gamepad UI."], "tweaks", "fishCast"),
-		disabled = function() return Flare.Theirs("tweaks", "fishCast") end,
+		help = Flare.Help(L["With a fishing pole equipped, right-click the world twice quickly to cast Fishing."] .. " " .. L["Doesn't work in combat or in the Gamepad UI."]),
 		search = "fishing, fish, cast, double click, right click" },
 	{ kind = "toggle", key = "qol.flareFishSound", label = L["Fishing Sounds"],
-		help = Flare.Help(L["While you fish, music and ambience go down and sound effects go up, so you hear the bobber splash."] .. " " .. L["Your volumes return when you move, fight or stop fishing for a while."], "tweaks", "fishSound"),
-		disabled = function() return Flare.Theirs("tweaks", "fishSound") end,
+		help = Flare.Help(L["While you fish, music and ambience go down and sound effects go up, so you hear the bobber splash."] .. " " .. L["Your volumes return when you move, fight or stop fishing for a while."]),
 		search = "fishing, sound, bobber, splash, volume, music" },
 })
 
+
+local function cameraFormat(game)
+	return function(v)
+		if v < game then return L["Game's own"] end
+		return game < 1 and string.format("%.1f", v) or tostring(math.floor(v + 0.5))
+	end
+end
+register(QOL, L["Extras"], L["Camera"], {
+	{ kind = "slider", key = "qol.cameraMaxZoom", label = L["Max Zoom"], min = 0.9, max = 2.6, step = 0.1, format = cameraFormat(1),
+		help = Flare.Help(L["How far the camera can zoom out. It starts at Blizzard's own limit."] .. " " .. L["All the way left leaves the game's own setting alone."]),
+		search = "camera, zoom, distance, max zoom" },
+	{ kind = "slider", key = "qol.cameraZoomSpeed", label = L["Zoom Speed"], min = 0, max = 50, step = 5, format = cameraFormat(5),
+		help = Flare.Help(L["How fast the camera zooms with the mouse wheel. It starts at Blizzard's own speed."] .. " " .. L["Faster speeds also move the camera further with each turn of the wheel. In Gamepad mode the camera keeps Blizzard's speed."] .. " " .. L["All the way left leaves the game's own setting alone."]),
+		search = "camera, zoom speed, mouse wheel" },
+})
+register(QOL, L["Extras"], L["Interface"], {
+	{ kind = "toggle", key = "qol.mapFade", label = L["Fade Map While Moving"],
+		help = Flare.Help(L["The world map turns see-through while you move."] .. " " .. L["Turning it off restores your own setting."]), search = "map, fade, transparent, world map" },
+	{ kind = "toggle", key = "qol.keyDown", label = L["Cast on Key Press"],
+		help = Flare.Help(L["Action bar spells go off when you press the key, not when you let go."] .. " " .. L["Turning it off restores your own setting."]), search = "key down, cast on press, action button" },
+	{ kind = "toggle", key = "qol.alertSounds", label = L["Alert Sounds"],
+		help = Flare.Help(L["Flashes the taskbar and plays a sound for:\n* Ready checks\n* Summons and resurrections\n* Group invites\n* Dungeon queues"] .. " " .. L["Heard even with sound effects off."]), search = "alert, sound, flash, ready check, invite" },
+})
+register(QOL, L["Extras"], L["Hide"], {
+	C.hideErrors(),
+	{ kind = "toggle", key = "qol.hideZoneText", label = L["Zone Text"],
+		help = Flare.Help(L["Hides the big zone name when you enter a new area."]), search = "zone text, zone name, hide" },
+	{ kind = "toggle", key = "qol.hidePortraitNumbers", label = L["Frame Numbers"],
+		help = Flare.Help(L["Hides on Blizzard's frames:\n* Damage numbers on your portrait\n* Health and power numbers"]), search = "portrait numbers, health text, damage numbers, hide" },
+	{ kind = "toggle", key = "qol.hideTips", label = L["Contextual Tips"],
+		help = Flare.Help(L["Hides Blizzard's tutorial pop-ups."]), search = "tutorial, tips, help tip, hide" },
+	{ kind = "toggle", key = "qol.hideLootAlerts", label = L["Loot Toasts"],
+		help = Flare.Help(L["Hides Blizzard's loot toasts: items you win or loot, upgrades and money."]), search = "loot toast, alert, popup, hide" },
+})
+
 register(QOL, L["Vendors"], L["Trainers"], {
-	{ kind = "toggle", key = "qol.trainAll", label = L["Learn new spells"],
-		help = L["Learns every spell a class trainer offers that you can afford, and prints the total. Profession trainers are left alone. Hold Shift to skip."],
+	{ kind = "toggle", key = "qol.trainAll", label = L["Train All Skills"],
+		help = Flare.Help(L["A Train All button at class and profession trainers."] .. " " .. L["It learns everything you can afford; never a new profession, and not at pet trainers."]),
 		search = "train, trainer, auto train, learn spells, skills, abilities, ranks" },
 	{ kind = "toggle", key = "qol.ridingReminder", label = L["Riding reminder"],
 		help = L["At level 40 and 60, if you have not learned riding yet, says the cost in chat (with any Honored discount) and points the arrow at your race's riding trainer when you can afford it. Warlocks and Alliance Paladins are sent to their free-mount quest NPC instead. Once per tier per character."],

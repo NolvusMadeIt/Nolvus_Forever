@@ -24,15 +24,6 @@ function Flight.TaxiOption(options)
 	return nil
 end
 
-function Flight.OnGossip()
-	if not QoL.On("flightAutoOpen") or QoL.Shift() then return false end
-	local G = C_GossipInfo
-	if not (G and G.GetOptions) then return false end
-	if QoL.HasQuestBusiness() then return false end
-	local opt = Flight.TaxiOption(G.GetOptions() or {})
-	return opt ~= nil and QoL.SelectGossip(opt)
-end
-
 ---------------------------------------------------------------------------
 -- Destination
 ---------------------------------------------------------------------------

@@ -20,7 +20,7 @@ ns.RegisterDefaults("qol", { flareDeleteJunk = false })
 
 local BAGS = { 0, 1, 2, 3, 4 }   -- the backpack and the four bags (not the bank, not the keyring)
 
-local function on() return Flare.On("flareDeleteJunk", "tweaks", "deleteJunkWhenFull") end
+local function on() return Flare.On("flareDeleteJunk") end
 
 local function hasRoomFor(itemID)
 	local family = itemID and C_Item.GetItemFamily and C_Item.GetItemFamily(itemID) or 0

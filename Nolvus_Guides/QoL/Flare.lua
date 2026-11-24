@@ -3,44 +3,50 @@ local QoL = ns.QoL
 
 ---------------------------------------------------------------------------
 -- FlareUI modules in Nolvus (code from FlareUI by Malkkav, MIT: LICENSES/FlareUI-MIT.txt; none of
--- FlareUI's Media art). Shared bits: whether the user's own FlareUI addon already runs a module, so
--- the same thing never runs twice.
+-- FlareUI's Media art). Standalone: nothing here needs FlareUI or reads its settings. If the FlareUI
+-- addon is loaded too, the Options rows only warn that both may do the same thing.
 ---------------------------------------------------------------------------
 
 local Flare = {}
 QoL.Flare = Flare
 
--- FlareUI's live settings (it sets the global FlareUI to its namespace; AceDB fills the defaults)
-local function flareProfile()
+function Flare.Loaded()
 	local A = C_AddOns
-	if not (A and A.IsAddOnLoaded and A.IsAddOnLoaded("FlareUI")) then return nil end
-	local f = rawget(_G, "FlareUI")
-	local db = type(f) == "table" and rawget(f, "db")
-	local ok, profile = pcall(function() return db and db.profile end)
-	return ok and type(profile) == "table" and profile or nil
+	return A and A.IsAddOnLoaded and A.IsAddOnLoaded("FlareUI") and true or false
 end
 
--- true when FlareUI itself runs this module now: its section switched on and the module's key set
-function Flare.Theirs(section, key)
-	local p = flareProfile()
-	local s = p and p[section]
-	if type(s) ~= "table" then return false end
-	return s.enabled ~= false and s[key] and true or false
-end
+function Flare.On(key) return QoL.On(key) end
 
--- a Nolvus copy of a FlareUI module: on in Nolvus and not already run by FlareUI
-function Flare.On(nolvusKey, section, key)
-	return QoL.On(nolvusKey) and not Flare.Theirs(section, key)
-end
-
--- the Options line under a module FlareUI already runs
-function Flare.Help(text, section, key)
-	if not Flare.Theirs(section, key) then return text end
-	return text .. " " .. ns.L["FlareUI is running this itself, so the Nolvus copy stays off."]
+-- the Options line, with a warning while the FlareUI addon is loaded too
+function Flare.Help(text)
+	if not Flare.Loaded() then return text end
+	return text .. " " .. ns.L["The FlareUI addon is loaded too: if its copy of this is on as well, turn one of them off."]
 end
 
 -- on-screen note (never the chat)
 function Flare.Note(text)
 	local f = UIErrorsFrame
 	if f and f.AddMessage and text then f:AddMessage(text, 1, 0.82, 0) end
+end
+
+-- a CVar Nolvus sets for a switch, and the player's own value to put back (per character)
+function Flare.Forced()
+	local q = QoL.State()
+	if type(q.flareForced) ~= "table" then q.flareForced = {} end
+	return q.flareForced
+end
+function Flare.ForceCVar(key, cvar, on, value)
+	local forced = Flare.Forced()
+	if on then
+		if forced[key] == nil then forced[key] = GetCVar(cvar) or false end
+		pcall(SetCVar, cvar, value)
+	elseif forced[key] ~= nil then
+		local old = forced[key]
+		if old == false then
+			local ok, d = pcall(C_CVar.GetCVarDefault, cvar)
+			old = ok and d or nil
+		end
+		if old ~= nil then pcall(SetCVar, cvar, old) end
+		forced[key] = nil
+	end
 end

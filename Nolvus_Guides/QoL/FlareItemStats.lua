@@ -18,7 +18,7 @@ ns.RegisterDefaults("qol", { flareItemStats = false, flareHealDamage = "off" })
 
 -- the Healing & Damage choice ("off", "damage" or "power") when shortening is on, else nil
 local function mode()
-	if not Flare.On("flareItemStats", "tooltips", "shortItemStats") then return nil end
+	if not Flare.On("flareItemStats") then return nil end
 	local m = ns.Get("qol.flareHealDamage")
 	return (m == "damage" or m == "power") and m or "off"
 end
