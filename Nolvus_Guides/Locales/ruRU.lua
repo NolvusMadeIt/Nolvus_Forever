@@ -2863,7 +2863,7 @@ L["Your faction's banner across the top of every window. Off: the plain backgrou
 
 L["World data"] = "Данные мира"
 L["Help improve Nolvus data"] = "Помочь улучшить данные Nolvus"
-L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "Если включено, записываются места НИП, списки торговцев и квестодатели, которые уже видит ваш игровой клиент. Nolvus Launcher отправит это, только если вы также включите это там. Выключено, пока вы не включите."
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that unless you switch it off there. On unless you switch it off."] = "Если включено, записываются места НИП, списки торговцев и квестодатели, которые уже видит ваш игровой клиент. Nolvus Launcher отправит это, если вы не отключите это там. Включено, пока вы не отключите."
 
 L["Lua errors"] = "Ошибки Lua"
 L["Copy and screenshot"] = "Копировать и снимок"

@@ -253,4 +253,4 @@ if ns.On then
 	end)
 end
 
-ns.RegisterDefaults("collector", { enabled = false })
+ns.RegisterDefaults("collector", { enabled = true })

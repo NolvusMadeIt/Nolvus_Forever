@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides Guides (Troll)
 ## Notes: The walks of Nolvus Guides Guides's leveling guides for Troll characters. Loaded on demand for that race.
 ## Author: Nolvus Guides
-## Version: 2.0.9
+## Version: 2.0.10
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1

@@ -2863,7 +2863,7 @@ L["Your faction's banner across the top of every window. Off: the plain backgrou
 
 L["World data"] = "世界数据"
 L["Help improve Nolvus data"] = "帮助完善 Nolvus 数据"
-L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "开启后，会记录你的游戏客户端已经看到的 NPC 位置、商人货物和任务给予者。只有你在 Nolvus 启动器里也打开此项时，启动器才会发送这些数据。默认关闭，需你亲自打开。"
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that unless you switch it off there. On unless you switch it off."] = "开启后，会记录你的游戏客户端已经看到的 NPC 位置、商人货物和任务给予者。除非你在 Nolvus 启动器里关闭此项，否则启动器会发送这些数据。默认开启，可自行关闭。"
 
 L["Lua errors"] = "Lua 错误"
 L["Copy and screenshot"] = "复制并截图"

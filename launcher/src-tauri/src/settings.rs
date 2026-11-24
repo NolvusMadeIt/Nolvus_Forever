@@ -36,20 +36,29 @@ pub struct Settings {
     /// Modules the player picked, per game (absent = keep what is installed).
     #[serde(default)]
     pub modules: BTreeMap<String, Vec<String>>,
-    /// Opt-in: upload Nolvus_Collector SavedVariables to the site. Off by default.
-    #[serde(default)]
+    /// Upload Nolvus_Collector SavedVariables to the site. On by default.
+    #[serde(default = "yes")]
     pub collect_data: bool,
+    /// Set once after switching the old default-off collect_data to on.
+    #[serde(default)]
+    pub collect_data_migrated: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Settings { game_dirs: HashMap::new(), play_exe: HashMap::new(), close_to_tray: true, start_with_windows: false, auto_update: true, update_toasts: true, toast_minutes: 20, seen_news: String::new(), modules: BTreeMap::new(), collect_data: false }
+        Settings { game_dirs: HashMap::new(), play_exe: HashMap::new(), close_to_tray: true, start_with_windows: false, auto_update: true, update_toasts: true, toast_minutes: 20, seen_news: String::new(), modules: BTreeMap::new(), collect_data: true, collect_data_migrated: true }
     }
 }
 
 fn file() -> std::path::PathBuf { crate::paths::app_dir().join("settings.json") }
 
 pub fn load() -> Settings {
-    std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    let mut s = std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    if !s.collect_data_migrated {
+        s.collect_data = true;
+        s.collect_data_migrated = true;
+        let _ = save(&s);
+    }
+    s
 }
 pub fn save(s: &Settings) -> Result<(), String> {
     let tmp = file().with_extension("json.tmp");

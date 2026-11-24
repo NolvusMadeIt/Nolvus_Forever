@@ -2230,7 +2230,7 @@ L["Your faction's banner across the top of every window. Off: the plain backgrou
 
 L["World data"] = "Datos del mundo"
 L["Help improve Nolvus data"] = "Ayudar a mejorar los datos de Nolvus"
-L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. Off until you switch it on."] = "Si está activado, se registran ubicaciones de PNJ, listas de vendedores y asignadores de misiones que tu cliente de juego ya ve. El Nolvus Launcher lo envía solo si también lo activas allá. Desactivado hasta que lo enciendas."
+L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that unless you switch it off there. On unless you switch it off."] = "Si está activado, se registran ubicaciones de PNJ, listas de vendedores y asignadores de misiones que tu cliente de juego ya ve. El Nolvus Launcher lo envía salvo que lo desactives allá. Activado, salvo que lo desactives."
 
 L["Lua errors"] = "Errores de Lua"
 L["Copy and screenshot"] = "Copiar y captura"

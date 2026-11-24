@@ -1,4 +1,4 @@
-//! Opt-in world data: reads Nolvus_Collector SavedVariables and sends new rows to the site.
+//! World data: reads Nolvus_Collector SavedVariables and sends new rows to the site.
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -146,7 +146,7 @@ fn gather() -> Vec<(String, Rec)> {
     out
 }
 
-/// Sends new collector rows when the player opted in. Remembers what already went through.
+/// Sends new collector rows when the setting is on. Remembers what already went through.
 pub async fn send_new() -> Result<Status, String> {
     let mut st = status();
     if !crate::settings::load().collect_data { return Ok(st); }

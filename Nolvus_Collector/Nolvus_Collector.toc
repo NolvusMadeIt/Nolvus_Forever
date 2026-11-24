@@ -1,12 +1,11 @@
 ## Interface: 16001
 ## Title: Nolvus Guides Collector
-## Notes: Opt-in recorder of what your game client already sees, to help improve Nolvus data. Off until you switch it on in Nolvus Options.
+## Notes: Records what your game client already sees, to help improve Nolvus data. On unless you switch it off in Nolvus Options.
 ## Author: Nolvus Guides
-## Version: 2.0.9
+## Version: 2.0.10
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## Dependencies: Nolvus_Guides
-## X-Nolvus-Module: collector
 ## X-License: GPL-3.0-only
 ## SavedVariables: NolvusCollectorDB
 

@@ -1,6 +1,6 @@
 [package]
 name = "nolvus-launcher"
-version = "0.2.9"
+version = "0.2.10"
 description = "Nolvus Launcher"
 authors = ["Nolvus Guides"]
 edition = "2021"

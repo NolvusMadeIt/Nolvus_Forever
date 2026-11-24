@@ -469,7 +469,7 @@ for _, spec in ipairs(BUILTIN) do add(spec, true) end
 ns.RegisterDefaults("collector", { enabled = true })
 add({ page = DISCOVERY, tab = L["World data"], section = L["World data"], controls = {
 	{ kind = "toggle", key = "collector.enabled", label = L["Help improve Nolvus data"],
-		help = L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that only if you also turn this on there. On unless you switch it off."],
+		help = L["When on, records NPC locations, vendor lists and quest givers your game client already sees. The Nolvus Launcher sends that unless you switch it off there. On unless you switch it off."],
 		search = "collect, collector, contribute, upload, world data, npc location, vendor, privacy" },
 } }, true)
 add({ page = QOL, tab = L["Vendors"], section = L["Trainers"], controls = { trainReminder() } }, true)
