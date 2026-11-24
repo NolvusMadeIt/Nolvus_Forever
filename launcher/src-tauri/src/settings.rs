@@ -52,7 +52,7 @@ impl Default for Settings {
 fn file() -> std::path::PathBuf { crate::paths::app_dir().join("settings.json") }
 
 pub fn load() -> Settings {
-    let mut s = std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut s: Settings = std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     if !s.collect_data_migrated {
         s.collect_data = true;
         s.collect_data_migrated = true;
