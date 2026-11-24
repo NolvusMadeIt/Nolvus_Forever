@@ -1388,13 +1388,15 @@ function Own.preBlocked(a, depth)
 	if not (guide and missingPre(a)) then return nil end
 	if type(a.preAll) == "table" then
 		for _, p in ipairs(a.preAll) do
-			if not questDone(p) and not Own.coming(p, depth) then return p end
+			if not questDone(p) and not Own.inLog(p) and not Own.coming(p, depth) then return p end
 		end
 	end
 	local any = a.pre
 	if type(any) == "table" and #any > 0 then
+		-- (a prerequisite in the quest log counts: a breadcrumb the guide never turns in is handed in
+		-- at the giver, then the follow-up is offered)
 		for _, p in ipairs(any) do
-			if questDone(p) or Own.coming(p, depth) then return nil end
+			if questDone(p) or Own.inLog(p) or Own.coming(p, depth) then return nil end
 		end
 		return any[1]
 	end
