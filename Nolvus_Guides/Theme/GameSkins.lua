@@ -1076,6 +1076,7 @@ local function citadelWindow(f, kit, small)
 	-- showing past the cut; there the stone goes in to just short of the frame's inner edge (the
 	-- edge art starts 4 px outside the window), still under the bronze on every side
 	if small and inset > 0 then inset = max(inset, edge0 - 6) end
+	f.psFrameInset = inset
 	local t = body(f, 1, 1, 1, a, inset)
 	file(t, ROCK, true)
 	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
@@ -1147,11 +1148,23 @@ local function citadelGuide(f, kit)
 		k.citadelBar = bar
 	end
 	bar:ClearAllPoints()
-	bar:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 10, 2)
-	bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, 2)
-	bar:SetHeight(22)
+	if f.psHeadInside then
+		-- the guide window: its name is the frame's own top row, inside the bronze (no floating bar);
+		-- the window tells its tabs and steps to start under it (psGuideHeadH)
+		local ins = max(f.psFrameInset or 0, 8)
+		bar:SetPoint("TOPLEFT", f, "TOPLEFT", ins, -ins)
+		bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -ins, -ins)
+		bar:SetHeight(20)
+		f.psGuideHeadH = ins + 20
+		hideKey(f, "citadelBd")
+	else
+		bar:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 10, 2)
+		bar:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, 2)
+		bar:SetHeight(22)
+		f.psGuideHeadH = nil
+		thinBox(f, "citadelBd", bar, 0.07, 0.06, 0.05, 0.92 * opacity(f), -1)
+	end
 	bar:SetFrameLevel(f:GetFrameLevel() + 2)
-	thinBox(f, "citadelBd", bar, 0.07, 0.06, 0.05, 0.92 * opacity(f), -1)
 	bar.Text:SetText(f.psTitle or "Nolvus Guides")
 	bar.Text:SetTextColor(1, 0.82, 0, 1)
 	bar:Show()
@@ -1169,6 +1182,11 @@ local function paints(name)
 			if f.psBare then
 				P.bare(f)
 				for _, key in ipairs({ "edge", "band", "dialog", "frame", "metal", "streaks", "titleBar", "guideBd" }) do hideKey(f, key) end
+				-- (the guide window's inside name row goes with its frame)
+				if f.psHeadInside then
+					hideKey(f, "citadelBar"); hideKey(f, "citadelBd")
+					f.psGuideHeadH, f.psFrameInset = nil, nil
+				end
 				return
 			end
 			P.hideBorder(f)

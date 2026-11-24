@@ -1113,9 +1113,10 @@ local function tabButton(i)
 		if E and E.CloseTab then E.CloseTab(self:GetParent().psIndex) end
 	end, 9)
 	b.Close:SetPoint("RIGHT", b, "RIGHT", -3, 0)
-	b.Close:SetAlpha(TAB_CLOSE_REST)
-	b.Close.psOnEnter = function(c) c:SetAlpha(1) end
-	b.Close.psOnLeave = function(c) if not c:GetParent():IsMouseOver() then c:SetAlpha(TAB_CLOSE_REST) end end
+	-- the cross shows only while the pointer is over its tab
+	b.Close:SetAlpha(1)
+	b.Close:Hide()
+	b.Close.psOnLeave = function(c) if not c:GetParent():IsMouseOver() then c:Hide() end end
 	b:SetScript("OnClick", function(self, button)
 		local E = Engine()
 		if not E then return end
@@ -1124,7 +1125,7 @@ local function tabButton(i)
 		if E.SelectTab and not self.psActive then E.SelectTab(self.psIndex) end
 	end)
 	b:SetScript("OnEnter", function(self)
-		self.Close:SetAlpha(1)
+		self.Close:Show()
 		local lines = {}
 		if self.psMeta and self.psMeta ~= "" then lines[#lines + 1] = self.psMeta end
 		if self.psProgress then lines[#lines + 1] = self.psProgress end
@@ -1133,7 +1134,7 @@ local function tabButton(i)
 		GF.HoverIn()
 	end)
 	b:SetScript("OnLeave", function(self)
-		if not self.Close:IsMouseOver() then self.Close:SetAlpha(TAB_CLOSE_REST) end
+		if not self.Close:IsMouseOver() then self.Close:Hide() end
 		W.HideTooltip(self)
 	end)
 	tabButtons[i] = b
@@ -1153,7 +1154,9 @@ function GF.RenderTabs()
 	strip.psCount = n
 	local left = GF.TabsLeft() and GF.sideTabs
 	local host = left and GF.sideTabs or strip
-	local avail = F:GetWidth() - 2 - 30
+	-- the first tab starts inside the frame's edge, clear of the bevelled corner
+	local x0 = left and 4 or max(1, F.psFrameInset or 1)
+	local avail = F:GetWidth() - (left and 2 or 2 * x0) - 30
 	local fitN = left and n or max(1, floor(avail / GF.TAB_MIN_W))
 	if n > fitN then
 		avail = avail - GF.MORE_W
@@ -1176,7 +1179,7 @@ function GF.RenderTabs()
 	end
 	activeW, otherW = min(TAB_MAX_W, activeW), min(TAB_MAX_W, otherW)
 	local G = ns.Guides
-	local x = left and 4 or 1
+	local x = x0
 	for i = 1, n do
 		local t = tabs[i]
 		local b = tabButton(i)
@@ -2027,6 +2030,7 @@ local function placeBars(showFoot)
 	strip.Rule:SetPoint(edge .. "RIGHT", strip, edge .. "RIGHT", 0, 0)
 	nav.Rule:SetPoint(edge .. "LEFT", nav, edge .. "LEFT", 0, 0)
 	nav.Rule:SetPoint(edge .. "RIGHT", nav, edge .. "RIGHT", 0, 0)
+	local hh = F.psGuideHeadH or 0
 	if flip then
 		strip:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 0, 0)
 		strip:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
@@ -2034,13 +2038,13 @@ local function placeBars(showFoot)
 		nav:SetPoint("BOTTOMRIGHT", strip, "TOPRIGHT", 0, 0)
 		foot:SetPoint("BOTTOMLEFT", nav, "TOPLEFT", 0, 0)
 		foot:SetPoint("BOTTOMRIGHT", nav, "TOPRIGHT", 0, 0)
-		body:SetPoint("TOPLEFT", F, "TOPLEFT", 0, 0)
-		body:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, 0)
+		body:SetPoint("TOPLEFT", F, "TOPLEFT", 0, -hh)
+		body:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, -hh)
 		band:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", 1, 1)
 		band:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -1, 1)
 	else
-		strip:SetPoint("TOPLEFT", F, "TOPLEFT", 0, 0)
-		strip:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, 0)
+		strip:SetPoint("TOPLEFT", F, "TOPLEFT", 0, -hh)
+		strip:SetPoint("TOPRIGHT", F, "TOPRIGHT", 0, -hh)
 		nav:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 0)
 		nav:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", 0, 0)
 		body:SetPoint("TOPLEFT", nav, "BOTTOMLEFT", 0, 0)
@@ -2158,7 +2162,7 @@ function GF.Layout()
 	local showFoot = state == "steps" or state == "complete"
 	foot:SetShown(showFoot)
 	local stripH = showStrip and TAB_H or 0
-	fit.outer = stripH + NAV_H + (showFoot and PROG_H or 0)
+	fit.outer = (F.psGuideHeadH or 0) + stripH + NAV_H + (showFoot and PROG_H or 0)
 	fit.limit = roomAbove()
 	if fit.from then
 		fit.h = y - fit.from
@@ -3858,6 +3862,7 @@ local function build()
 	F:SetMovable(true)
 	F:EnableMouse(true)
 	F:SetSize(ns.Get("ui.width") or 340, 200)
+	F.psHeadInside = true   -- the window's name sits inside its frame's top, not above it
 	Theme.Skin(F, "window")
 	F:SetScript("OnEnter", function() GF.HoverIn() end)
 	GF.frame = F
