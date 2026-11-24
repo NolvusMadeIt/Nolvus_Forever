@@ -2212,7 +2212,8 @@ local function navRow(b, item, on)
 	b.psHeading = item.heading and true or false
 	b.Icon:SetShown(not item.heading)
 	local kit = Theme.Kit()
-	local ringed = ((kit and kit.navPlate) or gameIcon) and not item.heading
+	local ringed = gameIcon and not item.heading
+	b.psOn, b.psGameIconOn = on, gameIcon
 	if ringed and not rawget(b, "Ring") then
 		b.Disc = b:CreateTexture(nil, "ARTWORK", nil, -2)
 		b.Disc:SetTexture(Theme.Media("circle"))
@@ -2277,6 +2278,60 @@ local function navRow(b, item, on)
 		b.Label:SetPoint("RIGHT", b, "RIGHT", -(SHELL.side + reserve), 0)
 		b:Enable()
 	end
+	if kit and kit.look == "citadel" then W.FlareNavRow(b, item, on, gameIcon, empty) end
+end
+
+-- The list as FlareUI lays it out with the game's own pieces: 30 px rows 6 px in from the box, the
+-- round game icon (24 px in its bronze ring) 10 px in, the name 36 px in; small bronze-grey group
+-- names with 20 px above them; the open page gold, the others warm white. (FlareUI's layout, MIT.)
+local FLARE_NAV_H, FLARE_HEAD_H, FLARE_X, FLARE_ICON = 30, 38, 6, 24
+function W.FlareNavRow(b, item, on, gameIcon, empty)
+	local indent = item.indent and 14 or 0
+	if item.heading then
+		b:SetHeight(FLARE_HEAD_H)
+		W.Uncolor(b.Label)
+		Theme.Font(b.Label, "caption")
+		b.Label:SetText(item.label or "")
+		b.Label:ClearAllPoints()
+		b.Label:SetPoint("TOPLEFT", b, "TOPLEFT", FLARE_X + 8, -20)
+		b.Label:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 8), 0)
+		b.Label:SetTextColor(0.66, 0.55, 0.36, 1)
+		Theme.KitRowLit(b, false, "navLit", FLARE_X)
+		if rawget(b, "NewBadge") then b.NewBadge:Hide() end
+		b.psNewW = 0
+		return
+	end
+	b:SetHeight(FLARE_NAV_H)
+	if W.NavNewBadge then W.NavNewBadge(b, item) end
+	Theme.KitRowLit(b, on, "navLit", FLARE_X)
+	if rawget(b, "Selected") then b.Selected:Hide() end
+	if rawget(b, "Bar") then b.Bar:Hide() end
+	b.Icon:ClearAllPoints()
+	b.Icon:SetPoint("LEFT", b, "LEFT", FLARE_X + 10 + indent, 0)
+	-- only the game's own icons in the list: a row without one shows its name alone
+	b.Icon:SetShown(gameIcon and true or false)
+	if gameIcon then
+		b.Icon:SetSize(FLARE_ICON, FLARE_ICON)
+		if rawget(b, "Ring") then
+			b.Ring:SetSize(FLARE_ICON + 2, FLARE_ICON + 2)
+			b.Ring:SetVertexColor(0.80, 0.60, 0.34, 1)
+		end
+	else
+		b.Icon:SetSize(16, 16)
+	end
+	local toggle = item.header and 24 or 0
+	b.Label:ClearAllPoints()
+	b.Label:SetPoint("LEFT", b, "LEFT", FLARE_X + (gameIcon and 36 or 12) + indent, 0)
+	b.Label:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 6 + toggle + (rawget(b, "psNewW") or 0)
+		+ ((b.Count:IsShown() and math.ceil(textWidth(b.Count)) + 8) or (b.Dot:IsShown() and 14) or 0)), 0)
+	W.Uncolor(b.Label)
+	if on then b.Label:SetTextColor(1, 0.84, 0.50, 1)
+	elseif empty then b.Label:SetTextColor(0.5, 0.5, 0.5, 1)
+	else b.Label:SetTextColor(0.85, 0.80, 0.70, 1) end
+	b.Count:ClearAllPoints()
+	b.Count:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 8 + toggle), 0)
+	b.Dot:ClearAllPoints()
+	b.Dot:SetPoint("RIGHT", b, "RIGHT", -(FLARE_X + 8), 0)
 end
 
 function W.ShellNav(f, items, active, onSelect)
@@ -2950,6 +3005,7 @@ function W.Shell(name, opts)
 		end)
 	end
 	local function sound(key)
+		if W.psQuiet then return end
 		if Theme.GameSkin() and PlaySound and SOUNDKIT and SOUNDKIT[key] then PlaySound(SOUNDKIT[key]) end
 	end
 	f:HookScript("OnHide", function() sound("IG_CHARACTER_INFO_CLOSE") end)
@@ -2957,10 +3013,14 @@ function W.Shell(name, opts)
 		sound("IG_CHARACTER_INFO_OPEN")
 		W.ShellStatus(self)
 		Theme.RetextLater(self)
-		Anim.To(self, "alpha", 0, 1, Anim.FAST, "out")
+		if W.psQuiet then self:SetAlpha(1) else Anim.To(self, "alpha", 0, 1, Anim.FAST, "out") end
 	end)
 	W.OnFontChanged(function() if f:IsShown() then W.ShellStatus(f) end end)
-	f:HookScript("OnHide", function() W.HideMenu() end)
+	f:HookScript("OnHide", function()
+		W.HideMenu()
+		-- the visit ends when the window really closes (not when it turns to another page view)
+		if not W.psQuiet and W.EndNewVisit then W.EndNewVisit() end
+	end)
 	f.psInfoWanted = opts.info and true or nil
 	if W.ShellChrome then
 		W.ShellChrome(f)
@@ -3069,6 +3129,13 @@ function W.ShellDock(f, items, active)
 	end
 	for i = #items + 1, #f.dockButtons do f.dockButtons[i]:Hide() end
 	local h = y + 28 + 8
+	-- the game-kit window shows its version in the header: the list runs to the box's bottom
+	local bare = banded and #items == 0
+	if rawget(f, "Status") then f.Status:SetShown(not bare) end
+	if bare then
+		if rawget(f, "Stage") then f.Stage:Hide() end
+		h = 8
+	end
 	f.psDockH = h
 	dock:SetHeight(h)
 	W.PlaceDock(f)
@@ -3173,4 +3240,125 @@ end
 function W.OnOptionsRegistered(fn)
 	registryListeners[#registryListeners + 1] = fn
 	for i = 1, #registry do fn(registry[i]) end
+end
+
+---------------------------------------------------------------------------
+-- NEW tags: the game's own NEW label (NewFeatureLabelNoAnimateTemplate) on whatever a version adds or
+-- changes, from data (ns.NEW: key -> the version it came in). A tag shows while that version is
+-- installed and until the player has opened the item; it stays for the rest of that visit and clears
+-- when the window closes. A fresh install starts with nothing new. (FlareUI's method, MIT.)
+---------------------------------------------------------------------------
+do
+	ns.NEW = ns.NEW or {}
+	local NEW_SCALE, NEW_GAP = 0.65, 3
+	local showing = {}
+	local version
+
+	local function seenTable()
+		local db = ns.DB and ns.DB()
+		if not db then return nil end
+		if type(db.newSeen) ~= "table" then
+			local fresh = next(db.settings or {}) == nil
+			db.newSeen = {}
+			if fresh then for key, since in pairs(ns.NEW) do db.newSeen[key] = since end end
+		end
+		return db.newSeen
+	end
+
+	function W.IsNew(key)
+		local since = key and ns.NEW[key]
+		if not since then return false end
+		version = version or tostring(ns.version or ""):match("^[^-]*") or ""
+		if not (version == since or version:sub(1, #since + 1) == since .. ".") then return false end
+		if showing[key] then return true end
+		local seen = seenTable()
+		return not (seen and seen[key] == since)
+	end
+
+	-- the player opened it: seen from now on, still tagged until the window closes
+	function W.MarkSeen(key)
+		if not W.IsNew(key) then return end
+		local seen = seenTable()
+		if seen then seen[key] = ns.NEW[key] end
+		showing[key] = true
+	end
+
+	-- every key with this prefix ("opt:"), for a page's own NEW tag
+	function W.AnyNew(prefix, keys)
+		for _, k in ipairs(keys or {}) do if W.IsNew(prefix .. k) then return true end end
+		return false
+	end
+
+	function W.EndNewVisit()
+		for k in pairs(showing) do showing[k] = nil end
+	end
+
+	function W.NewBadge(parent)
+		local ok, badge = pcall(CreateFrame, "Frame", nil, parent, "NewFeatureLabelNoAnimateTemplate")
+		if not ok or not badge then return nil end
+		badge:SetScale(NEW_SCALE)
+		if badge.Label then
+			badge.Label:ClearAllPoints()
+			badge.Label:SetPoint("LEFT")
+		end
+		if badge.BGLabel then
+			badge.BGLabel:ClearAllPoints()
+			badge.BGLabel:SetPoint("LEFT", 0.5, -0.5)
+		end
+		if badge.Glow and badge.Label then
+			badge.Glow:ClearAllPoints()
+			badge.Glow:SetPoint("TOPLEFT", badge.Label, -6, 4)
+			badge.Glow:SetPoint("BOTTOMRIGHT", badge.Label, 6, -4)
+		end
+		badge:SetFrameLevel(parent:GetFrameLevel() + 5)
+		badge:Hide()
+		return badge
+	end
+
+	local function badgeWidth(badge)
+		local w = badge and badge.Label and badge.Label:GetUnboundedStringWidth() or 20
+		return math.ceil(w * NEW_SCALE)
+	end
+	W.NewBadgeWidth = badgeWidth
+
+	-- a row of the list: right-aligned, before its count
+	function W.NavNewBadge(b, item)
+		local key = item and item.newKey
+		local on = key and not item.heading and (W.IsNew(key) or (item.newAny and item.newAny())) or false
+		local badge = rawget(b, "NewBadge")
+		if on and not badge then
+			badge = W.NewBadge(b)
+			b.NewBadge = badge
+		end
+		if not badge then return end
+		badge:SetShown(on and true or false)
+		b.psNewW = on and (badgeWidth(badge) + NEW_GAP + 4) or 0
+		if on then
+			badge:ClearAllPoints()
+			local right = 12 + (item.header and 24 or 0) + ((b.Count:IsShown() and math.ceil(textWidth(b.Count)) + 8) or 0)
+			badge:SetPoint("LEFT", b, "RIGHT", -(right + badgeWidth(badge)) / NEW_SCALE, 0)
+			if badge.Label then
+				badge.Label:ClearAllPoints()
+				badge.Label:SetPoint("LEFT", badge, "LEFT", 0, 0)
+			end
+		end
+	end
+
+	-- after a setting's label
+	function W.RowNewBadge(row, key)
+		local on = key and W.IsNew(key) or false
+		local badge = rawget(row, "NewBadge")
+		if on and not badge then
+			badge = W.NewBadge(row)
+			row.NewBadge = badge
+		end
+		if not badge then return end
+		badge:SetShown(on and true or false)
+		local label = rawget(row, "Label")
+		if on and label then
+			badge:ClearAllPoints()
+			local x = math.min(label:GetStringWidth() or 0, label:GetWidth() or 0) + NEW_GAP + 3
+			badge:SetPoint("LEFT", label, "LEFT", x / NEW_SCALE, 0)
+		end
+	end
 end

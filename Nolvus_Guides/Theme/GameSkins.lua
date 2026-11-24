@@ -192,6 +192,57 @@ local function hideKey(f, key)
 end
 Theme.KitHide = hideKey
 
+-- The game's own button face (the dropdown box's grey with its bronze rim, common-dropdown-c-button),
+-- in Blizzard's states: hover, pressed, pressed under the pointer, disabled; selected takes the open box's.
+-- The art reaches 7 px past the button, as on the game's dropdowns. (Method from FlareUI, MIT.)
+local FACE = "common-dropdown-c-button"
+local function paintFace(b)
+	local k = store(b)
+	local face = k.face
+	if not face then return end
+	local atlas
+	if b.IsEnabled and not b:IsEnabled() then atlas = FACE .. "-disabled"
+	elseif k.faceDown and k.faceOver then atlas = FACE .. "-pressedhover-1"
+	elseif k.faceDown then atlas = FACE .. "-pressed-1"
+	elseif k.faceOver then atlas = FACE .. "-hover-1"
+	elseif k.faceSelected then atlas = FACE .. "-open"
+	else atlas = FACE end
+	face:SetAtlas(atlas)
+	local label = rawget(b, "Label")
+	if label and k.faceGold and label.SetTextColor then
+		if b.IsEnabled and not b:IsEnabled() then label:SetTextColor(0.5, 0.5, 0.5, 1)
+		elseif k.faceOver or k.faceSelected then label:SetTextColor(1, 1, 1, 1)
+		else label:SetTextColor(1, 0.82, 0, 1) end
+	end
+end
+function Theme.KitFace(b, selected, host, gold)
+	local k = store(b)
+	local face = k.face
+	if not face then
+		face = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+		k.face = face
+		b:HookScript("OnEnter", function(self) k.faceOver = true; paintFace(self) end)
+		b:HookScript("OnLeave", function(self) k.faceOver = nil; paintFace(self) end)
+		b:HookScript("OnMouseDown", function(self) if not self.IsEnabled or self:IsEnabled() then k.faceDown = true; paintFace(self) end end)
+		b:HookScript("OnMouseUp", function(self) k.faceDown = nil; paintFace(self) end)
+		if b.HasScript and b:HasScript("OnEnable") then
+			b:HookScript("OnEnable", paintFace)
+			b:HookScript("OnDisable", function(self) k.faceDown, k.faceOver = nil, nil; paintFace(self) end)
+		end
+		b:HookScript("OnShow", paintFace)
+	end
+	host = host or b
+	face:ClearAllPoints()
+	face:SetPoint("TOPLEFT", host, "TOPLEFT", -7, 7)
+	face:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 7, -7)
+	k.faceSelected = selected and true or nil
+	k.faceGold = gold and true or nil
+	face:Show()
+	paintFace(b)
+	return face
+end
+Theme.KitPaintFace = paintFace
+
 local function nine(f, key, kit, names, host, out, layer, sub, sizes)
 	out = out or { 0, 0, 0, 0 }
 	local k = store(f)
@@ -1006,39 +1057,32 @@ local function thinBox(f, key, host, r, g, b, a, levelUp)
 end
 Theme.KitThinBox = thinBox
 
-local function brackets(f, host, size, out)
-	local names = { "heavybronze-horz-cornerbracket-TL", "heavybronze-horz-cornerbracket-TR", "heavybronze-horz-cornerbracket-BL", "heavybronze-horz-cornerbracket-BR" }
-	local points = { "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }
-	local dx = { -out, out, -out, out }
-	local dy = { out, out, -out, -out }
-	local k = store(f)
-	local p = k.citadelBrackets
-	if not p then
-		p = {}
-		for i = 1, 4 do p[i] = host:CreateTexture(nil, "OVERLAY", nil, 2) end
-		k.citadelBrackets = p
-	end
-	for i = 1, 4 do
-		local t = p[i]
-		if t:GetParent() ~= host then t:SetParent(host) end
-		draw(t, KITS.citadel, names[i])
-		t:SetSize(size, size)
-		t:ClearAllPoints()
-		t:SetPoint(points[i], host, points[i], dx[i], dy[i])
-	end
-end
-
 local function citadelWindow(f, kit, small)
 	for _, key in ipairs({ "streaks", "frame", "dialog", "plate", "metalArt", "guideBd", "titleBar", "watchBg", "watchHead" }) do hideKey(f, key) end
 	local a = opacity(f)
 	local t = body(f, 1, 1, 1, a)
 	file(t, ROCK, true)
-	t:SetVertexColor(0.55, 0.5, 0.45, a)
 	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
 	file(shade, Theme.Media("white"))
-	shade:SetVertexColor(0, 0, 0, 0.35 * a)
 	shade:ClearAllPoints()
-	shade:SetAllPoints(f)
+	if small then
+		-- the guide window keeps its own darker stone
+		t:SetVertexColor(0.55, 0.5, 0.45, a)
+		shade:SetVertexColor(0, 0, 0, 0.35 * a)
+		shade:SetAllPoints(f)
+	else
+		-- the game's rock in its own colours, darkening toward the bottom (as FlareUI's window)
+		t:SetVertexColor(1, 1, 1, a)
+		shade:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+		shade:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+		shade:SetHeight(300)
+		shade:SetVertexColor(1, 1, 1, 1)
+		if shade.SetGradient and CreateColor then
+			shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.5 * a), CreateColor(0, 0, 0, 0))
+		else
+			shade:SetVertexColor(0, 0, 0, 0.25 * a)
+		end
+	end
 	local o = child(f, "metal", 500)
 	o:EnableMouse(false)
 	o:ClearAllPoints()
@@ -1047,10 +1091,8 @@ local function citadelWindow(f, kit, small)
 	local k = edgeScale()
 	local edge = floor((small and 16 or 24) * k + 0.5)
 	local frame = nineOf(f, "citadelFrame", kit, "heavybronze-frame-basic", 0.3, 0.3, edge, edge, o, nil, "BORDER", 0, true)
-	brackets(f, o, floor((small and 24 or 32) * k + 0.5), small and 4 or 6)
 	local shown, r, g, b = borderArt()
 	edgeArt(frame, EDGE_OF_NINE, shown, r, g, b)
-	edgeArt(store(f).citadelBrackets, { 1, 2, 3, 4 }, shown, r, g, b)
 	return o
 end
 
@@ -1120,6 +1162,15 @@ local function paints(name)
 		sidebar = function(f) inset(f, kit) end,
 		inset = function(f) inset(f, kit) end,
 		button = function(f)
+			if kit.look == "citadel" then
+				for _, key in ipairs({ "card", "cardLit" }) do hideKey(f, key) end
+				local d = f.psSkin
+				if d and d.bg then d.bg:Hide() end
+				P.fill(f):Hide()
+				if f.psBorder then for i = 1, 4 do f.psBorder[i]:Hide() end end
+				Theme.KitFace(f, f.psSelected, nil, f.psTextButton and not f.psDanger)
+				return
+			end
 			if f.psTextButton then return textButton(f) end
 			card(f, kit)
 		end,
@@ -1279,13 +1330,13 @@ function Theme.KitTab(b, active, label, flush)
 	if kit.tabPlate and not flush then
 		hideKey(b, "tabArt")
 		hideKey(b, "tabLit")
+		hideKey(b, "tabPlate")
 		local host = child(b, "tab", -1)
 		host:EnableMouse(false)
 		host:ClearAllPoints()
-		host:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -4)
-		host:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 2)
-		local o = Theme.KitThinBox(b, "tabPlate", host, active and 0.2 or 0.07, active and 0.15 or 0.06, active and 0.07 or 0.05, 0.95, 0)
-		if o.SetBackdropBorderColor and active then o:SetBackdropBorderColor(1, 0.82, 0, 1) end
+		host:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -1)
+		host:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
+		Theme.KitFace(b, active, host)
 		if label then
 			b.psKitLabel = true
 			label:ClearAllPoints()
@@ -1327,12 +1378,10 @@ function Theme.KitPlateTab(b, active, label)
 	local host = child(b, "tab", -1)
 	host:EnableMouse(false)
 	host:ClearAllPoints()
-	host:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -4)
-	host:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 2)
-	local o = Theme.KitThinBox(b, "tabPlate", host, active and 0.2 or 0.07, active and 0.15 or 0.06, active and 0.07 or 0.05, 0.95, 0)
-	if o.SetBackdropBorderColor then
-		if active then o:SetBackdropBorderColor(1, 0.82, 0, 1) else o:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1) end
-	end
+	host:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -1)
+	host:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 1)
+	hideKey(b, "tabPlate")
+	Theme.KitFace(b, active, host)
 	if label then
 		b.psKitLabel = true
 		label:ClearAllPoints()
@@ -1342,24 +1391,53 @@ function Theme.KitPlateTab(b, active, label)
 end
 
 -- the settings list's open page in every skin: a warm plate with a gold rim
+-- The open page in the list (FlareUI's look, the game's own pieces): a bronze tooltip edge, a warm
+-- plate fading to the right and a gold bar at its left edge
+local function navLit(r, key, inset)
+	local host = child(r, key .. "Host", -1)
+	host:EnableMouse(false)
+	host:ClearAllPoints()
+	host:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)
+	host:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 0)
+	local o = Theme.KitThinBox(r, key .. "Box", host, 0, 0, 0, 0, 0)
+	if o.SetBackdropColor then o:SetBackdropColor(0, 0, 0, 0) end
+	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(BRONZE[1], BRONZE[2], BRONZE[3], 1) end
+	o:Show()
+	local fillT = tex(r, key .. "Fill", "BACKGROUND", -3)
+	file(fillT, Theme.Media("white"))
+	fillT:ClearAllPoints()
+	fillT:SetPoint("TOPLEFT", host, "TOPLEFT", 3, -3)
+	fillT:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -3, 3)
+	if fillT.SetGradient and CreateColor then
+		fillT:SetVertexColor(1, 1, 1, 1)
+		fillT:SetGradient("HORIZONTAL", CreateColor(0.80, 0.60, 0.34, 0.75), CreateColor(0.32, 0.24, 0.13, 0.40))
+	else
+		fillT:SetVertexColor(0.6, 0.45, 0.25, 0.55)
+	end
+	fillT:Show()
+	local bar = tex(r, key .. "Bar", "ARTWORK", 2)
+	file(bar, Theme.Media("white"))
+	bar:SetVertexColor(1, 0.84, 0.50, 1)
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -5)
+	bar:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 5)
+	bar:SetWidth(3)
+	bar:Show()
+	return true
+end
+local function navUnlit(r, key)
+	for _, k in ipairs({ "Host", "Box", "Fill", "Bar" }) do hideKey(r, key .. k) end
+end
+
 function Theme.KitNavPlate(r, shown, inset)
 	hideKey(r, "navLit")
 	hideKey(r, "navLitEdge")
 	hideKey(r, "navLitHover")
 	if not shown then
-		hideKey(r, "navLitHost")
-		hideKey(r, "navLitBox")
+		navUnlit(r, "navLit")
 		return false
 	end
-	local host = child(r, "navLitHost", -1)
-	host:EnableMouse(false)
-	host:ClearAllPoints()
-	host:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, -1)
-	host:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 1)
-	local o = Theme.KitThinBox(r, "navLitBox", host, 0.24, 0.17, 0.06, 0.55, 0)
-	if o.SetBackdropBorderColor then o:SetBackdropBorderColor(1, 0.82, 0, 1) end
-	o:Show()
-	return true
+	return navLit(r, "navLit", inset)
 end
 
 function Theme.KitRowLit(r, shown, key, inset)
@@ -1383,18 +1461,12 @@ function Theme.KitRowLit(r, shown, key, inset)
 	end
 	if not shown then
 		hideKey(r, key)
+		if key == "navLit" then navUnlit(r, key) end
 		return false
 	end
 	if key == "navLit" and kit.navPlate then
 		hideKey(r, key)
-		local host = child(r, key .. "Host", -1)
-		host:EnableMouse(false)
-		host:ClearAllPoints()
-		host:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, -1)
-		host:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 1)
-		local o = Theme.KitThinBox(r, key .. "Box", host, 0.24, 0.17, 0.06, 0.55, 0)
-		if o.SetBackdropBorderColor then o:SetBackdropBorderColor(1, 0.82, 0, 1) end
-		return true
+		return navLit(r, key, inset)
 	end
 	local t = tex(r, key, "BACKGROUND", -4)
 	t:ClearAllPoints()

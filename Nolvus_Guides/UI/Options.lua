@@ -127,7 +127,8 @@ end
 O.ResetPositions = resetPositions
 
 local function borderOff() return not ns.Get("ui.border") end
-local function houseOnly() return Theme.SkinKey() ~= "nolvus" end
+local function houseOnly() return true end
+local function never() return false end
 local function px(v) return string.format(L["%d px"], floor(v + 0.5)) end
 local function H(c)
 	local N = ns.Nav
@@ -333,14 +334,14 @@ local BUILTIN = {
 			help = L["The accent follows your class: warlock purple, shaman blue, druid orange. Picking your own accent turns this off."] },
 	} },
 	{ page = LOOK, tab = L["Colour & type"], section = L["Background"], controls = {
-		{ kind = "dropdown", key = "ui.scheme", label = L["Colour scheme"], disabled = houseOnly, search = "theme, dark mode, darker",
+		{ kind = "dropdown", key = "ui.scheme", label = L["Colour scheme"], needs = never, search = "theme, dark mode, darker",
 			help = L["How deep the night runs. Dusk is the default, Night the darkest, Graphite a neutral grey; EllesmereUI takes its panel colour and accent."],
 			choices = function() return Theme.SchemeChoices() end },
-		{ kind = "color", key = "ui.bgColor", label = L["Background colour"], disabled = houseOnly,
+		{ kind = "color", key = "ui.bgColor", label = L["Background colour"], needs = never,
 			help = L["The ground of every Nolvus Guides window. Right-click to go back to the scheme's. Text always stays legible: a colour too light for it is darkened."],
 			shown = function() return Theme.Color("bg") end,
 			source = function() return O.SchemeLabel() end },
-		{ kind = "slider", key = "ui.brightness", label = L["Brightness"], disabled = houseOnly, min = -1, max = 1, step = 0.05, format = O.Signed,
+		{ kind = "slider", key = "ui.brightness", label = L["Brightness"], needs = never, min = -1, max = 1, step = 0.05, format = O.Signed,
 			help = L["Lifts or lowers every background together. Right-click to reset."] },
 		{ kind = "slider", key = "ui.bgOpacity", label = L["Background opacity"], min = 0, max = 1, step = 0.05, format = percent,
 			help = L["The background opacity of every Nolvus Guides window: how much of the world shows through. Right-click to reset."] },
@@ -371,14 +372,6 @@ local BUILTIN = {
 			help = L["A short chime the first time a class quest chain's card shows. Off while the game's sound effects are off."] },
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Frame"], controls = {
-		{ kind = "dropdown", key = "ui.skin", label = L["Skin"], search = "theme, look, style, frame",
-			help = L["Nolvus Guides' own look (the default), Halo (no frame, a soft dark veil, Fira Sans), or the game's own art: WoW Forever, Forever Classic and Nolvus Citadel. Style, compact mode and the colours you pick work in each."]
-				.. " " .. L["Forever Classic looks like the game's own backpack and quest tracker. Nolvus Citadel is dark stone and bronze, with a side panel that explains each setting."],
-			choices = function()
-				local list = {}
-				for i, c in ipairs(Theme.SkinChoices()) do list[i] = { value = c.value, label = c.text } end
-				return list
-			end },
 		{ kind = "toggle", key = "ui.border", label = L["Window border"], help = L["The line around every Nolvus Guides window."] },
 		{ kind = "color", key = "ui.borderColor", label = L["Border colour"], linked = { "ui.borderAccent" }, disabled = borderOff, child = true,
 			help = L["Click to pick your own, right-click to go back to the scheme's hairline."],
@@ -388,8 +381,8 @@ local BUILTIN = {
 			help = L["The border takes your accent colour. Picking your own border colour turns this off."] },
 		{ kind = "slider", key = "ui.borderSize", label = L["Border thickness"], min = 1, max = 4, step = 1, format = px, disabled = borderOff, child = true,
 			help = L["In screen pixels; a thicker border grows outward. Right-click to reset."] },
-		{ kind = "toggle", key = "ui.band", label = L["Faction banner"], disabled = houseOnly, help = L["Your faction's banner across the top of every window. Off: the plain background."] },
-		{ kind = "toggle", key = "ui.shadow", label = L["Window shadow"], disabled = houseOnly, help = L["The soft shadow under every window."] },
+		{ kind = "toggle", key = "ui.band", label = L["Faction banner"], needs = never, help = L["Your faction's banner across the top of every window. Off: the plain background."] },
+		{ kind = "toggle", key = "ui.shadow", label = L["Window shadow"], needs = never, help = L["The soft shadow under every window."] },
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Guide window"], controls = {
 		{ kind = "dropdown", key = "ui.style", label = L["Style"], help = L["Transparent drops every background and border; text is outlined and the controls appear when you hover the window."],
@@ -679,6 +672,7 @@ local function buildAbout(view)
 		.. L["Wordmark set in Cinzel by The Cinzel Project Authors, SIL Open Font License 1.1."] .. "\n"
 		.. L["Quest and map data includes pfQuest by shagu (MIT License)."] .. "\n"
 		.. L["Quest, NPC, vendor, trainer, recipe and item data: Data from ForeverDB.net (https://foreverdb.net)."] .. "\n"
+		.. L["Window and UI kit: adapted from FlareUI by Malkkav (MIT License, https://addons.wago.io/addons/O67bb0N3)."] .. "\n"
 		.. L["Discord and its logo are trademarks of Discord Inc.; the logo marks the link to the Nolvus Guides Discord."] .. "\n"
 		.. L["With EllesmereUI installed, Nolvus Guides can follow its accent, font and panel colour through its public skinning API."])
 	local licH, licText = block(L["License"], L["Nolvus Guides is based on Polestar 0.3.5 by The Polestar authors (https://github.com/fitzforge/polestar), and is used and distributed under the GNU General Public License, version 3. The full license is included with the addon as LICENSE."])
@@ -1049,6 +1043,7 @@ function O.Rows(view, controls, y, cache, panel)
 		w:Show()
 		if w.Refresh then w:Refresh() end
 		y = y + W.LayoutRow(w, width)
+		if W.RowNewBadge then W.RowNewBadge(w, c.key and ("opt:" .. c.key)) end
 		if w.Rule then w.Rule:SetShown(i < #controls) end
 	end
 	if panel then
@@ -1658,47 +1653,74 @@ local function navItems()
 				items[#items + 1] = { separator = true }
 			end
 			group = g
-			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, gameIcon = gameIconOf(p.key), dot = p.dot and p.dot() or nil }
+			items[#items + 1] = { key = p.key, label = p.name, icon = p.icon, gameIcon = gameIconOf(p.key), dot = p.dot and p.dot() or nil, newKey = "page:" .. p.key,
+				newAny = function() return O.PageHasNew(p) end }
 		end
 	end
 	return items
 end
 
-local function optionsDock()
-	local P = UI.Picker
-	local items = {
-		{ key = "Guides", label = L["Guides"], icon = "guides", tip = L["Guides"], onClick = function() if UI.ShowPicker then UI.ShowPicker() end end },
-	}
-	if P and P.DockItems then
-		for _, it in ipairs(P.DockItems()) do items[#items + 1] = it end
-	else
-		items[#items + 1] = { key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"] }
-		items[#items + 1] = { key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() O.Select("thanks") end }
+-- a page with a NEW setting on it
+function O.PageHasNew(p)
+	if not (W.IsNew and next(ns.NEW or {})) then return false end
+	for _, t in ipairs(p.tabs) do
+		for _, sec in ipairs(t.sections) do
+			for _, c in ipairs(sec.controls) do
+				if c.key and W.IsNew("opt:" .. c.key) then return true end
+			end
+		end
 	end
-	return items
+	return false
 end
 
-local function paintNav(activeKey)
-	if not win then return end
+local function markPageSeen(p)
+	if not (p and W.MarkSeen) then return end
+	W.MarkSeen("page:" .. p.key)
+	for _, t in ipairs(p.tabs) do
+		for _, sec in ipairs(t.sections) do
+			for _, c in ipairs(sec.controls) do
+				if c.key then W.MarkSeen("opt:" .. c.key) end
+			end
+		end
+	end
+end
+O.MarkPageSeen = markPageSeen
+
+-- the settings pages for the one list both views share (guides and tools above, settings below)
+function O.NavItems()
 	local list = navItems()
 	for _, it in ipairs(list) do
 		if not it.separator and not it.heading then
 			local key = it.key
+			it.onClick = function() UI.ShowOptions(key) end
+		end
+	end
+	return list
+end
+
+local function paintNav(activeKey)
+	if not win then return end
+	local P = UI.Picker
+	local list
+	if P and P.HubItems then
+		-- guides and tools first (they open in place), then these pages
+		list = P.HubItems({ onSection = function(key)
+			if UI.ShowPicker then UI.ShowPicker() end
+			if P.ShowSection then P.ShowSection(key) end
+		end })
+	else
+		list = navItems()
+	end
+	for _, it in ipairs(list) do
+		if not it.separator and not it.heading and it.newKey and it.newKey:sub(1, 5) == "page:" then
+			local key = it.key
 			it.onClick = function() O.Select(key) end
 		end
 	end
-	if W.ShellDock then W.ShellDock(win, optionsDock(), "Options") end
+	if W.ShellDock then W.ShellDock(win, {}, "Options") end
 	if W.ShellBandTabs then W.ShellBandTabs(win, UI.BandTabs(), current and current.key == "whatsnew" and "WhatsNew" or "Options") end
 	W.ShellNav(win, list, query == "" and activeKey or nil, function(k) O.Select(k) end)
-	local pagesByKey = {}
-	for _, p in ipairs(pageList) do pagesByKey[p.key] = true end
-	for _, b in ipairs(win.navButtons or {}) do
-		if b:IsShown() and not b.psHeading and pagesByKey[b.psKey] then
-			local key = b.psKey
-			b:Enable()
-			b.psOnClick = function() O.Select(key) end
-		end
-	end
+
 	if win.NavScroll and win.Dock and win.NavScroll.SetFrameLevel and win.Dock.GetFrameLevel then
 		win.NavScroll:SetFrameLevel(win.Dock:GetFrameLevel() + 4)
 	end
@@ -1778,6 +1800,7 @@ function O.Select(key, tabName)
 	if not p then return end
 	tabName = tabName or aliasTab
 	current = p
+	markPageSeen(p)
 	W.HideMenu()
 	hideViews()
 	if win.Content then win.Content:Show() end
@@ -1930,10 +1953,13 @@ function UI.ShowOptions(section)
 	local hub = UI.Picker and UI.Picker.frame
 	if hub and hub:IsShown() then
 		if not win:IsShown() then UI.Picker.TakePlace(win, hub) end
+		W.psQuiet = true
+		win:Show()
 		hub:Hide()
 	end
 	renderRail()
 	win:Show()
+	W.psQuiet = nil
 	O.Select(section or (current and current.key) or pageList[1].key)
 end
 

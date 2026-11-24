@@ -144,7 +144,11 @@ function T.HeaderLink(f)
 		b:ClearAllPoints()
 		local sub, title = rawget(f, "Subtitle"), rawget(f, "Title")
 		local anchor = (sub and sub:IsShown()) and sub or title
-		if anchor then
+		local tools = rawget(f, "HeaderTools")
+		if tools and tools:IsShown() then
+			-- under the menu scale, right-aligned with it
+			b:SetPoint("TOPRIGHT", tools, "BOTTOMRIGHT", 0, -6)
+		elseif anchor then
 			b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
 		else
 			b:SetPoint("BOTTOMLEFT", f.Header, "BOTTOMLEFT", SH.pad, 10)
@@ -311,8 +315,29 @@ function T.Build(view)
 
 	local CREDITS = {
 		{ L["Database data from"], "ForeverDB", "https://foreverdb.net" },
-		{ L["Theme design inspired by"], "FlareUI", "https://addons.wago.io/addons/O67bb0N3" },
+		{ L["Window and UI kit from"], "FlareUI", "https://addons.wago.io/addons/O67bb0N3" },
 	}
+	-- FlareUI's own credits, as its Credits panel lists them (its code is MIT; see LICENSES)
+	local G = "|cffffd100"
+	local flareTitle = W.Text(view, "title", "title")
+	flareTitle:SetJustifyH("CENTER")
+	flareTitle:SetText(L["FlareUI credits"])
+	local flareText = W.Text(view, "small", "text")
+	flareText:SetJustifyH("LEFT")
+	flareText:SetSpacing(3)
+	flareText:SetText(table.concat({
+		"* " .. string.format(L["FlareUI by %s."], G .. "Malkkav|r"),
+		"* " .. string.format(L["Doggie art by %s."], G .. "Clari Turela|r"),
+		"* " .. string.format(L["%s for the help with aura frames."], G .. "sampconrad|r"),
+		"* " .. string.format(L["%s for the settings' new look idea."], G .. "Jeor|r"),
+		"* " .. string.format(L["%s for too many things to list here."], G .. "parchinskiy|r"),
+		"* " .. string.format(L["%s for the loot roll window and the Cooldown Manager."], G .. "Kabaday|r"),
+		"* " .. string.format(L["%s for the minimap Info Bar."], G .. "Celbrund|r"),
+		"* " .. string.format(L["%s for improving the addon's testing."], G .. "Bill|r"),
+	}, "\n"))
+	local flareLicences = W.Text(view, "small", "textMuted")
+	flareLicences:SetJustifyH("CENTER")
+	flareLicences:SetText(L["Check the LICENSES for all Licenses used."])
 	local creditRows = {}
 	for i, c in ipairs(CREDITS) do
 		local label = W.Text(view, "small", "textMuted")
@@ -376,6 +401,20 @@ function T.Build(view)
 			r.link:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
 			y = y + 20
 		end
+		y = y + 18
+		flareTitle:ClearAllPoints()
+		flareTitle:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
+		flareTitle:SetWidth(width)
+		y = y + flareTitle:GetStringHeight() + 10
+		local tw = math.min(width, 460)
+		flareText:ClearAllPoints()
+		flareText:SetWidth(tw)
+		flareText:SetPoint("TOPLEFT", view, "TOPLEFT", x0 + floor((width - tw) / 2), -y)
+		y = y + flareText:GetStringHeight() + 12
+		flareLicences:ClearAllPoints()
+		flareLicences:SetPoint("TOPLEFT", view, "TOPLEFT", x0, -y)
+		flareLicences:SetWidth(width)
+		y = y + flareLicences:GetStringHeight()
 		return y + 18
 	end
 end

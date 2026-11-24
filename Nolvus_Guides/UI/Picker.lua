@@ -70,6 +70,30 @@ local CATEGORY_ICON = {
 }
 P.CATEGORY_ICON = CATEGORY_ICON
 
+-- the game's own icons (Interface\Icons) for the list, as the game's windows show them
+local GI = "Interface\\Icons\\"
+local SECTION_GAME_ICON = {
+	Guides = "INV_Misc_Book_08", Lookup = "INV_Misc_Spyglass_02", PetsMounts = "Ability_Mount_RidingHorse",
+	ArmourSets = "INV_Chest_Plate06", Dungeons = "INV_Misc_Key_10", Talents = "INV_Misc_Book_06",
+	Rares = "INV_Misc_Head_Dragon_01", Events = "INV_Misc_Ticket_Darkmoon_01", Characters = "INV_Misc_Head_Human_01",
+	Plugins = "INV_Gizmo_01", Studio = "INV_Feather_07", Import = "INV_Letter_03",
+}
+local CATEGORY_GAME_ICON = {
+	All = "INV_Misc_Book_09", Leveling = "Spell_Holy_SurgeOfLight", Class = "INV_Misc_Book_11", Professions = "Trade_BlackSmithing",
+	Reputation = "INV_Misc_Token_ArgentDawn3", Exploration = "INV_Misc_Map02", Legacy = "INV_Misc_StoneTablet_05",
+	Collectibles = "INV_Box_01", Miscellaneous = "INV_Misc_Bag_10", Favorites = "INV_Misc_Gem_Pearl_05",
+	Dungeons = "INV_Misc_Key_10", Events = "INV_Misc_Ticket_Darkmoon_01", Gold = "INV_Misc_Coin_02",
+	Community = "INV_Banner_02",
+}
+function P.SectionGameIcon(key)
+	local n = SECTION_GAME_ICON[key]
+	return GI .. (n or "INV_Misc_Gear_01")
+end
+local function categoryGameIcon(key)
+	local n = CATEGORY_GAME_ICON[key]
+	return n and (GI .. n) or nil
+end
+
 local categoryOf = UI.Category
 
 local PACK = "pack:"
@@ -1488,19 +1512,19 @@ local function navItems(counts, total, commTotal)
 	end
 	local items = {}
 	local openN, openC = P.IsNavOpen("nolvus"), P.IsNavOpen("community")
-	items[#items + 1] = { key = "All", label = L["Nolvus Guides"], icon = "compact", count = total, header = "nolvus", open = openN }
+	items[#items + 1] = { key = "All", label = L["Nolvus Guides"], icon = "compact", gameIcon = categoryGameIcon("All"), count = total, header = "nolvus", open = openN }
 	if openN then
 		for _, c in ipairs(NOLVUS_CATS) do
-			if exists[c] then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], count = counts[c] or 0, indent = true } end
+			if exists[c] then items[#items + 1] = { key = c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[c] or 0, indent = true } end
 		end
 	end
-	items[#items + 1] = { key = COMM_ALL, label = L["Community Guides"], icon = "layers", count = commTotal, header = "community", open = openC, zero = true }
+	items[#items + 1] = { key = COMM_ALL, label = L["Community Guides"], icon = "layers", gameIcon = categoryGameIcon("Community"), count = commTotal, header = "community", open = openC, zero = true }
 	if openC then
 		for _, c in ipairs(COMMUNITY_CATS) do
-			items[#items + 1] = { key = COMM .. c, label = L[c], icon = CATEGORY_ICON[c], count = counts[COMM .. c] or 0, indent = true, zero = true }
+			items[#items + 1] = { key = COMM .. c, label = L[c], icon = CATEGORY_ICON[c], gameIcon = categoryGameIcon(c), count = counts[COMM .. c] or 0, indent = true, zero = true }
 		end
 	end
-	items[#items + 1] = { key = "Favorites", label = FAVORITES, icon = CATEGORY_ICON.Favorites, count = counts.Favorites or 0 }
+	items[#items + 1] = { key = "Favorites", label = FAVORITES, icon = CATEGORY_ICON.Favorites, gameIcon = categoryGameIcon("Favorites"), count = counts.Favorites or 0, indent = true }
 	P.categories = {}
 	for _, it in ipairs(items) do
 		if not it.heading and not it.separator then P.categories[#P.categories + 1] = it.key end
@@ -1530,10 +1554,13 @@ local function decorateNav(items)
 					end
 					g:ClearAllPoints()
 					g:SetPoint("RIGHT", b, "RIGHT", -(SH.side - 2), 0)
-					g:SetTexture(Theme.Media(item.open and "chevron-down" or "chevron-right"))
+					W.Uncolor(g)
+					g:SetAtlas(item.open and "Options_ListExpand_Right_Expanded" or "Options_ListExpand_Right")
 					g:SetTexCoord(0, 1, 0, 1)
-					g:SetSize(10, 10)
-					W.Color(g, "textMuted")
+					g:SetSize(14, 14)
+					g:SetVertexColor(1, 1, 1, 1)
+					g:ClearAllPoints()
+					g:SetPoint("TOPRIGHT", b, "TOPRIGHT", -12, -19)
 					g:Show()
 				elseif g then
 					g:Hide()
@@ -1555,14 +1582,12 @@ local function decorateNav(items)
 					t:SetSize(TOGGLE, TOGGLE)
 					t.Glyph = t:CreateTexture(nil, "OVERLAY")
 					t.Glyph:SetPoint("CENTER", t, "CENTER", 0, 0)
-					t.Glyph:SetTexture(Theme.Media("plus"))
+					t.Glyph:SetTexture("Interface\\Buttons\\UI-PlusButton-Up")
 					t:SetScript("OnClick", function(self) if self.psWhich then P.ToggleNav(self.psWhich) end end)
 					t:SetScript("OnEnter", function(self)
-						W.Color(self.Glyph, "text")
 						if W.SimpleTip then self.psTip = self.psOpen and L["Collapse"] or L["Expand"]; W.SimpleTip(self) end
 					end)
 					t:SetScript("OnLeave", function(self)
-						W.Color(self.Glyph, "textDim")
 						if W.HideTip then W.HideTip(self) end
 					end)
 					b.psToggle = t
@@ -1570,14 +1595,11 @@ local function decorateNav(items)
 				t.psWhich, t.psOpen = item.header, item.open
 				t:ClearAllPoints()
 				t:SetPoint("RIGHT", b, "RIGHT", -(SH.side - 6), 0)
-				if item.open then
-					t.Glyph:SetTexCoord(5 / 32, 27 / 32, 14 / 32, 18 / 32)
-					t.Glyph:SetSize(11, 2)
-				else
-					t.Glyph:SetTexCoord(0, 1, 0, 1)
-					t.Glyph:SetSize(16, 16)
-				end
-				W.Color(t.Glyph, "textDim")
+				t.Glyph:SetTexture(item.open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+				t.Glyph:SetTexCoord(0, 1, 0, 1)
+				t.Glyph:SetSize(16, 16)
+				W.Uncolor(t.Glyph)
+				t.Glyph:SetVertexColor(1, 1, 1, 1)
 				t:Show()
 				b:SetAlpha(1)
 			elseif t then
@@ -1589,6 +1611,10 @@ local function decorateNav(items)
 			b.Label:ClearAllPoints()
 			b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 12, 0)
 			b.Label:SetPoint("RIGHT", b, "RIGHT", -(SH.side + reserve), 0)
+			if W.FlareNavRow and Theme.Kit() and Theme.Kit().look == "citadel" then
+				W.FlareNavRow(b, item, b.psOn, b.psGameIconOn, b.psEmpty)
+				if t and item.header then t:SetPoint("RIGHT", b, "RIGHT", -10, 0) end
+			end
 			end
 		end
 	end
@@ -1874,6 +1900,7 @@ local function sectionLayout(s)
 end
 
 local function renderSection(s)
+	if W.MarkSeen then W.MarkSeen("section:" .. s.key) end
 	if not s.psFrame then
 		local f = CreateFrame("Frame", nil, win.Main)
 		s.psFrame = f
@@ -1957,7 +1984,7 @@ function P.HubItems(opts)
 			if open then
 				for _, s in ipairs(list) do
 					items[#items + 1] = {
-						key = s.key, label = s.label or s.key, icon = s.icon,
+						key = s.key, label = s.label or s.key, icon = s.icon, gameIcon = P.SectionGameIcon(s.key), newKey = "section:" .. s.key,
 						onClick = function()
 							if onSection then onSection(s.key, s)
 							elseif s.open then s.open()
@@ -1975,6 +2002,10 @@ function P.HubItems(opts)
 		items[#items + 1] = { heading = true, key = opts.extraHeading.key or "h:extra", label = opts.extraHeading.label }
 	end
 	for _, it in ipairs(opts.extra or {}) do items[#items + 1] = it end
+	-- the settings pages in the same list: one window for guides, tools and settings
+	if not opts.noSettings and UI.Options and UI.Options.NavItems then
+		for _, it in ipairs(UI.Options.NavItems()) do items[#items + 1] = it end
+	end
 	return items
 end
 
@@ -2004,7 +2035,7 @@ local function paintHub(subItems, subActive, onSub, sectionKey, dockActive)
 		end
 	end
 	local list = P.HubItems({ subOf = sectionKey, subItems = subItems })
-	if W.ShellDock then W.ShellDock(win, P.DockItems(), dockActive) end
+	if W.ShellDock then W.ShellDock(win, {}, dockActive) end
 	W.ShellNav(win, list, subActive or sectionKey, nil)
 	decorateNav(list)
 	P.railShown = #P.RailItems()
@@ -2055,6 +2086,7 @@ renderHub = function()
 		return
 	end
 	for _, s in ipairs(sections) do if s.psFrame then s.psFrame:Hide() end end
+	if W.MarkSeen then W.MarkSeen("section:" .. GUIDES.key) end
 	local filter = factionFilter()
 	if filter ~= UI.PlayerFaction() and ns.Guides and ns.Guides.LoadFaction and ns.Guides.LoadFaction(filter) then return end
 	if category:sub(1, #PACK) == PACK then
@@ -2486,8 +2518,11 @@ function UI.ShowPicker(opts)
 	if win:IsShown() then
 		P.Render()
 	else
-		if settings and settings:IsShown() then P.TakePlace(win, settings) end
+		local swap = settings and settings:IsShown()
+		if swap then P.TakePlace(win, settings); W.psQuiet = true end
 		win:Show()
+		if settings then settings:Hide() end
+		W.psQuiet = nil
 	end
 	if settings then settings:Hide() end
 end

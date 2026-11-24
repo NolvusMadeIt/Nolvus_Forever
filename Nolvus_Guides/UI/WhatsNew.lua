@@ -6,7 +6,31 @@ local ipairs, max, floor = ipairs, math.max, math.floor
 local WN = {}
 UI.WhatsNew = WN
 
+-- NEW tags: key -> the version it came in ("section:<key>" a list entry, "page:<key>" a settings page,
+-- "opt:<setting>" one setting). Tagged while that version is installed, until the player opens it.
+ns.NEW = ns.NEW or {}
+for key, since in pairs({
+	["page:whatsnew"] = "2.1.0",
+	["page:thanks"] = "2.1.0",
+	["page:appearance"] = "2.1.0",
+	["opt:ui.menuScale"] = "2.1.0",
+}) do ns.NEW[key] = since end
+
 WN.NOTES = {
+	{ version = "2.1.0", date = "2026-11-24",
+		new = {
+			"One window for everything: guides, tools and every settings page share one list, in the game's own look built on FlareUI's window kit: rock and bronze, Friz Quadrata, the game's buttons, checkboxes and full-colour icons.",
+			"NEW tags on anything new or changed. They clear once you have opened it.",
+			"FlareUI's credits sit beside ours on the Contributors page, with its licence shipped in the addon.",
+		},
+		fixed = {
+			"No more metal corner pieces on any window or on the guide window.",
+			"Special thanks now sits under the menu scale in the header.",
+		},
+		heads = {
+			"The older skins (Nolvus Guides, Halo, WoW Forever, Forever Classic) are retired; everyone gets the new look. The guide window keeps its look.",
+		},
+	},
 	{ version = "2.0.10", date = "2026-11-23",
 		new = {
 			"Two new themes: Forever Classic, drawn like the game's own backpack and quest tracker on light parchment, and Nolvus Citadel, a stone and bronze settings window with a side panel that explains each option. Pick them under Appearance, Windows, Skin.",

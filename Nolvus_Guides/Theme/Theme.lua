@@ -184,7 +184,7 @@ SKIN_PALETTES.citadel = gamePalette({
 	bg = hex("14110E", 0.97), bgBottom = hex("0E0C0A", 0.97), sidebar = hex("000000", 0),
 	text = hex("F2EDE4"), textDim = hex("A39A8A"), textMuted = hex("8A8172"),
 	tabRest = hex("FFD100"), icon = hex("D1A35C"), iconHover = hex("FABD5C"),
-	rowLabel = hex("F2EDE4"), navRest = hex("FFD100"), title = hex("FFD100"),
+	rowLabel = hex("F2EDE4"), navRest = hex("D9CCB3"), title = hex("FFD100"), buttonText = hex("FFD100"),
 	separator = hex("A67D45", 0.45), divider = hex("A67D45", 0.4), accentLine = hex("A67D45", 0.6),
 	border = hex("6E5530"), windowEdge = hex("A67D45"), hover = hex("FABD5C", 0.1), selected = hex("FFD100", 0.14),
 })
@@ -416,13 +416,13 @@ end
 local P
 
 function Theme.SkinKey()
-	local k = get("ui.skin")
-	return (SKIN_PALETTES[k] and not HIDDEN_SKINS[k]) and k or "nolvus"
+	-- one look: the game's own kit (rock, bronze, Friz Quadrata); every older skin is gone
+	return "citadel"
 end
 
 local GONE_SKINS = { hearth = true, blizzard = true, classic = true }
 ns.OnLogin(function()
-	if GONE_SKINS[get("ui.skin")] then ns.Set("ui.skin", "nolvus") end
+	if get("ui.skin") ~= nil and get("ui.skin") ~= "citadel" then ns.Set("ui.skin", "citadel") end
 end)
 
 function Theme.GameSkin(key)
@@ -430,13 +430,7 @@ function Theme.GameSkin(key)
 end
 
 function Theme.SkinChoices()
-	return {
-		{ value = "nolvus", text = ns.L["Nolvus Guides"] },
-		{ value = "halo", text = ns.L["Halo"] },
-		{ value = "forever", text = ns.L["WoW Forever"] },
-		{ value = "foreverclassic", text = ns.L["Forever Classic"] },
-		{ value = "citadel", text = ns.L["Nolvus Citadel"] },
-	}
+	return { { value = "citadel", text = ns.L["Nolvus Guides"] } }
 end
 
 local HOUSE_EXTRA = {
@@ -864,6 +858,8 @@ for _, k in ipairs({ "forever", "foreverclassic", "citadel" }) do
 	METRICS[k] = METRICS.hearth
 	SKIN_ROLES[k] = SKIN_ROLES.hearth
 end
+-- the game's own window type sizes (Friz Quadrata): 22 for the window's name, 17 for page titles
+SKIN_ROLES.citadel = { hero = { "semibold", 22 }, display = { "semibold", 17 } }
 METRICS.forever = setmetatable({ guidePad = 18, guideLitInset = 10, guideRowPad = 4, guideCheckIn = 10, guideCheckMiddle = true }, { __index = METRICS.hearth })
 METRICS.foreverclassic = setmetatable({}, { __index = METRICS.forever })
 METRICS.citadel = setmetatable({ shellW = 1180, shellH = 730, shellSidebar = 200, row = 36 }, { __index = METRICS.forever })
@@ -905,7 +901,8 @@ function Theme.FontSpec(role)
 	local locale = GetLocale and GetLocale()
 	local face = Theme.FontKey()
 	local f = get("ui.font")
-	if (face == "game" or face == "opensans") and locale == "ruRU" and (f == nil or f == "skin") then face = "fira" end
+	if face == "game" and locale == "ruRU" and (f == nil or f == "skin") then return "Fonts\\FRIZQT___CYR.TTF", size, "" end
+	if face == "opensans" and locale == "ruRU" and (f == nil or f == "skin") then face = "fira" end
 	if face == "game" or CJK[locale] then
 		return gameFont(), size, ""
 	end
