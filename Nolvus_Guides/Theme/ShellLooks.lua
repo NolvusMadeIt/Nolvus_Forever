@@ -527,3 +527,283 @@ function W.ShellChromeSearch(f, search, tools)
 	end
 	return true
 end
+
+---------------------------------------------------------------------------
+-- FlareUI's window kit, ported from FlareUI 7.0.11 Settings/Panel.lua (Malkkav, MIT; see
+-- LICENSES/FlareUI-MIT.txt): its font objects, text, lines, boxes, the grey plate face, plate
+-- buttons, the panel button, the switch, Blizzard's dropdown box with its chevron and Blizzard's
+-- stepper slider. Where FlareUI ships its own art (RoundRect, Chevron, the Thin border) the game's
+-- own pieces stand in: no FlareUI art is used.
+---------------------------------------------------------------------------
+local K = {}
+W.Flare = K
+
+local LOCALE = GetLocale and GetLocale() or "enUS"
+local CJK_LOCALE = { koKR = true, zhCN = true, zhTW = true }
+local PANEL_FACE = CJK_LOCALE[LOCALE] and (STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF")
+	or (LOCALE == "ruRU" and "Fonts\\FRIZQT___CYR.TTF" or "Fonts\\FRIZQT__.TTF")
+local TEXT_WHITE, TITLE_YELLOW, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.5, 0.5, 0.5 }
+K.TITLE_YELLOW, K.GOLD = TITLE_YELLOW, { 1, 0.84, 0.50 }
+K.EDGE_COLOR, K.EDGE_HOVER = { 0.65, 0.49, 0.27 }, { 0.98, 0.74, 0.36 }
+
+-- the window's own font objects (never copies of Blizzard's: a copy would change the game's text)
+local function PanelFont(name, size, color)
+	local font = _G[name] or CreateFont(name)
+	font:SetFont(PANEL_FACE, size, "")
+	font:SetShadowColor(0, 0, 0, 1)
+	font:SetShadowOffset(1, -1)
+	local c = color or TEXT_WHITE
+	font:SetTextColor(c[1], c[2], c[3])
+	return font
+end
+K.FONT = {}
+for blizzard, def in pairs({
+	GameFontHighlight = { "Text", 13, TEXT_WHITE },
+	GameFontHighlightSmall = { "TextSmall", 12, TEXT_WHITE },
+	GameFontNormal = { "Gold", 13, TITLE_YELLOW },
+	GameFontNormalSmall = { "GoldSmall", 12, TITLE_YELLOW },
+	GameFontDisable = { "Grey", 13, GREY },
+	GameFontDisableSmall = { "GreySmall", 11, GREY },
+	GameFontNormalLarge = { "Title", 17, TITLE_YELLOW },
+	GameFontNormalHuge = { "TitleHuge", 22, TITLE_YELLOW },
+}) do
+	local name = "NolvusFlare_" .. def[1]
+	PanelFont(name, def[2], def[3])
+	K.FONT[blizzard] = name
+end
+local BUTTON_FONTS = {
+	[false] = { PanelFont("NolvusFlare_Button", 13, TITLE_YELLOW), PanelFont("NolvusFlare_ButtonHover", 13, TEXT_WHITE), PanelFont("NolvusFlare_ButtonOff", 13, GREY) },
+	[true] = { PanelFont("NolvusFlare_ButtonSmall", 11, TITLE_YELLOW), PanelFont("NolvusFlare_ButtonSmallHover", 11, TEXT_WHITE), PanelFont("NolvusFlare_ButtonSmallOff", 11, GREY) },
+}
+
+function K.Text(parent, font, justify)
+	font = font or "GameFontHighlight"
+	local fs = parent:CreateFontString(nil, "OVERLAY", K.FONT[font] or font)
+	fs:SetJustifyH(justify or "LEFT")
+	return fs
+end
+function K.SetFont(fs, font)
+	fs:SetFontObject(_G[K.FONT[font or "GameFontHighlight"]] or font)
+	return fs
+end
+
+-- shrink a label until it fits in maxLines (FlareUI's FitText)
+function K.FitText(fs, width, maxLines)
+	if not (fs and width and width > 0) then return end
+	if fs.SetTextScale then fs:SetTextScale(1) end
+	fs:SetWidth(width)
+	maxLines = maxLines or 1
+	local lineH = select(2, fs:GetFont()) or 13
+	local scale = 1
+	while scale > 0.7 and (fs:GetStringHeight() or 0) > lineH * maxLines * 1.35 do
+		scale = scale - 0.05
+		if fs.SetTextScale then fs:SetTextScale(scale) else break end
+	end
+end
+
+function K.Line(parent, layer)
+	local t = parent:CreateTexture(nil, layer or "ARTWORK")
+	t:SetColorTexture(K.EDGE_COLOR[1], K.EDGE_COLOR[2], K.EDGE_COLOR[3], 0.6)
+	t:SetHeight(1)
+	return t
+end
+
+-- a dark box with the thin bronze edge (FlareUI's Box: black at alpha, default 0.28)
+function K.Box(f, alpha, key)
+	return Theme.KitThinBox(f, key or "flareBox", nil, 0, 0, 0, alpha or 0.28, 0)
+end
+
+-- a highlight or a selection: the warm rounded plate (the game's settings-list highlight,
+-- desaturated, in FlareUI's goldHighlight 1, 0.84, 0.50)
+function K.Rounded(tex, r, g, b, a, atlas)
+	local kit = Theme.KITS and Theme.KITS.citadel
+	if not (kit and Theme.KitDraw(tex, kit, atlas or "Options_List_Hover")) then
+		tex:SetColorTexture(1, 1, 1, 1)
+	end
+	if tex.SetDesaturated then tex:SetDesaturated(true) end
+	tex:SetBlendMode("BLEND")
+	if r then tex:SetVertexColor(r, g, b, a or 1) end
+	tex:Show()
+	return tex
+end
+
+-- Blizzard's own button face (WowStyle2: common-dropdown-c-button) in its states
+local FACE = "common-dropdown-c-button"
+function K.PaintFace(b)
+	local atlas
+	if not b:IsEnabled() then atlas = FACE .. "-disabled"
+	elseif b.fDown and b.fOver then atlas = FACE .. "-pressedhover-1"
+	elseif b.fDown then atlas = FACE .. "-pressed-1"
+	elseif b.fOver then atlas = FACE .. "-hover-1"
+	elseif b.fSelected then atlas = FACE .. "-open"
+	else atlas = FACE end
+	b.fFace:SetAtlas(atlas)
+end
+function K.GreyFace(b)
+	if b.fFace then return b end
+	local face = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+	face:SetPoint("TOPLEFT", -7, 7)
+	face:SetPoint("BOTTOMRIGHT", 7, -7)
+	b.fFace = face
+	b:HookScript("OnEnter", function(self) self.fOver = true; K.PaintFace(self) end)
+	b:HookScript("OnLeave", function(self) self.fOver = nil; K.PaintFace(self) end)
+	b:HookScript("OnMouseDown", function(self) if self:IsEnabled() then self.fDown = true; K.PaintFace(self) end end)
+	b:HookScript("OnMouseUp", function(self) self.fDown = nil; K.PaintFace(self) end)
+	b:HookScript("OnEnable", K.PaintFace)
+	b:HookScript("OnDisable", function(self) self.fDown, self.fOver = nil, nil; K.PaintFace(self) end)
+	b:HookScript("OnShow", K.PaintFace)
+	K.PaintFace(b)
+	return b
+end
+
+-- a plate button (the page tabs, Settings / What's New): gold text, white under the pointer or selected
+function K.Plate(parent, font)
+	local b = CreateFrame("Button", nil, parent)
+	K.GreyFace(b)
+	b.Text = K.Text(b, font or "GameFontHighlightSmall", "CENTER")
+	b.Text:SetPoint("LEFT", 8, 0)
+	b.Text:SetPoint("RIGHT", -8, 0)
+	b.Text:SetWordWrap(false)
+	local function TextColor(self)
+		if self.fSelected or self.fOver then self.Text:SetTextColor(1, 1, 1) else self.Text:SetTextColor(1, 0.82, 0) end
+		if not self:IsEnabled() then self.Text:SetTextColor(0.5, 0.5, 0.5) end
+	end
+	function b:SetSelected(selected)
+		self.isSelected = selected and true or false
+		self.fSelected = self.isSelected
+		K.PaintFace(self)
+		TextColor(self)
+	end
+	b:HookScript("OnEnter", TextColor)
+	b:HookScript("OnLeave", TextColor)
+	b:HookScript("OnEnable", TextColor)
+	b:HookScript("OnDisable", TextColor)
+	b:SetSelected(false)
+	return b
+end
+
+-- Blizzard's panel button in the grey face: gold text, white on hover; 22 px and under a size smaller
+function K.SkinButton(b)
+	for _, r in ipairs({ b:GetRegions() }) do
+		if r:IsObjectType("Texture") then r:SetAlpha(0) end
+	end
+	if b.NineSlice then b.NineSlice:Hide() end
+	b:SetHighlightTexture(b:CreateTexture())
+	K.GreyFace(b)
+	b:SetNormalFontObject(BUTTON_FONTS[false][1])
+	local function FitFont(self)
+		local small = (self:GetHeight() or 0) <= 22.5
+		if self.ftSmallFont ~= small then
+			self.ftSmallFont = small
+			local set = BUTTON_FONTS[small]
+			self:SetNormalFontObject(set[1])
+			self:SetHighlightFontObject(set[2])
+			self:SetDisabledFontObject(set[3])
+		end
+	end
+	b:HookScript("OnSizeChanged", FitFont)
+	FitFont(b)
+	return b
+end
+function K.Button(parent, text, width, height)
+	local b = K.SkinButton(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
+	b:SetSize(width or 120, height or 22)
+	if text then b:SetText(text) end
+	return b
+end
+function K.ButtonWidth(text, least)
+	local fs = K.Measure or UIParent:CreateFontString(nil, "OVERLAY", "NolvusFlare_Button")
+	K.Measure = fs
+	fs:SetText(text or "")
+	return math.max(least or 90, math.ceil(fs:GetStringWidth() or 0) + 40)
+end
+
+-- FlareUI's Switch: Blizzard's minimal checkbox, the gold tick
+function K.Switch(parent)
+	local s = CreateFrame("CheckButton", nil, parent)
+	s:SetSize(30, 29)
+	s:SetNormalAtlas("checkbox-minimal")
+	s:SetPushedAtlas("checkbox-minimal")
+	local tick = s:CreateTexture(nil, "ARTWORK")
+	tick:SetAtlas("checkmark-minimal", true)
+	tick:SetPoint("CENTER")
+	s:SetCheckedTexture(tick)
+	local greyTick = s:CreateTexture(nil, "ARTWORK")
+	greyTick:SetAtlas("checkmark-minimal-disabled", true)
+	greyTick:SetPoint("CENTER")
+	s:SetDisabledCheckedTexture(greyTick)
+	s:SetMotionScriptsWhileDisabled(true)
+	s:SetScript("OnDisable", function(self) self:SetAlpha(0.45) end)
+	s:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
+	return s
+end
+
+-- a gold down chevron inside a dropdown box at its right end (Blizzard's own chevron), the text
+-- centred clear of it
+function K.BoxArrow(dd)
+	local arrow = dd:CreateTexture(nil, "OVERLAY")
+	if not pcall(arrow.SetAtlas, arrow, "uitools-icon-chevron-down") then arrow:SetTexture(Theme.Media("chevron-down")) end
+	arrow:SetSize(12, 12)
+	arrow:SetPoint("RIGHT", -10, 0)
+	dd.fBoxArrow = arrow
+	if dd.Arrow then dd.Arrow:SetAlpha(0) end
+	local text = dd.Text or (dd.GetFontString and dd:GetFontString())
+	if text then
+		text:ClearAllPoints()
+		text:SetPoint("LEFT", 26, 0)
+		text:SetPoint("RIGHT", -26, 0)
+		text:SetJustifyH("CENTER")
+	end
+	local function Paint(self)
+		if not self:IsEnabled() then arrow:SetVertexColor(0.45, 0.42, 0.36)
+		elseif self:IsMouseOver() then arrow:SetVertexColor(1, 1, 1)
+		else arrow:SetVertexColor(TITLE_YELLOW[1], TITLE_YELLOW[2], TITLE_YELLOW[3]) end
+	end
+	dd:HookScript("OnEnter", Paint)
+	dd:HookScript("OnLeave", Paint)
+	dd:HookScript("OnEnable", Paint)
+	dd:HookScript("OnDisable", Paint)
+	Paint(dd)
+end
+
+-- Blizzard's dropdown box (WowStyle2DropdownTemplate) with Blizzard's menu; nil when the client
+-- has no such template (then the caller keeps its own)
+function K.Dropdown(parent, width)
+	local ok, dd = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle2DropdownTemplate")
+	if not ok or not dd or not dd.SetupMenu then return nil end
+	dd:SetWidth(width or 200)
+	K.BoxArrow(dd)
+	return dd
+end
+
+-- Blizzard's stepper slider (MinimalSliderWithSteppersTemplate): bar, thumb and the two arrows
+function K.Slider(parent, width)
+	local ok, holder = pcall(CreateFrame, "Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
+	if not ok or not holder or not holder.Slider then return nil end
+	holder:SetSize(width or 234, 20)
+	local slider = holder.Slider
+	slider:SetValueStep(1)
+	slider:SetObeyStepOnDrag(true)
+	function slider:PaintFill() if holder.UpdateStepperStates then holder:UpdateStepperStates() end end
+	return holder, slider
+end
+
+-- Blizzard's NEW label, smaller, its text at the frame's left (FlareUI's NewBadge)
+K.NEW_SCALE, K.NEW_GAP, K.NEW_W = 0.65, 3, 20
+function K.NewBadge(parent)
+	local ok, badge = pcall(CreateFrame, "Frame", nil, parent, "NewFeatureLabelNoAnimateTemplate")
+	if not ok or not badge or not badge.Label then return W.NewBadge and W.NewBadge(parent) end
+	badge:SetScale(K.NEW_SCALE)
+	badge.Label:ClearAllPoints()
+	badge.Label:SetPoint("LEFT")
+	if badge.BGLabel then
+		badge.BGLabel:ClearAllPoints()
+		badge.BGLabel:SetPoint("LEFT", 0.5, -0.5)
+	end
+	if badge.Glow then
+		badge.Glow:ClearAllPoints()
+		badge.Glow:SetPoint("TOPLEFT", badge.Label, -6, 4)
+		badge.Glow:SetPoint("BOTTOMRIGHT", badge.Label, 6, -4)
+	end
+	return badge
+end

@@ -1017,19 +1017,288 @@ function O.Hover(c)
 	end
 end
 
+-- FlareUI's settings rows (Settings/Panel.lua NewRowFrame / Build / Fill, MIT): one frame per
+-- option, the label on the left (GameFontHighlight, 6 px in), the control on the right, a warm
+-- rounded light under the pointer, 36 px tall. The controls are FlareUI's: the minimal checkbox,
+-- Blizzard's dropdown box with its menu, Blizzard's stepper slider with the value on the right and
+-- the grey-faced panel button. Colours and key bindings keep their own pickers in the same row.
+local FROW_H, FBOX_W, FBOX_HALF_W, FSLIDER_W, FSLIDER_HALF_W = 36, 200, 150, 234, 150
+local FK = W.Flare
+
+local function controlValue(c)
+	if c.get then return c.get() end
+	return ns.Get(c.key)
+end
+local function controlSet(c, v)
+	if c.set then c.set(v) else ns.Set(c.key, v) end
+end
+local function sliderText(c, v)
+	local fmt = c.format
+	if type(fmt) == "function" then return fmt(v) end
+	return string.format(fmt or "%.2f", v)
+end
+
+local function frowEnabled(f)
+	return W.Enabled(f)
+end
+
+local function frowRefresh(f)
+	local c = f.psControl
+	local on = frowEnabled(f)
+	local kind = c.kind
+	f.psFilling = true
+	if kind == "toggle" then
+		f.control:SetChecked(controlValue(c) and true or false)
+	elseif kind == "slider" and f.slider then
+		local lo, step = c.min or 0, c.step or 0.1
+		local v = controlValue(c)
+		if type(v) ~= "number" then v = lo end
+		if not f.psDragging then f.slider:SetValue(floor((v - lo) / step + 0.5)) end
+		f.value:SetText(sliderText(c, v))
+		f.slider:PaintFill()
+	elseif kind == "dropdown" and f.control.GenerateMenu then
+		f.control:GenerateMenu()
+	end
+	f.psFilling = nil
+	-- FlareUI's SetRowEnabled: white labels, grey when off, the control greyed with it
+	if on then f.Label:SetTextColor(1, 1, 1) else f.Label:SetTextColor(0.5, 0.5, 0.5) end
+	if f.control and f.control.SetEnabled then f.control:SetEnabled(on) end
+	if f.slider and f.slider.SetEnabled then f.slider:SetEnabled(on) end
+	if f.Gear then f.Gear:SetEnabled(on) end
+	if f.Inner and f.Inner.Refresh then f.Inner:Refresh() end
+	if f.ModDot then
+		local mod = c.key and W.Modified(c.key) or false
+		f.psModified = mod
+		f.ModDot:SetShown(mod and true or false)
+	end
+end
+
+local function frowEnter(f)
+	f.hover:Show()
+	O.Hover(f.psControl)
+end
+local function frowLeave(f)
+	if f:IsMouseOver() then return end
+	f.hover:Hide()
+	O.Hover(nil)
+end
+local function forward(control, f)
+	control:HookScript("OnEnter", function() frowEnter(f) end)
+	control:HookScript("OnLeave", function() frowLeave(f) end)
+end
+
+local function frowReset(f)
+	local c = f.psControl
+	if not frowEnabled(f) then return end
+	if c.kind == "toggle" or c.kind == "slider" or c.kind == "dropdown" or c.kind == "color" then
+		if c.set then c.set(nil) elseif c.key then ns.Set(c.key, nil) end
+		f:Refresh()
+	end
+end
+
+local function flareRow(parent, c)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(FROW_H)
+	f:EnableMouse(true)
+	f.psControl, f.psDense, f.psFlare = c, true, true
+	f.hover = f:CreateTexture(nil, "BACKGROUND")
+	f.hover:SetAllPoints()
+	FK.Rounded(f.hover, 1, 0.84, 0.50, 0.26)
+	f.hover:Hide()
+	f.Label = FK.Text(f, "GameFontHighlight")
+	f.Label:SetWordWrap(true)
+	f.Label:SetText(labelOf(c) or "")
+	f.Help = FK.Text(f, "GameFontHighlightSmall")
+	f.Help:SetTextColor(0.72, 0.70, 0.66)
+	f.Help:SetWordWrap(true)
+	f.Help:SetSpacing(2)
+	f.psDesc = helpOf(c)
+	f.Help:SetText(f.psDesc)
+	f:SetScript("OnEnter", frowEnter)
+	f:SetScript("OnLeave", frowLeave)
+	f:SetScript("OnMouseUp", function(self, button)
+		if button == "RightButton" then return frowReset(self) end
+		if button ~= "LeftButton" or c.kind ~= "toggle" then return end
+		if self.control:IsEnabled() then self.control:Click() end
+	end)
+	local kind = c.kind
+	if kind == "toggle" then
+		local check = FK.Switch(f)
+		check:SetPoint("RIGHT", -4, 0)
+		check:SetScript("OnClick", function(self)
+			local on = self:GetChecked() and true or false
+			PlaySound(on and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+			controlSet(c, on)
+			f:Refresh()
+		end)
+		forward(check, f)
+		f.control = check
+		if c.gear then
+			local g = CreateFrame("Button", nil, f)
+			g:SetSize(22, 22)
+			g:SetPoint("RIGHT", check, "LEFT", -6, 0)
+			g:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+			g:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+			g:SetScript("OnClick", function() if c.gear.onClick then c.gear.onClick() end end)
+			g:SetScript("OnEnter", function(self)
+				frowEnter(f)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(c.gear.tip or "", 1, 1, 1)
+				GameTooltip:Show()
+			end)
+			g:SetScript("OnLeave", function() GameTooltip:Hide(); frowLeave(f) end)
+			g:SetMotionScriptsWhileDisabled(true)
+			f.Gear = g
+		end
+	elseif kind == "slider" then
+		local holder, slider = FK.Slider(f, FSLIDER_W)
+		if not holder then return nil end
+		local lo, hi, step = c.min or 0, c.max or 1, c.step or 0.1
+		local n = math.max(1, floor((hi - lo) / step + 0.5))
+		slider:SetMinMaxValues(0, n)
+		f.value = FK.Text(f, "GameFontNormal", "RIGHT")
+		f.value:SetPoint("RIGHT", -6, 0)
+		f.value:SetWidth(48)
+		f.value:SetWordWrap(false)
+		local function valueAt(i) return lo + floor(i + 0.5) * step end
+		local function commit(i)
+			local v = valueAt(i)
+			local cur = controlValue(c)
+			if type(cur) ~= "number" or math.abs(cur - v) > 1e-6 then controlSet(c, v) end
+		end
+		slider:SetScript("OnMouseDown", function() f.psDragging = true end)
+		slider:SetScript("OnMouseUp", function()
+			f.psDragging = nil
+			if c.release and frowEnabled(f) then commit(slider:GetValue()) end
+		end)
+		slider:SetScript("OnValueChanged", function(self, i)
+			self:PaintFill()
+			f.value:SetText(sliderText(c, valueAt(i)))
+			if f.psFilling or not frowEnabled(f) then return end
+			if c.release and f.psDragging then return end
+			commit(i)
+		end)
+		forward(slider, f)
+		if holder.Back then forward(holder.Back, f) end
+		if holder.Forward then forward(holder.Forward, f) end
+		f.control, f.slider = holder, slider
+	elseif kind == "dropdown" then
+		local dd = FK.Dropdown(f, FBOX_W)
+		if not dd then return nil end
+		dd:SetPoint("RIGHT", -6, 0)
+		dd:SetupMenu(function(_, root)
+			local list = choicesOf(c)
+			if #list > 20 and root.SetScrollMode then root:SetScrollMode(20 * 20) end
+			for _, ch in ipairs(list) do
+				root:CreateRadio(ch.text, function() return controlValue(c) == ch.value end,
+					function() controlSet(c, ch.value); C_Timer.After(0, function() f:Refresh() end) end)
+			end
+		end)
+		forward(dd, f)
+		f.control = dd
+	elseif kind == "button" then
+		local text = c.button or L["Run"]
+		local b = FK.Button(f, text, FK.ButtonWidth(text, 120), 22)
+		b:SetPoint("RIGHT", -4, 0)
+		b:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			if not c.confirm then return c.onClick() end
+			local t = c.confirmText
+			if type(t) == "function" then t = t() end
+			W.Modal({ title = c.confirmTitle or labelOf(c), text = t or c.help, icon = c.icon or "reset",
+				action = c.confirmAction or c.button or labelOf(c), danger = true, onAccept = c.onClick })
+		end)
+		forward(b, f)
+		f.control = b
+	else
+		return nil
+	end
+	if c.key and kind ~= "button" then
+		-- the changed mark: after the name, on its first line's middle
+		f.ModDot = W.Tex(f, "ARTWORK", "circle", "accent")
+		f.ModDot:SetSize(6, 6)
+		f.ModDot:Hide()
+	end
+	f.Refresh = frowRefresh
+	-- FlareUI's FillRow: the label as wide as the room left of the control, the row as tall as it
+	function f:FlareLayout(width)
+		self:SetWidth(width)
+		local half = width < 400
+		if self.slider then
+			local valueW = 48
+			for _, v in ipairs({ c.min or 0, c.max or 1 }) do
+				self.value:SetText(sliderText(c, v))
+				valueW = math.max(valueW, math.min(96, math.ceil(self.value:GetUnboundedStringWidth() or 0) + 2))
+			end
+			self.value:SetWidth(valueW)
+			self.control:SetWidth(half and FSLIDER_HALF_W or FSLIDER_W)
+			self.control:ClearAllPoints()
+			self.control:SetPoint("RIGHT", -(valueW + 10), 0)
+		elseif c.kind == "dropdown" then
+			self.control:SetWidth(half and FBOX_HALF_W or FBOX_W)
+		end
+		-- the room left of the control (its right inset, width and FlareUI's 10 px gap, the label 6 px in)
+		local used
+		if self.slider then
+			used = self.value:GetWidth() + 10 + self.control:GetWidth()
+		elseif c.kind == "toggle" then
+			used = 4 + 30 + (self.Gear and 28 or 0)
+		elseif c.kind == "dropdown" then
+			used = 6 + self.control:GetWidth()
+		else
+			used = 4 + self.control:GetWidth()
+		end
+		local room = math.max(1, width - used - 10 - 6)
+		self.Label:SetWidth(room)
+		local showHelp = not win.psInfoOn and (self.psDesc or "") ~= ""
+		self.Help:SetShown(showHelp)
+		local lh = math.ceil(self.Label:GetStringHeight())
+		local h, top
+		if showHelp then
+			self.Help:SetWidth(room)
+			local content = lh + 2 + math.ceil(self.Help:GetStringHeight())
+			h = math.max(FROW_H, content + 12)
+			top = floor((h - content) / 2)
+		else
+			h = math.max(FROW_H, lh + 6)
+			top = floor((h - lh) / 2)
+		end
+		self.Label:ClearAllPoints()
+		self.Label:SetPoint("TOPLEFT", self, "TOPLEFT", 6, -top)
+		self.Help:ClearAllPoints()
+		self.Help:SetPoint("TOPLEFT", self.Label, "BOTTOMLEFT", 0, -2)
+		if self.ModDot then
+			self.ModDot:ClearAllPoints()
+			local x = math.min(math.ceil(self.Label:GetStringWidth() or 0), room) + 7
+			self.ModDot:SetPoint("CENTER", self.Label, "TOPLEFT", x, -7)
+		end
+		self:SetHeight(h)
+		self.psLaidH = h
+		return h
+	end
+	if c.disabled then W.SetDisabledWhen(f, c.disabled) end
+	W.Bind(f, c.key)
+	return f
+end
+
 local function rowOf(view, c, cache)
 	local w = cache[c]
 	if not w then
-		w = makeControl(view, c)
-		-- flush and tight, as FlareUI's rows: a dependent row greys out instead of indenting
-		W.SetDense(w, true)
-		W.RowDetails(w, { inset = BOX_ROW_INSET })
+		w = flareRow(view, c)
+		if not w then
+			w = makeControl(view, c)
+			-- flush and tight, as FlareUI's rows: a dependent row greys out instead of indenting
+			W.SetDense(w, true)
+			W.RowDetails(w, { inset = BOX_ROW_INSET })
+			w:HookScript("OnEnter", function() O.Hover(c) end)
+			w:HookScript("OnLeave", function() O.Hover(nil) end)
+		end
 		cache[c] = w
-		w:HookScript("OnEnter", function() O.Hover(c) end)
-		w:HookScript("OnLeave", function() O.Hover(nil) end)
 	end
-	local help = rawget(w, "Help")
-	if help then help:SetShown(not win.psInfoOn and (w.psDesc or "") ~= "") end
+	if not w.psFlare then
+		local help = rawget(w, "Help")
+		if help then help:SetShown(not win.psInfoOn and (w.psDesc or "") ~= "") end
+	end
 	return w
 end
 

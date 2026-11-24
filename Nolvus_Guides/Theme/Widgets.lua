@@ -674,6 +674,7 @@ W.TextWidth = textWidth
 
 local ROW_PAD, ROW_MIN, HELP_MAX, RESET_W = 9, 50, 440, 22
 function W.LayoutRow(row, width)
+	if row.FlareLayout then return row:FlareLayout(width) end
 	row:SetWidth(width)
 	local span = row.psSpan and row.psSpan(row, width) or 22
 	if not row.psDetails then
