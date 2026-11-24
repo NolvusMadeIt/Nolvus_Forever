@@ -406,7 +406,7 @@ L["Classic Era allows 30 new instances per 24 hours per account; 0 ignores the d
 L["Clear instance history"] = "Borrar historial de estancias"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "Olvida las entradas y recorridos registrados (el límite del servidor no cambia)."
 L["Minimap button"] = "Botón del minimapa"
-L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "Un botón de Nolvus Guides en el borde del minimapa. Haz clic para mostrar u ocultar la guía, clic derecho para los ajustes, arrastra para moverlo."
+L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] = "Un botón de Nolvus Guides en el borde del minimapa. Haz clic para abrir Nolvus, clic derecho para el menú, arrastra para moverlo."
 L["Minimap"] = "Minimapa"
 
 L["Flight master, known"] = "Maestro de vuelo, conocido"
@@ -1838,7 +1838,7 @@ L["Coming soon"] = "Próximamente"
 L["Talent plans for every class are on their way. We're taking the time to get every pick right before Nolvus Guides suggests one."] = "Los planes de talentos para todas las clases están en camino. Nos estamos tomando el tiempo de acertar cada elección antes de que Nolvus Guides sugiera una."
 L["Gear advice still follows the talents you choose."] = "Los consejos de equipo siguen basándose en los talentos que elijas."
 
-L["Click: show or hide the guide"] = "Clic: mostrar u ocultar la guía"
+L["Click: open Nolvus"] = "Clic: abrir Nolvus"
 L["Right-click: menu"] = "Clic derecho: menú"
 L["Drag: move it around the minimap"] = "Arrastrar: moverlo alrededor del minimapa"
 

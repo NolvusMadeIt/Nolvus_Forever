@@ -198,7 +198,7 @@ local function updatePulse()
 end
 local function minimapButton()
 	return { kind = "toggle", key = "maps.minimapButton", label = L["Minimap button"], search = "minimap icon, minimap button, hide button, launcher",
-		help = L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] }
+		help = L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] }
 end
 
 register({ page = MAP, tab = L["Zones"], section = L["Coordinates"], controls = { coords(), minimapCoords() } })

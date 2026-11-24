@@ -42,7 +42,7 @@ local function cursorAngle()
 end
 
 local function showTip(self)
-	local lines = { L["Click: show or hide the guide"], L["Right-click: menu"] }
+	local lines = { L["Click: open Nolvus"], L["Right-click: menu"] }
 	if self == button then lines[#lines + 1] = L["Drag: move it around the minimap"] end
 	local n = ns.ErrorUnread and ns.ErrorUnread() or 0
 	if n > 0 then
@@ -79,7 +79,7 @@ function Nolvus_OnAddonCompartmentClick(_, which, row)
 	if which == "RightButton" then
 		Maps.ShowMenu(row or UIParent)
 	elseif not Notice.Click(row or UIParent) then
-		ns.Fire("TOGGLE_FRAME")
+		ns.Fire("TOGGLE_PICKER")
 	end
 end
 
@@ -150,7 +150,7 @@ local function build()
 			W.HideTooltip(self)
 			Maps.ShowMenu(self)
 		elseif not Notice.Click(self) then
-			ns.Fire("TOGGLE_FRAME")
+			ns.Fire("TOGGLE_PICKER")
 		end
 	end)
 	button:SetScript("OnEnter", showTip)

@@ -557,7 +557,7 @@ L["Classic Era allows 30 new instances per 24 hours per account; 0 ignores the d
 L["Clear instance history"] = "Borrar historial de instancias"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "Borra las entradas y runs registradas. Esto no cambia el límite del servidor."
 L["Minimap button"] = "Botón del minimapa"
-L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "Un botón de Nolvus Guides en el borde del minimapa. Haz clic para mostrar u ocultar la guía, clic derecho para los ajustes, arrastra para moverlo."
+L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] = "Un botón de Nolvus Guides en el borde del minimapa. Haz clic para abrir Nolvus, clic derecho para el menú, arrastra para moverlo."
 L["Minimap"] = "Minimapa"
 
 L["Player"] = "Jugador"
@@ -1874,7 +1874,7 @@ L["Destruction"] = "Destrucción"
 L["Balance"] = "Equilibrio"
 L["Feral"] = "Combate feral"
 
-L["Click: show or hide the guide"] = "Clic: mostrar u ocultar la guía"
+L["Click: open Nolvus"] = "Clic: abrir Nolvus"
 L["Right-click: menu"] = "Clic derecho: menú"
 L["Drag: move it around the minimap"] = "Arrastrar: moverlo alrededor del minimapa"
 

@@ -1508,7 +1508,7 @@ L["Classic Era allows 30 new instances per 24 hours per account; 0 ignores the d
 L["Clear instance history"] = "Instanzverlauf löschen"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "Vergisst aufgezeichnete Eintritte und Durchläufe (die eigene Grenze des Servers bleibt unberührt)."
 L["Minimap button"] = "Minikarten-Button"
-L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "Ein Nolvus Guides-Button am Rand der Minikarte. Klicke, um den Guide ein- oder auszublenden, Rechtsklick für die Einstellungen, ziehen zum Verschieben."
+L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] = "Ein Nolvus Guides-Button am Rand der Minikarte. Klicke, um Nolvus zu öffnen, Rechtsklick für das Menü, ziehen zum Verschieben."
 L["Minimap"] = "Minikarte"
 
 L["Any level"] = "Jede Stufe"
@@ -2038,7 +2038,7 @@ L["Coming soon"] = "Demnächst verfügbar"
 L["Talent plans for every class are on their way. We're taking the time to get every pick right before Nolvus Guides suggests one."] = "Talentpläne für jede Klasse sind unterwegs. Wir nehmen uns die Zeit, jede Wahl richtig hinzubekommen, bevor Nolvus Guides eine vorschlägt."
 L["Gear advice still follows the talents you choose."] = "Die Ausrüstungsberatung richtet sich weiter nach den Talenten, die du wählst."
 
-L["Click: show or hide the guide"] = "Klick: Guide ein- oder ausblenden"
+L["Click: open Nolvus"] = "Klick: Nolvus öffnen"
 L["Right-click: menu"] = "Rechtsklick: Menü"
 L["Show window"] = "Fenster anzeigen"
 L["Drag: move it around the minimap"] = "Ziehen: um die Minikarte bewegen"

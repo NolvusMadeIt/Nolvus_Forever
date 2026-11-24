@@ -588,7 +588,7 @@ L["Classic Era allows 30 new instances per 24 hours per account; 0 ignores the d
 L["Clear instance history"] = "清除副本記錄"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "忘記已記錄的進入與次數（不影響伺服器本身的限制）。"
 L["Minimap button"] = "小地圖按鈕"
-L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "小地圖邊緣的 Nolvus Guides 按鈕。左鍵點擊顯示或隱藏指南，右鍵點擊開啟設定，拖曳可移動。"
+L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] = "小地圖邊緣的 Nolvus Guides 按鈕。左鍵點擊開啟 Nolvus，右鍵點擊開啟選單，拖曳可移動。"
 L["Minimap"] = "小地圖"
 
 L["Player"] = "玩家"
@@ -1992,7 +1992,7 @@ L["Destruction"] = "毀滅"
 L["Balance"] = "平衡"
 L["Feral"] = "野性戰鬥"
 
-L["Click: show or hide the guide"] = "點擊：顯示或隱藏指南"
+L["Click: open Nolvus"] = "點擊：開啟 Nolvus"
 L["Right-click: menu"] = "右鍵點擊：選單"
 L["Drag: move it around the minimap"] = "拖曳：沿小地圖移動"
 

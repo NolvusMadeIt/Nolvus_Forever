@@ -622,7 +622,7 @@ L["Classic Era allows 30 new instances per 24 hours per account; 0 ignores the d
 L["Clear instance history"] = "Очистить историю подземелий"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "Забывает записанные входы и проходы (лимит сервера не меняется)."
 L["Minimap button"] = "Кнопка у миникарты"
-L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "Кнопка Nolvus Guides на краю миникарты. Щелчок показывает или скрывает гайд, правый щелчок открывает настройки, перетаскивание перемещает ее."
+L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] = "Кнопка Nolvus Guides на краю миникарты. Щелчок открывает Nolvus, правый щелчок открывает меню, перетаскивание перемещает ее."
 L["Forget"] = "Забыть"
 L["Minimap"] = "Миникарта"
 
@@ -2193,7 +2193,7 @@ L["Destruction"] = "Разрушение"
 L["Balance"] = "Баланс"
 L["Feral"] = "Сила зверя"
 
-L["Click: show or hide the guide"] = "Щелчок: показать или скрыть гайд"
+L["Click: open Nolvus"] = "Щелчок: открыть Nolvus"
 L["Right-click: menu"] = "Правый щелчок: меню"
 L["Drag: move it around the minimap"] = "Перетаскивание: перемещение вокруг миникарты"
 L["Show window"] = "Показать окно"

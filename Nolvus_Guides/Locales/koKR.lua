@@ -588,7 +588,7 @@ L["Classic Era allows 30 new instances per 24 hours per account; 0 ignores the d
 L["Clear instance history"] = "인스턴스 기록 삭제"
 L["Forgets recorded entries and runs (the server's own limit is not affected)."] = "기록된 입장과 회차를 지웁니다 (서버 자체 제한에는 영향 없음)."
 L["Minimap button"] = "미니맵 버튼"
-L["A Nolvus Guides button on the edge of the minimap. Click to show or hide the guide, right-click for settings, drag to move it."] = "미니맵 가장자리에 있는 Nolvus Guides 버튼입니다. 클릭하면 가이드를 표시하거나 숨기고, 우클릭하면 설정, 드래그하면 이동합니다."
+L["A Nolvus Guides button on the edge of the minimap. Click to open Nolvus, right-click for the menu, drag to move it."] = "미니맵 가장자리에 있는 Nolvus Guides 버튼입니다. 클릭하면 Nolvus를 열고, 우클릭하면 메뉴, 드래그하면 이동합니다."
 L["Minimap"] = "미니맵"
 
 L["Player"] = "플레이어"
@@ -1992,7 +1992,7 @@ L["Destruction"] = "파괴"
 L["Balance"] = "조화"
 L["Feral"] = "야성"
 
-L["Click: show or hide the guide"] = "클릭: 가이드 표시/숨기기"
+L["Click: open Nolvus"] = "클릭: Nolvus 열기"
 L["Right-click: menu"] = "우클릭: 메뉴"
 L["Drag: move it around the minimap"] = "드래그: 미니맵 주위로 이동"
 
