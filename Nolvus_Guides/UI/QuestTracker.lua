@@ -815,15 +815,18 @@ end
 ---------------------------------------------------------------------------
 
 local function thumb()
-	local sc, t = S.scroll, S.Thumb
+	local sc, bar = S.scroll, S.Bar
+	local t = bar.Thumb
 	local range = sc:GetVerticalScrollRange() or 0
 	local h = sc:GetHeight() or 0
-	if range <= 0.5 or h <= 0 or not sc:IsShown() then t:Hide(); return end
-	local total = h + range
-	local th = max(16, h * h / total)
-	local off = (h - th) * ((sc:GetVerticalScroll() or 0) / range)
+	if range <= 0.5 or h <= 0 or not sc:IsShown() then bar:Hide(); return end
+	bar:Show()
+	local inset = bar.psInset or 0
+	local track = max(1, h - 2 * inset)
+	local th = max(16, track * h / (h + range))
+	local off = (track - th) * ((sc:GetVerticalScroll() or 0) / range)
 	t:ClearAllPoints()
-	t:SetPoint("TOPRIGHT", sc, "TOPRIGHT", PAD - 4, -off)
+	t:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -(inset + off))
 	t:SetHeight(th)
 	t:Show()
 end
@@ -874,11 +877,21 @@ local function build()
 	S.list = CreateFrame("Frame", nil, sc)
 	S.list:SetSize(1, 1)
 	sc:SetScrollChild(S.list)
-	S.Thumb = S:CreateTexture(nil, "OVERLAY")
-	S.Thumb:SetTexture(Theme.Media("white"))
-	S.Thumb:SetWidth(2)
-	W.Color(S.Thumb, "accent", 0.6)
-	S.Thumb:Hide()
+	-- a real scrollbar beside the list (the game's MinimalScrollBar art: track, thumb, arrows)
+	S.Bar = CreateFrame("Frame", nil, S)
+	S.Bar:SetWidth(8)
+	S.Bar:SetPoint("TOPLEFT", sc, "TOPRIGHT", 2, 0)
+	S.Bar:SetPoint("BOTTOMLEFT", sc, "BOTTOMRIGHT", 2, 0)
+	S.Bar.psScroll = sc
+	S.Bar.Thumb = S.Bar:CreateTexture(nil, "OVERLAY")
+	S.Bar.psThumb = S.Bar.Thumb
+	if Theme.GameScrollbar then
+		Theme.GameScrollbar(S.Bar)
+	else
+		S.Bar.Thumb:SetColorTexture(0.6, 0.6, 0.6, 1)
+		S.Bar.Thumb:SetWidth(4)
+	end
+	S.Bar:Hide()
 	S:Hide()
 	return S
 end

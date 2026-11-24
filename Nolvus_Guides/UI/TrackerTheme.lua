@@ -5,13 +5,14 @@ local floor, max, min, ipairs, type, pcall = math.floor, math.max, math.min, ipa
 
 -- The guide window's (the tracker's) themes and its own settings window.
 -- "nolvus": the skin's frame (the game's Friends window frame on the game-kit skin).
--- "journey": laid out the way the Journey addon lays out its guide tracker (its method only: none of
--- its code, text or art). Every piece is the game's own art:
+-- "compass": a dark boxed tracker with a gold-edged header and a round badge (its sizes, anchors and
+-- colours read from that kind of tracker's frame code and gathered in COMPASS below; none of its code,
+-- text or art). Every piece is the game's own art:
 --   boxes   Interface\Glues\Common\Glue-Tooltip-Background / -Border, 16 px edge, insets 10/5/4/9,
---           on the game's glue colours (Blizzard_GlueXMLBase/Mainline/Constants.lua: GLUE_BACKDROP_COLOR
---           0.09, GLUE_BACKDROP_BORDER_COLOR 0.8); the header's edge in gold
---   badge   the minimap button ring (Interface\Minimap\MiniMap-TrackingBorder on UI-Minimap-Background)
---           holding our own N; the gear (Interface\Worldmap\Gear_64Grey) on a small ring at its foot
+--           on the game's glue colours (GLUE_BACKDROP_COLOR 0.09, GLUE_BACKDROP_BORDER_COLOR 0.8), the
+--           header's edge gold; a solid underlay keeps every box opaque
+--   badge   the game's atlas auctionhouse-itemicon-border-artifact around our own N; the gear
+--           (Interface\Worldmap\Gear_64Grey) on the minimap button ring at the badge's foot
 --   menu    UI-DropDownRadioChecks, UI-QuestTitleHighlight, ChatFrameExpandArrow
 -- "restedxp": laid out the way the RestedXP Guides addon lays out its guide window (its method only:
 -- none of its code, text or art): a dark navy panel, a header bar (35 px, overlapping the panel's top)
@@ -42,20 +43,44 @@ local SUB_ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 -- the theme's layout (px): the title row inside the header, the badge's reach into the header (the
 -- tabs and the step counter start clear of it), the gap between the header and the step box (the
 -- progress bar sits in it), the step box's room under its last line
-TT.HEAD_H, TT.LEFT, TT.TABS_X, TT.GAP, TT.BADGE = 24, 18, 24, 10, 1.5
-TT.PAD_PLUS, TT.FOOT_H, TT.NAV_PLUS = 6, 12, 6
+-- The compass look's style sheet (px). Values as that tracker's frame code sets them:
+--   header  220 x 44 at x 22 of a 242-wide container (the boxes 240 wide at x 2: the header 20 in from
+--           the boxes' left, both ending on the right); glue backdrop, alpha 1, border 0.78/0.73/0.56
+--   badge   ring art 56 x 56 at the header's LEFT (-32, +3); the emblem 36 x 36 in its middle
+--   gear    a 30 x 30 button at scale 0.7, BOTTOMRIGHT on the badge's (+2, +4): ring 52 x 52 TOPLEFT,
+--           disc 24 x 24 at (2, -2), gear 18 x 18 at (6.5, -5.5), pushed (7.5, -6.5)
+--   title   GameFontNormalLarge at 0.85, from the header's left +27 (to -44 with the step arrows)
+--   arrows  20 x 20 at the header's RIGHT (-6, +4) and (-22, +4)
+--   bar     inside the header: BOTTOMLEFT (24, 8.75) to RIGHT -4.75, 4.25 high, rgb 10/101/174, alpha 0.5
+--   boxes   under the header at its BOTTOMLEFT (-20, +2) (2 px over it); text 14 in, 10 down, 10 from the
+--           right; a box is its text + 26 high
+local COMPASS = {
+	headX = 20, headOver = 2, titleH = 28, titleX = 27,
+	badge = 56, badgeX = -32, badgeY = 3, emblem = 36, badgeAtlas = "auctionhouse-itemicon-border-artifact",
+	gear = 30, gearScale = 0.7, gearX = 2, gearY = 4,
+	titleFont = "GameFontNormalLarge", titleScale = 0.85,
+	barX = 24, barY = 8.75, barR = 4.75, barH = 4.25, barA = 0.5,
+	textX = 14, textTop = 10, textBottom = 16,
+	border = { 0.78, 0.73, 0.56 },
+}
+COMPASS.reachL = -(COMPASS.headX + COMPASS.badgeX) - 0          -- how far the badge reaches past the boxes (12)
+COMPASS.reachT = COMPASS.badge / 2 - (44 / 2 - COMPASS.badgeY)  -- and above the header (9)
+-- (the tabs and the step counter start clear of the badge: its right edge, + 2)
+COMPASS.contentX = COMPASS.headX + COMPASS.badgeX + COMPASS.badge / 2 + COMPASS.badge / 2 + 2
+TT.COMPASS = COMPASS
 -- the RestedXP-style layout (px): header, its overlap onto the panel, the footer, the gap that holds
 -- the step card's tab, the badge's scale
-TT.R_HEAD, TT.R_OVER, TT.R_FOOT, TT.R_GAP, TT.R_BADGE = 36, 9, 22, 12, 1.4
+TT.R_HEAD, TT.R_OVER, TT.R_FOOT, TT.R_GAP, TT.R_BADGE = 36, 9, 22, 16, 1.4
 -- per look: added padding, added step bar height, the foot's height (GuideFrame's readMetrics)
 local METRICS = {
-	journey = { pad = TT.PAD_PLUS, nav = TT.NAV_PLUS, foot = TT.FOOT_H },
+	compass = { pad = 0, nav = 6, foot = COMPASS.textBottom },
 	restedxp = { pad = 4, nav = 2, foot = TT.R_FOOT },
 }
 
 function TT.Theme()
 	local t = ns.Get("ui.trackerTheme")
-	if t == "journey" or t == "restedxp" then return t end
+	if t == "journey" then t = "compass" end -- (the old value of the same look)
+	if t == "compass" or t == "restedxp" then return t end
 	return "nolvus"
 end
 
@@ -74,14 +99,20 @@ end
 -- the look the guide window shows now (nil: none of ours)
 function TT.Shown(f) return f and f.psOwnShown or nil end
 
-local function alpha(f)
-	return min(1, (f.psBgAlpha or Theme.GroundAlpha()) / 0.94)
-end
-
 local function glue(f, edge)
 	if not f.SetBackdrop then return end
 	f:SetBackdrop(GLUE)
 	f:SetBackdropColor(GLUE_BG, GLUE_BG, GLUE_BG, 1)
+	-- a solid underlay inside the edge: the box stays opaque whatever the glue art's own alpha is
+	local u = rawget(f, "psSolid")
+	if not u then
+		u = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+		u:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -3)
+		u:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 4)
+		f.psSolid = u
+	end
+	u:SetColorTexture(GLUE_BG, GLUE_BG, GLUE_BG, 1)
+	u:Show()
 	if type(edge) == "table" then
 		f:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
 	else
@@ -124,18 +155,18 @@ local function ring(parent, scale)
 	b.Bg = b:CreateTexture(nil, "BACKGROUND")
 	b.Bg:SetTexture(RING_BG)
 	b.Bg:SetSize(24, 24)
-	b.Bg:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3)
+	b.Bg:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
 	b.Ring = b:CreateTexture(nil, "OVERLAY")
 	b.Ring:SetTexture(RING)
 	b.Ring:SetSize(52, 52)
 	b.Ring:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 	b.Icon = b:CreateTexture(nil, "ARTWORK")
-	b.Icon:SetPoint("CENTER", b, "TOPLEFT", 15, -15)
+	b.Icon:SetPoint("CENTER", b, "TOPLEFT", 15.5, -14.5)
 	return b
 end
 
 ---------------------------------------------------------------------------
--- The gear menu (laid out as Journey's: headings, radio checks, a submenu per folder)
+-- The gear menu (headings, radio checks, a submenu per folder)
 ---------------------------------------------------------------------------
 
 local MENU_ROW = 16
@@ -300,7 +331,7 @@ function showList(level, items, anchor)
 		end
 	end
 	if level == 1 then box(m) end
-	-- taller than the screen: scaled to fit (as Journey's menu)
+	-- taller than the screen: scaled to fit
 	local room = UIParent:GetHeight() - 25
 	if m:GetHeight() > room then m:SetScale(room / m:GetHeight()) end
 	m:Show()
@@ -433,18 +464,19 @@ function TT.ToggleMenu(gear, context)
 end
 
 ---------------------------------------------------------------------------
--- The Journey-style frame of the guide window
+-- The compass-style frame of the guide window
 ---------------------------------------------------------------------------
 
 local function artOf(f)
-	local J = f.psJourneyArt
+	local J = f.psCompassArt
 	if J then return J end
 	J = {}
-	f.psJourneyArt = J
+	f.psCompassArt = J
 	local tpl = BackdropTemplateMixin and "BackdropTemplate" or nil
 	J.head = CreateFrame("Frame", nil, f, tpl)
 	J.body = CreateFrame("Frame", nil, f, tpl)
-	J.title = J.head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	J.title = J.head:CreateFontString(nil, "OVERLAY", COMPASS.titleFont)
+	if J.title.SetTextScale then J.title:SetTextScale(COMPASS.titleScale) end
 	J.title:SetWordWrap(false)
 	J.title:SetJustifyH("CENTER")
 	J.drag = CreateFrame("Button", nil, f)
@@ -459,22 +491,43 @@ local function artOf(f)
 	end)
 	J.track = f:CreateTexture(nil, "BACKGROUND", nil, -1)
 	J.fill = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+	J.track:SetParent(J.head)
+	J.fill:SetParent(J.head)
+	J.track:SetDrawLayer("ARTWORK", -1)
+	J.fill:SetDrawLayer("ARTWORK", 1)
 	for _, t in ipairs({ J.track, J.fill }) do
 		t:SetColorTexture(BLUE[1], BLUE[2], BLUE[3], 1)
-		t:SetAlpha(0.5)
-		t:SetHeight(4)
+		t:SetAlpha(COMPASS.barA)
+		t:SetHeight(COMPASS.barH)
 	end
-	J.badge = ring(f, TT.BADGE)
+	-- the badge: the game's ring art around our N on a dark disc (sizes: COMPASS)
+	local C = COMPASS
+	J.badge = CreateFrame("Frame", nil, f)
+	J.badge:SetSize(C.badge, C.badge)
+	J.badge.Disc = J.badge:CreateTexture(nil, "BACKGROUND")
+	J.badge.Disc:SetTexture(RING_BG)
+	J.badge.Disc:SetSize(C.emblem + 4, C.emblem + 4)
+	J.badge.Disc:SetPoint("CENTER", J.badge, "CENTER", 0, 0)
+	J.badge.Icon = J.badge:CreateTexture(nil, "ARTWORK")
 	J.badge.Icon:SetTexture(Theme.Media("emblem"))
-	J.badge.Icon:SetSize(18, 18)
+	J.badge.Icon:SetSize(C.emblem * 0.62, C.emblem * 0.62)
+	J.badge.Icon:SetPoint("CENTER", J.badge, "CENTER", 0, 0)
 	J.badge.Icon:SetVertexColor(1, 0.82, 0, 1)
+	J.badge.Ring = J.badge:CreateTexture(nil, "OVERLAY")
+	J.badge.Ring:SetAllPoints(J.badge)
+	if not (J.badge.Ring.SetAtlas and pcall(J.badge.Ring.SetAtlas, J.badge.Ring, C.badgeAtlas)) then
+		J.badge.Ring:SetTexture(RING)
+		J.badge.Ring:SetSize(C.badge * 52 / 30, C.badge * 52 / 30)
+		J.badge.Ring:ClearAllPoints()
+		J.badge.Ring:SetPoint("TOPLEFT", J.badge, "TOPLEFT", 0, 0)
+	end
 	J.badge:EnableMouse(false)
-	J.gear = ring(f, 0.7)
+	J.gear = ring(f, C.gearScale)
 	J.gear.Icon:SetTexture(GEAR)
 	J.gear.Icon:SetSize(18, 18)
 	J.gear:SetHighlightTexture(RING_LIT, "ADD")
-	J.gear:SetScript("OnMouseDown", function(self) self.Icon:SetPoint("CENTER", self, "TOPLEFT", 16, -16) end)
-	J.gear:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER", self, "TOPLEFT", 15, -15) end)
+	J.gear:SetScript("OnMouseDown", function(self) self.Icon:SetPoint("CENTER", self, "TOPLEFT", 16.5, -15.5) end)
+	J.gear:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER", self, "TOPLEFT", 15.5, -14.5) end)
 	J.gear:RegisterForClicks("AnyUp")
 	J.gear:SetScript("OnClick", function(self) TT.ToggleMenu(self) end)
 	J.gear:SetScript("OnEnter", function(self)
@@ -583,12 +636,12 @@ local function restedArt(f)
 end
 
 local ART_KEYS = {
-	journey = { "head", "body", "drag", "track", "fill", "badge", "gear" },
+	compass = { "head", "body", "drag", "track", "fill", "badge", "gear" },
 	restedxp = { "panel", "card", "head", "drag", "foot", "footHit", "gear", "tab", "badge" },
 }
 
 local function artTable(f, look)
-	if look == "journey" then return f.psJourneyArt end
+	if look == "compass" then return f.psCompassArt end
 	if look == "restedxp" then return f.psRestedArt end
 end
 
@@ -598,23 +651,24 @@ local function setArt(f, look, on)
 	for _, k in ipairs(ART_KEYS[look]) do A[k]:SetShown(on) end
 end
 
-local function paintJourney(f)
+local function paintCompass(f)
 	local J = artOf(f)
+	local C = COMPASS
 	local lvl = f:GetFrameLevel()
 	J.head:SetFrameLevel(lvl)
 	J.body:SetFrameLevel(lvl)
 	J.drag:SetFrameLevel(lvl + 2)
 	J.badge:SetFrameLevel(lvl + 30)
 	J.gear:SetFrameLevel(lvl + 32)
-	glue(J.head, GOLD)
+	-- opaque, as that tracker's boxes (alpha 1)
+	glue(J.head, C.border)
 	glue(J.body)
-	local a = alpha(f)
-	J.head:SetBackdropColor(GLUE_BG, GLUE_BG, GLUE_BG, a)
-	J.body:SetBackdropColor(GLUE_BG, GLUE_BG, GLUE_BG, a)
-	f.psGuideHeadH, f.psFrameInset = TT.HEAD_H, TT.TABS_X
-	f.psOwnLeft, f.psOwnGap = TT.LEFT, TT.GAP
-	-- the badge reaches past the window's left edge: kept on screen with it
-	if f.SetClampRectInsets then f:SetClampRectInsets(-floor(15 * TT.BADGE + 0.5), 0, 0, 0) end
+	f.psGuideHeadH, f.psFrameInset = C.titleH, C.contentX
+	f.psOwnLeft = C.contentX - 8
+	-- the step box's text 10 under its top edge (the box starts 2 px over the header)
+	f.psOwnGap = C.textTop - C.headOver
+	-- the badge reaches past the boxes' left and the header's top: kept on screen with it
+	if f.SetClampRectInsets then f:SetClampRectInsets(-C.reachL, 0, C.reachT, 0) end
 end
 
 local function paintRested(f)
@@ -630,7 +684,7 @@ local function paintRested(f)
 	R.footHit:SetFrameLevel(lvl + 2)
 	R.badge:SetFrameLevel(lvl + 30)
 	R.gear:SetFrameLevel(lvl + 32)
-	local a = alpha(f)
+	local a = 1 -- solid, always
 	navy(R.panel, NAVY, a)
 	navy(R.card, CARD, a)
 	navy(R.head, NAVY, a)
@@ -663,7 +717,7 @@ function Theme.OwnLookPaint(f, own)
 		if f.SetClampRectInsets then f:SetClampRectInsets(0, 0, 0, 0) end
 		return
 	end
-	if own == "journey" then paintJourney(f) else paintRested(f) end
+	if own == "compass" then paintCompass(f) else paintRested(f) end
 	f.psOwnShown = own
 	setArt(f, own, true)
 	TT.Place(f)
@@ -676,59 +730,57 @@ function TT.Place(f, flip)
 	local look = f and f.psOwnShown
 	if not look then return end
 	if look == "restedxp" then return placeRested(f, flip) end
-	local J = f.psJourneyArt
+	local J = f.psCompassArt
 	local GF = UI.GuideFrame
 	local parts = GF and GF.parts
 	local nav = parts and parts.nav
 	if not nav then return end
 	if flip == nil then flip = ns.Get("ui.growUp") and ns.Get("ui.barsBottom") and true or false end
-	local gap = TT.GAP - 4
+	local C = COMPASS
 	J.head:ClearAllPoints()
 	J.body:ClearAllPoints()
-	J.track:ClearAllPoints()
 	if flip then
-		J.head:SetPoint("TOPLEFT", nav, "TOPLEFT", 0, 0)
+		J.head:SetPoint("TOPLEFT", nav, "TOPLEFT", C.headX, 0)
 		J.head:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 		J.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-		J.body:SetPoint("BOTTOMRIGHT", J.head, "TOPRIGHT", 0, gap)
-		J.track:SetPoint("BOTTOMLEFT", J.head, "TOPLEFT", TT.TABS_X, 1)
-		J.track:SetPoint("BOTTOMRIGHT", J.head, "TOPRIGHT", -5, 1)
+		J.body:SetPoint("BOTTOMRIGHT", J.head, "TOPRIGHT", 0, -C.headOver)
 	else
-		J.head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+		J.head:SetPoint("TOPLEFT", f, "TOPLEFT", C.headX, 0)
 		J.head:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", 0, 0)
-		J.body:SetPoint("TOPLEFT", J.head, "BOTTOMLEFT", 0, -gap)
+		J.body:SetPoint("TOPLEFT", J.head, "BOTTOMLEFT", -C.headX, C.headOver)
 		J.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-		J.track:SetPoint("TOPLEFT", J.head, "BOTTOMLEFT", TT.TABS_X, -1)
-		J.track:SetPoint("TOPRIGHT", J.head, "BOTTOMRIGHT", -5, -1)
 	end
+	-- the progress bar inside the header, along its bottom edge
+	J.track:ClearAllPoints()
+	J.track:SetPoint("BOTTOMLEFT", J.head, "BOTTOMLEFT", C.barX, C.barY)
+	J.track:SetPoint("RIGHT", J.head, "RIGHT", -C.barR, 0)
 	J.fill:ClearAllPoints()
 	J.fill:SetPoint("TOPLEFT", J.track, "TOPLEFT", 0, 0)
 	J.fill:SetPoint("BOTTOMLEFT", J.track, "BOTTOMLEFT", 0, 0)
 	-- the title row: the window's top inside the header (in inverted mode it heads the step box)
 	J.title:ClearAllPoints()
-	J.title:SetPoint("TOPLEFT", f, "TOPLEFT", TT.TABS_X + 2, -4)
-	J.title:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -TT.HEAD_H)
+	J.title:SetPoint("TOPLEFT", f, "TOPLEFT", C.headX + C.titleX, -2)
+	J.title:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -10, -C.titleH)
 	J.drag:ClearAllPoints()
 	J.drag:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-	J.drag:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, -TT.HEAD_H)
-	-- the badge: its middle on the header's left edge, the gear on its lower right
-	local k = TT.BADGE
+	J.drag:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, -C.titleH)
+	-- the badge: at the header's LEFT (-32, +3) as a 44 px header places it, i.e. 19 under its top
 	J.badge:ClearAllPoints()
-	J.badge:SetPoint("CENTER", J.head, "LEFT", 0, 0)
+	J.badge:SetPoint("CENTER", J.head, "TOPLEFT", C.badgeX + C.badge / 2, -(44 / 2 - C.badgeY))
 	J.gear:ClearAllPoints()
-	J.gear:SetPoint("CENTER", J.badge, "BOTTOMRIGHT", -2 * k, 4 * k)
+	J.gear:SetPoint("BOTTOMRIGHT", J.badge, "BOTTOMRIGHT", C.gearX, C.gearY)
 	TT.Progress(f)
 end
 
 function TT.Progress(f, frac)
-	if not (f and f.psOwnShown == "journey") then return end
-	local J = f.psJourneyArt
+	if not (f and f.psOwnShown == "compass") then return end
+	local J = f.psCompassArt
 	if frac then J.psFrac = frac end
 	local w = J.track:GetWidth() or 0
 	local p = J.psFrac or 0
 	J.fill:SetWidth(max(0.01, w * p))
 	J.fill:SetShown(p > 0)
-	J.track:SetAlpha(p >= 1 and 0 or 0.5)
+	J.track:SetAlpha(p >= 1 and 0 or COMPASS.barA)
 end
 
 local titleRested
@@ -741,7 +793,7 @@ function TT.Title(f, guide)
 		guide = E and E.GetGuide and E.GetGuide() or false
 	end
 	if look == "restedxp" then return titleRested(f, guide) end
-	local J = f.psJourneyArt
+	local J = f.psCompassArt
 	local text
 	if guide then
 		text = guide.title or guide.id
@@ -763,7 +815,7 @@ function placeRested(f, flip)
 	if not (R and parts and parts.body and parts.foot) then return end
 	if flip == nil then flip = ns.Get("ui.growUp") and ns.Get("ui.barsBottom") and true or false end
 	R.card:ClearAllPoints()
-	R.card:SetPoint("TOPLEFT", parts.body, "TOPLEFT", 4, 2)
+	R.card:SetPoint("TOPLEFT", parts.body, "TOPLEFT", 4, 6)
 	R.card:SetPoint("BOTTOMRIGHT", parts.body, "BOTTOMRIGHT", -4, -2)
 	R.foot:ClearAllPoints()
 	R.foot:SetPoint("TOPLEFT", parts.foot, "TOPLEFT", 0, 0)
@@ -843,7 +895,7 @@ local function paintSettings()
 		local bg = FS.DIALOG_BG or { 0.05, 0.05, 0.05, 0.95 }
 		sw:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 			edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-		sw:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 0.95)
+		sw:SetBackdropColor(bg[1], bg[2], bg[3], 1)
 		sw:SetBackdropBorderColor(0.60, 0.45, 0.25, 1)
 	end
 end
@@ -958,4 +1010,20 @@ function TT.SettingsShown() return sw ~= nil and sw:IsShown() end
 -- the settings window follows the theme (the guide window repaints itself: GuideFrame's APPLY)
 ns.On("SETTING_CHANGED", function(path)
 	if path == "ui.trackerTheme" and sw and sw:IsShown() then paintSettings() end
+end)
+
+-- once: solid backgrounds (a saved background or window opacity under 100% goes back to the solid
+-- default; Transparent stays an opt-in style) and the compass look's old saved name
+local OPAQUE_MIGRATION = 1
+ns.OnInit(function()
+	local db = ns.DB and ns.DB()
+	if type(db) ~= "table" then return end
+	if type(db.migrations) ~= "table" then db.migrations = {} end
+	if (tonumber(db.migrations.opaqueTracker) or 0) >= OPAQUE_MIGRATION then return end
+	db.migrations.opaqueTracker = OPAQUE_MIGRATION
+	local ui = type(db.settings) == "table" and db.settings.ui
+	if type(ui) ~= "table" then return end
+	if type(ui.bgOpacity) == "number" and ui.bgOpacity < 1 then ui.bgOpacity = nil end
+	if type(ui.opacity) == "number" and ui.opacity < 1 then ui.opacity = nil end
+	if ui.trackerTheme == "journey" then ui.trackerTheme = "compass" end
 end)

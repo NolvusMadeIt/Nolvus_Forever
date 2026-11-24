@@ -1294,6 +1294,12 @@ end
 
 for name in pairs(KITS) do Theme.SKIN_PAINT[name] = paints(name) end
 
+-- the game's own scrollbar (Blizzard_SharedXML MinimalScrollBar: minimal-scrollbar-track-*, -small-thumb-*,
+-- -arrow-*) for every skin's scrollbars, the house look's too: a visible track and thumb
+function Theme.GameScrollbar(bar)
+	scrollbar(bar, KITS.forever)
+end
+
 ---------------------------------------------------------------------------
 -- Parts the widgets and the guide window ask for
 ---------------------------------------------------------------------------

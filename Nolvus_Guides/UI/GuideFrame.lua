@@ -327,8 +327,8 @@ local function goalRow(i)
 	r.Mark = r:CreateTexture(nil, "ARTWORK")
 	r.Mark:SetTexture(Theme.Media("white"))
 	r.Mark:SetWidth(2)
-	r.Mark:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -3)
-	r.Mark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 3)
+	r.Mark:SetPoint("TOPLEFT", r, "TOPLEFT", max(0, PAD - 6), -3)
+	r.Mark:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", max(0, PAD - 6), 3)
 	W.Color(r.Mark, "accent")
 	r.Mark:Hide()
 	r.Icon = r:CreateTexture(nil, "ARTWORK")
@@ -641,11 +641,8 @@ do
 	end
 
 	local barIdleAt = 0
-	local function barFade()
-		local bar = goals.Bar
-		if GetTime() + 0.01 < barIdleAt or (bar.IsMouseOver and bar:IsMouseOver()) then return end
-		Anim.To(bar, "alpha", bar:GetAlpha(), 0, 0.4, "out")
-	end
+	-- (the bar no longer fades out: it stays visible while the list scrolls)
+	local function barFade() end
 	local function barWake()
 		if not goals.psOver then return end
 		local bar = goals.Bar
@@ -687,8 +684,9 @@ do
 		local below, rel = fit.below, fit.rel
 		for i = 1, fit.n do
 			local f, at = below[i], -(y + rel[i])
-			f:SetPoint("TOPLEFT", body, "TOPLEFT", 0, at)
-			f:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, at)
+			local x = f.psStackX or 0
+			f:SetPoint("TOPLEFT", body, "TOPLEFT", x, at)
+			f:SetPoint("TOPRIGHT", body, "TOPRIGHT", -x, at)
 		end
 		y = y + fit.h
 		sizeWindow(y)
@@ -1764,6 +1762,10 @@ local function layoutCard(width)
 		person:ClearAllPoints()
 		person:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)
 		person:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, -y)
+		-- (the target mark inside the padding, not on the window's edge)
+		person.Mark:ClearAllPoints()
+		person.Mark:SetPoint("TOPLEFT", person, "TOPLEFT", max(0, PAD - 6), -6)
+		person.Mark:SetPoint("BOTTOMLEFT", person, "BOTTOMLEFT", max(0, PAD - 6), 4)
 		y = y + h
 	end
 	goals:ClearAllPoints()
@@ -1988,8 +1990,9 @@ end
 
 local function stack(frame, y, h)
 	frame:ClearAllPoints()
-	frame:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -y)
-	frame:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -y)
+	local x = frame.psStackX or 0
+	frame:SetPoint("TOPLEFT", body, "TOPLEFT", x, -y)
+	frame:SetPoint("TOPRIGHT", body, "TOPRIGHT", -x, -y)
 	if fit.from then
 		fit.n = fit.n + 1
 		fit.below[fit.n], fit.rel[fit.n] = frame, y - fit.from
@@ -1998,7 +2001,7 @@ local function stack(frame, y, h)
 end
 
 local function capHeight()
-	local share = tonumber(ns.Get("ui.maxHeight")) or 0.5
+	local share = tonumber(ns.Get("ui.maxHeight")) or 0.45
 	local screen = UIParent:GetHeight() * UIParent:GetEffectiveScale()
 	return screen * share / max(0.01, F:GetEffectiveScale())
 end
@@ -2170,7 +2173,11 @@ function GF.Layout()
 	if QT and QT.Embedded and QT.Embedded() then
 		local outer = (F.psGuideHeadH or 0) + (F.psOwnGap or 0) + (showStrip and TAB_H or 0) + NAV_H + ((state == "steps" or state == "complete") and PROG_H or 0)
 		local cap = min(GF.FixedHeight() or capHeight(), roomAbove() or math.huge)
-		y = stack(QT.Section(body), y, QT.LayoutIn(width, cap - outer - y))
+		-- (in a tracker theme's box: clear of the box's edge, its header and buttons inside it)
+		local qs = QT.Section(body)
+		local edge = F.psOwnShown and 8 or 0
+		qs.psStackX = edge
+		y = stack(qs, y, QT.LayoutIn(width - 2 * edge, cap - outer - y))
 	elseif QT and QT.HideSection then
 		QT.HideSection(body)
 	end
@@ -4052,7 +4059,8 @@ local function build()
 	goals:EnableMouseWheel(false)
 	goals:SetScript("OnMouseWheel", goalsWheel)
 	goals.psOnValue = W.ScrollTo
-	goals.Bar:SetAlpha(0)
+	-- a real scrollbar: track and thumb always shown while there is more to scroll
+	goals.Bar:SetAlpha(1)
 	goals.Bar:HookScript("OnEnter", function() barWake() end)
 	goals.Bar:HookScript("OnLeave", function() barWake() end)
 

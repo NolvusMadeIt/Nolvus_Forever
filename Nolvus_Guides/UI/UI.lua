@@ -17,10 +17,10 @@ ns.RegisterDefaults("ui", {
 	trackerTheme = "nolvus",
 	scale = 1,
 	opacity = 1,
-	bgOpacity = 0.94,
+	bgOpacity = 1, -- solid by default (Transparent stays an opt-in style)
 	width = 340,
 	height = 0,
-	maxHeight = 0.5,
+	maxHeight = 0.45, -- (a tad shorter by default)
 	wholeStep = false,
 	upcoming = 0,
 	upcomingOpen = false,

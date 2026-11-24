@@ -155,10 +155,10 @@ end
 -- main Options no longer does
 O.TRACKER = {
 	{ name = L["Appearance"], controls = {
-		{ kind = "dropdown", key = "ui.trackerTheme", label = L["Tracker theme"], search = "journey, restedxp, rxp, theme, look, tracker style",
-			help = L["The look of the guide window. Journey style: the guide in dark boxes with a silver edge under a gold-edged header, a round badge with the gear menu at its left and a thin progress bar under the header."]
+		{ kind = "dropdown", key = "ui.trackerTheme", label = L["Tracker theme"], search = "compass, restedxp, rxp, theme, look, tracker style",
+			help = L["The look of the guide window. Compass style: the guide in solid dark boxes with a silver edge under a gold-edged header, a round badge at its top-left with the gear menu at its foot, and a thin progress bar inside the header."]
 				.. " " .. L["RestedXP style: the guide on a dark navy panel with a light-blue edge, a steel-blue header with the guide's name and a round badge at its corner, the step in a card with its number on a tab, and a footer with the gear menu; right-click the header or the footer for the guide menu."],
-			choices = { { value = "nolvus", label = L["Nolvus Guides"] }, { value = "journey", label = L["Journey style"] }, { value = "restedxp", label = L["RestedXP style"] } } },
+			choices = { { value = "nolvus", label = L["Nolvus Guides"] }, { value = "compass", label = L["Compass style"] }, { value = "restedxp", label = L["RestedXP style"] } } },
 		{ kind = "dropdown", key = "ui.style", label = L["Style"], help = L["Transparent drops every background and border; text is outlined and the controls appear when you hover the window."],
 			choices = { { value = "standard", label = L["Standard"] }, { value = "transparent", label = L["Transparent"] } } },
 		{ kind = "slider", key = "ui.scale", label = L["Window scale"], min = 0.6, max = 1.6, step = 0.05, format = percent, search = "size, bigger, smaller, zoom" },

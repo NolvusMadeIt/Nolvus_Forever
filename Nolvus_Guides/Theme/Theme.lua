@@ -666,7 +666,7 @@ end
 
 function Theme.GroundAlpha()
 	local a = get("ui.bgOpacity")
-	if type(a) ~= "number" then a = 0.94 end
+	if type(a) ~= "number" then a = 1 end
 	return a
 end
 
@@ -1331,6 +1331,8 @@ local HOUSE_PAINT = {
 		hoverWash(f):SetVertexColor(Theme.Wash("hover"))
 	end,
 	scrollbar = function(f)
+		-- every skin: the game's own scrollbar (MinimalScrollBar's track, thumb and arrows: GameSkins)
+		if Theme.GameScrollbar then return Theme.GameScrollbar(f) end
 		local thumb = f.thumb or f.psThumb
 		if f.psInset then
 			f.psInset = nil
