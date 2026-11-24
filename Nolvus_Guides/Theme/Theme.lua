@@ -54,6 +54,13 @@ local FS = {
 	GOLD_HIGHLIGHT = { 1, 0.84, 0.50 }, BRONZE = { 0.65, 0.49, 0.27 }, EDGE_HOVER = { 0.98, 0.74, 0.36 },
 	RING_TINT = { 0.80, 0.60, 0.34 },
 	-- type (P.241-300): Friz Quadrata in FlareUI's sizes
+	-- quest tracker (Modules/ObjectiveTracker.lua C, from BetterQuestTracker's layout, MIT): O.34-41, used O.2381-2773, 3667
+	QT_HEADER = 30, QT_HEADER_INSET = 8, QT_PAD = 14,            -- O.34-36: header band, its inset, text from the frame edges
+	QT_INDENT = 10,                                              -- O.37, O.2459: objectives this far in from their quest's title
+	QT_LIST_TOP = 10, QT_LIST_BOTTOM = 14,                       -- O.38-39, O.3667, O.2773: header line to first line; last line to bottom
+	QT_LINE_GAP = 2, QT_QUEST_GAP = 9, QT_GROUP_GAP = 10,        -- O.40, O.2381/2448/2522: under every line; between quests; between groups
+	QT_ZONE_GAP = 5,                                             -- O.41, O.2428: under a heading, before its first quest
+	QT_ART_TEXT = 7,                                             -- O.2208: text inset on Blizzard's header strip
 	FONT = { Huge = 22, Large = 17, Normal = 13, Small = 12, Tiny = 11, Button = 13, ButtonSmall = 11 },
 	-- the dialog (D.32-36, D.240-266)
 	DIALOG_W = 360, DIALOG_PAD = 18, DIALOG_BUTTON_W = 130, DIALOG_BUTTON_H = 24, DIALOG_BUTTON_GAP = 12,

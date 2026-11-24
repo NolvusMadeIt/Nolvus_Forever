@@ -11,7 +11,10 @@ ns.QuestTracker = QT
 
 ns.RegisterDefaults("qol", { trackerLogQuests = false })
 
-local PAD, HEAD_H, LINE_GAP, BLOCK_GAP, FOOT = 12, 26, 2, 6, 6
+-- spacing from FlareUI's quest tracker (Theme.FLARE QT_*, Modules/ObjectiveTracker.lua 34-41)
+local FS = Theme.FLARE
+local PAD, HEAD_H, LINE_GAP, BLOCK_GAP = FS.QT_PAD, 26, FS.QT_LINE_GAP, FS.QT_QUEST_GAP
+local LIST_TOP, FOOT = FS.QT_LIST_TOP, FS.QT_LIST_BOTTOM
 local QMIN = 96
 local WHEEL = 40
 local KIT_W, KIT_HEAD_H = 260, 32
@@ -753,7 +756,7 @@ local function paint(width)
 		y = put(y, BI, "small", "textDim", (log.count or 0) > 0 and L["No tracked quests."] or L["No quests in your quest log."], nil, nil, width, KD)
 	end
 	for si, sec in ipairs(sections) do
-		if si > 1 then y = y - 4 end
+		if si > 1 then y = y - FS.QT_GROUP_GAP end
 		local r
 		if sec.group then
 			local mark = folded[sec.group] and "+ " or "- "
@@ -763,7 +766,7 @@ local function paint(width)
 		else
 			y = put(y, 0, "caption", "accent", sec.name, nil, nil, width, KS)
 		end
-		y = y - 2
+		y = y - FS.QT_ZONE_GAP
 		if sec.popup then
 			for _, b in ipairs(sec.blocks) do
 				y, r = putPopup(y, BI, b, width, kit, lineFont)
@@ -787,16 +790,18 @@ local function paint(width)
 				W.Color(r.Mark, "accent")
 				r.Mark:Show()
 			end
+			-- the objectives QT_INDENT in from the title's text (FlareUI: INDENT + the title's icon room)
+			local OI = BI + (icon and (ICON + 4) or 0) + FS.QT_INDENT
 			for _, line in ipairs(b.lines) do
 				local done = line.color == "success" and line.check
 				if kit then
 					local key = (line.color == "danger" and "Failed") or (line.color == "success" and "Complete") or "Normal"
-					y = put(y, BI, "note", line.color, done and line.text or (dash .. line.text), nil, done and "check" or "objective", width, { font = lineFont, ot = key }, done and CHECK or nil)
+					y = put(y, OI, "note", line.color, done and line.text or (dash .. line.text), nil, done and "check" or "objective", width, { font = lineFont, ot = key }, done and CHECK or nil)
 				else
-					y = put(y, done and 0 or 10, "note", line.color, line.text, nil, done and "check" or "objective", width, nil, done and CHECK or nil)
+					y = put(y, done and OI - FS.QT_INDENT or OI, "note", line.color, line.text, nil, done and "check" or "objective", width, nil, done and CHECK or nil)
 				end
 			end
-			y = y - (#b.lines > 0 and BLOCK_GAP or 1)
+			y = y - BLOCK_GAP
 		end
 	end
 	for i = used + 1, #rows do rows[i]:Hide() end
@@ -856,8 +861,8 @@ local function build()
 	head.Min:SetScript("OnClick", toggle)
 	head.Min:Hide()
 	local sc = CreateFrame("ScrollFrame", nil, S)
-	sc:SetPoint("TOPLEFT", head, "BOTTOMLEFT", PAD, 0)
-	sc:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -PAD, 0)
+	sc:SetPoint("TOPLEFT", head, "BOTTOMLEFT", PAD, -LIST_TOP)
+	sc:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", -PAD, -LIST_TOP)
 	sc:SetHeight(1)
 	sc:EnableMouseWheel(true)
 	sc:SetScript("OnMouseWheel", function(self, delta)
@@ -893,7 +898,7 @@ local function paintHead(kit, alone)
 	head.Count:ClearAllPoints()
 	head.Count:SetPoint("RIGHT", btn, "LEFT", -6, 0)
 	head.Title:ClearAllPoints()
-	head.Title:SetPoint("LEFT", head, "LEFT", kit and 7 or PAD, 0)
+	head.Title:SetPoint("LEFT", head, "LEFT", kit and FS.QT_ART_TEXT or PAD, 0)
 	head.Title:SetPoint("RIGHT", head.Count, "LEFT", -6, 0)
 	head.Title:SetJustifyH("LEFT")
 	if kit then
@@ -943,7 +948,7 @@ function QT.LayoutIn(width, avail, alone)
 		S.scroll:Hide()
 		S.psRoom = nil
 	else
-		local room = avail and max(QMIN, floor(avail - hh - FOOT)) or natural
+		local room = avail and max(QMIN, floor(avail - hh - LIST_TOP - FOOT)) or natural
 		local shown = min(natural, room)
 		S.psRoom = room
 		S.scroll:SetHeight(max(1, shown))
@@ -951,7 +956,7 @@ function QT.LayoutIn(width, avail, alone)
 		if S.scroll.UpdateScrollChildRect then S.scroll:UpdateScrollChildRect() end
 		local range = S.scroll:GetVerticalScrollRange() or 0
 		if (S.scroll:GetVerticalScroll() or 0) > range then S.scroll:SetVerticalScroll(range) end
-		h = hh + shown + FOOT
+		h = hh + LIST_TOP + shown + FOOT
 	end
 	thumb()
 	h = floor(h + 0.5)
