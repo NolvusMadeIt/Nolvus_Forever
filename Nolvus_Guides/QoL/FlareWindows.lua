@@ -56,7 +56,8 @@ end)
 ---------------------------------------------------------------------------
 
 local ask
-local function Ask(text, yes, no, macro, onYes, onNo, onPad)
+local Ask
+function Ask(text, yes, no, macro, onYes, onNo, onPad)
 	if InCombatLockdown() then return false end
 	if not ask then
 		ask = CreateFrame("Frame", "NolvusAskFrame", UIParent, "BackdropTemplate")
@@ -117,8 +118,10 @@ local function Ask(text, yes, no, macro, onYes, onNo, onPad)
 	ask:Show()
 	return true
 end
+W.Ask = Ask
 
 ---------------------------------------------------------------------------
+-- (W.Ask is used by QoL/FlareSync.lua)
 -- MOVE ANY WINDOW (Flare §3): every UIPanelWindows panel (plus bags and a few other windows) drags by
 -- its header; Ctrl+wheel scales, Shift+right-click resets the position, Ctrl+right-click the size.
 -- Saved per window name, account-wide, and put back after Blizzard's panel manager places it. Hooks

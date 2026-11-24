@@ -2687,8 +2687,6 @@ L["Keep %s: later steps of the guide need them."] = "Guarde %s: etapas posterior
 
 L["Nolvus Guides: kept for the guide"] = "Nolvus Guides: guardado para o guia"
 
-L["%s is junk now: sold at merchants, and the first to go when your bags are full."] = "%s agora é lixo: vendido nos mercadores e o primeiro a sair quando suas bolsas enchem."
-L["%s is kept now: Nolvus Guides never sells or deletes it."] = "%s agora está guardado: o Nolvus Guides nunca o vende nem apaga."
 L["%s: mark cleared."] = "%s: marca removida."
 L["Marked as junk"] = "Marcado como lixo"
 L["Marked to keep"] = "Marcado para guardar"
@@ -3054,3 +3052,26 @@ L["On a 4K screen, choose 1080p: everything is a normal size and stays just as s
 
 -- FlareUI modules
 L["The size of the whole interface, for every character:\n* Off: Nolvus Guides leaves it alone, and Blizzard's UI Scale setting works\n* Pixel Perfect: one interface pixel per screen pixel. Very small on a 4K screen\n* 4K, 1440p, 1080p: pixel perfect for that screen (at 125% for Windows' 125% scaling)\n* Custom: any scale, beyond Blizzard's slider\nAny choice but Off replaces Blizzard's UI Scale each time you log in. After a change, you have 15 seconds to keep it, or the old scale comes back."] = "O tamanho de toda a interface, para todos os personagens:\n* Desligado: o Nolvus Guides não mexe e a escala da IU da Blizzard funciona\n* Pixel perfeito: um pixel de interface por pixel de tela. Muito pequeno numa tela 4K\n* 4K, 1440p, 1080p: pixel perfeito para essa tela (a 125% para a escala de 125% do Windows)\n* Personalizada: qualquer escala, além do controle da Blizzard\nQualquer opção exceto Desligado substitui a escala da IU da Blizzard a cada login. Depois de uma mudança, você tem 15 segundos para mantê-la, ou a escala anterior volta."
+
+-- FlareUI modules
+L["Nothing matches your search."] = "Nada corresponde à sua busca."
+L["Nolvus Guides copied this character's interface settings from %s.\n\nReload now to finish applying them. Until you do, some of Blizzard's own panels - Edit Mode in particular - can throw errors."] = "O Nolvus Guides copiou as configurações de interface deste personagem de %s.\n\nRecarregue agora para terminar de aplicá-las. Até lá, alguns painéis da Blizzard, principalmente o Modo de Edição, podem dar erros."
+L["Reload Now"] = "Recarregar agora"
+L["another character"] = "outro personagem"
+L["Sync Blizzard UI stopped partway:"] = "A sincronização da IU da Blizzard parou no meio:"
+L["This character is now the source: your other characters copy its settings when they log in."] = "Este personagem agora é a fonte: seus outros personagens copiam as configurações dele ao entrar."
+L["Flight Destination List"] = "Lista de destinos de voo"
+L["A list beside the flight map. Search for a stop by name or zone, see its fare, and star the ones you use most."] = "Uma lista ao lado do mapa de voo. Procure uma parada por nome ou zona, veja a tarifa e marque com estrela as que mais usa."
+L["Starred stops stay at the top of the list, for each character."] = "Paradas com estrela ficam no topo da lista, para cada personagem."
+L["With Mark the route's destination on, the stop the guide flies to next is green and comes first."] = "Com Marcar o destino da rota ligado, a parada para onde o guia voa em seguida fica verde e em primeiro."
+L["Sync Blizzard UI"] = "Sincronizar IU da Blizzard"
+L["Copies one character's Blizzard settings to all others:\n* Interface options\n* Edit Mode layout\n* Chat and bag settings"] = "Copia as configurações da Blizzard de um personagem para todos os outros:\n* Opções de interface\n* Layout do Modo de Edição\n* Configurações de bate-papo e bolsas"
+L["The first character that logs in with this on becomes the source. A setting changed on another character stays until the source changes it."] = "O primeiro personagem que entra com isto ligado vira a fonte. Uma configuração mudada em outro personagem fica até a fonte mudá-la."
+L["Hide Pop-up Alerts"] = "Ocultar alertas pop-up"
+L["Syncs still happen, with no pop-up asking to reload. They take effect at your next reload."] = "As sincronizações continuam, sem pop-up pedindo para recarregar. Valem no próximo recarregamento."
+L["For every character."] = "Para todos os personagens."
+L["Make Source"] = "Tornar fonte"
+L["Make This Character the Source"] = "Tornar este personagem a fonte"
+L["Every other character copies its settings from this one."] = "Todos os outros personagens copiam as configurações deste."
+L["%s is junk now: the first to go when your bags are full."] = "%s agora é lixo: o primeiro a sair quando as bolsas estiverem cheias."
+L["%s is kept now: Nolvus Guides never deletes it."] = "%s agora é mantido: o Nolvus Guides nunca o apaga."

@@ -56,11 +56,11 @@ function Marks.OnItemClick(link, id)
 	Marks.Set(id, mark)
 	local name = type(link) == "string" and link:find("|H", 1, true) and link or (L["Item"] .. " " .. id)
 	if mark == "junk" then
-		ns.Print(format(L["%s is junk now: sold at merchants, and the first to go when your bags are full."], name))
+		QoL.Flare.Note(format(L["%s is junk now: the first to go when your bags are full."], name))
 	elseif mark == "keep" then
-		ns.Print(format(L["%s is kept now: Nolvus Guides never sells or deletes it."], name))
+		QoL.Flare.Note(format(L["%s is kept now: Nolvus Guides never deletes it."], name))
 	else
-		ns.Print(format(L["%s: mark cleared."], name))
+		QoL.Flare.Note(format(L["%s: mark cleared."], name))
 	end
 end
 

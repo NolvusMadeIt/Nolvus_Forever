@@ -566,6 +566,8 @@ function Journey.Way(message)
 	local word = lower((message or ""):match("^%s*(%S*)") or "")
 	if word == "reset" or word == "clear" then
 		Nav.ClearTarget()
+		if Journey.wayPin and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then C_Map.ClearUserWaypoint() end
+		Journey.wayPin = nil
 		return
 	end
 	local map, x, y, title = Journey.ParseWay(message)
@@ -574,6 +576,12 @@ function Journey.Way(message)
 		return
 	end
 	if Journey.PlanTo(map, x, y, title) then Nav.SayGuideHidden() end
+	-- Blizzard's map pin as well (FlareUI's /way, MIT): the world map and minimap show the spot
+	if C_Map.SetUserWaypoint and UiMapPoint and (not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(map)) then
+		C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(map, x / 100, y / 100))
+		if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+		Journey.wayPin = true
+	end
 end
 
 local function wayTaken()

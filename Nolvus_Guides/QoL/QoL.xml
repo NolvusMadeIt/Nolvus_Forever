@@ -29,5 +29,7 @@
 	<Script file="FlareFishing.lua"/>
 	<Script file="FlareTweaks.lua"/>
 	<Script file="FlareWindows.lua"/>
+	<Script file="FlareSync.lua"/>
+	<Script file="FlareFlights.lua"/>
 	<Script file="Options.lua"/>
 </Ui>

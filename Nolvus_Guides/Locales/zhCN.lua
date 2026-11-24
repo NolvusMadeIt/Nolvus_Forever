@@ -2742,8 +2742,6 @@ L["Keep %s: later steps of the guide need them."] = "请保留%s：指南后续�
 
 L["Nolvus Guides: kept for the guide"] = "Nolvus Guides：为指南保留"
 
-L["%s is junk now: sold at merchants, and the first to go when your bags are full."] = "%s现在是垃圾：会在商人处出售，背包满时也会最先丢弃。"
-L["%s is kept now: Nolvus Guides never sells or deletes it."] = "%s现在会被保留：Nolvus Guides绝不会出售或摧毁它。"
 L["%s: mark cleared."] = "%s：已清除标记。"
 L["Marked as junk"] = "已标记为垃圾"
 L["Marked to keep"] = "已标记为保留"
@@ -3124,3 +3122,26 @@ L["A short rumble when a spell lights up on your action bars."] = "动作条上�
 
 -- FlareUI modules
 L["The size of the whole interface, for every character:\n* Off: Nolvus Guides leaves it alone, and Blizzard's UI Scale setting works\n* Pixel Perfect: one interface pixel per screen pixel. Very small on a 4K screen\n* 4K, 1440p, 1080p: pixel perfect for that screen (at 125% for Windows' 125% scaling)\n* Custom: any scale, beyond Blizzard's slider\nAny choice but Off replaces Blizzard's UI Scale each time you log in. After a change, you have 15 seconds to keep it, or the old scale comes back."] = "设置整个界面的大小，对所有角色生效：\n* 关闭：Nolvus Guides 不调整界面大小，暴雪的“UI 缩放”设置正常生效\n* 像素完美：每个界面像素对应一个屏幕像素。在 4K 屏幕上，界面会很小\n* 4K、1440p、1080p：在对应的屏幕上实现像素完美（Windows 缩放设为 125% 时使用 125%）\n* 自定义：可设置任意缩放比例，不受暴雪滑块范围限制\n除“关闭”外，其他选项都会在每次登录时覆盖暴雪的“UI 缩放”设置。更改后有 15 秒确认保留新设置，否则会恢复原来的缩放比例。"
+
+-- FlareUI modules
+L["Nothing matches your search."] = "没有符合搜索的结果。"
+L["Nolvus Guides copied this character's interface settings from %s.\n\nReload now to finish applying them. Until you do, some of Blizzard's own panels - Edit Mode in particular - can throw errors."] = "Nolvus Guides已从%s复制此角色的界面设置。\n\n现在重载以完成应用。在此之前，暴雪的部分面板（尤其是编辑模式）可能会出错。"
+L["Reload Now"] = "立即重载"
+L["another character"] = "另一个角色"
+L["Sync Blizzard UI stopped partway:"] = "同步暴雪界面中途停止："
+L["This character is now the source: your other characters copy its settings when they log in."] = "此角色现在是来源：你的其他角色登录时会复制它的设置。"
+L["Flight Destination List"] = "飞行目的地列表"
+L["A list beside the flight map. Search for a stop by name or zone, see its fare, and star the ones you use most."] = "飞行地图旁的列表。按名称或区域搜索站点、查看票价，并为常用站点加星标。"
+L["Starred stops stay at the top of the list, for each character."] = "加星标的站点会留在列表顶部，每个角色各自保存。"
+L["With Mark the route's destination on, the stop the guide flies to next is green and comes first."] = "开启标示路线目的地时，指南下一个要飞往的站点会以绿色显示并排在最前面。"
+L["Sync Blizzard UI"] = "同步暴雪界面"
+L["Copies one character's Blizzard settings to all others:\n* Interface options\n* Edit Mode layout\n* Chat and bag settings"] = "将一个角色的暴雪设置复制到其他所有角色：\n* 界面选项\n* 编辑模式布局\n* 聊天和背包设置"
+L["The first character that logs in with this on becomes the source. A setting changed on another character stays until the source changes it."] = "开启此功能后第一个登录的角色会成为来源。在其他角色上更改的设置会保留，直到来源更改它。"
+L["Hide Pop-up Alerts"] = "隐藏弹出提示"
+L["Syncs still happen, with no pop-up asking to reload. They take effect at your next reload."] = "同步仍会进行，但不会弹出要求重载的窗口。会在下次重载时生效。"
+L["For every character."] = "适用于所有角色。"
+L["Make Source"] = "设为来源"
+L["Make This Character the Source"] = "将此角色设为来源"
+L["Every other character copies its settings from this one."] = "其他所有角色都会从此角色复制设置。"
+L["%s is junk now: the first to go when your bags are full."] = "%s现在是垃圾：背包满时第一个被删除。"
+L["%s is kept now: Nolvus Guides never deletes it."] = "%s现在会保留：Nolvus Guides永远不会删除它。"

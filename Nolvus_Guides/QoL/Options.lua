@@ -158,6 +158,9 @@ register(QOL, L["Travel"], L["Flight masters"], {
 		help = Flare.Help(L["Talking to a flight master opens the flight map at once, unless they have a quest for you."] .. " " .. L["Hold Shift to talk to them as usual."]), search = "flight, taxi, flight path, gryphon, wind rider, fly" },
 	{ kind = "toggle", key = "qol.flightHighlight", label = L["Mark the route's destination"],
 		help = L["Marks where the travel route flies next on the flight map. You still choose the flight."], search = "flight, taxi, flight path, highlight destination" },
+	{ kind = "toggle", key = "qol.flightDestinations", label = L["Flight Destination List"],
+		help = Flare.Help(L["A list beside the flight map. Search for a stop by name or zone, see its fare, and star the ones you use most."] .. " " .. L["Starred stops stay at the top of the list, for each character."] .. " " .. L["With Mark the route's destination on, the stop the guide flies to next is green and comes first."]),
+		search = "flight list, destinations, search flight, favourite flight, taxi list" },
 })
 
 register(QOL, L["Travel"], L["Hearthstone"], {
@@ -362,6 +365,19 @@ register(QOL, L["Extras"], L["Controller"], {
 	{ kind = "toggle", key = "qol.rumbleProcs", label = L["Rumble on Procs"],
 		help = Flare.Help(L["A short rumble when a spell lights up on your action bars."] .. " " .. L["Only while you play with the controller."]),
 		search = "rumble, vibration, controller, proc" },
+})
+
+register(QOL, L["Extras"], L["Sync Blizzard UI"], {
+	{ kind = "toggle", key = "qol.syncUI", label = L["Sync Blizzard UI"],
+		help = Flare.Help(L["Copies one character's Blizzard settings to all others:\n* Interface options\n* Edit Mode layout\n* Chat and bag settings"] .. " " .. L["The first character that logs in with this on becomes the source. A setting changed on another character stays until the source changes it."]),
+		search = "sync, account wide, copy settings, cvars, alts, edit mode, chat" },
+	{ kind = "toggle", key = "qol.syncHideAlerts", label = L["Hide Pop-up Alerts"], child = true,
+		disabled = function() return not QoL.On("syncUI") end,
+		help = Flare.Help(L["Syncs still happen, with no pop-up asking to reload. They take effect at your next reload."] .. " " .. L["For every character."]) },
+	{ kind = "button", button = L["Make Source"], label = L["Make This Character the Source"],
+		disabled = function() return not QoL.On("syncUI") end,
+		help = Flare.Help(L["Every other character copies its settings from this one."]),
+		onClick = function() if QoL.FlareSync then QoL.FlareSync.MakeSource() end end },
 })
 
 register(QOL, L["Vendors"], L["Trainers"], {

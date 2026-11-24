@@ -2742,8 +2742,6 @@ L["Keep %s: later steps of the guide need them."] = "Сохраните %s: пр
 
 L["Nolvus Guides: kept for the guide"] = "Nolvus Guides: сохранено для Гайда"
 
-L["%s is junk now: sold at merchants, and the first to go when your bags are full."] = "%s теперь хлам: продается торговцам и удаляется первым, когда сумки заполнены."
-L["%s is kept now: Nolvus Guides never sells or deletes it."] = "%s теперь сохраняется: Nolvus Guides никогда не продаст и не удалит этот предмет."
 L["%s: mark cleared."] = "%s: метка снята."
 L["Marked as junk"] = "Помечено как хлам"
 L["Marked to keep"] = "Помечено для сохранения"
@@ -3124,3 +3122,26 @@ L["A short rumble when a spell lights up on your action bars."] = "Геймпа�
 
 -- FlareUI modules
 L["The size of the whole interface, for every character:\n* Off: Nolvus Guides leaves it alone, and Blizzard's UI Scale setting works\n* Pixel Perfect: one interface pixel per screen pixel. Very small on a 4K screen\n* 4K, 1440p, 1080p: pixel perfect for that screen (at 125% for Windows' 125% scaling)\n* Custom: any scale, beyond Blizzard's slider\nAny choice but Off replaces Blizzard's UI Scale each time you log in. After a change, you have 15 seconds to keep it, or the old scale comes back."] = "Размер всего интерфейса для всех персонажей:\n* Выкл.: Nolvus Guides не трогает масштаб, работает настройка масштаба Blizzard\n* Пиксель в пиксель: один пиксель интерфейса на пиксель экрана. На экране 4K всё очень мелкое\n* 4K, 1440p, 1080p: пиксель в пиксель для такого экрана (при 125% — для масштабирования Windows 125%)\n* Своя: любой масштаб, за пределами ползунка Blizzard\nЛюбой вариант, кроме «Выкл.», заменяет масштаб интерфейса Blizzard при каждом входе. После изменения у вас есть 15 секунд, чтобы его сохранить, иначе вернётся прежний масштаб."
+
+-- FlareUI modules
+L["Nothing matches your search."] = "Ничего не найдено."
+L["Nolvus Guides copied this character's interface settings from %s.\n\nReload now to finish applying them. Until you do, some of Blizzard's own panels - Edit Mode in particular - can throw errors."] = "Nolvus Guides скопировал настройки интерфейса этого персонажа с %s.\n\nПерезагрузите интерфейс сейчас, чтобы завершить применение. До этого некоторые окна Blizzard, особенно режим редактирования, могут выдавать ошибки."
+L["Reload Now"] = "Перезагрузить"
+L["another character"] = "другого персонажа"
+L["Sync Blizzard UI stopped partway:"] = "Синхронизация интерфейса Blizzard прервалась:"
+L["This character is now the source: your other characters copy its settings when they log in."] = "Теперь этот персонаж — источник: остальные персонажи копируют его настройки при входе."
+L["Flight Destination List"] = "Список пунктов полёта"
+L["A list beside the flight map. Search for a stop by name or zone, see its fare, and star the ones you use most."] = "Список рядом с картой полётов. Ищите точку по названию или зоне, смотрите цену и отмечайте звёздочкой частые."
+L["Starred stops stay at the top of the list, for each character."] = "Отмеченные точки остаются вверху списка, у каждого персонажа свои."
+L["With Mark the route's destination on, the stop the guide flies to next is green and comes first."] = "При включённой отметке пункта маршрута следующая точка гида выделена зелёным и стоит первой."
+L["Sync Blizzard UI"] = "Синхронизация интерфейса Blizzard"
+L["Copies one character's Blizzard settings to all others:\n* Interface options\n* Edit Mode layout\n* Chat and bag settings"] = "Копирует настройки Blizzard одного персонажа всем остальным:\n* Параметры интерфейса\n* Макет режима редактирования\n* Настройки чата и сумок"
+L["The first character that logs in with this on becomes the source. A setting changed on another character stays until the source changes it."] = "Первый персонаж, вошедший с этой опцией, становится источником. Настройка, изменённая на другом персонаже, остаётся, пока её не изменит источник."
+L["Hide Pop-up Alerts"] = "Скрыть всплывающие окна"
+L["Syncs still happen, with no pop-up asking to reload. They take effect at your next reload."] = "Синхронизация продолжается без окна с просьбой перезагрузить. Изменения вступят в силу при следующей перезагрузке."
+L["For every character."] = "Для всех персонажей."
+L["Make Source"] = "Сделать источником"
+L["Make This Character the Source"] = "Сделать этого персонажа источником"
+L["Every other character copies its settings from this one."] = "Все остальные персонажи копируют настройки с этого."
+L["%s is junk now: the first to go when your bags are full."] = "%s теперь хлам: удаляется первым, когда сумки полны."
+L["%s is kept now: Nolvus Guides never deletes it."] = "%s теперь сохраняется: Nolvus Guides никогда его не удалит."
