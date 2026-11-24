@@ -880,8 +880,8 @@ local function build()
 	-- a real scrollbar beside the list (the game's MinimalScrollBar art: track, thumb, arrows)
 	S.Bar = CreateFrame("Frame", nil, S)
 	S.Bar:SetWidth(8)
-	S.Bar:SetPoint("TOPLEFT", sc, "TOPRIGHT", 2, 0)
-	S.Bar:SetPoint("BOTTOMLEFT", sc, "BOTTOMRIGHT", 2, 0)
+	S.Bar:SetPoint("TOPLEFT", sc, "TOPRIGHT", 2, -4)
+	S.Bar:SetPoint("BOTTOMLEFT", sc, "BOTTOMRIGHT", 2, 4)
 	S.Bar.psScroll = sc
 	S.Bar.Thumb = S.Bar:CreateTexture(nil, "OVERLAY")
 	S.Bar.psThumb = S.Bar.Thumb

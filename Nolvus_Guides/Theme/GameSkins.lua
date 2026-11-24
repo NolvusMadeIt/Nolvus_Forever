@@ -1585,8 +1585,9 @@ function Theme.KitRowLit(r, shown, key, inset)
 		return true
 	end
 	if key == "rowLit" then
-		t:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
-		t:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+		-- inside the row's inset (the content's padding): never past the window's edges
+		t:SetPoint("TOPLEFT", r, "TOPLEFT", inset or 4, 0)
+		t:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -(inset or 4), 0)
 		file(t, Theme.Media("white"))
 		t:SetBlendMode("BLEND")
 		t:SetVertexColor(1, 0.82, 0, 0.16)
@@ -1674,6 +1675,9 @@ function Theme.KitStatus(b)
 	if kit.source == "atlas" then
 		if own then own:SetAlpha(0) end
 		draw(b.Bg, kit, kit.status.bg)
+		-- the track in grey under the blue fill (the game's two blues read as one)
+		if b.Bg.SetDesaturated then b.Bg:SetDesaturated(true) end
+		b.Bg:SetVertexColor(0.4, 0.4, 0.4, 1)
 		local t = tex(b, "statusFill", "ARTWORK", 0)
 		k.fillKit = kit
 		if not k.fillHooked then
