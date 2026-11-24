@@ -989,7 +989,7 @@ local function bagWindow(f, kit)
 end
 
 local function questWatch(f, kit)
-	for _, key in ipairs({ "guideBd", "titleBar", "edge", "band", "slim", "citadelBd", "citadelBar" }) do hideKey(f, key) end
+	for _, key in ipairs({ "guideBd", "titleBar", "edge", "band", "slim", "citadelBd", "citadelBar", "friendsNine", "friendsStreaks" }) do hideKey(f, key) end
 	P.fill(f):Hide()
 	local bg = template(f, "watchBg", "Frame", "NineSlicePanelTemplate")
 	if bg and not bg.psReady then
@@ -1133,9 +1133,64 @@ local function citadelBig(f, kit)
 	closeButton(f, o, kit, 26, "TOPRIGHT", -8, -8)
 end
 
+-- The guide window's frame as WoW Forever's own Friends window (FriendsFrame inherits
+-- ButtonFrameTemplate, Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml, 1.60.1.71037):
+-- the game's NineSlice layout drawn by the game's own NineSliceUtil, without the portrait
+-- (ButtonFrameTemplate_HidePortrait: layout "ButtonFrameTemplateNoPortrait", Bg left 7), its
+-- UI-Background-Rock inside at TOPLEFT (7, -21) / BOTTOMRIGHT (-2, 2) and _UI-Frame-TopTileStreaks
+-- at TOPLEFT (6, -21) / TOPRIGHT (-2, -21). False when the game's NineSlice code isn't there.
+local FRIENDS_BG_L, FRIENDS_BG_T, FRIENDS_BG_R, FRIENDS_BG_B = 7, 21, 2, 2
+local function friendsFrame(f)
+	if not (NineSliceUtil and NineSliceUtil.ApplyLayoutByName and NineSliceLayouts
+		and NineSliceLayouts.ButtonFrameTemplateNoPortrait) then return false end
+	local k = store(f)
+	local ns9 = k.friendsNine
+	if not ns9 then
+		ns9 = CreateFrame("Frame", nil, f, "NineSlicePanelTemplate")
+		ns9:EnableMouse(false)
+		NineSliceUtil.ApplyLayoutByName(ns9, "ButtonFrameTemplateNoPortrait")
+		k.friendsNine = ns9
+	end
+	ns9:ClearAllPoints()
+	ns9:SetAllPoints(f)
+	ns9:SetFrameLevel(f:GetFrameLevel() + 500)
+	hideKey(f, "citadelFrame")
+	local shown, r, g, b = borderArt()
+	if shown then
+		ns9:Show()
+		if ns9.SetVertexColor then ns9:SetVertexColor(r or 1, g or 1, b or 1, 1) end
+	else
+		ns9:Hide()
+	end
+	local a = opacity(f)
+	local fill = P.fill(f)
+	fill:ClearAllPoints()
+	fill:SetPoint("TOPLEFT", f, "TOPLEFT", FRIENDS_BG_L, -FRIENDS_BG_T)
+	fill:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FRIENDS_BG_R, FRIENDS_BG_B)
+	local shade = tex(f, "citadelShade", "BACKGROUND", -5)
+	shade:ClearAllPoints()
+	shade:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+	shade:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+	local st = tex(f, "friendsStreaks", "BORDER", 0)
+	if st.SetAtlas and st:SetAtlas("_UI-Frame-TopTileStreaks", true) ~= false then
+		if st.SetHorizTile then st:SetHorizTile(true) end
+		st:ClearAllPoints()
+		st:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -FRIENDS_BG_T)
+		st:SetPoint("TOPRIGHT", f, "TOPRIGHT", -FRIENDS_BG_R, -FRIENDS_BG_T)
+		st:SetVertexColor(1, 1, 1, a)
+		st:Show()
+	else
+		st:Hide()
+	end
+	f.psFrameInset = FRIENDS_BG_L
+	return true
+end
+
 local function citadelGuide(f, kit)
 	citadelWindow(f, kit, true)
 	local k = store(f)
+	local friends = f.psHeadInside and friendsFrame(f)
+	if not friends then hideKey(f, "friendsNine"); hideKey(f, "friendsStreaks") end
 	local bar = k.citadelBar
 	if not bar then
 		bar = CreateFrame("Button", nil, f)
@@ -1152,8 +1207,16 @@ local function citadelGuide(f, kit)
 		-- the guide window: its name is the frame's own top row, inside the bronze (no floating bar);
 		-- the window tells its tabs and steps to start under it (psGuideHeadH)
 		local ins = max(f.psFrameInset or 0, 8)
-		bar:SetPoint("TOPLEFT", f, "TOPLEFT", ins, -ins)
-		bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -ins, -ins)
+		if friends then
+			-- the Friends window's title row: TitleContainer at (0, -1) across, 20 high (no portrait);
+			-- the tabs and steps start where they did (30 down)
+			bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -1)
+			bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -1)
+			ins = 10
+		else
+			bar:SetPoint("TOPLEFT", f, "TOPLEFT", ins, -ins)
+			bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -ins, -ins)
+		end
 		bar:SetHeight(20)
 		f.psGuideHeadH = ins + 20
 		hideKey(f, "citadelBd")
@@ -1184,7 +1247,7 @@ local function paints(name)
 				for _, key in ipairs({ "edge", "band", "dialog", "frame", "metal", "streaks", "titleBar", "guideBd" }) do hideKey(f, key) end
 				-- (the guide window's inside name row goes with its frame)
 				if f.psHeadInside then
-					hideKey(f, "citadelBar"); hideKey(f, "citadelBd")
+					hideKey(f, "citadelBar"); hideKey(f, "citadelBd"); hideKey(f, "friendsNine"); hideKey(f, "friendsStreaks")
 					f.psGuideHeadH, f.psFrameInset = nil, nil
 				end
 				return
