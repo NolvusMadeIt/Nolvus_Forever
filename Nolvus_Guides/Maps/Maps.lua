@@ -190,7 +190,8 @@ local function coords()
 end
 local function minimapCoords()
 	return { kind = "toggle", key = "maps.minimapCoords", label = L["Coordinates on the minimap"], search = "coords, position, location, xy",
-		help = L["A small readout of your position at the bottom of the minimap."] }
+		help = L["A small readout of your position at the bottom of the minimap."] .. " " .. L["With the Minimap module on (Quality of Life > Map), its Info Bar shows your coordinates instead."],
+		disabled = function() return ns.Get("qol.mmEnabled") and true or false end }
 end
 local function updatePulse()
 	return { kind = "toggle", key = "maps.updatePulse", label = L["Pulse for updates"], search = "update, new version, pulse, glow, minimap, reload, restart",

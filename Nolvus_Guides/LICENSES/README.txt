@@ -8,10 +8,12 @@ FlareUI (https://github.com/malkkav/FlareUI)
     Nolvus Guides' window and UI kit follow FlareUI's settings window: its layout, spacing, list
     rows, button faces, round game icons and NEW tags (methods and code adapted from
     Settings/Panel.lua and Settings/Registry.lua). No FlareUI art, bar textures or icons
-    (Media/Art, Media/Bars, Media/Icons) are included; every texture used is the game's own.
+    (Media/Art, Media/Bars, Media/Icons) are included; every texture used is the game's own
+    (and Nolvus Guides' own blank mask, Media/UI/empty.tga, for a faded-out minimap).
     Module code ported from FlareUI (QoL/Flare*.lua, Core/Automation.lua): JunkDelete.lua,
     ItemStats.lua, Fishing.lua, Tweaks.lua, TweaksCVars.lua, ZoneText.lua, GamepadMode.lua and
-    FlightDestinations.lua, Bags.lua, LootWindow.lua, LootRolls.lua, LootFeed.lua and XPBar.lua, with
+    FlightDestinations.lua, Bags.lua, LootWindow.lua, LootRolls.lua, LootFeed.lua, XPBar.lua,
+    Minimap.lua, MinimapBag.lua, MinimapEye.lua, MinimapVehicle.lua and MinimapDurability.lua, with
     translations from its Locales/. FlareUI's Edit Mode library is not included: QoL/FlareCompat.lua
     has Nolvus Guides' own small stand-in for moving those frames in Blizzard's Edit Mode.
 

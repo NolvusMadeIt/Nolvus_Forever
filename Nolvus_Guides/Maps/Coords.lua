@@ -45,7 +45,8 @@ local function build()
 end
 
 function Maps.RefreshMinimapCoords()
-	if ns.Get("maps.minimapCoords") then
+	-- (the Minimap module's Info Bar shows them instead: QoL/FlareMinimap.lua)
+	if ns.Get("maps.minimapCoords") and not (ns.Get("qol.mmEnabled") and ns.QoL and ns.QoL.FlareNS and ns.QoL.FlareNS.Minimap and ns.QoL.FlareNS.Minimap.initialized) then
 		if not build() then return end
 		frame:Show()
 		update(true)

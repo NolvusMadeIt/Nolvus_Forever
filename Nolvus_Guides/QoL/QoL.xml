@@ -37,5 +37,10 @@
 	<Script file="FlareLootRolls.lua"/>
 	<Script file="FlareLootFeed.lua"/>
 	<Script file="FlareXPBar.lua"/>
+	<Script file="FlareMinimap.lua"/>
+	<Script file="FlareMinimapBag.lua"/>
+	<Script file="FlareMinimapEye.lua"/>
+	<Script file="FlareMinimapVehicle.lua"/>
+	<Script file="FlareMinimapDurability.lua"/>
 	<Script file="Options.lua"/>
 </Ui>

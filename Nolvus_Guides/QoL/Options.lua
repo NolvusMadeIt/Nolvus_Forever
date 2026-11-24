@@ -400,6 +400,128 @@ do
 	})
 end
 
+-- Minimap (FlareUI's module: QoL/FlareMinimap.lua, FlareMinimapBag.lua, FlareMinimapEye.lua,
+-- FlareMinimapVehicle.lua, FlareMinimapDurability.lua)
+do
+	local MAP = L["Map"]
+	local function F() return QoL.FlareNS end
+	local function mm() local f = F() return f and f.Minimap end
+	local function off() return not QoL.On("mmEnabled") end
+	local function round() return ns.Get("qol.mmStyle") == "round" end
+	local function drawerOff() return off() or ns.Get("qol.mmDrawerStyle") == "disabled" end
+	local BAR_TIP = L["Bags counts used and total slots. Durability is your most worn piece. Coords (Simple) drops the decimals: 45, 62 instead of 45.3, 62.1."]
+	local function barChoices()
+		local list = {}
+		for _, c in ipairs({ { "none", L["None"] }, { "gold", L["Gold"] }, { "bags", L["Bags"] }, { "durability", L["Durability"] },
+			{ "fps", L["FPS"] }, { "latency", L["Latency"] }, { "coords", L["Coords (Decimals)"] },
+			{ "coordsSimple", L["Coords (Simple)"] }, { "xp", L["Experience"] } }) do
+			list[#list + 1] = { value = c[1], label = c[2] }
+		end
+		return list
+	end
+	local function borderGet()
+		if ns.Get("qol.mmSquareHeader") == "art" then return "header" end
+		local v = ns.Get("qol.mmSquareBorder")
+		return (v == "thick" or v == "thin") and v or "bronze"
+	end
+	local function borderSet(v)
+		if v == nil then v = "bronze" end
+		ns.Set("qol.mmSquareHeader", v == "header" and "art" or "headerless")
+		if v ~= "header" then ns.Set("qol.mmSquareBorder", v) end
+	end
+	local function drawerGet()
+		local v = ns.Get("qol.mmDrawerStyle")
+		if v ~= "disabled" and v ~= "blizzard" then v = "sundial" end
+		if v == "sundial" and ns.Get("qol.mmSundial") == false then v = "blizzard" end
+		return v
+	end
+	local function drawerChoices()
+		local list = { { value = "disabled", label = L["Off"] } }
+		if ns.Get("qol.mmSundial") ~= false then list[#list + 1] = { value = "sundial", label = L["Sundial"] } end
+		list[#list + 1] = { value = "blizzard", label = L["Blizzard"] }
+		return list
+	end
+
+	register(QOL, MAP, L["Look"], {
+		{ kind = "toggle", key = "qol.mmEnabled", label = L["Minimap"],
+			help = Flare.Help(L["A square minimap in Forever's bronze, with an Info Bar, an addon button drawer and small icons on its edge."] .. " " .. L["Every option below needs it on. Turning it off takes effect after a reload."]),
+			search = "minimap, square minimap, map border, drawer, addon buttons, info bar" },
+		{ kind = "dropdown", key = "qol.mmStyle", label = L["Map Shape"], child = true, disabled = off,
+			choices = { { value = "square", label = L["Square"] }, { value = "round", label = L["Round"] } },
+			help = L["The minimap's shape. Changing it takes effect after a reload.\n* Square: a square minimap. Pick its frame under Border\n* Round: Forever's own round minimap"] },
+		{ kind = "dropdown", key = "qol.mmSquareBorder", label = L["Border"], child = true,
+			disabled = function() return off() or round() end, get = borderGet, set = borderSet,
+			choices = { { value = "bronze", label = L["Bronze (Clean)"] }, { value = "header", label = L["Bronze (Header)"] },
+				{ value = "thick", label = L["Thick"] }, { value = "thin", label = L["Thin"] } },
+			help = L["The frame around the square minimap:\n* Bronze (Clean): Forever's heavy bronze, with the buttons and zone name on the map\n* Bronze (Header): Blizzard's metal frame, with the buttons and zone name in its title bar\n* Thick and Thin: a plain border, with the buttons and zone name on the map"] },
+		{ kind = "button", button = L["Edit Mode"], label = L["Move frames"], disabled = off,
+			help = L["The minimap moves and scales in Blizzard's Edit Mode, as before."],
+			search = "move minimap, edit mode, minimap scale", onClick = function() local f = F() if f and f.LEM then f.LEM:Open() end end },
+	})
+	local bar = {}
+	for _, side in ipairs({ { "Left", L["Left"], L["What the left side of the Info Bar shows."] },
+		{ "Center", L["Centre"], L["What the middle of the Info Bar shows."] },
+		{ "Right", L["Right"], L["What the right side of the Info Bar shows."] } }) do
+		bar[#bar + 1] = { kind = "dropdown", key = "qol.mmBar" .. side[1], label = side[2], choices = barChoices,
+			disabled = side[1] ~= "Center" and function() return off() or round() end or off,
+			help = side[3] .. " " .. BAR_TIP, search = "info bar, gold, bags, durability, fps, latency, coords, experience" }
+	end
+	bar[#bar + 1] = { kind = "toggle", key = "qol.mmInfoBarBox", label = L["Show Box"], disabled = off,
+		help = L["The plate behind the Info Bar's text. Off shows the text alone, straight on the map."] }
+	bar[#bar + 1] = { kind = "toggle", key = "qol.mmInfoBarHover", label = L["Show on Mouseover"], disabled = off,
+		help = L["The Info Bar shows only while you point at the minimap."] }
+	bar[#bar + 1] = { kind = "toggle", key = "qol.mmInfoBarBelow", label = L["Below the Map"], disabled = off,
+		help = L["The Info Bar sits under the minimap instead of over its bottom edge."] .. " " .. L["Over the map, the bar can hide the quest arrow when it points down."] }
+	register(QOL, MAP, L["Info Bar"], bar)
+
+	register(QOL, MAP, L["Tweaks"], {
+		{ kind = "dropdown", key = "qol.mmAutoZoom", label = L["Auto Zoom Out"], disabled = off,
+			choices = { { value = 0, label = L["Off"] }, { value = 5, label = L["5 Seconds"] }, { value = 10, label = L["10 Seconds"] }, { value = 30, label = L["30 Seconds"] } },
+			help = L["Zooms the minimap back out a while after you zoom in."], search = "zoom, auto zoom, minimap zoom" },
+		{ kind = "toggle", key = "qol.mmMicroMenu", label = L["Middle-Click Menu"], disabled = off,
+			help = L["Middle-click the minimap for a menu of game panels: character, spellbook, talents, quest log and more."] .. " " .. L["Doesn't work in combat or in battlegrounds, where the game keeps the map's clicks."],
+			search = "middle click, micro menu, panels" },
+		{ kind = "toggle", key = "qol.mmClockStats", label = L["FPS/Latency on Clock"], disabled = off,
+			help = L["Your framerate and latency in the clock's tooltip."], search = "fps, latency, ping, clock" },
+	})
+
+	register(QOL, MAP, L["Addon Buttons"], {
+		{ kind = "dropdown", key = "qol.mmDrawerStyle", label = L["Drawer Style"], disabled = off, get = drawerGet,
+			set = function(v) ns.Set("qol.mmDrawerStyle", v or "sundial") end, choices = drawerChoices,
+			help = L["How you open the addon button drawer:\n* Off: no drawer. Addon buttons stay on the minimap\n* Sundial: click the day/night sundial\n* Blizzard: click the small addon button under the calendar. Its number is how many addons are in the drawer"] .. " " .. L["Off greys the other options in this section. Changes take effect after a reload."],
+			search = "drawer, addon buttons, minimap buttons, button bag, sundial, compartment" },
+		{ kind = "button", button = L["Choose"], label = L["Addons in the Drawer"], disabled = function() return drawerOff() or not (QoL.FlareNS and QoL.FlareNS.MinimapBag and QoL.FlareNS.MinimapBag.initialized) end,
+			help = L["Which addons' minimap buttons go in the drawer. The others stay on the minimap's edge. None: every button stays on the edge."] .. "\n" .. L["* Drag buttons in the drawer to reorder them\n* Changes apply after a reload\n* New addons go in the drawer"],
+			onClick = function() local f = F() if f and f.MinimapBag and f.MinimapBag.ShowChooser then f.MinimapBag.ShowChooser() end end },
+		{ kind = "toggle", key = "qol.mmBagHover", label = L["Open on Mouseover"], disabled = drawerOff,
+			help = L["The drawer opens while you point at the day/night badge and closes when you move away. Clicking still works."] },
+		{ kind = "slider", key = "qol.mmBagButtonSize", label = L["Drawer Button Size"], min = 100, max = 150, step = 10, format = function(v) return math.floor(v + 0.5) .. "%" end, disabled = drawerOff,
+			help = L["Makes the buttons in the drawer bigger. The drawer grows to fit them."] },
+	})
+
+	local function iconSet(key)
+		return function(on)
+			if on == nil then on = key == "mmSundial" end
+			ns.Set("qol." .. key, on and true or false)
+			-- Sundial off: a drawer opened from it opens from Blizzard's small addon button instead
+			if key == "mmSundial" and not on and ns.Get("qol.mmDrawerStyle") == "sundial" then ns.Set("qol.mmDrawerStyle", "blizzard") end
+		end
+	end
+	register(QOL, MAP, L["Minimap Icons"], {
+		{ kind = "toggle", key = "qol.mmSundial", label = L["Sundial"], disabled = off, set = iconSet("mmSundial"), get = function() return ns.Get("qol.mmSundial") ~= false end,
+			help = L["The day/night sundial at the bottom-left corner."] .. " " .. L["Changing it takes effect after a reload. Without it, a drawer that opened from the sundial opens from Blizzard's small addon button instead."] },
+		{ kind = "toggle", key = "qol.mmFinderEye", label = L["Group Finder"], disabled = off,
+			help = L["A small queue icon in place of Blizzard's large eye, while you're queued."], search = "queue, lfg, group finder, eye" },
+		{ kind = "toggle", key = "qol.mmVehicleExit", label = L["Vehicle Exit"], disabled = off,
+			help = L["Leaves a vehicle or ends a flight early, while you can."], search = "vehicle, leave vehicle, exit, flight" },
+		{ kind = "toggle", key = "qol.mmDurability", label = L["Durability Warning"], disabled = off,
+			help = L["Blizzard's durability figure as one icon, yellow or red when gear is about to break."], search = "durability, repair, armor, broken" },
+		{ kind = "button", button = L["Reset"], label = L["Reset Minimap Icons"], disabled = off,
+			help = L["Puts the sundial and the minimap's icons back in their usual spots, at their normal size."] .. " " .. L["Hold Shift and drag an icon to slide it along the minimap's edge; hold Ctrl and use the mouse wheel to resize it."],
+			onClick = function() local m = mm() if m and m.ResetButtonMoves then m.ResetButtonMoves() end end },
+	})
+end
+
 register(QOL, L["Extras"], L["Item tooltips"], {
 	{ kind = "toggle", key = "qol.flareItemStats", label = L["Simplified Item Stats"],
 		help = Flare.Help(L["Short item stats, like \"+12 Spell Power\" instead of the long \"Equip: Increases…\" line. Set bonuses are shortened too."]),

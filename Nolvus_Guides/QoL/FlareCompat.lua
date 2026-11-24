@@ -34,7 +34,8 @@ NS.RegisterDefaults("qol", {
 })
 
 -- Flare's settings that hold tables: kept as saved tables of their own
-local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true, xpBarLayouts = true }
+local TABLES = { moverLayouts = true, lootFeedLayouts = true, frames = true, lootWindowLayouts = true, xpBarLayouts = true,
+	mmButtonMoves = true, mmButtonSpots = true, mmBagLeave = true, mmBagOrder = true, mmNoticeSeen = true }
 
 local tweaks = setmetatable({}, {
 	__index = function(_, k)
@@ -55,6 +56,48 @@ local tweaks = setmetatable({}, {
 })
 F.db = { profile = { tweaks = tweaks }, global = {} }
 F.Tweaks = tweaks
+
+-- Minimap (QoL/FlareMinimap*.lua): Flare's minimap.<field> as qol.mm<Field>; off until switched on
+NS.RegisterDefaults("qol", {
+	mmEnabled = false, mmStyle = "square", mmSquareHeader = "headerless", mmSquareBorder = "bronze", mmAutoZoom = 5,
+	mmButtonBag = true, mmDrawerStyle = "sundial", mmSundial = true,
+	mmInfoBarHover = false, mmInfoBarBox = true, mmInfoBarBelow = false,
+	mmBagHover = false, mmBagButtonSize = 100, mmClockStats = true, mmMicroMenu = false,
+	mmFinderEye = false, mmDurability = false, mmVehicleExit = false,
+	mmBarLeft = "none", mmBarCenter = "none", mmBarRight = "none",
+})
+-- the fonts are the game's (the font pickers are not ported): Flare's sizes and shadows
+local MM_FONTS = {
+	zoneFont = { face = "__global", size = 10, flags = "NONE", enableShadow = true, shadowX = 1, shadowY = -1 },
+	clockFont = { face = "__global", size = 12, flags = "NONE", enableShadow = true, shadowX = 1, shadowY = -1 },
+	infoFont = { face = "__global", size = 11, flags = "NONE", enableShadow = true, shadowX = 1, shadowY = -1 },
+	barFont = { face = "__global", size = 11, flags = "NONE", enableShadow = true, shadowX = 1, shadowY = -1 },
+}
+-- (FlareUI's own minimap button and its drawer entry: Nolvus Guides' minimap button stands in)
+local MM_FIXED = { flareButton = false }
+local function mmPath(k) return "mm" .. (k:gsub("^%l", string.upper)) end
+local mmBar = setmetatable({}, {
+	__index = function(_, side) return type(side) == "string" and tweaks[mmPath("bar" .. (side:gsub("^%l", string.upper)))] or nil end,
+	__newindex = function(_, side, v) if type(side) == "string" then tweaks[mmPath("bar" .. (side:gsub("^%l", string.upper)))] = v end end,
+})
+F.db.profile.minimap = setmetatable({}, {
+	__index = function(_, k)
+		if type(k) ~= "string" then return nil end
+		if k == "infoBar" then return mmBar end
+		if MM_FONTS[k] then return MM_FONTS[k] end
+		if MM_FIXED[k] ~= nil then return MM_FIXED[k] end
+		local key = mmPath(k)
+		if TABLES[key] or NS.GetDefault("qol." .. key) ~= nil then return tweaks[key] end
+		return nil
+	end,
+	-- only Flare's own settings are kept (its upgrade code clears old fields: nothing to store)
+	__newindex = function(_, k, v)
+		if type(k) ~= "string" or k == "infoBar" or MM_FONTS[k] or MM_FIXED[k] ~= nil then return end
+		local key = mmPath(k)
+		if TABLES[key] or NS.GetDefault("qol." .. key) ~= nil then tweaks[key] = v end
+	end,
+})
+F.MinimapDB = F.db.profile.minimap
 
 function F.CharDB()
 	local s = QoL.State()
@@ -188,7 +231,140 @@ end
 
 -- Hide past any hook on the frame's own Hide/Show (the Frame method itself)
 local RAW_HIDE = CreateFrame("Frame").Hide
-function F.RawHide(frame) RAW_HIDE(frame) end
+function F.RawHide(frame) (frame.HideBase or RAW_HIDE)(frame) end
+
+-- SetScale that keeps the frame in place on screen, without Edit Mode's re-layout (Edit Mode systems
+-- override SetScale / SetPoint with Lua that would spread taint: the engine methods, *Base)
+function F.SetSystemScale(frame, scale)
+	local setScale = frame.SetScaleBase or frame.SetScale
+	local old = frame:GetScale()
+	setScale(frame, scale)
+	if not frame.SetScaleBase or math.abs(old - scale) < 0.0001 then return end
+	local setPoint = frame.SetPointBase or frame.SetPoint
+	for i = 1, frame:GetNumPoints() do
+		local point, relativeTo, relativePoint, x, y = frame:GetPoint(i)
+		setPoint(frame, point, relativeTo, relativePoint, x * old / scale, y * old / scale)
+	end
+end
+
+-- For Blizzard systems a ported module redraws (the minimap): Edit Mode's selection box and the screen
+-- clamp go on the visible border, not Blizzard's larger frame. bounds() returns the reference frame
+-- and the offsets of its TOPLEFT and BOTTOMRIGHT corners.
+local fittedBoxes = {}
+function F.FitEditModeBox(system, bounds)
+	if not (system and system.Selection) then return end
+	if system.Nolvus_FitBox then system.Nolvus_FitBox(system) return end
+	local retries = 0
+	local function Fit(self)
+		if InCombatLockdown() and self:IsProtected() then return end
+		local ref, left, top, right, bottom = bounds()
+		if not (ref and ref:GetLeft() and self:GetLeft()) then
+			if retries < 10 then
+				retries = retries + 1
+				C_Timer.After(0.5, function() Fit(self) end)
+			end
+			return
+		end
+		local selection = self.Selection
+		local scale = ref:GetEffectiveScale() / self:GetEffectiveScale()
+		local k = self:GetEffectiveScale() / selection:GetEffectiveScale()
+		left, right = (ref:GetLeft() + left) * scale - self:GetLeft(), (ref:GetRight() + right) * scale - self:GetRight()
+		top, bottom = (ref:GetTop() + top) * scale - self:GetTop(), (ref:GetBottom() + bottom) * scale - self:GetBottom()
+		selection:ClearAllPoints()
+		selection:SetPoint("TOPLEFT", self, "TOPLEFT", left * k, top * k)
+		selection:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", right * k, bottom * k)
+		self:SetClampRectInsets(left, right, top, bottom)
+		-- Blizzard's login placement used the old clamp: re-anchor once with ApplySystemAnchor's arithmetic
+		if not self.Nolvus_Replaced then
+			self.Nolvus_Replaced = true
+			local anchor = self.systemInfo and self.systemInfo.anchorInfo
+			local s = self:GetScale()
+			if anchor and anchor.point and s and s > 0 then
+				local clear = self.ClearAllPointsBase or self.ClearAllPoints
+				local setPoint = self.SetPointBase or self.SetPoint
+				clear(self)
+				setPoint(self, anchor.point, anchor.relativeTo or UIParent, anchor.relativePoint or anchor.point,
+					(anchor.offsetX or 0) / s, (anchor.offsetY or 0) / s)
+			end
+		end
+	end
+	system.Nolvus_FitBox = Fit
+	fittedBoxes[#fittedBoxes + 1] = system
+	if #fittedBoxes == 1 and EditModeManagerFrame then
+		EditModeManagerFrame:HookScript("OnShow", function()
+			C_Timer.After(0, function() for _, s in ipairs(fittedBoxes) do s.Nolvus_FitBox(s) end end)
+		end)
+	end
+	if type(system.AnchorSelectionFrame) == "function" then hooksecurefunc(system, "AnchorSelectionFrame", Fit) end
+	if type(system.UpdateClampOffsets) == "function" then hooksecurefunc(system, "UpdateClampOffsets", Fit) end
+	system:SetClampedToScreen(true)
+	Fit(system)
+end
+
+-- the font a string shows (the font pickers are not ported, so nothing waits to be applied)
+function F.GetWantedFont(fontString) return fontString:GetFont() end
+F.TEXT_SCALE = 1
+
+-- a frame's strata can be secret and can't be passed on: the frame then keeps its own
+function F.CopyStrata(frame, from)
+	local strata = from and from:GetFrameStrata()
+	if strata ~= nil and (not canaccessvalue or canaccessvalue(strata)) then frame:SetFrameStrata(strata) end
+end
+
+-- AceEvent's RegisterEvent / UnregisterEvent on a module table: obj:RegisterEvent(event, "Method" or fn)
+function F.EmbedEvents(obj)
+	local frame = CreateFrame("Frame")
+	local handlers = {}
+	frame:SetScript("OnEvent", function(_, event, ...)
+		local h = handlers[event]
+		if type(h) == "string" then h = obj[h] end
+		if type(h) == "function" then NS.SafeCall(h, obj, event, ...) end
+	end)
+	function obj:RegisterEvent(event, handler)
+		handlers[event] = handler or event
+		frame:RegisterEvent(event)
+	end
+	function obj:UnregisterEvent(event)
+		handlers[event] = nil
+		frame:UnregisterEvent(event)
+	end
+end
+
+-- a one-button notice (Flare's ns.ShowDialog): F.Dialogs[key].text, with %s filled from textArg
+F.Dialogs = {}
+function F.ShowDialog(key, textArg)
+	local d = F.Dialogs[key]
+	local W = QoL.FlareWindows
+	if not d then return false end
+	local text = textArg and d.text:format(textArg) or d.text
+	if W and W.Ask and not InCombatLockdown() then
+		W.Ask(text, _G.OKAY or "Okay", nil, "")
+	elseif QoL.Flare then
+		QoL.Flare.Note(text)
+	end
+	return true
+end
+
+-- Blizzard's panels, opened through a macro on a secure button (a micro button /click or Blizzard's
+-- toggle): FlareUI's RadialMenu MICRO_PANELS, with Nolvus Guides in place of FlareUI's settings
+F.MICRO_PANELS = {
+	bags        = { order = 1,  label = F.L["Bags"],         icon = 133633,  button = "MainMenuBarBackpackButton",
+	                macrotext = "/run ToggleAllBags()" },
+	character   = { order = 2,  label = F.L["Character"],    icon = 136047,  button = "CharacterMicroButton" },
+	collections = { order = 3,  label = F.L["Collections"],  icon = 132261,  button = "CollectionsMicroButton" },
+	groupfinder = { order = 4,  label = F.L["Group Finder"], icon = 132161,  button = "LFDMicroButton" },
+	guild       = { order = 5,  label = F.L["Guild & Communities"], icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", button = "GuildMicroButton" },
+	legacy      = { order = 6,  label = F.L["Legacy"],       icon = 4279397, button = "LegacyMicroButton" },
+	macros      = { order = 6.5, label = F.L["Macros"],      icon = "Interface\\Icons\\INV_Misc_Note_06", macrotext = "/macro" },
+	professions = { order = 7,  label = F.L["Professions"],  icon = 4202228, button = "ProfessionMicroButton" },
+	quests      = { order = 8,  label = F.L["Quest Log"],    icon = 8197102, button = "QuestLogMicroButton" },
+	social      = { order = 9,  label = F.L["Social"],       icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+	                button = "QuickJoinToastButton", macrotext = "/run ToggleFriendsFrame()" },
+	spellbook   = { order = 10, label = F.L["Spellbook"],    icon = 133741,  button = "SpellbookMicroButton" },
+	talents     = { order = 11, label = F.L["Talents"],      icon = 132222,  button = "TalentMicroButton" },
+	nolvus      = { order = 12, label = "Nolvus Guides",     icon = "Interface\\AddOns\\Nolvus_Guides\\Media\\UI\\logo",
+	                macrotext = "/run Nolvus_OnAddonCompartmentClick(nil, 'LeftButton')" },
+}
 
 -- one screen pixel in the region's own units
 function F.PixelSize(region)
@@ -511,6 +687,9 @@ function LEM:OpenSettings(frame)
 	dialog:Show()
 	dialog:Raise()
 end
+
+-- settings added to one of Blizzard's own Edit Mode dialogs (FlareUI's fading rows): none here
+function LEM:AddSystemSettings() end
 
 -- the old mover command
 if NS.RegisterCommand then

@@ -111,7 +111,15 @@ function Ask(text, yes, no, macro, onYes, onNo, onPad)
 	ask.text:SetText(text)
 	ask:SetHeight(ask.text:GetStringHeight() + 70)
 	ask.yes:SetText(yes)
-	ask.no:SetText(no)
+	-- (no second label: a one-button notice)
+	ask.no:SetText(no or "")
+	ask.no:SetShown(no ~= nil)
+	ask.yes:ClearAllPoints()
+	if no ~= nil then
+		ask.yes:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -6, 14)
+	else
+		ask.yes:SetPoint("BOTTOM", ask, "BOTTOM", 0, 14)
+	end
 	ask.yes:SetAttribute("macrotext", macro)
 	ask.onYes, ask.onNo, ask.onPad = onYes, onNo, onPad
 	if ask.EnableGamePadButton then ask:EnableGamePadButton(onPad ~= nil) end
