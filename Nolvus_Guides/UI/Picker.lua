@@ -572,23 +572,67 @@ end
 -- Middle pane: folders, guide lines, Continue cards
 ---------------------------------------------------------------------------
 
+-- FlareUI's section box (Settings/Panel.lua SectionHeader 1851-1910, SectionBox 1951-1962, Box 386): the
+-- thin bronze-edged box at the section alpha from the heading to the last row; in it the heading, a
+-- chevron (down open, right folded) 5 px left of the gold title 24 px in and 8 up, the count at the
+-- right where FlareUI keeps Reset, the bronze rule 2 px up. A click on the heading folds the section,
+-- remembered per character.
+local function foldedSections()
+	local u = uiState()
+	if type(u.pickerFolded) ~= "table" then u.pickerFolded = {} end
+	return u.pickerFolded
+end
+
 local function folderRow(i)
 	local f = folderPool[i]
 	if f then return f end
-	-- FlareUI's section heading: the title in Blizzard's yellow (GameFontNormalLarge) 6 px in and 8 up,
-	-- the count small and grey at the right, a bronze line 2 px up
 	f = CreateFrame("Frame", nil, win.Body)
-	f:SetHeight(FOLDER_H)
-	f.Text = W.Flare.Text(f, "GameFontNormalLarge")
-	f.Text:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", FS.SECTION_TITLE_X_PLAIN, FS.SECTION_TITLE_Y)
-	f.Count = W.Flare.Text(f, "GameFontDisableSmall", "RIGHT")
-	f.Count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -FS.SECTION_RESET_R, FS.SECTION_TITLE_Y + 1)
-	f.Rule = W.Flare.Line(f)
-	f.Rule:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, FS.SECTION_LINE_Y)
-	f.Rule:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, FS.SECTION_LINE_Y)
+	f:SetFrameLevel(win.Body:GetFrameLevel())
+	W.Flare.Box(f, FS.SECTION_BOX_ALPHA)
+	local head = CreateFrame("Button", nil, f)
+	head:SetHeight(FOLDER_H)
+	head:SetPoint("TOPLEFT", f, "TOPLEFT", FS.SEC_X, -FS.SEC_TOP)
+	head:SetPoint("TOPRIGHT", f, "TOPRIGHT", -FS.SEC_X, -FS.SEC_TOP)
+	f.Head = head
+	f.Count = W.Flare.Text(head, "GameFontDisableSmall", "RIGHT")
+	f.Count:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -FS.SECTION_RESET_R, FS.SECTION_RESET_Y + 2)
+	f.Text = W.Flare.Text(head, "GameFontNormalLarge")
+	f.Text:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", FS.SECTION_TITLE_X, FS.SECTION_TITLE_Y)
+	f.Text:SetPoint("RIGHT", f.Count, "LEFT", -FS.SECTION_RESET_R, 0)
+	f.Text:SetJustifyH("LEFT")
+	f.Text:SetWordWrap(false)
+	f.Text:SetTextColor(FS.TITLE_YELLOW[1], FS.TITLE_YELLOW[2], FS.TITLE_YELLOW[3])
+	f.Chevron = head:CreateTexture(nil, "OVERLAY")
+	f.Chevron:SetSize(FS.SECTION_CHEVRON, FS.SECTION_CHEVRON)
+	f.Chevron:SetPoint("RIGHT", f.Text, "LEFT", -FS.SECTION_CHEVRON_GAP, 0)
+	f.Rule = W.Flare.Line(head)
+	f.Rule:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT", 0, FS.SECTION_LINE_Y)
+	f.Rule:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", 0, FS.SECTION_LINE_Y)
+	-- (no hover light on the heading, as FlareUI's; the click still folds it)
+	head:SetScript("OnClick", function(self)
+		local key = f.psKey
+		if not key then return end
+		local folded = foldedSections()
+		folded[key] = not folded[key] or nil
+		if PlaySound and SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON then PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON) end
+		P.Render()
+	end)
+	f.Folded = foldedSections
 	folderPool[i] = f
 	return f
 end
+
+local function paintFolder(f, folded)
+	if not (Theme.KitDraw and Theme.KITS and Theme.KitDraw(f.Chevron, Theme.KITS.citadel,
+		folded and "uitools-icon-chevron-right" or "uitools-icon-chevron-down")) then
+		f.Chevron:SetTexture(Theme.Media(folded and "chevron-right" or "chevron-down"))
+		f.Chevron:SetTexCoord(0, 1, 0, 1)
+	end
+	f.Chevron:SetSize(FS.SECTION_CHEVRON, FS.SECTION_CHEVRON)
+	f.Chevron:SetVertexColor(FS.TITLE_YELLOW[1], FS.TITLE_YELLOW[2], FS.TITLE_YELLOW[3], 1)
+	f.Text:SetTextColor(FS.TITLE_YELLOW[1], FS.TITLE_YELLOW[2], FS.TITLE_YELLOW[3])
+end
+W.FlareFolder = paintFolder
 
 local function rowClick(self, button)
 	if self.psGuide then P.Select(self.psGuide.id) end
@@ -886,10 +930,10 @@ local function cardOrder(tabs, active)
 end
 
 local function layoutCards(tabs, active, byId, y)
-	local x0 = ROW_X
+	local x0 = ROW_X + FS.SEC_X
 	local preview = 4
 	local rowH = LIST_H + 10
-	local cw = MID_W - x0 * 2
+	local cw = MID_W - ROW_X * 2 - FS.SEC_X * 2
 	local order = cardOrder(tabs, active)
 	local shown = allCards and #order or min(#order, preview)
 	for n = 1, shown do
@@ -927,11 +971,11 @@ local function layoutCards(tabs, active, byId, y)
 		placeStepChips(c, 46, x1, group and { c.Group } or {})
 		flareRowLook(c, sel, false, t.category)
 		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0, -(y + (n - 1) * (rowH + 6)))
+		c:SetPoint("TOPLEFT", win.Body, "TOPLEFT", x0, -(y + (n - 1) * (rowH + LIST_GAP)))
 		c:Show()
 	end
 	for n = shown + 1, #cardPool do cardPool[n]:Hide() end
-	y = y + shown * (rowH + 6)
+	y = y + shown * (rowH + LIST_GAP)
 	local more = win.CardsMore
 	if #order > preview then
 		W.SetButtonText(more, allCards and L["Show fewer"] or string.format(L["Show all (%d)"], #order))
@@ -2259,16 +2303,36 @@ renderHub = function()
 	-- the page starts 10 px under the tab row (FlareUI: the scroll 10 px under the header)
 	local y, nf, ng, nc = FS.PAGE_TOP, 0, 0, 0
 	visibleIds = {}
-	local function folder(text, count)
+	-- FlareUI's section loop (Panel.lua 2431-2446): SEC_TOP into the box, the heading and 4 more, the rows
+	-- SEC_X in, SEC_BOTTOM under the last one (less its ROW_GAP), SEC_GAP to the next box
+	local openBox, folded
+	local endRow
+	local function closeSection()
+		if not openBox then return end
+		endRow()
+		if not folded then y = y + FS.SEC_BOTTOM - LIST_GAP end
+		openBox:SetHeight(math.max(1, y - openBox.psTop))
+		y = y + FS.SEC_GAP
+		openBox, folded = nil, nil
+	end
+	local function folder(text, count, key)
+		closeSection()
 		nf = nf + 1
 		local f = folderRow(nf)
+		key = view .. "/" .. (key or text)
+		f.psKey = key
+		folded = f.Folded()[key] and true or false
 		f.Text:SetText(text)
 		f.Count:SetText(count or "")
+		W.FlareFolder(f, folded)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X, -y)
 		f:SetWidth(width)
+		f.psTop = y
 		f:Show()
-		y = y + FOLDER_H + FS.SEC_TOP
+		openBox = f
+		y = y + FS.SEC_TOP + FOLDER_H + (folded and 0 or 4)
+		return folded
 	end
 	local function tabNote(id, withPct)
 		local i = openIndex[id]
@@ -2281,9 +2345,9 @@ renderHub = function()
 	end
 	-- one guide per row, full width (a list, as FlareUI's pages)
 	local per = 1
-	local cw = floor((width - LIST_GAP * (per - 1)) / per)
+	local cw = floor((width - 2 * FS.SEC_X - LIST_GAP * (per - 1)) / per)
 	local col = 0
-	local function endRow()
+	function endRow()
 		if col > 0 then
 			col = 0
 			y = y + LIST_H + LIST_GAP
@@ -2297,11 +2361,12 @@ renderHub = function()
 		return tot > 0 and floor((t.done or 0) / tot * 100 + 0.5) or 0
 	end
 	local function row(g, tabI, pct)
+		if folded then return end
 		ng = ng + 1
 		local r = guideRow(ng)
 		paintRow(r, g, tabI, pct, cw)
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X + col * (cw + LIST_GAP), -y)
+		r:SetPoint("TOPLEFT", win.Body, "TOPLEFT", ROW_X + FS.SEC_X + col * (cw + LIST_GAP), -y)
 		r:Show()
 		col = col + 1
 		if col >= per then endRow() end
@@ -2310,18 +2375,15 @@ renderHub = function()
 	local empty
 	if UI.HideLookupRows then UI.HideLookupRows(win.Body) end
 	if view == "browse" then
-		local lastFolder = false
 		for _, e in ipairs(entries) do
 			if e.kind == "folder" then
 				endRow()
-				if lastFolder then y = y + 10 end
 				folder(e.text, e.count)
-				lastFolder = true
 			else
 				row(e.guide, openIndex[e.guide.id])
 			end
 		end
-		endRow()
+		closeSection()
 		if query ~= "" and UI.LookupRows then
 			y = UI.LookupRows(win.Body, y, query, width, ROW_X)
 			local codex = UI.LookupTotal and UI.LookupTotal() or 0
@@ -2354,20 +2416,22 @@ renderHub = function()
 		end
 	elseif view == "home" then
 		if tabs and #tabs > 0 then
-			folder(L["Continue"], #tabs)
-			y = y + 4
-			y, nc = layoutCards(tabs, active, byId, y)
-			y = y + 6
+			if not folder(L["Continue"], #tabs, "continue") then
+				y, nc = layoutCards(tabs, active, byId, y)
+				y = y + LIST_GAP
+			end
 		end
 		local sugg = suggestions(byId, tabs, openIndex)
 		if #sugg > 0 then
-			folder(L["Suggested for you"], #sugg)
+			folder(L["Suggested for you"], #sugg, "suggested")
 			for _, g in ipairs(sugg) do row(g, openIndex[g.id]) end
 		end
-		if nc == 0 and #sugg == 0 then empty = L["Nothing open yet. Pick a category on the left to find a guide."] end
+		closeSection()
+		if not tabs or #tabs == 0 then nc = 0 end
+		if nc == 0 and #sugg == 0 and not (tabs and #tabs > 0) then empty = L["Nothing open yet. Pick a category on the left to find a guide."] end
 	elseif view == "current" then
 		if tabs and #tabs > 0 then
-			folder(L["Open tabs"], #tabs)
+			folder(L["Open tabs"], #tabs, "open")
 			for i, t in ipairs(tabs) do
 				local g = byId[t.guideId]
 				if g then row(g, openIndex[g.id], pctOf(g.id)) end
@@ -2379,12 +2443,13 @@ renderHub = function()
 		local recent = {}
 		for _, id in ipairs(P.Recent()) do if byId[id] then recent[#recent + 1] = byId[id] end end
 		if #recent > 0 then
-			folder(L["Recently loaded"], #recent)
+			folder(L["Recently loaded"], #recent, "recent")
 			for _, g in ipairs(recent) do row(g, openIndex[g.id]) end
 		else
 			empty = L["Guides you load show up here."]
 		end
 	end
+	closeSection()
 	endRow()
 	if view ~= "home" or nc == 0 then
 		for _, c in ipairs(cardPool) do c:Hide() end
