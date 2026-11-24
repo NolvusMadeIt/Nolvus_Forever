@@ -671,6 +671,7 @@ local function buildAbout(view)
 	local credH, credText = block(L["Credits"], L["Inter typeface by The Inter Project Authors, SIL Open Font License 1.1."] .. "\n"
 		.. L["Wordmark set in Cinzel by The Cinzel Project Authors, SIL Open Font License 1.1."] .. "\n"
 		.. L["Quest and map data includes pfQuest by shagu (MIT License)."] .. "\n"
+		.. L["Quest, NPC, vendor, trainer, recipe and item data: Data from ForeverDB.net (https://foreverdb.net)."] .. "\n"
 		.. L["Discord and its logo are trademarks of Discord Inc.; the logo marks the link to the Nolvus Guides Discord."] .. "\n"
 		.. L["With EllesmereUI installed, Nolvus Guides can follow its accent, font and panel colour through its public skinning API."])
 	local licH, licText = block(L["License"], L["Nolvus Guides is based on Polestar 0.3.5 by The Polestar authors (https://github.com/fitzforge/polestar), and is used and distributed under the GNU General Public License, version 3. The full license is included with the addon as LICENSE."])

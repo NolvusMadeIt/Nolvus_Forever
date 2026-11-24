@@ -1,13 +1,15 @@
-Nolvus Forever catalog data (wowf 1.60.1.71037)
-================================================
+NGForeverDB data (wowf 1.60.1.71037)
+====================================
 
-The Lua files in this folder were generated from forever-catalog.sqlite
-(Forever client tables plus already-credited open Forever data). They
-replace the previous pack. Sources and licences:
+The Lua files in this folder were generated from NGForeverDB. Data from
+ForeverDB.net (https://foreverdb.net), plus Forever client tables and the
+credited open Forever data below. Sources and licences:
 
 # Credits and licences
 
-This catalog merges decoded World of Warcraft client tables with credited open Forever datasets. It does not copy content or code from ForeverDB.net, Wowhead, Warcraft DB, or Icy Veins.
+**Data from ForeverDB.net (https://foreverdb.net).** ForeverDB.net is this catalog's primary source: quests, quest givers and turn-ins, quest chains, vendors and what they sell, trainers, recipes and where they are learned, items, spells, item sets, zones, dungeons and class abilities, pulled through the ForeverDB API (build 1.60.1.71037). ForeverDB is not affiliated with Blizzard Entertainment.
+
+Everything ForeverDB lacks comes from decoded World of Warcraft client tables and the credited open Forever datasets below, each row keeping its source tag. Nothing was copied from Wowhead, Warcraft DB, or Icy Veins. Icons are the game's own textures, extracted from the Forever client files on Blizzard's CDN.
 
 ## Client tables
 
@@ -29,5 +31,5 @@ This catalog merges decoded World of Warcraft client tables with credited open F
 
 ## Not used
 
-- Wowhead, Warcraft DB, Icy Veins, and ForeverDB.net were not used as sources.
+- Wowhead, Warcraft DB and Icy Veins were not used as sources.
 - No in-game collector SavedVariables were present, so the `collector` source has no rows.
