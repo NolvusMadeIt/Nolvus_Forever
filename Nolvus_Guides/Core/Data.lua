@@ -107,6 +107,31 @@ local function known(v)
 	return type(v) == "string" and v ~= "" and v ~= "dev"
 end
 
+-- The companions are one release with the addon when their data is new enough for it: a UI-only
+-- release (2.1.0) runs on the 2.0.9 / 2.0.10 data folders, so only a folder older than DATA_MIN or
+-- from another major release counts as mixed. Folders on their own numbering (0.x: the Nav_EK and
+-- Nav_Kalimdor routes) are never compared.
+local DATA_MIN = "2.0.9"
+local function parts(v)
+	local out = {}
+	for n in tostring(v):gmatch("%d+") do out[#out + 1] = tonumber(n) end
+	return out
+end
+local function older(a, b)
+	local x, y = parts(a), parts(b)
+	for i = 1, math.max(#x, #y) do
+		local p, q = x[i] or 0, y[i] or 0
+		if p ~= q then return p < q end
+	end
+	return false
+end
+local function mixed(v, mine)
+	local x, y = parts(v), parts(mine)
+	if not (x[1] and y[1]) or x[1] == 0 then return false end
+	if x[1] ~= y[1] then return true end
+	return older(v, DATA_MIN)
+end
+
 local function check(name, s)
 	if s.seen[name] then return end
 	s.seen[name] = true
@@ -114,7 +139,7 @@ local function check(name, s)
 		if REQUIRED[name] then s.missing[#s.missing + 1] = name end
 	else
 		local v = versionOf(name)
-		if known(v) and known(s.mine) and v ~= s.mine and not moduleOf(name) then s.stale[#s.stale + 1] = name .. " " .. v end
+		if known(v) and known(s.mine) and not moduleOf(name) and mixed(v, s.mine) then s.stale[#s.stale + 1] = name .. " " .. v end
 	end
 end
 
@@ -182,14 +207,16 @@ end
 
 ns.OnLogin(function()
 	local missing, stale, retired = Data.CheckInstall()
+	-- never in chat: an install problem goes to Nolvus Guides' own Lua errors window
+	local function note(text) if ns.NoteError then ns.NoteError(text) end end
 	if #retired > 0 then
-		ns.Print(string.format(ns.L["Nolvus Guides no longer uses the old folders Nolvus_Pack_<language> and Nolvus_Names_<language> (%s): Nolvus_<language> holds both now. Close the game and delete them from Interface/AddOns."],
+		note(string.format(ns.L["Nolvus Guides no longer uses the old folders Nolvus_Pack_<language> and Nolvus_Names_<language> (%s): Nolvus_<language> holds both now. Close the game and delete them from Interface/AddOns."],
 			table.concat(retired, ", ")))
 	end
 	if #missing == 0 and #stale == 0 then return end
 	local list = { "Nolvus Guides " .. tostring(ns.version) }
 	for _, v in ipairs(stale) do list[#list + 1] = v end
 	if #missing > 0 then list[#list + 1] = string.format(ns.L["%s not installed"], table.concat(missing, ", ")) end
-	ns.Print(string.format(ns.L["Your install is mixed or incomplete (%s). Close the game, delete every Nolvus Guides folder in Interface/AddOns and install Nolvus Guides again: with the Nolvus Guides Client, the CurseForge app, or the latest zip from GitHub Releases (not \"Source code\")."],
+	note(string.format(ns.L["Your install is mixed or incomplete (%s). Close the game, delete every Nolvus Guides folder in Interface/AddOns and install Nolvus Guides again: with the Nolvus Guides Client, the CurseForge app, or the latest zip from GitHub Releases (not \"Source code\")."],
 		table.concat(list, ", ")))
 end)
