@@ -20,6 +20,7 @@
 	<Script file="GuideTexts.lua"/>
 	<Script file="Guides.lua"/>
 	<Script file="Levels.lua"/>
+	<Script file="InstalledGuides.lua"/>
 	<Script file="Import.lua"/>
 	<Script file="Studio.lua"/>
 	<Script file="Search.lua"/>

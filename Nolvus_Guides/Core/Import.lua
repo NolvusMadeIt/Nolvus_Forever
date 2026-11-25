@@ -1271,14 +1271,28 @@ function Import.LoadLocked()
 	local A = ns.Access
 	local now = (A and A.Now and A.Now()) or (GetServerTime and GetServerTime()) or time()
 	local queue = {}
+	local seen = {}
+	local mq = type(NolvusModuleQueue) == "table" and NolvusModuleQueue.lockedGuides
+	if type(mq) == "table" then
+		local ids = {}
+		for id in pairs(mq) do
+			if type(id) == "string" and not loadedLocked[id] then ids[#ids + 1] = id end
+		end
+		table.sort(ids)
+		for _, id in ipairs(ids) do
+			seen[id] = true
+			queue[#queue + 1] = { store = mq, id = id, fromLauncher = true }
+		end
+	end
 	for _, storeTbl in ipairs({ acctLockedStore(false), charLockedStore(false) }) do
 		if type(storeTbl) == "table" then
 			local ids = {}
 			for id in pairs(storeTbl) do
-				if type(id) == "string" and not loadedLocked[id] then ids[#ids + 1] = id end
+				if type(id) == "string" and not loadedLocked[id] and not seen[id] then ids[#ids + 1] = id end
 			end
 			table.sort(ids)
 			for _, id in ipairs(ids) do
+				seen[id] = true
 				queue[#queue + 1] = { store = storeTbl, id = id }
 			end
 		end
@@ -1320,7 +1334,7 @@ function Import.LoadLocked()
 					afterFrame(nextOne)
 				end, 6)
 				return
-			elseif not isTransientReason(code) then
+			elseif not isTransientReason(code) and not item.fromLauncher then
 				t[id] = nil
 			end
 			afterFrame(nextOne)
