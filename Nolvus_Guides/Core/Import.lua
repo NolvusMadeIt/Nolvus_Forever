@@ -784,6 +784,45 @@ local function hexbytes(h)
 	return (gsub(h, "%x%x", function(c) return char(tonumber(c, 16)) end))
 end
 
+-- Obfuscation pepper shared with the site (lib/guide-string.ts). This is not a signing key.
+local NLVG2_PAYLOAD_PEPPER = "NOLVUS_NLVG2_PAYLOAD_PEPPER_1"
+
+local function deriveLockedV2Key(accountKey, salt)
+	return sha256(accountKey .. "\n" .. salt .. "\n" .. NLVG2_PAYLOAD_PEPPER)
+end
+
+local function xorSha256Ctr(accountKey, salt, input, from, to)
+	local keyHex = deriveLockedV2Key(accountKey, salt)
+	local bitxor = bitlib.bxor
+	local out = {}
+	local i = 0
+	local pos = from
+	-- skip complete 32-byte blocks before `from`
+	if pos > 1 then
+		i = floor((pos - 1) / 32)
+		pos = i * 32 + 1
+	end
+	while pos <= to do
+		local block = hexbytes(sha256(keyHex .. ":" .. tostring(i)))
+		local n = #block
+		if pos + n - 1 > to then n = to - pos + 1 end
+		local start = pos
+		if start < from then
+			local skip = from - start
+			for j = skip + 1, n do
+				out[#out + 1] = char(bitxor(byte(input, start + j - 1), byte(block, j)))
+			end
+		else
+			for j = 1, n do
+				out[#out + 1] = char(bitxor(byte(input, start + j - 1), byte(block, j)))
+			end
+		end
+		pos = start + #block
+		i = i + 1
+	end
+	return concat(out)
+end
+
 local function acctLockedStore(make)
 	local s = ns.DB and ns.DB()
 	if type(s) ~= "table" then return nil end
@@ -861,10 +900,15 @@ local function unpackLocked(text)
 	if not raw then return nil, "damaged" end
 	local ok, env = pcall(parseJSON, raw)
 	if not ok or type(env) ~= "table" then return nil, "damaged" end
-	if env.v ~= ver or env.kind ~= "locked" or (env.game ~= "F" and env.game ~= "R") or type(env.id) ~= "string" or type(env.key) ~= "string" or type(env.exp) ~= "number" or type(env.sig) ~= "string" or type(env.data) ~= "table" then
+	local encrypted = ver == 2 and type(env.salt) == "string" and env.salt ~= "" and type(env.data) == "string"
+	if env.v ~= ver or env.kind ~= "locked" or (env.game ~= "F" and env.game ~= "R") or type(env.id) ~= "string" or type(env.key) ~= "string" or type(env.exp) ~= "number" or type(env.sig) ~= "string" or env.data == nil then
 		return nil, "damaged"
 	end
-	local canon = canonicalJson(env.data)
+	if not encrypted and type(env.data) ~= "table" then
+		return nil, "damaged"
+	end
+	local signed = encrypted and { data = env.data, salt = env.salt } or env.data
+	local canon = canonicalJson(signed)
 	if not canon then return nil, "damaged" end
 	local digest = sha256(canon)
 	local prefix = "NLVG" .. tostring(env.v)
@@ -922,6 +966,54 @@ local function lockOk(env)
 	return true
 end
 
+local function incomingPackVersion(env)
+	local v = env and env.data and env.data.version
+	if type(v) == "string" or type(v) == "number" then return v end
+	return nil
+end
+
+local function versionParts(v)
+	local s = type(v) == "number" and format("%.16g", v) or tostring(v or "")
+	local parts = {}
+	for n in s:gmatch("%d+") do
+		parts[#parts + 1] = tonumber(n)
+		if #parts >= 4 then break end
+	end
+	return parts
+end
+
+local function versionNewer(incoming, existing)
+	local a, b = versionParts(incoming), versionParts(existing)
+	if not a or #a == 0 then return false end
+	if not b or #b == 0 then return true end
+	local n = #a
+	if #b > n then n = #b end
+	for i = 1, n do
+		local x, y = a[i] or 0, b[i] or 0
+		if x > y then return true end
+		if x < y then return false end
+	end
+	return false
+end
+
+local function existingPackVersion(id)
+	local G = Guides
+	local g = G and G.Get and G.Get(id)
+	if type(g) ~= "table" then return nil end
+	if type(g.signedPackVersion) == "string" and g.signedPackVersion ~= "" then return g.signedPackVersion end
+	if type(g.signedPackVersion) == "number" then return g.signedPackVersion end
+	local r = g.pack and G.Pack and G.Pack(g.pack)
+	if r and (type(r.version) == "string" or type(r.version) == "number") then return r.version end
+	if type(ns.version) == "string" or type(ns.version) == "number" then return ns.version end
+	return nil
+end
+
+local function shouldReplaceLocked(id, incoming)
+	local have = existingPackVersion(id)
+	if have == nil then return true end
+	return versionNewer(incoming, have)
+end
+
 local function registerLocked(env)
 	local lua = env.data and env.data.lua
 	if type(lua) ~= "string" or lua == "" then return false, lockedReason("damaged") end
@@ -939,10 +1031,42 @@ local function registerLocked(env)
 	end
 	captured.signedImport = true
 	captured.pack = "guides"
+	local packVer = incomingPackVersion(env)
+	if packVer ~= nil then captured.signedPackVersion = packVer end
 	if type(captured.id) ~= "string" then captured.id = env.id end
 	local ok2, why = ns.RegisterGuide(captured)
 	if not ok2 then return false, (L["Guide %s was refused: %s."]):format(escape(tostring(captured.id)), escape(tostring(why))) end
 	return true, captured
+end
+
+local function decryptLockedV2(pack, accountKey, done)
+	local env = pack.env
+	local packed = decodeBase64(env.data)
+	if not packed then return done(nil, "damaged") end
+	local salt = env.salt
+	local total = #packed
+	local chunks, pos = {}, 1
+	local clock = debugprofilestop or function() return (os.clock and os.clock() or 0) * 1000 end
+	local function step()
+		local start = clock()
+		while pos <= total do
+			local to = pos + 2048 - 1
+			if to > total then to = total end
+			chunks[#chunks + 1] = xorSha256Ctr(accountKey, salt, packed, pos, to)
+			pos = to + 1
+			if pos <= total and clock() - start > 8 then
+				return afterFrame(step)
+			end
+		end
+		local raw = concat(chunks)
+		local ok, data = pcall(parseJSON, raw)
+		if not ok or type(data) ~= "table" or type(data.lua) ~= "string" then
+			return done(nil, "damaged")
+		end
+		env.data = data
+		done(pack)
+	end
+	step()
 end
 
 function Import.DecodeLocked(text, done)
@@ -961,6 +1085,19 @@ function Import.DecodeLocked(text, done)
 			done(nil, lockedReason(reason), reason)
 			return
 		end
+		local env = pack.env
+		if env.v == 2 and type(env.salt) == "string" and env.salt ~= "" and type(env.data) == "string" then
+			local A = ns.Access
+			local key = A and A.BattleTagKey and A.BattleTagKey() or env.key
+			decryptLockedV2(pack, key, function(ready, why)
+				if not ready then
+					done(nil, lockedReason(why or "damaged"), why or "damaged")
+					return
+				end
+				done(pack, nil, nil)
+			end)
+			return
+		end
 		done(pack, nil, nil)
 	end)
 end
@@ -971,13 +1108,22 @@ function Import.SaveLocked(pack)
 	if type(pack) ~= "table" or type(pack.env) ~= "table" then return false, lockedReason("bad") end
 	local good, reason = lockOk(pack.env)
 	if not good then return false, lockedReason(reason) end
-	local ok, cap = registerLocked(pack.env)
-	if not ok then return false, cap end
-	local t = pack.env.v == 2 and acctLockedStore(true) or charLockedStore(true)
-	if t then
-		t[pack.env.id] = { text = pack.text, exp = pack.env.exp, id = pack.env.id, title = (cap and cap.title) or (pack.env.data and pack.env.data.title) or pack.env.id }
+	local env = pack.env
+	local id = env.id
+	local incoming = incomingPackVersion(env)
+	if not shouldReplaceLocked(id, incoming) then
+		loadedLocked[id] = true
+		local have = Guides.Get and Guides.Get(id)
+		local title = type(have) == "table" and (have.title or id) or id
+		return true, { id = id, title = title, unchanged = true }
 	end
-	loadedLocked[pack.env.id] = true
+	local ok, cap = registerLocked(env)
+	if not ok then return false, cap end
+	local t = env.v == 2 and acctLockedStore(true) or charLockedStore(true)
+	if t then
+		t[id] = { text = pack.text, exp = env.exp, id = id, title = (cap and cap.title) or (env.data and env.data.title) or id, version = incoming }
+	end
+	loadedLocked[id] = true
 	ns.Fire("PACKS_CHANGED", "guides")
 	return true, cap
 end
@@ -1021,10 +1167,18 @@ function Import.LoadLocked()
 		end
 		Import.DecodeLocked(rec.text, function(pack, err, code)
 			if pack then
-				local ok = registerLocked(pack.env)
-				if ok then
+				local incoming = incomingPackVersion(pack.env)
+				if shouldReplaceLocked(id, incoming) then
+					local ok = registerLocked(pack.env)
+					if ok then
+						loadedLocked[id] = true
+						changed = true
+						if incoming ~= nil then
+							rec.version = incoming
+						end
+					end
+				else
 					loadedLocked[id] = true
-					changed = true
 				end
 			elseif not isTransientReason(code) then
 				t[id] = nil
@@ -1078,7 +1232,11 @@ ns.RegisterCommand("import", function(rest)
 					local ok, cap = Import.SaveLocked(pack)
 					if ok then
 						local title = type(cap) == "table" and cap.title or pack.env.id
-						ns.Print((L["Imported %s. Find it with your other members-only guides."] or "Imported %s. Find it with your other members-only guides."):format(title))
+						if type(cap) == "table" and cap.unchanged then
+							ns.Print((L["%s is already up to date. Nothing was changed."] or "%s is already up to date. Nothing was changed."):format(title))
+						else
+							ns.Print((L["Imported %s. Find it with your other members-only guides."] or "Imported %s. Find it with your other members-only guides."):format(title))
+						end
 					else
 						ns.Print(cap)
 					end
