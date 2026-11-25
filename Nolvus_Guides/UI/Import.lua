@@ -45,18 +45,24 @@ end
 local function count(n, one, many) return n == 1 and one or many:format(n) end
 
 function IV.PreviewText(info)
+	if info.batch then return info.summary end
 	local out = { info.title }
 	if info.author then out[#out + 1] = format(L["by %s"], info.author) end
-	out[#out + 1] = count(info.steps, L["1 step"], L["%d steps"])
+	if type(info.steps) == "number" then out[#out + 1] = count(info.steps, L["1 step"], L["%d steps"]) end
 	if info.minLevel and info.maxLevel then
 		out[#out + 1] = info.minLevel == info.maxLevel and format(L["level %d"], info.minLevel) or format(L["levels %d\226\128\147%d"], info.minLevel, info.maxLevel)
 	end
-	out[#out + 1] = info.faction and ns.FactionName(info.faction) or L["Alliance and Horde"]
-	out[#out + 1] = info.license
+	if info.faction and ns.FactionName then
+		out[#out + 1] = ns.FactionName(info.faction)
+	elseif not info.locked then
+		out[#out + 1] = L["Alliance and Horde"]
+	end
+	if info.license then out[#out + 1] = info.license end
 	return table.concat(out, DOT)
 end
 
 local function stateNote(info)
+	if info.batch and info.note then return info.note end
 	if info.state == "update" then
 		local note = format(L["You have version %s of this guide. Update replaces it and keeps your progress where its steps are unchanged."], tostring(info.have))
 		if info.authorChanged then note = note .. " " .. L["The author differs from the stored guide's."] end
@@ -71,9 +77,28 @@ local function stateNote(info)
 end
 
 local relayout
+local checkSeq = 0
+
+local function lockedPreview(pack)
+	local d = pack.env and pack.env.data
+	return {
+		locked = true,
+		pack = pack,
+		entry = pack,
+		id = pack.env.id,
+		title = (d and d.title) or pack.env.id,
+		faction = d and d.faction or nil,
+		minLevel = d and d.minLevel or nil,
+		maxLevel = d and d.maxLevel or nil,
+		state = "new",
+		expires = pack.env.exp,
+	}
+end
 
 function IV.Check(value)
 	done = nil
+	checkSeq = checkSeq + 1
+	local seq = checkSeq
 	local I = Import()
 	local trimmed = value and value:gsub("%s+", "") or ""
 	if not I or trimmed == "" then
@@ -81,21 +106,64 @@ function IV.Check(value)
 		relayout()
 		return
 	end
-	if trimmed:find("^!NLVG1!") and I.DecodeLocked then
+	local tokens = I.SplitStrings and I.SplitStrings(value) or {}
+	if #tokens > 1 then
+		preview, refusal = nil, format(L["Checking %d import strings..."] or "Checking %d import strings...", #tokens)
+		relayout()
+		local good, failed, lastErr = {}, 0, nil
+		local idx = 0
+		local function nextTok()
+			if seq ~= checkSeq then return end
+			idx = idx + 1
+			local tok = tokens[idx]
+			if not tok then
+				if #good == 0 then
+					preview, refusal = nil, lastErr or L["This is not a valid Nolvus guide string."]
+				else
+					local label = format(L["%d guides ready to import"] or "%d guides ready to import", #good)
+					if #good == 1 then label = L["1 guide ready to import"] or "1 guide ready to import" end
+					local note = failed > 0 and format(L["%d string(s) skipped (%s)."] or "%d string(s) skipped (%s).", failed, tostring(lastErr or "")) or nil
+					preview = { batch = true, items = good, failed = failed, note = note, state = "new", title = label, summary = label }
+					refusal = nil
+				end
+				relayout()
+				return
+			end
+			if tok:find("^!NLVG[12]!") and I.DecodeLocked then
+				I.DecodeLocked(tok, function(pack, err)
+					if seq ~= checkSeq then return end
+					if pack then
+						good[#good + 1] = { locked = true, pack = pack }
+					else
+						failed = failed + 1
+						lastErr = err
+					end
+					nextTok()
+				end)
+			else
+				local info, err = I.Preview(tok)
+				if info and (info.state == "new" or info.state == "update") then
+					good[#good + 1] = { locked = false, entry = info.entry }
+				elseif info then
+					failed = failed + 1
+					lastErr = stateNote(info) or info.title
+				else
+					failed = failed + 1
+					lastErr = err
+				end
+				if C_Timer and C_Timer.After then C_Timer.After(0, nextTok) else nextTok() end
+			end
+		end
+		nextTok()
+		return
+	end
+	if trimmed:find("^!NLVG[12]!") and I.DecodeLocked then
 		preview, refusal = nil, L["Checking your import string..."] or "Checking your import string..."
 		relayout()
 		I.DecodeLocked(value, function(pack, err)
+			if seq ~= checkSeq then return end
 			if pack then
-				local title = pack.env.data and pack.env.data.title or pack.env.id
-				preview = {
-					locked = true,
-					pack = pack,
-					entry = pack,
-					id = pack.env.id,
-					title = title,
-					state = "new",
-					expires = pack.env.exp,
-				}
+				preview = lockedPreview(pack)
 				refusal = nil
 			else
 				preview, refusal = nil, err
@@ -109,6 +177,7 @@ function IV.Check(value)
 end
 
 function IV.Clear()
+	checkSeq = checkSeq + 1
 	preview, refusal = nil, nil
 	if parts.Box then parts.Box:SetText("") end
 	relayout()
@@ -118,6 +187,31 @@ function IV.Apply()
 	local I = Import()
 	if not (I and preview and (preview.state == "new" or preview.state == "update")) then return end
 	local info = preview
+	if info.batch and info.items then
+		local imported, failed, lastErr = 0, 0, nil
+		for _, item in ipairs(info.items) do
+			local ok, why
+			if item.locked and I.SaveLocked then
+				ok, why = I.SaveLocked(item.pack)
+			else
+				ok, why = I.Save(item.entry)
+			end
+			if ok then imported = imported + 1 else failed = failed + 1; lastErr = why end
+		end
+		if imported > 0 then
+			if failed > 0 then
+				done = format(L["Imported %d guides (%d failed: %s)."] or "Imported %d guides (%d failed: %s).", imported, failed, tostring(lastErr or ""))
+			else
+				done = format(L["Imported %d guides. Find them with your other members-only guides."] or "Imported %d guides. Find them with your other members-only guides.", imported)
+			end
+			preview, refusal = nil, nil
+			if parts.Box then parts.Box:SetText("") end
+		else
+			preview, refusal = nil, lastErr
+		end
+		relayout()
+		return
+	end
 	local ok, why
 	if info.locked and I.SaveLocked then
 		ok, why = I.SaveLocked(info.pack or info.entry)
@@ -153,7 +247,7 @@ end
 -- Building
 ---------------------------------------------------------------------------
 
-local PASTE_BOX_BYTES = 400000
+local PASTE_BOX_BYTES = 2000000
 local PASTE_MIN = 20
 
 local function pasteBox(parent)

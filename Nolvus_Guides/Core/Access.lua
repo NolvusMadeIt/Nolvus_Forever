@@ -60,6 +60,17 @@ function Access.CharKey()
 	return lowerKey(name) .. "-" .. lowerKey(realm)
 end
 
+function Access.BattleTagKey()
+	if BNFeaturesEnabled and not BNFeaturesEnabled() then return nil, "bnet_disabled" end
+	if BNConnected and not BNConnected() then return nil, "bnet_offline" end
+	if not BNGetInfo then return nil, "bnet_unavailable" end
+	local _, tag = BNGetInfo()
+	if type(tag) ~= "string" then return nil, "bnet_offline" end
+	tag = tag:gsub("^%s+", ""):gsub("%s+$", "")
+	if tag == "" or not tag:find("#%d+$") then return nil, "bnet_offline" end
+	return lowerKey(tag)
+end
+
 local function now() return (GetServerTime and GetServerTime()) or time() end
 
 function Access.PublicKey(version)

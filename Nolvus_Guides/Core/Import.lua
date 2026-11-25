@@ -784,7 +784,17 @@ local function hexbytes(h)
 	return (gsub(h, "%x%x", function(c) return char(tonumber(c, 16)) end))
 end
 
-local function lockedStore(make)
+local function acctLockedStore(make)
+	local s = ns.DB and ns.DB()
+	if type(s) ~= "table" then return nil end
+	if type(s.lockedGuides) ~= "table" then
+		if not make then return nil end
+		s.lockedGuides = {}
+	end
+	return s.lockedGuides
+end
+
+local function charLockedStore(make)
 	local s = ns.CharState and ns.CharState()
 	if type(s) ~= "table" then return nil end
 	if type(s.lockedGuides) ~= "table" then
@@ -799,16 +809,51 @@ local function lockedReason(kind)
 	if kind == "damaged" then return L["This import string is damaged or incomplete. Copy the whole string again."] end
 	if kind == "expired" then return L["This import string has expired. Export a new one from your account page."] or "This import string has expired. Export a new one from your account page." end
 	if kind == "character" then return L["This string is locked to a different character."] or "This string is locked to a different character." end
+	if kind == "account" then return L["This string is locked to a different Battle.net account."] or "This string is locked to a different Battle.net account." end
+	if kind == "bnet_offline" then return L["Battle.net is not connected in game right now. Log in through Battle.net or wait for Battle.net friends to connect, then try again."] or "Battle.net is not connected in game right now. Log in through Battle.net or wait for Battle.net friends to connect, then try again." end
+	if kind == "bnet_disabled" then return L["Battle.net social features are disabled on this account, so your BattleTag cannot be read."] or "Battle.net social features are disabled on this account, so your BattleTag cannot be read." end
+	if kind == "bnet_unavailable" then return L["This game client cannot read your BattleTag."] or "This game client cannot read your BattleTag." end
 	if kind == "game" then return L["This string is for a different game."] or "This string is for a different game." end
 	if kind == "sig" then return L["This import string failed its signature check."] or "This import string failed its signature check." end
 	if kind == "player" then return L["Your character is still loading. Try again in a moment."] end
 	return L["This is not a valid Nolvus guide string."] or "This is not a valid Nolvus guide string."
 end
 
+local function isTransientReason(code)
+	return code == "bnet_offline" or code == "bnet_disabled" or code == "bnet_unavailable" or code == "player"
+end
+
+function Import.SplitStrings(text)
+	if type(text) ~= "string" then return {} end
+	local s = gsub(text, "%s+", "")
+	if s == "" then return {} end
+	local starts = {}
+	for _, pat in ipairs({ "!NLVG1!", "!NLVG2!", "!NLVS1!", "!PS1!" }) do
+		local pos = 1
+		while true do
+			local idx = find(s, pat, pos, true)
+			if not idx then break end
+			starts[#starts + 1] = idx
+			pos = idx + #pat
+		end
+	end
+	if #starts == 0 then return {} end
+	table.sort(starts)
+	local out = {}
+	for i = 1, #starts do
+		local a = starts[i]
+		local b = starts[i + 1] and (starts[i + 1] - 1) or #s
+		if b >= a then out[#out + 1] = sub(s, a, b) end
+	end
+	return out
+end
+
 local function unpackLocked(text)
 	if type(text) ~= "string" then return nil, "bad" end
 	local s = gsub(text, "%s+", "")
-	if not find(s, "^!NLVG1!") then return nil, "bad" end
+	local verStr = s:match("^!NLVG([12])!")
+	if not verStr then return nil, "bad" end
+	local ver = tonumber(verStr)
 	local body = sub(s, 8)
 	local packed = decodeBase64(body)
 	if not packed then return nil, "damaged" end
@@ -816,13 +861,14 @@ local function unpackLocked(text)
 	if not raw then return nil, "damaged" end
 	local ok, env = pcall(parseJSON, raw)
 	if not ok or type(env) ~= "table" then return nil, "damaged" end
-	if env.v ~= 1 or env.kind ~= "locked" or (env.game ~= "F" and env.game ~= "R") or type(env.id) ~= "string" or type(env.key) ~= "string" or type(env.exp) ~= "number" or type(env.sig) ~= "string" or type(env.data) ~= "table" then
+	if env.v ~= ver or env.kind ~= "locked" or (env.game ~= "F" and env.game ~= "R") or type(env.id) ~= "string" or type(env.key) ~= "string" or type(env.exp) ~= "number" or type(env.sig) ~= "string" or type(env.data) ~= "table" then
 		return nil, "damaged"
 	end
 	local canon = canonicalJson(env.data)
 	if not canon then return nil, "damaged" end
 	local digest = sha256(canon)
-	local msg = "NLVG1|" .. tostring(env.v) .. "|locked|" .. env.game .. "|" .. env.id .. "|" .. env.key .. "|" .. format("%.0f", env.exp) .. "|" .. digest
+	local prefix = "NLVG" .. tostring(env.v)
+	local msg = prefix .. "|" .. tostring(env.v) .. "|locked|" .. env.game .. "|" .. env.id .. "|" .. env.key .. "|" .. format("%.0f", env.exp) .. "|" .. digest
 	local sig = decodeBase64(env.sig)
 	if not sig or #sig ~= 64 then return nil, "damaged" end
 	return { env = env, msg = msg, sig = sig, text = s }
@@ -862,8 +908,14 @@ local function lockOk(env)
 	local A = ns.Access
 	local now = (A and A.Now and A.Now()) or (GetServerTime and GetServerTime()) or time()
 	if env.exp <= now then return nil, "expired" end
-	local game = (A and GAME) or "F"
 	if env.game ~= "F" then return nil, "game" end
+	if env.v == 2 then
+		if not (A and A.BattleTagKey) then return nil, "bnet_unavailable" end
+		local key, why = A.BattleTagKey()
+		if not key then return nil, why or "bnet_offline" end
+		if key ~= env.key then return nil, "account" end
+		return true
+	end
 	local key = A and A.CharKey and A.CharKey()
 	if not key then return nil, "player" end
 	if key ~= env.key then return nil, "character" end
@@ -896,22 +948,24 @@ end
 function Import.DecodeLocked(text, done)
 	local pack, why = unpackLocked(text)
 	if not pack then
-		done(nil, lockedReason(why))
+		done(nil, lockedReason(why), why)
 		return
 	end
 	verifyLockedSig(pack, function(ok)
 		if not ok then
-			done(nil, lockedReason("sig"))
+			done(nil, lockedReason("sig"), "sig")
 			return
 		end
 		local good, reason = lockOk(pack.env)
 		if not good then
-			done(nil, lockedReason(reason))
+			done(nil, lockedReason(reason), reason)
 			return
 		end
-		done(pack, nil)
+		done(pack, nil, nil)
 	end)
 end
+
+local loadedLocked = {}
 
 function Import.SaveLocked(pack)
 	if type(pack) ~= "table" or type(pack.env) ~= "table" then return false, lockedReason("bad") end
@@ -919,46 +973,72 @@ function Import.SaveLocked(pack)
 	if not good then return false, lockedReason(reason) end
 	local ok, cap = registerLocked(pack.env)
 	if not ok then return false, cap end
-	local t = lockedStore(true)
+	local t = pack.env.v == 2 and acctLockedStore(true) or charLockedStore(true)
 	if t then
 		t[pack.env.id] = { text = pack.text, exp = pack.env.exp, id = pack.env.id, title = (cap and cap.title) or (pack.env.data and pack.env.data.title) or pack.env.id }
 	end
+	loadedLocked[pack.env.id] = true
 	ns.Fire("PACKS_CHANGED", "guides")
 	return true, cap
 end
 
 function Import.LoadLocked()
-	local t = lockedStore(false)
-	if not t then return end
 	local A = ns.Access
 	local now = (A and A.Now and A.Now()) or (GetServerTime and GetServerTime()) or time()
-	local key = A and A.CharKey and A.CharKey()
-	local ids = {}
-	for id, rec in pairs(t) do
-		if type(id) == "string" then ids[#ids + 1] = id end
+	local queue = {}
+	for _, storeTbl in ipairs({ acctLockedStore(false), charLockedStore(false) }) do
+		if type(storeTbl) == "table" then
+			local ids = {}
+			for id in pairs(storeTbl) do
+				if type(id) == "string" and not loadedLocked[id] then ids[#ids + 1] = id end
+			end
+			table.sort(ids)
+			for _, id in ipairs(ids) do
+				queue[#queue + 1] = { store = storeTbl, id = id }
+			end
+		end
 	end
-	table.sort(ids)
+	if #queue == 0 then return end
 	local i = 0
+	local changed = false
 	local function nextOne()
 		i = i + 1
-		local id = ids[i]
-		if not id then return end
+		local item = queue[i]
+		if not item then
+			if changed then ns.Fire("PACKS_CHANGED", "guides") end
+			return
+		end
+		local t, id = item.store, item.id
+		if loadedLocked[id] then
+			afterFrame(nextOne)
+			return
+		end
 		local rec = t[id]
-		if type(rec) ~= "table" or type(rec.text) ~= "string" or (type(rec.exp) == "number" and rec.exp <= now) or not key then
+		if type(rec) ~= "table" or type(rec.text) ~= "string" or (type(rec.exp) == "number" and rec.exp <= now) then
 			t[id] = nil
 			afterFrame(nextOne)
 			return
 		end
-		Import.DecodeLocked(rec.text, function(pack, err)
+		Import.DecodeLocked(rec.text, function(pack, err, code)
 			if pack then
-				registerLocked(pack.env)
-			else
+				local ok = registerLocked(pack.env)
+				if ok then
+					loadedLocked[id] = true
+					changed = true
+				end
+			elseif not isTransientReason(code) then
 				t[id] = nil
 			end
 			afterFrame(nextOne)
 		end)
 	end
 	afterFrame(nextOne)
+end
+
+if ns.RegisterEvent then
+	ns.RegisterEvent("BN_CONNECTED", function()
+		if Import.LoadLocked then Import.LoadLocked() end
+	end)
 end
 
 ns.RegisterCommand("import", function(rest)
@@ -985,11 +1065,12 @@ ns.RegisterCommand("import", function(rest)
 			ns.Print((L["No imported guide with id %s."]):format(escape(id)))
 		end
 	else
-		local s = rest and rest:gsub("%s+", "") or ""
-		if find(s, "^!NLVG1!") or find(s, "^!PS1!") then
-			if find(s, "^!NLVG1!") then
+		local tokens = Import.SplitStrings(rest or "")
+		if #tokens == 1 then
+			local tok = tokens[1]
+			if find(tok, "^!NLVG[12]!") then
 				ns.Print(L["Checking your import string..."] or "Checking your import string...")
-				Import.DecodeLocked(rest, function(pack, err)
+				Import.DecodeLocked(tok, function(pack, err)
 					if not pack then
 						ns.Print(err)
 						return
@@ -1003,7 +1084,7 @@ ns.RegisterCommand("import", function(rest)
 					end
 				end)
 			else
-				local entry, reason = Import.Decode(rest)
+				local entry, reason = Import.Decode(tok)
 				if not entry then
 					ns.Print(reason or lockedReason("bad"))
 					return
@@ -1015,6 +1096,47 @@ ns.RegisterCommand("import", function(rest)
 					ns.Print(why or lockedReason("bad"))
 				end
 			end
+			return
+		elseif #tokens > 1 then
+			ns.Print((L["Checking %d import strings..."] or "Checking %d import strings..."):format(#tokens))
+			local idx, imported, failed, lastErr = 0, 0, 0, nil
+			local function nextTok()
+				idx = idx + 1
+				local tok = tokens[idx]
+				if not tok then
+					if imported > 0 and failed == 0 then
+						ns.Print((L["Imported %d guides. Find them with your other members-only guides."] or "Imported %d guides. Find them with your other members-only guides."):format(imported))
+					elseif imported > 0 then
+						ns.Print((L["Imported %d of %d guides (%d failed: %s)."] or "Imported %d of %d guides (%d failed: %s)."):format(imported, #tokens, failed, tostring(lastErr or "")))
+					else
+						ns.Print(lastErr or lockedReason("bad"))
+					end
+					return
+				end
+				if find(tok, "^!NLVG[12]!") then
+					Import.DecodeLocked(tok, function(pack, err)
+						if not pack then
+							failed = failed + 1
+							lastErr = err
+						else
+							local ok, cap = Import.SaveLocked(pack)
+							if ok then imported = imported + 1 else failed = failed + 1; lastErr = cap end
+						end
+						afterFrame(nextTok)
+					end)
+				else
+					local entry, reason = Import.Decode(tok)
+					if not entry then
+						failed = failed + 1
+						lastErr = reason or lockedReason("bad")
+					else
+						local ok, why = Import.Save(entry)
+						if ok then imported = imported + 1 else failed = failed + 1; lastErr = why or lockedReason("bad") end
+					end
+					afterFrame(nextTok)
+				end
+			end
+			afterFrame(nextTok)
 			return
 		end
 		ns.Fire("SHOW_IMPORT")
