@@ -45,7 +45,7 @@ end
 local function count(n, one, many) return n == 1 and one or many:format(n) end
 
 function IV.PreviewText(info)
-	if info.batch then return info.summary end
+	if info.batch or info.bundle then return info.summary end
 	local out = { info.title }
 	if info.author then out[#out + 1] = format(L["by %s"], info.author) end
 	if type(info.steps) == "number" then out[#out + 1] = count(info.steps, L["1 step"], L["%d steps"]) end
@@ -78,9 +78,56 @@ end
 
 local relayout
 local checkSeq = 0
+local stagedText, hasInput, checking = nil, false, false
+
+local function capBoxText(box, raw)
+	if not box then return end
+	if type(raw) == "string" and #raw > 120 then
+		local head = raw:match("^%s*(%S+)") or raw:sub(1, 32)
+		if #head > 32 then head = head:sub(1, 32) end
+		box:SetText(format("%s\226\128\166 (%d KB)", head, math.ceil(#raw / 1024)))
+		box:ClearFocus()
+	end
+end
+
+local function readBoxOnce()
+	if type(stagedText) == "string" and stagedText ~= "" then
+		local text = stagedText
+		capBoxText(parts.Box, text)
+		return text
+	end
+	if not parts.Box then return "" end
+	local text = parts.Box:GetText() or ""
+	if #text > 120 then
+		stagedText = text
+		capBoxText(parts.Box, text)
+	end
+	return text
+end
+
+local function clearBox()
+	stagedText, hasInput, checking = nil, false, false
+	if parts.Box then parts.Box:SetText("") end
+end
 
 local function lockedPreview(pack)
 	local d = pack.env and pack.env.data
+	if type(d) == "table" and type(d.guides) == "table" then
+		local title = (type(d.title) == "string" and d.title ~= "") and d.title or pack.env.id
+		local summary = format(L["%s  \194\183  %d guides"] or "%s  \194\183  %d guides", title, #d.guides)
+		return {
+			locked = true,
+			bundle = true,
+			pack = pack,
+			entry = pack,
+			id = pack.env.id,
+			title = title,
+			summary = summary,
+			count = #d.guides,
+			state = "new",
+			expires = pack.env.exp,
+		}
+	end
 	return {
 		locked = true,
 		pack = pack,
@@ -95,19 +142,22 @@ local function lockedPreview(pack)
 	}
 end
 
-function IV.Check(value)
+function IV.Check(value, onReady)
 	done = nil
 	checkSeq = checkSeq + 1
 	local seq = checkSeq
 	local I = Import()
-	local trimmed = value and value:gsub("%s+", "") or ""
-	if not I or trimmed == "" then
+	if not I or type(value) ~= "string" or not value:find("%S") then
+		checking = false
 		preview, refusal = nil, nil
 		relayout()
+		if onReady then onReady(false) end
 		return
 	end
+	local head = value:match("^%s*(!%w+!)")
 	local tokens = I.SplitStrings and I.SplitStrings(value) or {}
 	if #tokens > 1 then
+		checking = true
 		preview, refusal = nil, format(L["Checking %d import strings..."] or "Checking %d import strings...", #tokens)
 		relayout()
 		local good, failed, lastErr = {}, 0, nil
@@ -117,16 +167,20 @@ function IV.Check(value)
 			idx = idx + 1
 			local tok = tokens[idx]
 			if not tok then
+				checking = false
 				if #good == 0 then
 					preview, refusal = nil, lastErr or L["This is not a valid Nolvus guide string."]
+					relayout()
+					if onReady then onReady(false) end
 				else
 					local label = format(L["%d guides ready to import"] or "%d guides ready to import", #good)
 					if #good == 1 then label = L["1 guide ready to import"] or "1 guide ready to import" end
 					local note = failed > 0 and format(L["%d string(s) skipped (%s)."] or "%d string(s) skipped (%s).", failed, tostring(lastErr or "")) or nil
 					preview = { batch = true, items = good, failed = failed, note = note, state = "new", title = label, summary = label }
 					refusal = nil
+					relayout()
+					if onReady then onReady(true) end
 				end
-				relayout()
 				return
 			end
 			if tok:find("^!NLVG[12]!") and I.DecodeLocked then
@@ -157,80 +211,125 @@ function IV.Check(value)
 		nextTok()
 		return
 	end
-	if trimmed:find("^!NLVG[12]!") and I.DecodeLocked then
+	local single = tokens[1] or value
+	if (head == "!NLVG1!" or head == "!NLVG2!" or single:find("^!NLVG[12]!")) and I.DecodeLocked then
+		checking = true
 		preview, refusal = nil, L["Checking your import string..."] or "Checking your import string..."
 		relayout()
-		I.DecodeLocked(value, function(pack, err)
+		I.DecodeLocked(single, function(pack, err)
 			if seq ~= checkSeq then return end
+			checking = false
 			if pack then
 				preview = lockedPreview(pack)
 				refusal = nil
+				relayout()
+				if onReady then onReady(true) end
 			else
 				preview, refusal = nil, err
+				relayout()
+				if onReady then onReady(false) end
 			end
-			relayout()
 		end)
 		return
 	end
-	preview, refusal = I.Preview(value)
+	checking = false
+	preview, refusal = I.Preview(single)
 	relayout()
+	if onReady then onReady(preview ~= nil and (preview.state == "new" or preview.state == "update")) end
 end
 
 function IV.Clear()
 	checkSeq = checkSeq + 1
-	preview, refusal = nil, nil
-	if parts.Box then parts.Box:SetText("") end
+	preview, refusal, done = nil, nil, nil
+	clearBox()
 	relayout()
 end
 
 function IV.Apply()
 	local I = Import()
-	if not (I and preview and (preview.state == "new" or preview.state == "update")) then return end
+	if not I or checking then return end
+	if not (preview and (preview.state == "new" or preview.state == "update")) then
+		if hasInput then
+			IV.Check(readBoxOnce(), function(ok)
+				if ok then IV.Apply() end
+			end)
+		end
+		return
+	end
 	local info = preview
 	if info.batch and info.items then
-		local imported, failed, lastErr = 0, 0, nil
-		for _, item in ipairs(info.items) do
-			local ok, why
-			if item.locked and I.SaveLocked then
-				ok, why = I.SaveLocked(item.pack)
-			else
-				ok, why = I.Save(item.entry)
-			end
-			if ok then imported = imported + 1 else failed = failed + 1; lastErr = why end
-		end
-		if imported > 0 then
-			if failed > 0 then
-				done = format(L["Imported %d guides (%d failed: %s)."] or "Imported %d guides (%d failed: %s).", imported, failed, tostring(lastErr or ""))
-			else
-				done = format(L["Imported %d guides. Find them with your other members-only guides."] or "Imported %d guides. Find them with your other members-only guides.", imported)
-			end
-			preview, refusal = nil, nil
-			if parts.Box then parts.Box:SetText("") end
-		else
-			preview, refusal = nil, lastErr
-		end
+		checking = true
+		local items = info.items
+		local idx, imported, failed, lastErr = 0, 0, 0, nil
+		preview, refusal = nil, format(L["Importing %d guides..."] or "Importing %d guides...", #items)
 		relayout()
+		local function nextItem()
+			idx = idx + 1
+			local item = items[idx]
+			if not item then
+				checking = false
+				if imported > 0 then
+					if failed > 0 then
+						done = format(L["Imported %d guides (%d failed: %s)."] or "Imported %d guides (%d failed: %s).", imported, failed, tostring(lastErr or ""))
+					else
+						done = format(L["Imported %d guides. Find them with your other members-only guides."] or "Imported %d guides. Find them with your other members-only guides.", imported)
+					end
+					preview, refusal = nil, nil
+					clearBox()
+				else
+					preview, refusal = nil, lastErr
+				end
+				relayout()
+				return
+			end
+			if item.locked and I.SaveLockedAsync then
+				I.SaveLockedAsync(item.pack, function(ok, why)
+					if ok then imported = imported + 1 else failed = failed + 1; lastErr = why end
+					nextItem()
+				end)
+			else
+				local ok, why
+				if item.locked and I.SaveLocked then
+					ok, why = I.SaveLocked(item.pack)
+				else
+					ok, why = I.Save(item.entry)
+				end
+				if ok then imported = imported + 1 else failed = failed + 1; lastErr = why end
+				if C_Timer and C_Timer.After then C_Timer.After(0, nextItem) else nextItem() end
+			end
+		end
+		nextItem()
 		return
 	end
-	local ok, why
-	if info.locked and I.SaveLocked then
-		ok, why = I.SaveLocked(info.pack or info.entry)
-		if ok then
-			done = format(L["Imported %s. Find it with your other members-only guides."] or "Imported %s. Find it with your other members-only guides.", info.title)
-			preview, refusal = nil, nil
-			if parts.Box then parts.Box:SetText("") end
+	if info.locked and (I.SaveLockedAsync or I.SaveLocked) then
+		checking = true
+		preview, refusal = nil, L["Importing..."] or "Importing..."
+		relayout()
+		local saveFn = I.SaveLockedAsync or function(pk, cb) cb(I.SaveLocked(pk)) end
+		saveFn(info.pack or info.entry, function(ok, cap)
+			checking = false
+			if ok then
+				if type(cap) == "table" and cap.unchanged then
+					done = format(L["%s is already up to date. Nothing was changed."] or "%s is already up to date. Nothing was changed.", info.title)
+				elseif type(cap) == "table" and type(cap.updated) == "number" and cap.count then
+					done = format(L["Updated %d of %d guides in %s."] or "Updated %d of %d guides in %s.", cap.updated, cap.count, info.title)
+				else
+					done = format(L["Imported %s. Find it with your other members-only guides."] or "Imported %s. Find it with your other members-only guides.", info.title)
+				end
+				preview, refusal = nil, nil
+				clearBox()
+			else
+				preview, refusal = nil, cap
+			end
 			relayout()
-			return
-		end
-		preview, refusal = nil, why
-		relayout()
+		end)
 		return
 	end
-	ok, why = I.Save(info.entry)
+	local ok, why = I.Save(info.entry)
 	if ok then
 		done = format(info.state == "update" and L["Updated %s."] or L["Imported %s. Find it in the guide menu under Community guides."], info.title)
 		preview, refusal = nil, nil
-		if parts.Box then parts.Box:SetText("") end
+		clearBox()
 	else
 		preview, refusal = nil, why
 	end
@@ -247,39 +346,19 @@ end
 -- Building
 ---------------------------------------------------------------------------
 
-local PASTE_BOX_BYTES = 2000000
-local PASTE_MIN = 20
+local PASTE_BOX_BYTES = 800000
 
 local function pasteBox(parent)
 	local e = CreateFrame("EditBox", nil, parent)
 	e:SetAutoFocus(false)
+	e:SetMultiLine(true)
+	e:SetClipsChildren(true)
 	e:SetMaxLetters(0)
 	e:SetMaxBytes(PASTE_BOX_BYTES)
-	local parts, count, at = {}, 0, nil
-	e:SetScript("OnChar", function(self, c)
-		local now = GetTime()
-		if now ~= at then
-			at, parts, count = now, {}, 0
-			self:SetScript("OnUpdate", ns.Safe(function(box)
-				box:SetScript("OnUpdate", nil)
-				if count < PASTE_MIN then
-					IV.Check(box:GetText())
-					return
-				end
-				local pasted = table.concat(parts, "", 1, count)
-				parts, count = {}, 0
-				box:SetText(format("%s\226\128\166 (%d KB)", pasted:gsub("%s", ""):sub(1, 40), math.ceil(#pasted / 1024)))
-				box:ClearFocus()
-				IV.Check(pasted)
-			end))
-		end
-		count = count + 1
-		parts[count] = c
-	end)
 	Theme.Font(e, "label")
 	W.Color(e, "text")
 	e:SetHeight(30)
-	e:SetTextInsets(10, 10, 0, 0)
+	e:SetTextInsets(10, 10, 7, 7)
 	Theme.Skin(e, "editbox")
 	e.Hint = oneLine(W.Text(e, "label", "textMuted"))
 	e.Hint:SetPoint("LEFT", e, "LEFT", 10, 0)
@@ -293,12 +372,33 @@ local function pasteBox(parent)
 		IV.Apply()
 	end)
 	e:SetScript("OnTextChanged", function(self, userInput)
-		self.Hint:SetShown(self:GetText() == "")
-		if userInput and at ~= GetTime() then IV.Check(self:GetText()) end
+		local n = self.GetNumLetters and self:GetNumLetters() or 0
+		self.Hint:SetShown(n == 0)
+		if not userInput then return end
+		local prevDirty = hasInput
+		stagedText = nil
+		hasInput = n > 0
+		done = nil
+		preview, refusal = nil, nil
+		if n > 256 and not self.psStaging then
+			self.psStaging = true
+			self:SetScript("OnUpdate", ns.Safe(function(box)
+				box:SetScript("OnUpdate", nil)
+				box.psStaging = nil
+				local raw = box:GetText() or ""
+				if #raw > 256 then
+					stagedText = raw
+					hasInput = true
+					capBoxText(box, raw)
+				end
+				relayout()
+			end))
+		elseif prevDirty ~= hasInput then
+			relayout()
+		end
 	end)
 	return e
 end
-
 local function newRow(parent)
 	local row = CreateFrame("Frame", nil, parent)
 	row.Rule = W.Divider(row, false, 0.6)
@@ -362,6 +462,7 @@ function IV.Build(parent, shell)
 	parts.Note = text(content, "note", "textDim")
 	parts.Refusal = text(content, "note", "warning")
 	parts.Done = text(content, "note", "success")
+	parts.Check = W.Button(content, L["Check"] or "Check", function() IV.Check(readBoxOnce()) end, { compact = true, height = 24 })
 	parts.Apply = W.Button(content, L["Import"], function() IV.Apply() end, { primary = true, compact = true, height = 24 })
 	parts.Cancel = W.Button(content, L["Cancel"], function() IV.Clear() end, { compact = true, height = 24 })
 
@@ -440,16 +541,29 @@ local function layout()
 	y = block(parts.Refusal, refusal, width, x, y)
 	y = block(parts.Done, done, width, x, y)
 	local actionable = preview and (preview.state == "new" or preview.state == "update")
-	parts.Apply:SetShown(actionable or false)
-	parts.Cancel:SetShown(preview ~= nil or refusal ~= nil)
-	if actionable then W.SetButtonText(parts.Apply, preview.state == "update" and L["Update"] or L["Import"]) end
-	if parts.Apply:IsShown() or parts.Cancel:IsShown() then
+	local canCheck = hasInput and not checking and not actionable
+	local canApply = (actionable or (hasInput and not checking)) and not checking
+	parts.Check:SetShown(canCheck or false)
+	parts.Apply:SetShown(canApply or false)
+	parts.Cancel:SetShown(hasInput or preview ~= nil or refusal ~= nil)
+	if actionable then
+		W.SetButtonText(parts.Apply, preview.state == "update" and L["Update"] or L["Import"])
+	else
+		W.SetButtonText(parts.Apply, L["Import"])
+	end
+	if parts.Check:IsShown() or parts.Apply:IsShown() or parts.Cancel:IsShown() then
 		local bx = x
+		if parts.Check:IsShown() then
+			place(parts.Check, bx, y)
+			bx = bx + parts.Check:GetWidth() + 8
+		end
 		if parts.Apply:IsShown() then
 			place(parts.Apply, bx, y)
 			bx = bx + parts.Apply:GetWidth() + 8
 		end
-		place(parts.Cancel, bx, y)
+		if parts.Cancel:IsShown() then
+			place(parts.Cancel, bx, y)
+		end
 		y = y + 28 + 12
 	end
 	y = y + 8
