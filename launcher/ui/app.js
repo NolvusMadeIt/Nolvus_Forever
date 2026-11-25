@@ -7,7 +7,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const GAME_NAME = { retail: "Retail", forever: "WoW Forever" };
 const ORDER = ["forever", "retail"];
-let state = { me: null, games: [], status: null, feed: null, settings: {}, wowRunning: false, pending: [], modules: {} };
+let state = { me: null, games: [], status: null, feed: null, settings: {}, wowRunning: false, pending: [], modules: {}, guides: { groups: [] } };
 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function toast(msg, err = false) {
@@ -121,6 +121,7 @@ function renderGames() {
       <div class="gbody">
         <p class="kick">${g.game === "forever" ? "WoW Forever" : "World of Warcraft · Retail"}</p>
         <div class="kv">Installed <b>${esc(g.installed || "not installed")}</b></div>
+        ${g.clientVersion ? `<div class="kv">Game client <b>${esc(g.clientVersion)}</b></div>` : ""}
         <div class="kv">Latest signed build <b>${esc(s?.version || "–")}${s?.tester ? " (tester)" : ""}</b></div>
         <div class="kv">License <b>${g.license?.has ? esc(left(g.license.expires)) : "–"}</b></div>
         <div class="row" style="margin-top:4px">
@@ -155,8 +156,38 @@ function renderAddons() {
       <div class="row mt">
         ${st.btn ? `<button class="btn btn-p" data-act="update" data-game="${g.game}">${st.btn}</button>` : ""}
         <button class="btn btn-s" data-act="renew" data-game="${g.game}" ${state.me && g.installed ? "" : "disabled"}>Renew license</button>
-      </div></div>`;
+      </div>
+      ${g.game === "forever" ? renderForeverGuidesCard(g) : ""}
+    </div>`;
   }).join("");
+}
+
+function renderForeverGuidesCard(g) {
+  const groups = [
+    { id: "alliance", title: "Alliance", desc: "Alliance leveling guides (levels 21+)" },
+    { id: "horde", title: "Horde", desc: "Horde leveling guides (levels 21+)" },
+    { id: "both", title: "Both factions", desc: "Shared Alliance & Horde leveling guides" },
+  ];
+  const installedMap = new Map((state.guides?.groups || []).map((x) => [x.groupId, x]));
+  const canInstall = !!(state.me?.allowed && state.me?.battleNetLinked && g.installed);
+  return `
+    <h4 class="mt">Leveling guides (Battle.net account-locked)</h4>
+    ${!state.me ? `<p class="dim">Sign in with Discord to install account-locked guides.</p>`
+      : !state.me.battleNetLinked ? `<div class="row mt"><span class="dim grow">Link your Battle.net account on the site to install account-locked guides.</span><button class="btn btn-p" data-act="link" data-url="https://nolvusaddons.vercel.app/account">Link Battle.net</button></div>`
+      : `<p class="dim" style="margin-top:4px">Locked to <span class="mono">${esc(state.me.battleTag || "")}</span> across all characters on your Battle.net account.</p>`}
+    <table><thead><tr><th>Guide group</th><th>Installed</th><th></th></tr></thead><tbody>
+      ${groups.map((grp) => {
+        const have = installedMap.get(grp.id);
+        const statusTxt = have ? `${have.count || "?"} guides · ${when(new Date(have.updatedAt * 1000).toISOString()) || "installed"}` : "Not installed";
+        return `<tr>
+          <td><b>${esc(grp.title)}</b><div class="dim" style="font-size:12px">${esc(grp.desc)}</div></td>
+          <td class="mono">${esc(statusTxt)}</td>
+          <td class="row" style="justify-content:flex-end">
+            <button class="btn btn-p" data-act="guideget" data-group="${grp.id}" ${canInstall ? "" : "disabled"}>${have ? "Update guides" : "Install guides"}</button>
+          </td>
+        </tr>`;
+      }).join("")}
+    </tbody></table>`;
 }
 function renderChars() {
   const list = $("#char-list"), m = state.me;
@@ -218,6 +249,7 @@ function renderStatus() {
 
 async function loadGames() {
   try { const g = await invoke("games"); state.games = g.games; state.wowRunning = g.wowRunning; state.pending = g.pending || []; $("#st-ver").textContent = "Launcher " + g.version; } catch {}
+  try { state.guides = await invoke("installed_guide_groups"); } catch {}
 }
 async function refreshAll(check = false) {
   await loadGames();
@@ -258,6 +290,11 @@ document.addEventListener("click", async (e) => {
     } else if (act === "renew") {
       const r = await call("renew_license", { game });
       toast(r.written ? `License renewed (${left(r.expires)}). In game, /reload to load it.` : "License renewed. Install the addon to use it.");
+    } else if (act === "guideget") {
+      const grp = b.dataset.group;
+      const r = await call("install_guide_group", { group: grp });
+      if (r.summary) state.guides = r.summary;
+      toast(`${r.title} (${r.count} guides) installed. ` + (AFTER[r.action] || AFTER.none));
     } else if (act === "pickdir") {
       const dir = await dialog.open({ directory: true, title: `Pick the ${game === "forever" ? "_forever_" : "_retail_"} folder` });
       if (dir) { const g = await call("set_game_dir", { game, dir }); state.games = g.games; }
@@ -316,6 +353,7 @@ syncGameFields();
 listen("nolvus://status", (e) => { state.status = e.payload; loadGames().then(() => { renderGames(); renderFeed(); renderStatus(); }); });
 listen("nolvus://installed", (e) => { const p = e.payload; toast(`${GAME_NAME[p.game]} updated to ${p.result.version}. ` + (AFTER[p.result.action] || "")); refreshAll(); });
 listen("nolvus://license", () => { loadGames().then(() => { renderTier(); renderGames(); }); });
+listen("nolvus://guides", (e) => { const p = e.payload || {}; if (p.summary) state.guides = p.summary; toast(`${p.title || "Guides"} (${p.count || ""} guides) installed. ` + (AFTER[p.action] || AFTER.none)); renderAddons(); });
 listen("nolvus://feed", (e) => { state.feed = e.payload.feed; renderFeed(); });
 listen("nolvus://note", (e) => { if (e.payload?.error) $("#st-build-text").textContent = e.payload.error; });
 

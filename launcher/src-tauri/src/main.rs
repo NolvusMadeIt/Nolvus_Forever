@@ -8,6 +8,7 @@ mod install;
 mod license;
 mod modules;
 mod feedback;
+mod guides;
 mod collect;
 mod paths;
 mod secure_store;
@@ -18,7 +19,7 @@ mod worker;
 mod wow;
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 fn check_game(g: &str) -> Result<(), String> { if worker::GAMES.contains(&g) { Ok(()) } else { Err("Unknown game".into()) } }
 
@@ -67,6 +68,7 @@ fn games() -> Value {
             "detected": wow::detect(g),
             "dir": wow::game_dir(g).map(|p| p.to_string_lossy().to_string()),
             "installed": wow::installed_version(g),
+            "clientVersion": wow::client_version(g),
             "playExe": s.play_exe.get(*g),
             "license": license::summary(g),
         })
@@ -109,6 +111,29 @@ async fn module_remove(game: String, module: String) -> Result<modules::Removed,
 
 #[tauri::command]
 async fn renew_license(game: String) -> Result<Value, String> { check_game(&game)?; license::refresh(&game).await }
+
+#[tauri::command]
+async fn install_guide_group(app: AppHandle, group: String) -> Result<Value, String> {
+    if !["alliance", "horde", "both"].contains(&group.as_str()) {
+        return Err("Unknown guide group".into());
+    }
+    let r = api::post("/api/launcher/guides", json!({ "action": "pull", "group": group })).await?;
+    let gid = r["group"].as_str().unwrap_or(&group).to_string();
+    let title = r["title"].as_str().unwrap_or("Nolvus Guides").to_string();
+    let count = r["count"].as_u64().unwrap_or(0) as u32;
+    let text = r["string"].as_str().ok_or("Site did not return an import string") ?.to_string();
+    let ir = tauri::async_runtime::spawn_blocking(move || guides::install_locked("forever", &gid, &title, count, &text))
+        .await
+        .map_err(|e| e.to_string())??;
+    let summary = guides::summary("forever");
+    let _ = app.emit("nolvus://guides", json!({
+        "group": ir.group, "title": ir.title, "count": ir.count, "action": ir.action, "summary": summary,
+    }));
+    Ok(json!({ "group": ir.group, "title": ir.title, "count": ir.count, "action": ir.action, "summary": summary }))
+}
+
+#[tauri::command]
+fn installed_guide_groups() -> Value { guides::summary("forever") }
 
 #[tauri::command]
 async fn modules(game: String) -> Result<Value, String> { check_game(&game)?; api::get(&format!("/api/modules?game={game}")).await }
@@ -341,7 +366,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            session, login, logout, games, releases, last_status, update, module_get, module_remove, renew_license, modules, feed,
+            session, login, logout, games, releases, last_status, update, module_get, module_remove, renew_license, install_guide_group, installed_guide_groups, modules, feed,
             set_game_dir, set_play_exe, get_settings, set_setting, play, add_character, open_link,
             check_self_update, wow_running, check_now, quit, pending_updates, test_toast, collect_now
         ])

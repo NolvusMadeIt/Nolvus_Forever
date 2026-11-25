@@ -138,3 +138,118 @@ pub fn is_running() -> bool {
 }
 #[cfg(not(windows))]
 pub fn is_running() -> bool { false }
+
+fn flavor_product(dir: &Path, fallback: &str) -> String {
+    let Ok(text) = std::fs::read_to_string(dir.join(".flavor.info")) else {
+        return fallback.to_string();
+    };
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let Some(hdr) = lines.next() else { return fallback.to_string(); };
+    let cols: Vec<&str> = hdr.split('|').map(|c| c.split('!').next().unwrap_or("").trim()).collect();
+    let idx = cols.iter().position(|&c| c == "Product Flavor").unwrap_or(0);
+    if let Some(row) = lines.next() {
+        let val = row.split('|').nth(idx).unwrap_or("").trim();
+        if !val.is_empty() { return val.to_string(); }
+    }
+    fallback.to_string()
+}
+
+pub fn parse_build_info_version(text: &str, product: &str) -> Option<String> {
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let hdr = lines.next()?;
+    let cols: Vec<&str> = hdr.split('|').map(|c| c.split('!').next().unwrap_or("").trim()).collect();
+    let prod_i = cols.iter().position(|&c| c == "Product")?;
+    let ver_i = cols.iter().position(|&c| c == "Version")?;
+    let act_i = cols.iter().position(|&c| c == "Active");
+    let mut fallback_ver: Option<String> = None;
+    for row in lines {
+        let parts: Vec<&str> = row.split('|').collect();
+        let prod = parts.get(prod_i).map(|s| s.trim()).unwrap_or("");
+        if !prod.eq_ignore_ascii_case(product) { continue; }
+        let ver = parts.get(ver_i).map(|s| s.trim()).unwrap_or("");
+        if ver.is_empty() { continue; }
+        let active = act_i.and_then(|i| parts.get(i)).map(|s| s.trim()).unwrap_or("1");
+        if active == "1" { return Some(ver.to_string()); }
+        if fallback_ver.is_none() { fallback_ver = Some(ver.to_string()); }
+    }
+    fallback_ver
+}
+
+#[cfg(windows)]
+fn exe_string_file_version(exe: &Path) -> Option<String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "version")]
+    extern "system" {
+        fn GetFileVersionInfoSizeW(lptstrFilename: *const u16, lpdwHandle: *mut u32) -> u32;
+        fn GetFileVersionInfoW(lptstrFilename: *const u16, dwHandle: u32, dwLen: u32, lpData: *mut u8) -> i32;
+        fn VerQueryValueW(pBlock: *const u8, lpSubBlock: *const u16, lplpBuffer: *mut *const std::ffi::c_void, puLen: *mut u32) -> i32;
+    }
+    fn wide(s: &str) -> Vec<u16> {
+        OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    }
+    let path_w: Vec<u16> = exe.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut handle: u32 = 0;
+    let size = unsafe { GetFileVersionInfoSizeW(path_w.as_ptr(), &mut handle) };
+    if size == 0 { return None; }
+    let mut buf = vec![0u8; size as usize];
+    if unsafe { GetFileVersionInfoW(path_w.as_ptr(), 0, size, buf.as_mut_ptr()) } == 0 { return None; }
+    let mut ptr: *const std::ffi::c_void = std::ptr::null();
+    let mut len: u32 = 0;
+    let trans_q = wide(r"\VarFileInfo\Translation");
+    let (lang, cp) = if unsafe { VerQueryValueW(buf.as_ptr(), trans_q.as_ptr(), &mut ptr, &mut len) } != 0 && !ptr.is_null() && len >= 4 {
+        let pair = unsafe { std::slice::from_raw_parts(ptr as *const u16, 2) };
+        (pair[0], pair[1])
+    } else {
+        (0x0409u16, 0x04b0u16)
+    };
+    let sub = wide(&format!("\\StringFileInfo\\{lang:04x}{cp:04x}\\FileVersion"));
+    if unsafe { VerQueryValueW(buf.as_ptr(), sub.as_ptr(), &mut ptr, &mut len) } != 0 && !ptr.is_null() && len > 0 {
+        let slice = unsafe { std::slice::from_raw_parts(ptr as *const u16, len as usize) };
+        let trimmed = slice.split(|&c| c == 0).next().unwrap_or(&[]);
+        let s = String::from_utf16_lossy(trimmed).trim().to_string();
+        if !s.is_empty() { return Some(s); }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn exe_string_file_version(_exe: &Path) -> Option<String> { None }
+
+/// Reads the installed WoW client version from .flavor.info + .build.info (or Wow.exe FileVersion string resource).
+pub fn client_version_in(dir: &Path, game: &str) -> Option<String> {
+    let default_prod = if game == "forever" { "wowf" } else { "wow" };
+    let prod = flavor_product(dir, default_prod);
+    for cand in [dir.join(".build.info"), dir.parent().map(|p| p.join(".build.info")).unwrap_or_default()] {
+        if cand.is_file() {
+            if let Ok(text) = std::fs::read_to_string(&cand) {
+                if let Some(v) = parse_build_info_version(&text, &prod) { return Some(v); }
+            }
+        }
+    }
+    let exe = dir.join("Wow.exe");
+    if exe.is_file() {
+        return exe_string_file_version(&exe);
+    }
+    None
+}
+
+pub fn client_version(game: &str) -> Option<String> {
+    let dir = game_dir(game)?;
+    client_version_in(&dir, game)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn parses_build_info_for_wowf() {
+        let sample = concat!(
+            "Branch!STRING:0|Active!DEC:1|Build Key!HEX:16|CDN Key!HEX:16|Install Key!HEX:16|IM Size!DEC:4|CDN Path!STRING:0|CDN Hosts!STRING:0|CDN Servers!STRING:0|Tags!STRING:0|Armadillo!STRING:0|Last Activated!STRING:0|Version!STRING:0|KeyRing!HEX:16|Product!STRING:0\n",
+            "us|1|aaa|bbb|||||||||12.1.5.70961|ccc|wow\n",
+            "us|1|ddd|eee|||||||||1.60.1.71091||wowf\n"
+        );
+        assert_eq!(parse_build_info_version(sample, "wowf").as_deref(), Some("1.60.1.71091"));
+        assert_eq!(parse_build_info_version(sample, "wow").as_deref(), Some("12.1.5.70961"));
+    }
+}

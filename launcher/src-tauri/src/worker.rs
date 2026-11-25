@@ -135,12 +135,71 @@ pub async fn feed() -> Result<Value, String> {
 
 async fn heartbeat(app: &AppHandle) {
     use tauri::Manager;
-    let games: Vec<Value> = GAMES.iter().map(|g| json!({ "game": g, "installed": crate::wow::installed_version(g), "found": crate::wow::game_dir(g).is_some() })).collect();
+    let games: Vec<Value> = GAMES.iter().map(|g| json!({
+        "game": g,
+        "installed": crate::wow::installed_version(g),
+        "clientVersion": crate::wow::client_version(g),
+        "found": crate::wow::game_dir(g).is_some(),
+    })).collect();
     let open = app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
     let _ = crate::api::post("/api/launcher/heartbeat", json!({
         "version": env!("CARGO_PKG_VERSION"), "device": crate::license::device_id(), "games": games, "open": open,
         "wowRunning": crate::wow::is_running(),
     })).await;
+}
+
+pub async fn poll_guides(app: &AppHandle) {
+    use tauri::Manager;
+    let open = app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
+    let device = crate::license::device_id();
+    let url = format!(
+        "/api/launcher/guides?poll=1&device={}&version={}&wowRunning={}&open={}",
+        url::form_urlencoded::byte_serialize(device.as_bytes()).collect::<String>(),
+        env!("CARGO_PKG_VERSION"),
+        if crate::wow::is_running() { 1 } else { 0 },
+        if open { 1 } else { 0 }
+    );
+    let Ok(r) = crate::api::get(&url).await else { return; };
+    let Some(jobs) = r["jobs"].as_array() else { return; };
+    for job in jobs {
+        let Some(job_id) = job["id"].as_i64() else { continue; };
+        let group_id = job["groupId"].as_str().unwrap_or("");
+        let title = job["title"].as_str().unwrap_or("Nolvus Guides");
+        let count = job["count"].as_u64().unwrap_or(0) as u32;
+        let payload = job["string"].as_str().unwrap_or("");
+        if group_id.is_empty() || payload.is_empty() { continue; }
+        let res = {
+            let gid = group_id.to_string();
+            let t = title.to_string();
+            let s = payload.to_string();
+            tauri::async_runtime::spawn_blocking(move || crate::guides::install_locked("forever", &gid, &t, count, &s))
+                .await
+                .map_err(|e| e.to_string())
+                .and_then(|x| x)
+        };
+        match res {
+            Ok(ir) => {
+                let _ = crate::api::post("/api/launcher/guides", json!({
+                    "action": "ack", "jobId": job_id, "status": "installed", "actionTaken": ir.action, "device": device,
+                })).await;
+                let _ = app.emit("nolvus://guides", json!({
+                    "group": ir.group, "title": ir.title, "count": ir.count, "action": ir.action,
+                    "summary": crate::guides::summary("forever"),
+                }));
+                let msg = match ir.action.as_str() {
+                    "reload" => format!("{} ({} guides) installed. In game, type /reload.", ir.title, ir.count),
+                    _ => format!("{} ({} guides) installed.", ir.title, ir.count),
+                };
+                crate::updates::show_toast(app, "Guides installed", &msg);
+            }
+            Err(e) => {
+                let _ = crate::api::post("/api/launcher/guides", json!({
+                    "action": "ack", "jobId": job_id, "status": "failed", "error": e, "device": device,
+                })).await;
+                let _ = app.emit("nolvus://note", json!({ "error": format!("Guides ({group_id}): {e}") }));
+            }
+        }
+    }
 }
 
 /// Is a newer signed launcher out? (Tauri updater check only, nothing is downloaded.)
@@ -215,6 +274,20 @@ async fn install_pending_inner(app: &AppHandle) {
 }
 
 pub fn start(app: AppHandle) {
+    let app_guides = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        loop {
+            if crate::secure_store::load_token().is_some() {
+                poll_guides(&app_guides).await;
+            }
+            let open = {
+                use tauri::Manager;
+                app_guides.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false)
+            };
+            tokio::time::sleep(std::time::Duration::from_secs(if open { 5 } else { 15 })).await;
+        }
+    });
     tauri::async_runtime::spawn(async {
         tokio::time::sleep(std::time::Duration::from_secs(20)).await;
         loop {
@@ -223,7 +296,7 @@ pub fn start(app: AppHandle) {
         }
     });
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
         let mut last_round: i64 = 0;
         loop {
             if crate::secure_store::load_token().is_some() {

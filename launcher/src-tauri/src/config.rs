@@ -32,3 +32,7 @@ pub const UPDATE_LIST_GAMES: &[&str] = &["forever"];
 /// Largest zip the launcher will accept.
 pub const MAX_ZIP_BYTES: u64 = 300 * 1024 * 1024;
 
+
+/// The file and line the addon reads launcher-installed account-locked guides from (Core/Import.lua reads NolvusModuleQueue.lockedGuides).
+pub const INSTALLED_GUIDES_FILE: &str = "Nolvus_Guides/Core/InstalledGuides.lua";
+pub const INSTALLED_GUIDES_PREFIX: &str = "do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q; Q.lockedGuides = ";
