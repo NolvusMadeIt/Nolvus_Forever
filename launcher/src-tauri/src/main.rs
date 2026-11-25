@@ -358,7 +358,7 @@ fn main() {
         let code = selftest::run(args.get(2).map(std::path::PathBuf::from));
         std::process::exit(code);
     }
-    let start_hidden = args.iter().any(|a| a == "--tray");
+    let start_hidden = args.iter().any(|a| a == "--tray") && !args.iter().any(|a| a.starts_with("nolvus:"));
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -373,6 +373,7 @@ fn main() {
         .setup(move |app| {
             if let Ok(e) = std::env::current_exe() { let _ = std::fs::remove_file(e.with_extension("exe.old")); }
             install::drop_old_backups();
+            settings::register_shell();
             tray(app)?;
             if !start_hidden { show_main(app.handle()); }
             worker::start(app.handle().clone());

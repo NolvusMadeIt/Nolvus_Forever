@@ -276,9 +276,9 @@ async fn install_pending_inner(app: &AppHandle) {
 pub fn start(app: AppHandle) {
     let app_guides = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
         loop {
             if crate::secure_store::load_token().is_some() {
+                heartbeat(&app_guides).await;
                 poll_guides(&app_guides).await;
             }
             let open = {
