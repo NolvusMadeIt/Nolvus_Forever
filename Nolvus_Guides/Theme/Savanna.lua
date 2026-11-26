@@ -17,7 +17,7 @@ local floor, type, ipairs, pairs = math.floor, type, ipairs, pairs
 local SV = {
 	-- panels (StepPanel.lua NAVY) and the header (NAVY_HEAD): base colour and the lighter top shade
 	bg = { 0.047, 0.078, 0.165 }, bgTop = { 0.125, 0.190, 0.360 },
-	head = { 0.055, 0.086, 0.180 }, headTop = { 0.150, 0.225, 0.420 },
+	head = { 0.055, 0.086, 0.180 }, headHi = { 0.150, 0.225, 0.420 },
 	-- the travel notice card (StepPanel.lua alertCard tint)
 	alert = { 0.110, 0.071, 0.031 }, alertTop = { 0.260, 0.165, 0.060 },
 	-- the hairline round every piece (Theme.lua c.edge, alphas top 0.35 / bottom 0.25 / sides 0.28),
@@ -52,7 +52,9 @@ end
 
 -- every yellow / orange accent: the player's class colour (C_ClassColor / RAID_CLASS_COLORS)
 function Theme.SavannaAccent()
-	local r, g, b = Theme.ClassColor and Theme.ClassColor()
+	-- Lua `and` only keeps the first return, so do not write `fn and fn()`.
+	local r, g, b
+	if Theme.ClassColor then r, g, b = Theme.ClassColor() end
 	if type(r) == "number" and type(g) == "number" and type(b) == "number" then return r, g, b end
 	return SV.amber[1], SV.amber[2], SV.amber[3]
 end
@@ -118,14 +120,26 @@ local function tex(f, k, key, layer, sub)
 	return t
 end
 
--- a solid top-to-bottom shade (both ends opaque)
-local function shade(t, top, bottom)
-	if t.SetGradient and CreateColor then
-		t:SetVertexColor(1, 1, 1, 1)
-		t:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
-	else
-		t:SetVertexColor(bottom[1], bottom[2], bottom[3], 1)
+-- Forever 1.60 Texture:SetGradient(orientation, minColor, maxColor) takes ColorMixins
+-- (SimpleTextureBaseAPIDocumentation.lua). minColor is the bottom of a VERTICAL gradient.
+-- The solid colour is applied first so a failed or missing gradient never leaves a white fill.
+local function rgb(c)
+	if type(c) == "table" then
+		if type(c[1]) == "number" and type(c[2]) == "number" and type(c[3]) == "number" then return c[1], c[2], c[3] end
+		if type(c.r) == "number" and type(c.g) == "number" and type(c.b) == "number" then return c.r, c.g, c.b end
 	end
+end
+
+local function shade(t, top, bottom)
+	local br, bg, bb = rgb(bottom)
+	local tr, tg, tb = rgb(top)
+	if not br then br, bg, bb = tr, tg, tb end
+	if not (t and br) then return end
+	t:SetVertexColor(br, bg, bb, 1)
+	if not (tr and t.SetGradient and CreateColor) then return end
+	local minC, maxC = CreateColor(br, bg, bb, 1), CreateColor(tr, tg, tb, 1)
+	local ok = pcall(t.SetGradient, t, "VERTICAL", minC, maxC)
+	if not ok then t:SetVertexColor(br, bg, bb, 1) end
 end
 
 local function logo(f, k)
@@ -149,7 +163,11 @@ local function logo(f, k)
 	o.Glyph:SetSize(SV.logoGlyph, SV.logoGlyph)
 	o.Disc:SetDrawLayer("ARTWORK", 1)
 	o.Ring:SetDrawLayer("ARTWORK", 0)
-	o.Disc:SetVertexColor(SV.headTop[1], SV.headTop[2], SV.headTop[3], 1)
+	do
+		local hr, hg, hb = rgb(SV.headHi)
+		if not hr then hr, hg, hb = rgb(SV.head) end
+		o.Disc:SetVertexColor(hr or 0.055, hg or 0.086, hb or 0.180, 1)
+	end
 	local r, g, b = Theme.SavannaAccent()
 	o.Ring:SetVertexColor(r, g, b, 1)
 	o:SetFrameLevel(f:GetFrameLevel() + 30)
@@ -202,7 +220,7 @@ function Theme.SavannaDress(f, kind, opts)
 	local headTo = opts.headTo
 	if headTo and headTo.GetBottom and headTo:IsShown() then
 		hd:SetPoint("BOTTOM", headTo, "BOTTOM", 0, 0)
-		shade(hd, SV.headTop, SV.head)
+		shade(hd, SV.headHi, SV.head)
 	else
 		hd:SetHeight(kind == "menu" and SV.menuShade or SV.cardShade)
 		shade(hd, groundTop, ground)
