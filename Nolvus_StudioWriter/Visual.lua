@@ -1,4 +1,7 @@
-local ns = Nolvus
+-- Nolvus Guides Studio Writer (3.0): the 2.x writer window, loaded on demand by Nolvus_Guides.
+local NG = NolvusGuides
+if not (NG and NG.Legacy) then return end
+local ns = NG.Legacy
 local L, Theme, W, UI = ns.L, ns.Theme, ns.Widgets, ns.UI
 local SV = UI and UI.Studio
 if not SV then return end

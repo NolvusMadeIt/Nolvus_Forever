@@ -1,4 +1,7 @@
-local ns = Nolvus
+-- Nolvus Guides Studio Writer (3.0): the 2.x writer window, loaded on demand by Nolvus_Guides.
+local NG = NolvusGuides
+if not (NG and NG.Legacy) then return end
+local ns = NG.Legacy
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
 local L = ns.L
 local format, floor, max, min, ipairs, pairs, type, tostring, tonumber = string.format, math.floor, math.max, math.min, ipairs, pairs, type, tostring, tonumber
@@ -4675,20 +4678,7 @@ do
 		u.pv = (win:IsShown() and PV.IsShown()) or (not win:IsShown() and u.pv) or nil
 	end)
 end
-do
-	local f = CreateFrame("Frame")
-	f:RegisterEvent("PLAYER_ENTERING_WORLD")
-	f:SetScript("OnEvent", function(self)
-		self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-		local u = SV.UIState()
-		if u.open and SV.Pref("restore") then
-			ns.After(1, function()
-				if InCombatLockdown and InCombatLockdown() then return end
-				if not SV.IsShown() then SV.Show() end
-			end)
-		end
-	end)
-end
+-- reopening it after a login is Nolvus_Guides' job (Studio/Writer.lua): this file is not loaded then
 
 local gutterCache = { w = 0, f = nil, rows = {} }
 function SV.GutterLines(text, width, lineH)
@@ -4970,14 +4960,7 @@ end
 function SV.IsShown() return win ~= nil and win:IsShown() end
 
 ns.On("SHOW_STUDIO", SV.Show)
-ns.RegisterCommand("studio", function() SV.Toggle() end, L["Open the Studio Writer: write and play your own guides"])
-
-if UI.RegisterSection then
-	UI.RegisterSection({
-		key = "Studio", label = L["Studio Writer"], icon = "icon-note", order = 85, foot = true,
-		open = function() SV.Show() end,
-	})
-end
+-- the main window's Studio Writer page opens this window (no slash command, no extra page)
 
 function SV.UIState()
 	local db = ns.DB()

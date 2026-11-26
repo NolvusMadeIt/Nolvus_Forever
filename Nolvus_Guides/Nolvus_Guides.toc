@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides
 ## Notes: Leveling guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.21
+## Version: 3.0.22
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
@@ -79,6 +79,7 @@ Screens\Picker.lua
 Screens\Kit.lua
 Studio\Bridge.lua
 Studio\Studio.lua
+Studio\Writer.lua
 Screens\DungeonsPage.lua
 Screens\LookupPage.lua
 Screens\StudioPage.lua

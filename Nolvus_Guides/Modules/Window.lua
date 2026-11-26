@@ -233,7 +233,13 @@ local function acquireRow(i)
 	local r = rows[i]
 	if r then return r end
 	r = newBlock(content, "Button")
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	r:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			-- authors: edit this step (or one of its quests) in the Studio Writer
+			if self.index and NG.ShowStepMenu then NG:ShowStepMenu(self, self.index) end
+			return
+		end
 		if button == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() then
 			if NG.AddStickyStep and self.index then NG:AddStickyStep(self.index) end
 			return

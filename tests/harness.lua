@@ -95,7 +95,7 @@ local function lenient(o, what)
 		local verb = k:match("^(%u%l+)")
 		local VERBS = { Set=1, Get=1, Is=1, Has=1, Enable=1, Disable=1, Register=1, Unregister=1, Create=1, Clear=1, Lock=1,
 			Unlock=1, Start=1, Stop=1, Add=1, Hook=1, Can=1, Play=1, Adjust=1, Scroll=1, Update=1, Click=1, Raise=1, Lower=1,
-			Release=1, Init=1, Show=1, Hide=1, Remove=1, Reset=1, Apply=1, Refresh=1, Fade=1, Mark=1 }
+			Release=1, Init=1, Show=1, Hide=1, Remove=1, Reset=1, Apply=1, Refresh=1, Fade=1, Mark=1, Highlight=1 }
 		if verb and VERBS[verb] then
 			MISSING_METHODS[what .. ":" .. k] = true
 			local NILS = { GetParent=1, GetName=1, GetRegions=1, GetChildren=1, GetFont=1, GetTexture=1, GetAtlas=1, GetScript=1,
@@ -400,6 +400,7 @@ local function Frame(kind, name, parent, inherit)
 	function o:RegisterForClicks(...)
 		clicks = {}
 		for i = 1, select("#", ...) do clicks[select(i, ...)] = true end
+		o.psClicks = clicks
 	end
 	function o:CanClick()
 		return mouse and (clicks.LeftButtonUp or clicks.AnyUp or clicks[1] ~= nil)
@@ -467,7 +468,7 @@ local function Frame(kind, name, parent, inherit)
 	function o:LockHighlight() end
 	function o:UnlockHighlight() end
 	function o:GetID() return o._id end
-	function o:RegisterEvent() end
+	function o:RegisterEvent(ev) o.psEvents = o.psEvents or {}; o.psEvents[ev] = true end
 	if inherit == "MinimalSliderWithSteppersTemplate" then o.Slider = Frame("Slider") end
 	if inherit == "UIPanelScrollFrameTemplate" then
 		local sb = Frame("Slider", name and (name .. "ScrollBar"))
@@ -1599,6 +1600,146 @@ do
 	end
 	if SlashCmdList.NOLVUSREC then fail("the Recorder must not add its own slash command") end
 	if _G.NolvusOptions then NolvusOptions:Hide() end
+end
+
+-- 3.0.22: the Studio Writer window (Nolvus_StudioWriter, loaded on demand) and tracker right-click edit.
+do
+	local WRITER_DIR = ADDON_DIR:gsub("Nolvus_Guides/$", "") .. "Nolvus_StudioWriter/"
+	local loadedW = false
+	C_AddOns.IsAddOnLoaded = function(name) return name == "Nolvus_StudioWriter" and loadedW end
+	C_AddOns.LoadAddOn = function(name)
+		if name ~= "Nolvus_StudioWriter" then return false, "MISSING" end
+		local toc = io.open(WRITER_DIR .. "Nolvus_StudioWriter.toc"):read("*a")
+		if not toc:find("## LoadOnDemand: 1", 1, true) then fail("the Studio Writer must be load on demand") end
+		if not toc:find("## Version: " .. (io.open(ADDON_DIR .. "Nolvus_Guides.toc"):read("*a"):match("## Version: (%S+)")), 1, true) then
+			fail("Nolvus_StudioWriter does not carry the suite version")
+		end
+		for f in toc:gmatch("\n([%w_]+%.lua)") do
+			local fn, err = loadfile(WRITER_DIR .. f)
+			if not fn then fail("loadfile " .. f .. ": " .. tostring(err)) else fn("Nolvus_StudioWriter", {}) end
+		end
+		loadedW = true
+		return true
+	end
+	local L = NG.Legacy
+	if L.UI.Studio then fail("the Studio Writer window must not load before it is opened") end
+	local ok, why = NG:OpenStudioWriter()
+	if not ok then fail("Studio Writer did not open: " .. tostring(why)) end
+	local SV = L.UI.Studio
+	if not (SV and SV.IsShown and SV.IsShown()) then fail("Studio Writer window not shown") else
+		local A = SV.Internals()
+		-- File menu: Example Quest, read-only
+		A.openExample()
+		local key = SV.Active()
+		if key ~= L.Studio.EXAMPLE_KEY then fail("Example Quest did not open") end
+		if not SV.ReadOnly() then fail("Example Quest must be read-only") end
+		-- a new guide opens in Visual mode by default; Code mode and back keep the same text
+		SV.OpenDraft(L.Studio.NewDraft())
+		local k2, b = SV.Active()
+		if k2 == L.Studio.EXAMPLE_KEY then fail("a new draft did not open") end
+		if not (b and SV.Visual) then fail("new guide did not open in the writer") else
+			if SV.Visual.Mode(b) ~= "visual" then fail("Visual mode is not the default (got " .. tostring(SV.Visual.Mode(b)) .. ")") end
+			local before = b.text
+			SV.Visual.SetMode("code")
+			if SV.Visual.Mode(b) ~= "code" then fail("Code mode did not switch on") end
+			SV.ApplyText(before .. "\nstep Added in code\n  goto 50,50\n", #before)
+			SV.Visual.SetMode("visual")
+			if SV.Visual.Mode(b) ~= "visual" then fail("Visual mode did not switch back on") end
+			local _, b2 = SV.Active()
+			if not (b2.text:find("Added in code", 1, true)) then fail("text typed in Code mode is not in Visual mode's guide") end
+			local VM = SV.VM
+			if VM and VM.Parse then
+				local okp, model = pcall(VM.Parse, b2.text)
+				if not okp then fail("Visual model could not read the code text: " .. tostring(model)) end
+			end
+		end
+		-- a smoke run over the writer's actions and menus on a real draft (no errors)
+		local _, Mx = select(1, SV.Internals()), select(3, SV.Internals())
+		local smoke = { "check", "play", "properties", "guideNotes", "previewTracker", "preferences", "about",
+			"reformat", "showFind", "askStep", "newGuide", "copyGuideText", "shareString", "openSavedItems", "builtinItems", "getSessions" }
+		for _, name in ipairs(smoke) do
+			if type(A[name]) == "function" then
+				local oks, err = pcall(A[name])
+				if not oks then fail("writer action " .. name .. ": " .. tostring(err)) end
+			end
+		end
+		for name, fn in pairs(Mx or {}) do
+			if type(fn) == "function" then
+				local oks, err = pcall(fn)
+				if not oks then fail("writer menu " .. name .. ": " .. tostring(err)) end
+			end
+		end
+		local okm, errm = pcall(SV.ContextMenu)
+		if not okm then fail("writer context menu: " .. tostring(errm)) end
+		if SV.Visual and SV.Visual.RenderToolbox and SV.SidePage("add") then
+			local okt, errt = pcall(SV.Visual.RenderToolbox, SV.SidePage("add"))
+			if not okt then fail("Visual toolbox: " .. tostring(errt)) end
+		end
+		-- the icon picker opens with the game's lists and our NPC names
+		local IP = SV.IconPicker
+		if not IP then fail("icon picker missing") else
+			local okc, cats = pcall(IP.Categories)
+			if not okc then fail("icon picker categories: " .. tostring(cats)) else
+				local hasNpc = false
+				for _, c in ipairs(cats) do if c.key == "npcs" then hasNpc = true end end
+				if not hasNpc then fail("icon picker has no NPC list from our QuestDB") end
+			end
+			if IP.Show then
+				local oks, err = pcall(IP.Show)
+				if not oks then fail("icon picker did not open: " .. tostring(err)) end
+				if _G.NolvusStudioIcons then NolvusStudioIcons:Hide() end
+			end
+		end
+		-- open tabs, mode and the window are kept for the next session
+		for _, fr in ipairs(frames) do
+			local on = fr.psEvents and fr.psEvents.PLAYER_LOGOUT and fr:GetScript("OnEvent")
+			if on then on(fr, "PLAYER_LOGOUT") end
+		end
+		local u = NG.db.studioUI
+		if not (u and u.open) then fail("the writer did not remember it was open") end
+		local found = false
+		for _, cs in pairs(NG.db.studioChars or {}) do
+			if type(cs.studio) == "table" and type(cs.studio.open) == "table" and #cs.studio.open > 0 then found = true end
+		end
+		if not found then fail("open tabs were not kept") end
+	end
+	-- tracker right-click: edit the step's quest in Studio (a built-in guide is copied first, then reused)
+	local builtin
+	for _, g in ipairs(NG:GuideList()) do if g.category ~= "Studio" then builtin = g.id break end end
+	NG:LoadGuideById(builtin)
+	if NG:CurrentGuideId() ~= builtin then fail("could not load a built-in guide for the right-click test") else
+		local idx, quest
+		for i = 1, 40 do
+			local ids = NG:StepQuestIDs(i)
+			if ids and ids[1] then idx, quest = i, ids[1] break end
+		end
+		local items = NG:StepMenuItems(idx or 1, { { text = "Show the guide window" } })
+		if #items < 2 then fail("tracker step menu has no Studio item") end
+		local okE, why2 = NG:EditStepInStudio(idx or 1, quest)
+		if not okE then fail("Edit in Studio failed: " .. tostring(why2)) else
+			local key, b = SV.Active()
+			local info = L.Studio.DraftInfo(key)
+			if not (info and info.copyOf == builtin) then fail("Edit in Studio did not open the copy of " .. tostring(builtin)) end
+			if NG:CurrentGuideId() ~= builtin then fail("Edit in Studio must not change the guide being played") end
+			if quest and b then
+				local line = b.text:sub(SV.Cursor() + 1):match("^[^\n]*") or ""
+				if not line:find(tostring(quest), 1, true) then fail("cursor not on quest " .. quest .. " (line: " .. line .. ")") end
+			end
+			local n = #L.Studio.Drafts()
+			NG:EditStepInStudio(idx or 1, quest)
+			if #L.Studio.Drafts() ~= n then fail("a second Edit in Studio made another copy") end
+		end
+		-- the step list window's rows take right-clicks
+		local any
+		for _, fr in ipairs(frames) do
+			if fr.psClicks and fr.index and fr:GetScript("OnClick") then any = fr break end
+		end
+		if any then
+			local okr, err = pcall(any:GetScript("OnClick"), any, "RightButton")
+			if not okr then fail("step row right-click: " .. tostring(err)) end
+		end
+	end
+	SV.Hide()
 end
 
 local miss = {}

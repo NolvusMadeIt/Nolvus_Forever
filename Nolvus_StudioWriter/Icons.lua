@@ -1,4 +1,7 @@
-local ns = Nolvus
+-- Nolvus Guides Studio Writer (3.0): the 2.x writer window, loaded on demand by Nolvus_Guides.
+local NG = NolvusGuides
+if not (NG and NG.Legacy) then return end
+local ns = NG.Legacy
 local L, Theme, W, UI = ns.L, ns.Theme, ns.Widgets, ns.UI
 local SV = UI and UI.Studio
 if not SV then return end
@@ -11,16 +14,9 @@ SV.IconPicker = IP
 local COLS, VIS_ROWS, CELL = 10, 7, 40
 local LIST_ROWS = 14
 
-function IP.Data()
-	if ns.StudioData then return ns.StudioData end
-	if InCombatLockdown and InCombatLockdown() then return nil end
-	local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
-	if load and not IP.psTried then
-		IP.psTried = true
-		pcall(load, "Nolvus_StudioData")
-	end
-	return ns.StudioData
-end
+-- 3.0: no Nolvus_StudioData (4 MB of name lists). Icons come from the game's own macro icon
+-- lists and NPC names from our own NGForeverDB QuestDB, both read only when the picker opens.
+function IP.Data() return nil end
 
 local function gameList(fnName)
 	local fn = _G[fnName]
@@ -47,25 +43,13 @@ function IP.Categories()
 	local function add(c) if c then cats[#cats + 1] = c end end
 	add(gameList("GetMacroIcons") and { key = "game", label = L["Spell and ability icons (game)"], list = function() return gameList("GetMacroIcons") end })
 	add(gameList("GetMacroItemIcons") and { key = "gameitems", label = L["Item icons (game)"], list = function() return gameList("GetMacroItemIcons") end })
-	local D = IP.Data()
-	if D and D.iconGroups then
-		for _, g in ipairs(D.iconGroups) do
-			local grp = g
-			add({ key = "d:" .. grp.key, label = grp.label, list = function()
-				local out = {}
-				for icon, item, names in ("\n" .. grp.icons):gmatch("\n([^\t\n]+)\t(%d*)\t([^\n]*)") do
-					out[#out + 1] = { icon = tonumber(icon) or icon, item = tonumber(item), name = names }
-				end
-				return out
-			end })
-		end
-	end
-	if D and D.npcs then
+	local C = ns.Codex
+	if C and type(C.Each) == "function" then
 		add({ key = "npcs", label = L["NPCs"], npc = true, list = function()
 			local out = {}
-			for id, name, kind in ("\n" .. D.npcs):gmatch("\n(%d+)\t([^\t\n]*)\t([^\n]*)") do
-				out[#out + 1] = { npc = tonumber(id), name = name, kind = kind ~= "" and kind or nil }
-			end
+			pcall(C.Each, "npc", function(id, name)
+				if type(name) == "string" and name ~= "" then out[#out + 1] = { npc = id, name = name } end
+			end)
 			return out
 		end })
 	end
@@ -316,7 +300,7 @@ local function build()
 		none:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -44)
 		none:SetWidth(146)
 		none:SetWordWrap(true)
-		none:SetText(L["No icon lists: the game gave none and Nolvus_StudioData is not loaded. Type an icon name or id in the search."])
+		none:SetText(L["No icon lists: the game gave none. Type an icon name or id in the search."])
 	end
 	local grid = CreateFrame("Frame", nil, f)
 	grid:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -8)

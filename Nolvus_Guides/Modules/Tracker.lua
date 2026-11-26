@@ -169,7 +169,13 @@ local function onHeaderClick(self, block, mouseButton)
 	local g = guideView()
 	local idx = block.guideIndex
 	if mouseButton == "RightButton" then
-		if NG.Set then NG:Set("showWindow", true) end
+		-- the guide window as before, plus editing this step's quests in the Studio Writer
+		local showWin = { text = "Show the guide window", onClick = function() if NG.Set then NG:Set("showWindow", true) end end }
+		if NG.ShowStepMenu then
+			NG:ShowStepMenu(block, idx or (g and g.current) or 1, { showWin })
+		elseif NG.Set then
+			NG:Set("showWindow", true)
+		end
 		return
 	end
 	if mouseButton == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() then

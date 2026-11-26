@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Nolvus Guides Studio Writer
-## Notes: Part of Nolvus Guides: the Studio Writer window for writing your own guides. Loaded on demand.
+## Notes: Part of Nolvus Guides: the Studio Writer window (Visual and Code modes, icon picker) for writing your own guides. Loaded on demand.
 ## Author: Nolvus Guides
-## Version: 2.1.2
+## Version: 3.0.22
 ## Category: Nolvus Guides
 ## Group: Nolvus_Guides
 ## LoadOnDemand: 1
@@ -10,6 +10,7 @@
 ## X-Nolvus-Module: studiowriter
 ## X-License: GPL-3.0-only
 
+Glue.lua
 Studio.lua
 Icons.lua
 Visual.lua
