@@ -787,10 +787,20 @@ do
 		if not has("-accept:Accept Your Place in the World from Kaltunk") then fail("step 1 accept line missing:\n" .. cardLines()) end
 		if not has("-turnin:Turn in Your Place in the World to Gornek") then fail("upcoming turn-in line missing") end
 		if has("Vile Familiars") then fail("warlock-only quest shown to a mage") end
+		local first = V.steps[1].lines[1]
+		if not (first and first.next and first.text == "Next: Accept Your Place in the World from Kaltunk") then
+			fail("Next line missing or wrong: " .. tostring(first and first.text))
+		end
+		local wp = NG.guideWaypoint
+		if not (wp and wp.mapID == 1411 and math.abs(wp.x - 0.4329) < 1e-6 and wp.radius == 6) then
+			fail("arrow does not point at Kaltunk")
+		end
 		local W = TEST_WORLD
 		W.onq[4641] = true; fire("QUEST_ACCEPTED", 4641)
 		if not has("+accept:Accept Your Place in the World") then fail("accepted quest not ticked:\n" .. cardLines()) end
 		if V.current ~= 1 then fail("advanced too early") end
+		if V.steps[1].lines[1].text ~= "Next: Turn in Your Place in the World to Gornek" then fail("Next did not move to the turn-in: " .. V.steps[1].lines[1].text) end
+		if not (NG.guideWaypoint and math.abs(NG.guideWaypoint.x - 0.4206) < 1e-6) then fail("arrow did not move to Gornek") end
 		W.onq[4641] = nil; W.done[4641] = true; fire("QUEST_TURNED_IN", 4641); fire("QUEST_REMOVED", 4641)
 		if not has("-accept:Accept Cutting Teeth from Gornek") then fail("follow-up accept missing:\n" .. cardLines()) end
 		W.onq[788] = true; fire("QUEST_ACCEPTED", 788)
@@ -802,6 +812,19 @@ do
 		W.obj[788] = { { numFulfilled = 3, numRequired = 10, finished = false } }
 		fire("QUEST_LOG_UPDATE")
 		if not has("-kill:Kill Mottled Boar (3/10)") then fail("kill count not shown:\n" .. cardLines()) end
+		if V.steps[2].lines[1].text ~= "Next: Kill Mottled Boar (3/10)" then fail("Next is not the kill with its count") end
+		-- Area jobs: the arrow takes the nearest spot, then moves on when you get there.
+		local a1 = NG.guideWaypoint
+		if not (a1 and a1.radius == 25) then fail("arrow is not on a kill/collect area") end
+		local k1 = a1 and a1.key
+		V.onArrive(a1)
+		local a2 = NG.guideWaypoint
+		if not a2 or a2.key == k1 then fail("arrow did not move to the next area spot on arrival") end
+		-- An objective the game has not loaded yet (no count) must not tick.
+		W.obj[97279] = { { numFulfilled = 0, numRequired = 0, finished = true, text = "" } }
+		fire("QUEST_LOG_UPDATE")
+		if has("+collect:Collect Abandoned Training Weapon") then fail("unloaded objective was ticked") end
+		W.obj[97279] = nil
 		if not has("-goto:Go to The Den") then fail("goto line missing") end
 		if not has("~note:") then fail("step note line missing") end
 		W.ready[788] = true; W.obj[788] = { { numFulfilled = 10, numRequired = 10, finished = true } }
@@ -839,6 +862,7 @@ do
 		{ title = "C", label = "stop", goals = { { t = "accept", quest = 5, title = "Five" } } },
 		{ title = "Grp", when = { { k = "group", q = 7 } }, goals = { { t = "accept", quest = 7, title = "Seven" } } },
 		{ title = "Train", goals = { { t = "train", class = true } } },
+		{ title = "Walk", goals = { { t = "goto", map = 1411, x = 50, y = 50, text = "the gate" } } },
 	} end }
 	E.Load(test)
 	E.Evaluate()
@@ -858,7 +882,11 @@ do
 	if V2.current ~= 8 then fail("did not reach the train step") end
 	if not has("-train:Train your class skills") then fail("train line missing") end
 	V2.onCheck(8, true)
-	if not V2.title:find("finished", 1, true) then fail("guide end not shown") end
+	if V2.current ~= 9 then fail("did not reach the walk step") end
+	if not (NG.guideWaypoint and NG.guideWaypoint.radius == 12) then fail("arrow not on the place to go") end
+	V2.onArrive(NG.guideWaypoint)
+	if not V2.title:find("finished", 1, true) then fail("arriving did not finish the walk step / guide end not shown") end
+	if NG.guideWaypoint then fail("arrow target not cleared at the end") end
 	NG:RefreshWindow()
 end
 
@@ -881,6 +909,19 @@ do
 		end
 	end
 	if seen == 0 then fail("current step lines were not drawn") end
+	local titles = 0
+	for _, fs in ipairs(ALL_FONTSTRINGS) do
+		local live = not fs._hidden and not (fs._parent and fs._parent.IsShown and not fs._parent:IsShown())
+		if live and type(fs._text) == "string" and fs._text:match("^%d+%. The Den$") then titles = titles + 1 end
+	end
+	if titles ~= 1 then fail("current step title drawn " .. titles .. " times (duplicate bar)") end
+	local foot
+	for _, fs in ipairs(ALL_FONTSTRINGS) do
+		if type(fs._text) == "string" and fs._text:match("^Step %d+ of %d+$") then foot = fs._text end
+	end
+	if foot ~= "Step 3 of " .. (function() local n = 0 for _, r in ipairs(E.view.steps) do if not r.hidden then n = n + 1 end end return n end)() then
+		fail("footer wrong: " .. tostring(foot))
+	end
 	if overflow then fail("a step line is wider than the window: " .. overflow) end
 	for _, t in ipairs(ALL_TEXTURES) do
 		if t._file == "Interface\\GossipFrame\\AvailableQuestIcon" then icons = icons + 1 end

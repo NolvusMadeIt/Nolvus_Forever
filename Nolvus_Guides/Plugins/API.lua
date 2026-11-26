@@ -13,7 +13,7 @@
 --       onCheck  = function(index, done) end,    -- the current step's box was ticked
 --       onArrive = function(waypoint) end,       -- arrow reached the step waypoint
 --   })
---   NolvusGuides:SetStepWaypoint(mapID, x, y, title)   -- x, y are 0..1
+--   NolvusGuides:SetStepWaypoint(mapID, x, y, title, radius, key)   -- x, y are 0..1; radius in yards
 --   NolvusGuides:ClearStepWaypoint()
 --   NolvusGuides:Refresh()
 local _, NG = ...
@@ -29,8 +29,10 @@ function NG:UnloadGuide()
 	self:Refresh()
 end
 
-function NG:SetStepWaypoint(mapID, x, y, title)
-	self.guideWaypoint = { mapID = mapID, x = x, y = y, title = title }
+-- radius: arrival distance in yards for this point (optional); key: the plugin's own id,
+-- handed back in onArrive(waypoint).
+function NG:SetStepWaypoint(mapID, x, y, title, radius, key)
+	self.guideWaypoint = { mapID = mapID, x = x, y = y, title = title, radius = radius, key = key }
 	if self.RefreshArrow then self:RefreshArrow() end
 end
 

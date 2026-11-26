@@ -73,6 +73,7 @@ end
 -- Game state (cached for one evaluation) -------------------------------------------
 local memo = {}
 local recentTurnIn = {}
+local visited = {} -- this session: goal keys the arrow has reached
 
 local function onQuest(q)
 	local k = "o" .. q
@@ -95,20 +96,46 @@ local function questDone(q)
 	return v
 end
 
-local function readyForTurnIn(q)
-	if not onQuest(q) then return false end
-	if QL.ReadyForTurnIn and QL.ReadyForTurnIn(q) then return true end
-	return (QL.IsComplete and QL.IsComplete(q)) and true or false
-end
-
-local function objective(q, oi)
+local function objectives(q)
 	local k = "j" .. q
 	local list = memo[k]
 	if list == nil then
 		list = (QL and QL.GetQuestObjectives and QL.GetQuestObjectives(q)) or false
 		memo[k] = list
 	end
+	return list
+end
+
+local function objective(q, oi)
+	local list = objectives(q)
 	return list and list[oi] or nil
+end
+
+-- An objective counts as done only when the game reports a real count that is full.
+-- (A quest whose details have not loaded yet can report empty objectives.)
+local function objectiveDone(o)
+	if not o then return false end
+	local need = tonumber(o.numRequired) or 0
+	if need > 0 then return (tonumber(o.numFulfilled) or 0) >= need end
+	return o.finished == true and type(o.text) == "string" and o.text ~= ""
+end
+
+-- Ready to hand in: the game says so and every objective it lists is really done.
+local function readyForTurnIn(q)
+	if not onQuest(q) then return false end
+	local k = "r" .. q
+	local v = memo[k]
+	if v ~= nil then return v end
+	local says = (QL.ReadyForTurnIn and QL.ReadyForTurnIn(q)) or (QL.IsComplete and QL.IsComplete(q))
+	v = false
+	if says then
+		v = true
+		for _, o in ipairs(objectives(q) or {}) do
+			if not objectiveDone(o) then v = false break end
+		end
+	end
+	memo[k] = v
+	return v
 end
 
 local function itemCount(id)
@@ -217,14 +244,14 @@ local function goalStatus(goal)
 		if not goal.direct and not onQuest(q) then return "na" end
 		status = "open"
 	elseif q and (t == "complete" or QUEST_JOB[t]) then
-		if questDone(q) or readyForTurnIn(q) then return "done" end
+		if questDone(q) then return "done" end
 		if not onQuest(q) then return "na" end
-		if goal.oi then
-			local o = objective(q, goal.oi)
-			if o then
-				if o.finished then return "done" end
-				have, need = o.numFulfilled, o.numRequired
-			end
+		local o = goal.oi and objective(q, goal.oi)
+		if o then
+			if objectiveDone(o) then return "done" end
+			have, need = o.numFulfilled, o.numRequired
+		elseif readyForTurnIn(q) then
+			return "done"
 		end
 		status = "open"
 	elseif (t == "collect" or t == "buy") and goal.item then
@@ -245,6 +272,8 @@ local function goalStatus(goal)
 		local rank = skillRank(goal.skillLine)
 		if rank and rank >= (goal.rank or 1) then return "done" end
 		status = "manual"
+	elseif t == "goto" and visited[goal._key] then
+		return "done"
 	elseif INFO[t] then
 		return "info"
 	else
@@ -347,6 +376,95 @@ local function stepLines(s, current, withAlong)
 	return out
 end
 
+-- The next thing to do in a step: the first job still open, in guide order; when only
+-- directions are left, the first place not reached yet.
+local function nextGoal(s)
+	local gotoGoal
+	for _, goal in ipairs(steps[s].goals) do
+		if matches(goal.only) then
+			local st = goalStatus(goal)
+			if st == "open" or st == "manual" then return goal end
+			if st == "info" and goal.t == "goto" and not gotoGoal then gotoGoal = goal end
+		end
+	end
+	return gotoGoal
+end
+
+local function nextLine(s)
+	local goal = nextGoal(s)
+	if not goal then return end
+	local _, have, need = goalStatus(goal)
+	local text = goalText(goal)
+	if have and need and need > 1 then text = string.format("%s (%d/%d)", text, have, need) end
+	return { next = true, icon = ICON[goal.t] or "note", text = "Next: " .. text }
+end
+
+-- Arrow ---------------------------------------------------------------------------------
+-- The arrow points at the next job's place. For kill and collect areas it points at the
+-- nearest listed spot not yet reached and moves to the next one when you arrive there.
+local AREA = { kill = true, collect = true, interact = true, use = true }
+local RADIUS = { area = 25, ["goto"] = 12, npc = 6 } -- arrival distance in yards
+local byKey = {}
+local wpKey, lastArea
+
+local function hasPos(g) return g.map and g.x and g.y end
+
+local function nearestArea(step)
+	local cands, pool = {}, {}
+	for _, goal in ipairs(step.goals) do
+		if AREA[goal.t] and hasPos(goal) and matches(goal.only) and goalStatus(goal) == "open" then
+			cands[#cands + 1] = goal
+			if not visited[goal._key] then pool[#pool + 1] = goal end
+		end
+	end
+	if #cands == 0 then return end
+	if #pool == 0 then
+		-- Every spot reached once: start the round again, away from where you stand.
+		for _, c in ipairs(cands) do
+			visited[c._key] = nil
+			if c._key ~= lastArea or #cands == 1 then pool[#pool + 1] = c end
+		end
+	end
+	local best, bd
+	for _, c in ipairs(pool) do
+		local d = NG.MapDistance and NG:MapDistance(c.map, c.x / 100, c.y / 100)
+		if not best or (d and (not bd or d < bd)) then best, bd = c, d end
+	end
+	return best
+end
+
+local function pickWaypoint(current)
+	if not current then return end
+	local step = steps[current]
+	local g = nextGoal(current)
+	if g and AREA[g.t] and hasPos(g) then return nearestArea(step) or g end
+	if g and hasPos(g) then return g end
+	local a = nearestArea(step)
+	if a then return a end
+	for _, goal in ipairs(step.goals) do
+		if hasPos(goal) and matches(goal.only) then
+			local st = goalStatus(goal)
+			if st == "open" or st == "manual" or (st == "info" and goal.t == "goto") then return goal end
+		end
+	end
+end
+
+local function updateWaypoint(current)
+	local wp = pickWaypoint(current)
+	local key = wp and wp._key
+	if key == wpKey then return end
+	wpKey = key
+	if not wp then
+		if NG.ClearStepWaypoint then NG:ClearStepWaypoint() end
+		return
+	end
+	local kind = AREA[wp.t] and "area" or (wp.t == "goto" and "goto" or "npc")
+	if NG.SetStepWaypoint then
+		NG:SetStepWaypoint(wp.map, wp.x / 100, wp.y / 100, goalText(wp), RADIUS[kind], key)
+	end
+end
+Engine.Waypoint = function() return wpKey and byKey[wpKey] end
+
 -- Evaluation --------------------------------------------------------------------------
 local view = { title = "", steps = {}, current = 1 }
 Engine.view = view
@@ -412,6 +530,8 @@ function Engine.Evaluate(persist)
 		row.hidden = step.along or not matches(step.only) or not whenHolds(step) or nil
 		if s == current then
 			row.lines = stepLines(s, current, true)
+			local nl = nextLine(s)
+			if nl then table.insert(row.lines, 1, nl) end
 		elseif current and s > current and s <= current + FULL_AHEAD and not row.hidden then
 			row.lines = stepLines(s, current, false)
 		else
@@ -436,6 +556,7 @@ function Engine.Evaluate(persist)
 		lastSig = sig
 		NG:Refresh()
 	end
+	updateWaypoint(current)
 end
 
 local pending, pendingPersist
@@ -525,10 +646,13 @@ loadEntry = function(r)
 	meta = r.meta
 	guide = r.build()
 	steps = guide
-	turnStep, labelStep, starter = {}, {}, {}
+	turnStep, labelStep, starter, byKey, visited = {}, {}, {}, {}, {}
+	wpKey, lastArea = nil, nil
 	for s, step in ipairs(steps) do
 		if step.label then labelStep[step.label] = s end
-		for _, goal in ipairs(step.goals) do
+		for gi, goal in ipairs(step.goals) do
+			goal._key = s * 1000 + gi
+			byKey[goal._key] = goal
 			if goal.t == "turnin" and goal.quest then turnStep[goal.quest] = s end
 			if goal.t == "accept" and goal.item and goal.quest then starter[goal.item] = goal.quest end
 		end
@@ -555,6 +679,19 @@ loadEntry = function(r)
 		if not done and index <= anchor then anchor = index - 1 end
 		lastSig = nil
 		Engine.Evaluate(true)
+	end
+	-- The arrow reached a point: places to go are done; area spots move on to the next.
+	view.onArrive = function(target)
+		local goal = target and target.key and byKey[target.key]
+		if not goal then return end
+		if goal.t == "goto" then
+			visited[goal._key] = true
+			Engine.Evaluate(true)
+		elseif AREA[goal.t] then
+			visited[goal._key] = true
+			lastArea = goal._key
+			Engine.Evaluate(false)
+		end
 	end
 	view.onSelect = function(index)
 		anchor = math.max(0, index - 1)

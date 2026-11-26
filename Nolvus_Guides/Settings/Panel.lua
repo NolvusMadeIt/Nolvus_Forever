@@ -77,7 +77,7 @@ local layout = {
 		W.Note(p, "The arrow points at the current step's waypoint. With no guide loaded it points at the map pin you place on the world map, or one set with /ng way X Y."),
 		W.Slider(p, "arrowScale", "Arrow scale", 0.5, 2.0, 0.05, "%.2f", "Size of the waypoint arrow."),
 		W.Slider(p, "arrowTextSize", "Arrow text size", 8, 20, 1, "%d", "Size of the name and distance under the arrow."),
-		W.Slider(p, "arrowClearDist", "Arrival distance (yards)", 0, 30, 1, "%d", "Clear a map pin when you get this close. 0 never clears it."),
+		W.Slider(p, "arrowClearDist", "Arrival distance (yards)", 0, 30, 1, "%d", "Clear a map pin when you get this close. 0 never clears it. Guide points use their own distance."),
 		W.Button(p, "Reset arrow position", function() NG:ResetPosition("arrow") end, "Move the arrow back to the top of the screen."),
 	} end },
 	{ name = "Advanced", build = function(p) return {

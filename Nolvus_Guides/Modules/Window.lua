@@ -172,7 +172,8 @@ local function fillBlock(b, step, index, width, x0, full, alpha, titleSize)
 		for _, line in ipairs(lines) do
 			n = n + 1
 			local l = blockLine(b, n)
-			NG:StyleText(l.text, size)
+			local lsize = line.next and (size + 1) or size
+			NG:StyleText(l.text, lsize)
 			l.text:ClearAllPoints()
 			local tx = x0
 			if line.header then
@@ -188,8 +189,10 @@ local function fillBlock(b, step, index, width, x0, full, alpha, titleSize)
 			end
 			l.text:SetPoint("TOPLEFT", b, "TOPLEFT", tx, -y)
 			l.text:SetWidth(math.max(40, w - (tx - x0)))
-			NG:SetLabel(l.text, line.text or "", size)
-			if line.header then
+			NG:SetLabel(l.text, line.text or "", lsize)
+			if line.next then
+				l.text:SetTextColor(1, 0.82, 0, alpha) -- gold, like the game's quest titles
+			elseif line.header then
 				l.text:SetTextColor(ac[1], ac[2], ac[3], alpha)
 			elseif line.done then
 				l.text:SetTextColor(0.55, 0.55, 0.55, alpha)
@@ -199,8 +202,8 @@ local function fillBlock(b, step, index, width, x0, full, alpha, titleSize)
 				l.text:SetTextColor(tc[1], tc[2], tc[3], alpha)
 			end
 			l.text:Show()
-			local h = l.text:GetStringHeight() or size
-			y = y + math.max(line.header and size or isz, h) + 2
+			local h = l.text:GetStringHeight() or lsize
+			y = y + math.max(line.header and size or isz, h) + (line.next and 5 or 2)
 		end
 	elseif full and step and step.detail then
 		n = 1
@@ -256,18 +259,40 @@ end
 local FULL_AHEAD = 8 -- upcoming steps that show their action lines; the rest show titles
 local lastScrolled
 
+-- Step numbers count only the steps listed for you, so they match the footer.
+local ordinal, listed = {}, 0
+local function numberSteps(steps)
+	listed = 0
+	for i, step in ipairs(steps) do
+		if step.hidden then
+			ordinal[i] = nil
+		else
+			listed = listed + 1
+			ordinal[i] = listed
+		end
+	end
+	for i = #steps + 1, #ordinal do ordinal[i] = nil end
+end
+
 local function layoutList(steps, current, withBar)
 	local width = innerWidth()
 	local sb = scrollBar()
 	if withBar == nil then withBar = sb and sb:IsShown() or false end
+	-- Measure the visible area itself (after making room for the bar), and never lay text
+	-- out wider than it, so nothing is clipped at the right edge.
+	scroll:SetPoint("BOTTOMRIGHT", withBar and -(BAR_W + 2) or 0, 0)
 	local rowW = width - (withBar and (BAR_W + 2) or 0)
+	local seen = scroll:GetWidth()
+	if seen and seen > 40 and seen < rowW then rowW = seen end
+	rowW = rowW - 2
 	content:SetWidth(rowW)
 	local tc = NG:Color("text")
 	local size = NG:Get("fontSize")
 	local y, shown, ahead, curY = 0, 0, 0, nil
 	for i, step in ipairs(steps) do
 		local r = acquireRow(i)
-		local hide = step.hidden or (NG:Get("hideCompleted") and step.done and i ~= current)
+		-- The current step is shown in full on the card above, so the list skips it.
+		local hide = step.hidden or i == current or (NG:Get("hideCompleted") and step.done)
 		if hide then
 			r:Hide()
 		else
@@ -279,13 +304,13 @@ local function layoutList(steps, current, withBar)
 				ahead = ahead + 1
 			end
 			r:SetWidth(rowW)
-			local h = fillBlock(r, step, i, rowW, 8, full, step.done and 0.5 or 1)
+			local h = fillBlock(r, step, ordinal[i] or i, rowW, 8, full, step.done and 0.5 or 1)
 			r:SetHeight(h)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
 			NG:PaintRow(r)
 			r:Show()
-			if i == current then curY = y end
+			if not curY and i > current then curY = y end
 			y = y + h + 2
 		end
 	end
@@ -294,7 +319,7 @@ local function layoutList(steps, current, withBar)
 	-- If the scroll bar is about to appear or go away, lay out once more at the new width.
 	local need = y > (scroll:GetHeight() or 0) + 1
 	if sb and need ~= withBar then return layoutList(steps, current, need) end
-	list.empty:SetShown(shown == 0)
+	list.empty:SetShown(shown == 0 and #steps == 0)
 	NG:StyleText(list.empty, size)
 	list.empty:SetTextColor(tc[1], tc[2], tc[3], 0.6)
 	-- Keep the current step in view when it changes (not on every redraw).
@@ -313,7 +338,7 @@ local function layoutCard(steps, current)
 	if step and (step.lines or step.detail or step.text) then
 		card.text:Hide()
 		card:SetWidth(width)
-		local h = fillBlock(card, step, current, width, 26, true, 1, size + 1)
+		local h = fillBlock(card, step, ordinal[current] or current, width, 26, true, 1, size + 1)
 		card.check:Show()
 		card.check:SetChecked(step.done and true or false)
 		card:SetHeight(math.max(size + 16, h))
@@ -413,6 +438,7 @@ function NG:RefreshWindow()
 	self:RefreshColors()
 	self:SetLabel(header.title, guideTitle())
 	local steps, current = visibleSteps()
+	numberSteps(steps)
 	-- Anchor the card before measuring text so LEFT+RIGHT wrap uses the real width.
 	arrange()
 	layoutCard(steps, current)
@@ -424,14 +450,15 @@ function NG:RefreshWindow()
 	end
 	clampWindow()
 	self:PinFrame(win)
-	local done, total = 0, 0
-	for _, s in ipairs(steps) do
-		if not s.hidden then
-			total = total + 1
-			if s.done then done = done + 1 end
-		end
+	-- Footer: which listed step you are on, out of how many.
+	local at = ordinal[current]
+	if listed > 0 and at then
+		self:SetLabel(footer.text, string.format("Step %d of %d", at, listed))
+	elseif listed > 0 then
+		self:SetLabel(footer.text, string.format("%d steps", listed))
+	else
+		self:SetLabel(footer.text, "v" .. self.version)
 	end
-	self:SetLabel(footer.text, total > 0 and string.format("%d / %d", done, total) or ("v" .. self.version))
 	win:SetMovable(not self:Get("lockFrames"))
 end
 

@@ -1,5 +1,5 @@
 -- Nolvus Guides: waypoint arrow.
--- Points at the active target: a plugin-supplied step waypoint, or else the map pin the
+-- Points at the active target: the guide's next point (Engine.lua), or else the map pin the
 -- player placed (the game's own user waypoint). It only redraws while it is on screen
 -- and has a target; with nothing to point at, its OnUpdate is removed entirely.
 local _, NG = ...
@@ -41,6 +41,18 @@ local function playerPosition()
 	return mapID, px, py
 end
 
+-- Distance in yards from the player to a map point, or nil when it cannot be told
+-- (no position here, or the point is on another continent).
+function NG:MapDistance(mapID, x, y)
+	local m, px, py = playerPosition()
+	if not m then return end
+	local cp, wx, wy = worldPos(m, px, py)
+	local ct, tx, ty = worldPos(mapID, x, y)
+	if not (cp and ct) or cp ~= ct then return end
+	local dx, dy = tx - wx, ty - wy
+	return math.sqrt(dx * dx + dy * dy)
+end
+
 local function currentTarget()
 	if NG.guideWaypoint then return NG.guideWaypoint end
 	if C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then
@@ -70,11 +82,22 @@ local function update(_, dt)
 	end
 	local dx, dy = tx - wx, ty - wy
 	local dist = math.sqrt(dx * dx + dy * dy)
-	local clear = NG:Get("arrowClearDist")
-	if clear > 0 and dist <= clear then
-		if target.isUserPin then C_Map.ClearUserWaypoint() end
-		if NG.guide and NG.guide.onArrive and not target.isUserPin then NG.guide.onArrive(target) end
-		return
+	if target.isUserPin then
+		local clear = NG:Get("arrowClearDist")
+		if clear > 0 and dist <= clear then C_Map.ClearUserWaypoint(); return end
+	else
+		-- A guide point: within its own arrival distance, say so and tell the guide once.
+		local radius = target.radius or NG:Get("arrowClearDist")
+		if radius > 0 and dist <= radius then
+			tex:SetAlpha(0.35)
+			NG:SetLabel(sub, "You are here")
+			if not target.arrived then
+				target.arrived = true
+				if NG.guide and NG.guide.onArrive then NG.guide.onArrive(target) end
+			end
+			return
+		end
+		if target.arrived and dist > radius * 2 then target.arrived = nil end
 	end
 	local east = dx * a[1] + dy * a[2]
 	local north = -(dx * a[3] + dy * a[4])
