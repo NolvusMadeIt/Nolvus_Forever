@@ -24,6 +24,11 @@ local SIGHT_AHEAD = 300
 local SIGHT_GAP = 8
 local SIGHT_MOVE = 3
 local SIGHT_HOLD = 12
+-- Off the line (more than BODY yards): steer for a point AHEAD yards further along the line,
+-- moved BODY yards toward you, and look further ahead the further off you are (up to PURSUE_MAX).
+-- The arrow then turns smoothly back toward the line ahead, never sideways or back.
+local PURSUE_GROW = 0.5
+local PURSUE_MAX = 120
 
 Follow.RADIUS, Follow.AHEAD, Follow.PAD, Follow.REACH, Follow.OPEN = RADIUS, AHEAD, PAD, REACH, OPEN
 
@@ -100,6 +105,32 @@ local function inSight(xs, ys, zs, left, idx, along, limit, zRef, px, py, sight)
 		end
 	end
 	return false
+end
+
+-- The furthest point the aim may lead to: the stop, the end, or where the line changes floor.
+local function reachable(xs, ys, zs, left, idx, limit, zRef)
+	local start = left[1]
+	for j = idx, limit do
+		local zj = zs[j]
+		if zRef and zj and abs(zj - zRef) > FLOOR_STEP then return start - left[j - 1] end
+	end
+	return start - left[limit]
+end
+
+local function pursue(xs, ys, zs, left, a, n, S, px, py, p0x, p0y, limit, zRef, cap)
+	local off = S.off
+	local ahead = AHEAD + (off - BODY) * PURSUE_GROW
+	if ahead > PURSUE_MAX then ahead = PURSUE_MAX end
+	local at = S.along + ahead
+	local most = reachable(xs, ys, zs, left, a + 1, limit, zRef)
+	if cap and cap < most then most = cap end
+	if at > most then at = most end
+	if at < S.along then at = S.along end
+	local tx, ty = pointAlong(xs, ys, left, a, n, at)
+	local k = off > 0 and BODY / off or 0
+	local rem = at - S.along
+	if rem < AHEAD then k = k * rem / AHEAD end
+	return tx + (px - p0x) * k, ty + (py - p0y) * k
 end
 
 function Follow.Step(xs, ys, zs, left, n, S, px, py, stop, join, sight)
@@ -235,6 +266,9 @@ function Follow.Step(xs, ys, zs, left, n, S, px, py, stop, join, sight)
 		sx, sy = ex, ey
 	end
 	if sat and (bestD > BODY or not qx or sat > S.along + qAlong) then return pointAlong(xs, ys, left, a, n, sat) end
+	if bestD > BODY then
+		return pursue(xs, ys, zs, left, a, n, S, px, py, p0x, p0y, limit, zRef, qx and not open and S.along + qAlong or nil)
+	end
 	if qx then
 		local off = S.off
 		if open and not joined and off > 0 and off <= BODY then return qx + (px - p0x), qy + (py - p0y) end

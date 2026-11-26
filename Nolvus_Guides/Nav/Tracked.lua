@@ -83,6 +83,8 @@ local function questPlace(q)
 	end
 end
 
+-- The quest the arrow is on stays until it leaves the map or another one is less than 60% as far
+local nearCur
 local function nearestQuest()
 	local QL = C_QuestLog
 	local here = playerMap()
@@ -94,15 +96,21 @@ local function nearestQuest()
 	local list = try(QL.GetQuestsOnMap, here)
 	if type(list) ~= "table" then return nil end
 	local best, bx, by, bestScore
+	local cx, cy, curScore
 	for _, info in ipairs(list) do
 		local q = type(info) == "table" and info.questID
 		if ok(q) and type(q) == "number" and q > 0 and not (ok(info.isMapIndicatorQuest) and info.isMapIndicatorQuest)
 			and valid(here, info.x, info.y) and try(QL.GetQuestWatchType, q) ~= nil then
 			local dx, dy = info.x * 100 - px, info.y * 100 - py
 			local score = dx * dx + dy * dy
+			if q == nearCur then cx, cy, curScore = info.x, info.y, score end
 			if not bestScore or score < bestScore then best, bx, by, bestScore = q, info.x, info.y, score end
 		end
 	end
+	if curScore and best ~= nearCur and not (bestScore < curScore * 0.36) then
+		best, bx, by = nearCur, cx, cy
+	end
+	nearCur = best
 	if not best then return nil end
 	return "n" .. best, here, bx, by, questTitle(best), RADIUS, best
 end
@@ -232,9 +240,37 @@ local function same(a, map, x, y, label)
 	return a ~= nil and a.map == map and abs(a.x - x * 100) < MOVED * 100 and abs(a.y - y * 100) < MOVED * 100 and a.label == label
 end
 
+-- The game super-tracks a quest by itself the moment you accept it when nothing else is tracked
+-- (Blizzard_QuestSuperTracking: QUEST_ACCEPTED -> QuestUtil.CheckAutoSuperTrackQuest). That is not
+-- your pick, so while a guide runs it does not take the arrow from the guide's step. Clicking a
+-- quest's map button yourself later still does.
+local autoQuest, acceptedQuest, acceptedAt
+local function noteAccepted(questID)
+	if type(questID) ~= "number" then return end
+	local ST = C_SuperTrack
+	if ST and try(ST.GetSuperTrackedQuestID) == questID then
+		autoQuest = questID
+	else
+		acceptedQuest, acceptedAt = questID, GetTime()
+	end
+end
+local function noteSuperTrack()
+	local ST = C_SuperTrack
+	local q = ST and try(ST.GetSuperTrackedQuestID)
+	if not ok(q) then q = nil end
+	if acceptedQuest and q == acceptedQuest and GetTime() - (acceptedAt or 0) < 1 then
+		autoQuest = q
+	elseif q ~= autoQuest then
+		autoQuest = nil
+	end
+	acceptedQuest = nil
+end
+Tracked.AutoQuest = function() return autoQuest end
+
 local function lookDiamond()
 	local key, map, x, y, label, r, quest = diamondRead()
 	if key and key == dismissedDiamond then key = nil end
+	if key and autoQuest and key == "q" .. autoQuest and guideRunning() then key = nil end
 	if not key then
 		if dismissedDiamond and not diamondRead() then dismissedDiamond = nil end
 		if diamondCur then
@@ -294,6 +330,9 @@ end
 function Tracked.Get()
 	return current
 end
+
+ns.RegisterEvent("QUEST_ACCEPTED", function(_, questID) noteAccepted(questID) end)
+ns.RegisterEvent("SUPER_TRACKING_CHANGED", function() noteSuperTrack() end)
 
 for _, event in ipairs({
 	"SUPER_TRACKING_CHANGED", "SUPER_TRACKING_PATH_UPDATED", "USER_WAYPOINT_UPDATED", "QUEST_POI_UPDATE",

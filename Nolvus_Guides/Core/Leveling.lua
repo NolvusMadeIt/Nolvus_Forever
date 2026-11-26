@@ -523,7 +523,9 @@ function Lv.AutoPoint(g, step, isDone)
 end
 
 Lv.VISIT_YARDS = 30
-Lv.SWITCH_SHARE, Lv.SWITCH_YARDS = 0.85, 8
+-- Another spot of the same objective takes over only when it is clearly nearer (40% and 40 yd),
+-- the current one is more than LOCK yards away and the last change is HOLD seconds old.
+Lv.SWITCH_SHARE, Lv.SWITCH_YARDS, Lv.LOCK_YARDS, Lv.HOLD = 0.6, 40, 60, 6
 
 local STOP = {}
 for w in ("speak talk with kill slay defeat recruit meet find collect gather free near then the and from into onto from around report return take use help hear reports investigate mark place destroy steal examine recover deal confront focus explore search apply listen witness enter close yank control approx area areas zone map nearby your their them this that these those also first further inside outside back left right north south east west optional"):gmatch("%a+") do STOP[w] = true end
@@ -663,11 +665,11 @@ function Lv.ObjectiveSpots(step, goalDone)
 	for _, r in ipairs(out) do
 		if r.q and uses[r.q.quest .. ":" .. r.oi] > 1 then
 			local v = visitedSet(r.q.quest)
-			rows[#rows + 1] = { spot = r.spot, quest = r.q.quest, gi = r.q.gi,
+			rows[#rows + 1] = { spot = r.spot, quest = r.q.quest, gi = r.q.gi, obj = r.oi,
 				done = r.q.objs[r.oi].finished or (v and v[spotKey(r.spot)] == true) }
 		elseif r.q then
 			local o = r.q.objs[r.oi]
-			rows[#rows + 1] = { spot = r.spot, quest = r.q.quest, gi = r.q.gi, oi = r.oi, done = o.finished }
+			rows[#rows + 1] = { spot = r.spot, quest = r.q.quest, gi = r.q.gi, oi = r.oi, obj = r.oi, done = o.finished }
 		elseif #quests == 1 then
 			local q = quests[1]
 			local open, any = false, false
@@ -694,27 +696,44 @@ local function yardsTo(sp, c, px, py)
 end
 
 Lv.objPick = setmetatable({}, { __mode = "k" })
+Lv.objPickAt = setmetatable({}, { __mode = "k" })
+
+-- The tracker's order: the step's quests as listed, each quest's objectives in the quest log's
+-- order (spots matching no single objective last). Only that first open objective's spots count.
+local function rowOrder(r)
+	return (r.gi or 0) * 1000 + (r.obj or 999)
+end
+
 function Lv.PickSpot(step, rows)
+	local lead
+	for _, r in ipairs(rows) do
+		if not r.done and (not lead or rowOrder(r) < lead) then lead = rowOrder(r) end
+	end
+	if not lead then return nil end
 	local c, px, py = C().GetPlayerWorldPosition()
 	local cur = Lv.objPick[step]
 	local curRow, curD, best, bestD, first
 	for _, r in ipairs(rows) do
-		if not r.done then
+		if not r.done and rowOrder(r) == lead then
 			first = first or r
 			local d = c and yardsTo(r.spot, c, px, py)
 			if r.spot == cur then curRow, curD = r, d end
 			if d and (not bestD or d < bestD) then best, bestD = r, d end
 		end
 	end
+	local now = GetTime and GetTime() or 0
 	local fighting = C().InCombat and C().InCombat()
+	local held = now - (Lv.objPickAt[step] or -1e9) < Lv.HOLD
 	local pick
-	if curRow and (fighting or not best or not curD
+	if curRow and (fighting or held or not best or not curD or curD <= Lv.LOCK_YARDS
 		or not (bestD < curD * Lv.SWITCH_SHARE and bestD < curD - Lv.SWITCH_YARDS)) then
 		pick = curRow
 	else
 		pick = best or first
 	end
-	Lv.objPick[step] = pick and pick.spot or nil
+	local spot = pick and pick.spot or nil
+	if spot ~= cur then Lv.objPickAt[step] = now end
+	Lv.objPick[step] = spot
 	return pick
 end
 

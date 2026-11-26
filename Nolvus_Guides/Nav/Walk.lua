@@ -12,7 +12,12 @@ ns.RegisterDefaults("nav", { navRouting = false, routeStyle = "balanced" })
 local PACK = "Nolvus_Nav"
 local STRAY = 25
 local JOIN = 50
-local ASK_EVERY = 2
+-- Off the line: a new path is asked for only after you have been more than OFF_LINE yards from it
+-- for OFF_HOLD seconds, moved OFF_MOVED yards since the last ask and ASK_EVERY seconds have gone by.
+-- Until then the arrow keeps steering you back onto the line ahead (Follow.lua).
+-- The aim along the line is worked out again only after AIM_MOVED yards or AIM_EVERY seconds.
+local K = { OFF_LINE = 40, OFF_HOLD = 3, OFF_MOVED = 15, AIM_MOVED = 0.5, AIM_EVERY = 0.2, gen = 0 }
+local ASK_EVERY = 8
 local ASK_FAR, ASK_FAR_EVERY = 2000, 10
 local GOAL_MOVED = 1
 local FAIL_RETRY, FAIL_MOVED = 15, 25
@@ -208,6 +213,7 @@ local function took(points)
 		end
 	end
 	idx, shape = 1, nil
+	K.gen = K.gen + 1
 	Nav.follow.Reset(fstate)
 end
 
@@ -542,6 +548,8 @@ local function ask(P, pc, px, py, flat)
 	if inCombat() then return end
 	wanted = false
 	askedAt, failed = GetTime(), false
+	K.askX, K.askY, K.offSince = px, py, nil
+	K.gen = K.gen + 1
 	cancel()
 	if P.Available and not P.Available(pc) then
 		failed, failAt, failX, failY = true, askedAt, px, py
@@ -650,6 +658,7 @@ local function takeBaked(pc, px, py)
 		left[i] = left[i + 1] + sqrt(dx * dx + dy * dy)
 	end
 	idx, failed, wanted, hubs = 1, false, false, nil
+	K.gen = K.gen + 1
 	Nav.follow.Reset(fstate)
 	if Walk.Split then Walk.Split() end
 	changed()
@@ -669,6 +678,7 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 		local had = count > 0 or shape ~= nil
 		cancel()
 		gc, gx, gy, count, idx, failed, hubs, shape = goalC, goalX, goalY, 0, 1, false, nil, nil
+		K.gen, K.offSince = K.gen + 1, nil
 		Nav.follow.Reset(fstate)
 		gzFor, gz = tz, tz or nil
 		askedAt = -huge
@@ -685,6 +695,21 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 	end
 	if count == 0 then return nil end
 
+	local now = GetTime()
+	local A = K.cache
+	if A and A.gen == K.gen and A.c == pc and A.stop == stop and now - A.at < K.AIM_EVERY then
+		local mx, my = px - A.x, py - A.y
+		if mx * mx + my * my < K.AIM_MOVED * K.AIM_MOVED then return A.r1, A.r2, A.r3, A.r4 end
+	end
+	local r1, r2, r3, r4 = K.aimNow(P, pc, px, py, stop)
+	A = A or {}
+	A.gen, A.c, A.stop, A.at, A.x, A.y = K.gen, pc, stop, now, px, py
+	A.r1, A.r2, A.r3, A.r4 = r1, r2, r3, r4
+	K.cache = A
+	return r1, r2, r3, r4
+end
+
+function K.aimNow(P, pc, px, py, stop)
 	local outdoors = not (IsIndoors and IsIndoors())
 	local join = outdoors and JOIN or nil
 	local look
@@ -710,7 +735,17 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 	lastLeft = sqrt(dx * dx + dy * dy) + left[idx <= count and idx or count]
 	local every = lastLeft > ASK_FAR and ASK_FAR_EVERY or ASK_EVERY
 	if fstate.sighted then sightAimC, sightAimX, sightAimY = pc, ax, ay end
-	if fstate.off > STRAY and not fstate.sighted and token == nil and not wanted and GetTime() - askedAt >= every then ask(P, pc, px, py) end
+	local now = GetTime()
+	if fstate.off > K.OFF_LINE and not fstate.sighted then
+		K.offSince = K.offSince or now
+		local mx, my = px - (K.askX or huge), py - (K.askY or huge)
+		if now - K.offSince >= K.OFF_HOLD and token == nil and not wanted and now - askedAt >= every
+			and mx * mx + my * my >= K.OFF_MOVED * K.OFF_MOVED then
+			ask(P, pc, px, py)
+		end
+	else
+		K.offSince = nil
+	end
 	return pc, ax, ay, lastLeft
 end
 

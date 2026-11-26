@@ -1695,7 +1695,21 @@ local function pickFor(goal)
 		end
 		table.sort(list, better)
 	end
-	p = { list = list, i = #list > 0 and 1 or 0, gen = contextGen, tier = tier }
+	-- A zone change re-sorts the candidates; the one the arrow is on stays unless another is
+	-- clearly better (same tier and well under 60% of its cost), so crossing a subzone border
+	-- never swaps the NPC under you.
+	local at = #list > 0 and 1 or 0
+	local was = p and p.list and p.list[p.i]
+	if was and at == 1 and list[1] ~= was then
+		for k, c in ipairs(list) do
+			if c == was then
+				local b = list[1]
+				if tier[c] == tier[b] and not (cost[b] + extra[b] < (cost[c] + extra[c]) * 0.6) then at = k end
+				break
+			end
+		end
+	end
+	p = { list = list, i = at, gen = contextGen, tier = tier }
 	picks[goal] = p
 	return p
 end
@@ -1714,7 +1728,14 @@ local function npcOf(goal)
 end
 
 local Spots = {
+	-- A nearer spawn spot takes over only when it is clearly nearer (40 yd and 40% nearer), the
+	-- current one is not close yet, and the last change is a few seconds old: running past or
+	-- turning never flips the arrow between two spots.
 	SWITCH = 40,
+	SHARE = 0.6,
+	LOCK = 60,
+	HOLD = 6,
+	changedAt = setmetatable({}, { __mode = "k" }),
 	LEAVE = 4,
 	FORGET = 300,
 	ABOVE = 1,
@@ -1803,10 +1824,13 @@ function Spots.repick(goal, c, px, py, moveOn)
 	end
 	best = best or old
 	local new = cur
-	if best and (moveOn or not cur or not fresh(cur) or not curD or bestKey < curD - Spots.SWITCH or (cap and (cur.lvl or lvl or 0) > cap)) then new = best end
+	local nearer = curD and bestKey and bestKey < curD - Spots.SWITCH and bestKey < curD * Spots.SHARE and curD > Spots.LOCK
+		and now - (Spots.changedAt[goal] or -1e9) >= Spots.HOLD
+	if best and (moveOn or not cur or not fresh(cur) or not curD or nearer or (cap and (cur.lvl or lvl or 0) > cap)) then new = best end
 	new = new or spots[1]
 	if new == cur then return false end
 	Spots.chosen[goal] = new
+	Spots.changedAt[goal] = now
 	return true
 end
 
@@ -3429,7 +3453,7 @@ function Own.currentGoal(s, groups, focus)
 			if g == flown then return g, nil end
 		end
 	end
-	local header, optional, first, fields
+	local header, optional, first
 	for _, g in ipairs(grp.goals) do
 		local goal = step.goals[g]
 		if goal.t ~= "note" and goalApplies(goal) and not unavailableFor(goal) and not Own.goalSkipped(s, g)
@@ -3438,21 +3462,13 @@ function Own.currentGoal(s, groups, focus)
 				header = header or g
 			elseif not goal.optional then
 				first = first or g
-				if Own.isField(goal) then
-					fields = fields or {}
-					fields[#fields + 1] = g
-				end
 			else
 				optional = optional or g
 			end
 		end
 	end
 	if first then
-		if fields and #fields >= 2 and fields[1] == first then
-			first = Own.nearestField(s, fields)
-		else
-			Own.nearPick[step] = nil
-		end
+		-- The tracker's order: the first open objective leads; the arrow moves on when it is done.
 		return first, header or Own.headerOf(s, grp, first)
 	end
 	return optional or header, header
@@ -3475,17 +3491,12 @@ function Own.dealsWith(grp, goals, q)
 end
 
 function Own.alongAim(q)
-	local c, px, py = Compat().GetPlayerWorldPosition()
-	local best, bestD
+	-- The quest's open objectives carried along from earlier steps, in the guide's order
 	for _, e in ipairs(Own.alongWork(q)) do
-		local goal = guide.steps[e[1]].goals[e[2]]
-		local wp = waypointOf(e[2], goal, nil, e[1])
-		if wp then
-			local d = c and Own.fieldDistance(goal, c, px, py)
-			if not best or (d and (not bestD or d < bestD)) then best, bestD = wp, d end
-		end
+		local wp = waypointOf(e[2], guide.steps[e[1]].goals[e[2]], nil, e[1])
+		if wp then return wp end
 	end
-	return best
+	return nil
 end
 
 function Own.findGuideWaypoint()
@@ -3640,13 +3651,8 @@ local function goalWorld(goal)
 	return w[1], w[2], w[3]
 end
 
-Own.FIELD = { kill = true, collect = true, interact = true }
 Own.NEAR_SHARE, Own.NEAR_YARDS = 0.75, 40
 Own.nearPick = setmetatable({}, { __mode = "k" })
-
-function Own.isField(goal)
-	return Own.FIELD[goal.t] == true and not goal.candidates and (goal.spots ~= nil or (goal.map ~= nil and goal.x ~= nil and goal.y ~= nil))
-end
 
 function Own.fieldDistance(goal, c, px, py, top)
 	local best, low
@@ -4172,12 +4178,6 @@ local function checkArrival()
 	useActive()
 	local sg = Spots.waypointGoal()
 	if sg and Spots.repick(sg, c, px, py) then hit = true end
-	if guide and current and Own.nearPick[guide.steps[current]] then
-		Own.nearMoved = false
-		local groups, focus = stepGroups(current)
-		Own.currentGoal(current, groups, focus)
-		if Own.nearMoved then hit = true end
-	end
 	if Own.levelMoved() then hit = true end
 	if Own.hereTick(c, px, py) then hit = true end
 	if hit then requestUpdate() end
@@ -4209,7 +4209,7 @@ local function updateTicker()
 		end
 	end
 	useActive()
-	if not need then need = Spots.waypointGoal() ~= nil or (guide ~= nil and current ~= nil and Own.nearPick[guide.steps[current]] ~= nil) end
+	if not need then need = Spots.waypointGoal() ~= nil end
 	if not need and guide ~= nil and current ~= nil and ns.Leveling and ns.Leveling.objPick then need = ns.Leveling.objPick[guide.steps[current]] ~= nil end
 	if not need then need = Own.hereAllN > 0 or Own.hereOnN > 0 end
 	if need and not ticker then
