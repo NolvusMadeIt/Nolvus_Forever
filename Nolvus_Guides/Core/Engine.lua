@@ -4180,7 +4180,22 @@ local function checkArrival()
 	if sg and Spots.repick(sg, c, px, py) then hit = true end
 	if Own.levelMoved() then hit = true end
 	if Own.hereTick(c, px, py) then hit = true end
+	if Own.waypointOwed() then hit = true end
 	if hit then requestUpdate() end
+end
+
+-- A step whose point comes from the game (its quest marker) can have none yet when the step
+-- starts: the quest's map data lands a moment later, often with no event Nolvus Guides hears.
+-- Look again every RETRY seconds until the step has a point (every 2 x RETRY while the point is
+-- the game's marker, which moves), so the arrow shows by itself.
+Own.WAYPOINT_RETRY = 1
+Own.waypointTriedAt = 0
+function Own.waypointOwed()
+	if not (guide and current) or (waypoint and not waypoint.auto) then return false end
+	local now = GetTime()
+	if now - Own.waypointTriedAt < (waypoint and Own.WAYPOINT_RETRY * 2 or Own.WAYPOINT_RETRY) then return false end
+	Own.waypointTriedAt = now
+	return true
 end
 
 function Own.arrivalOpen(s)
@@ -4210,6 +4225,7 @@ local function updateTicker()
 	end
 	useActive()
 	if not need then need = Spots.waypointGoal() ~= nil end
+	if not need then need = guide ~= nil and current ~= nil and (waypoint == nil or waypoint.auto == true) end
 	if not need and guide ~= nil and current ~= nil and ns.Leveling and ns.Leveling.objPick then need = ns.Leveling.objPick[guide.steps[current]] ~= nil end
 	if not need then need = Own.hereAllN > 0 or Own.hereOnN > 0 end
 	if need and not ticker then
@@ -6437,6 +6453,13 @@ for _, msg in ipairs({ "PINS_CHANGED", "PLAYER_SKIPPED_STEP", "PLAYER_SKIPPED_QU
 	end)
 end
 ns.RegisterEvent("PLAYER_LEVEL_UP", function() requestUpdate() end)
+-- The game's quest markers (where the arrow goes for steps without their own point) move or
+-- arrive on these
+for _, event in ipairs({ "QUEST_POI_UPDATE", "SUPER_TRACKING_PATH_UPDATED", "WAYPOINT_UPDATE" }) do
+	ns.RegisterEvent(event, function()
+		if guide and current and (waypoint == nil or waypoint.auto) then requestUpdate() end
+	end)
+end
 for _, event in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
 	ns.RegisterEvent(event, function()
 		Own.hereDirty = true

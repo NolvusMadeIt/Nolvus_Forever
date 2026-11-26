@@ -399,7 +399,7 @@ local function applyStyle(new)
 end
 
 local function shouldShow()
-	return ns.Get("nav.arrow") and not Nav.HiddenWithGuide() and Nav.GetTarget() ~= nil and not Nav.UsingTomTomArrow() and not Nav.HandedOff()
+	return ns.Get("nav.arrow") and ns.Get("nav.pointer") ~= "drops" and not Nav.HiddenWithGuide() and Nav.GetTarget() ~= nil and not Nav.UsingTomTomArrow() and not Nav.HandedOff()
 end
 
 local function showSeconds(secs)

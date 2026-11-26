@@ -5,7 +5,7 @@ if not Nav then return end
 local PlatePin = {}
 Nav.platePin = PlatePin
 
-ns.RegisterDefaults("nav", { platePinMobs = true, platePinNpc = true })
+ns.RegisterDefaults("nav", { platePinMobs = true, platePinNpc = true, pointer = "arrow", dropScale = 1 })
 
 local LOOK = 0.2
 local NEAR = 150
@@ -191,10 +191,114 @@ local function show(unit, plate, kind)
 	if not was then wakeWorld() end
 end
 
+-- Drops: a yellow drop bouncing over every unit the step still needs (the mobs to kill or loot,
+-- the NPC to talk to), one per nameplate. The game gives addons a screen spot only for
+-- nameplates (and for its own single waypoint), so units without a nameplate on screen and
+-- objects or items on the ground get no drop.
+local DROP_W, DROP_H, DROP_HOP, DROP_LIFT, DROP_MAX, DROP_RECHECK = 22, 44, 12, 4, 8, 1
+local drops, dropsShown, dropClock = {}, 0, nil
+
+local function dropsWanted()
+	local p = ns.Get("nav.pointer")
+	if p ~= "drops" and p ~= "both" then return false end
+	return not (Nav.HiddenWithGuide and Nav.HiddenWithGuide())
+end
+PlatePin.DropsWanted = dropsWanted
+
+local function makeDrop()
+	local f = CreateFrame("Frame", nil, UIParent)
+	f:SetSize(DROP_W, DROP_H + DROP_HOP)
+	f:SetFrameStrata("LOW")
+	f:EnableMouse(false)
+	f.hop = CreateFrame("Frame", nil, f)
+	f.hop:SetSize(DROP_W, DROP_H)
+	f.hop:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
+	f.tex = f.hop:CreateTexture(nil, "ARTWORK")
+	f.tex:SetTexture((Nav.MEDIA or ("Interface\\AddOns\\" .. ADDON .. "\\Media\\Nav\\")) .. "drop")
+	f.tex:SetAllPoints()
+	local g = f.hop:CreateAnimationGroup()
+	g:SetLooping("REPEAT")
+	local up = g:CreateAnimation("Translation")
+	up:SetOffset(0, DROP_HOP) up:SetDuration(0.35) up:SetSmoothing("OUT") up:SetOrder(1)
+	local down = g:CreateAnimation("Translation")
+	down:SetOffset(0, -DROP_HOP) down:SetDuration(0.35) down:SetSmoothing("IN") down:SetOrder(2)
+	f.anim = g
+	f:Hide()
+	return f
+end
+
+local function putDrop(i, plate)
+	local f = drops[i]
+	if not f then f = makeDrop() drops[i] = f end
+	if f.plate ~= plate then
+		f:ClearAllPoints()
+		f:SetPoint("BOTTOM", plate, "TOP", 0, DROP_LIFT)
+		f.plate = plate
+	end
+	local scale = tonumber(ns.Get("nav.dropScale")) or 1
+	if f.scale ~= scale then f:SetScale(scale) f.scale = scale end
+	if not f:IsShown() then f:Show() end
+	if not f.anim:IsPlaying() then f.anim:Play() end
+end
+
+local function hideDrops(from)
+	for i = from or 1, #drops do
+		local f = drops[i]
+		if f:IsShown() then f.anim:Stop() f:Hide() end
+		f.plate = nil
+	end
+end
+
+local function setDropsShown(n)
+	local was = dropsShown
+	dropsShown = n
+	if n > 0 and not dropClock then
+		dropClock = CreateFrame("Frame")
+		dropClock.wait = 0
+		dropClock:SetScript("OnUpdate", function(self, dt)
+			self.wait = self.wait + dt
+			if self.wait < DROP_RECHECK then return end
+			self.wait = 0
+			PlatePin.Look()
+		end)
+	end
+	if dropClock then
+		if n > 0 then dropClock:Show() else dropClock:Hide() end
+	end
+	if (was > 0) ~= (n > 0) then wakeWorld() end
+end
+
+local function lookDrops()
+	local talk, work = stepWants()
+	local n = 0
+	if talk or work then
+		for _, unit in ipairs(order) do
+			if n >= DROP_MAX then break end
+			if plates[unit] then
+				local plate = plateOf(unit)
+				if plate and ((talk and isTalkTarget(unit, talk)) or (work and needed(unit, work))) then
+					n = n + 1
+					putDrop(n, plate)
+				end
+			end
+		end
+	end
+	hideDrops(n + 1)
+	setDropsShown(n)
+end
+
 local function look()
 	pending = false
 	cache = {}
 	stamp = stamp + 1
+	if dropsWanted() then
+		hide()
+		return lookDrops()
+	end
+	if dropsShown > 0 or #drops > 0 then
+		hideDrops()
+		setDropsShown(0)
+	end
 	local wantNpc = ns.Get("nav.platePinNpc") ~= false
 	local wantMobs = ns.Get("nav.platePinMobs") ~= false
 	if not (wantNpc or wantMobs) or not ns.Get("nav.goalPin") then return hide() end
@@ -232,7 +336,8 @@ function PlatePin.Look()
 	pending = true
 	if C_Timer and C_Timer.After and ns.After then ns.After(LOOK, look) else look() end
 end
-PlatePin.IsShown = function() return pin ~= nil and pin:IsShown() end
+PlatePin.IsShown = function() return (pin ~= nil and pin:IsShown()) or dropsShown > 0 end
+PlatePin.DropCount = function() return dropsShown end
 PlatePin.Current = function() return onUnit, mode end
 
 local function compact()
@@ -255,6 +360,9 @@ local function removed(_, unit)
 	compact()
 	if unit == onUnit then
 		hide()
+	end
+	for _, f in ipairs(drops) do
+		if f:IsShown() and f.plate and f.plate.namePlateUnitToken == unit then f.anim:Stop() f:Hide() f.plate = nil end
 	end
 	PlatePin.Look()
 end
@@ -284,7 +392,8 @@ if ns.On then
 	ns.On("STEP_UPDATED", PlatePin.Look)
 	ns.On("GUIDE_CHANGED", PlatePin.Look)
 	ns.On("SETTING_CHANGED", function(path)
-		if type(path) == "string" and (path == "" or path == "nav" or path:find("^nav%.platePin") or path:find("^nav%.goalPin")) then
+		if type(path) == "string" and (path == "" or path == "nav" or path:find("^nav%.platePin") or path:find("^nav%.goalPin")
+			or path == "nav.pointer" or path == "nav.dropScale" or path == "nav.hideArrowWithGuide" or path == "ui.shown" or path == "ui") then
 			PlatePin.Look()
 		end
 	end)

@@ -279,6 +279,11 @@ local BUILTIN = {
 		subtitle = L["The guide window, the arrow and its routes, and what Nolvus Guides does for you."], controls = {
 		H({ kind = "toggle", key = "nav.arrow", label = L["Show arrow"], help = L["Points to the current goal. Its look and colours are under Appearance, Arrow."],
 			search = "arrow, waypoint, pointer, direction, compass, navigation, hud" }),
+		H({ kind = "dropdown", key = "nav.pointer", label = L["Show the way with"], help = L["Drops: a yellow drop bounces over each mob the step still needs (to kill or loot from) and over the NPC to talk to, on top of the unit itself. The game shows addons where a unit is only through its nameplate, so turn on the game's nameplates (Show Friendly NPCs too, for quest givers). Objects and items on the ground have no nameplate and get no drop; for those the arrow, or the gold pin on the spot, still shows the way. In dungeons the game hides nameplates from addons."],
+			search = "drop, water drop, teardrop, marker over mob, marker over npc, bounce, dugi, nameplate marker, objective marker, pointer",
+			choices = { { value = "arrow", label = L["Arrow"] }, { value = "drops", label = L["Drops over targets"] }, { value = "both", label = L["Arrow and drops"] } } }),
+		H({ kind = "slider", key = "nav.dropScale", label = L["Drop size"], min = 0.6, max = 2, step = 0.05, format = percent,
+			child = true, disabled = function() return ns.Get("nav.pointer") ~= "drops" and ns.Get("nav.pointer") ~= "both" end, search = "drop size, bigger drop, smaller drop" }),
 		H({ kind = "toggle", key = "nav.hideArrowWithGuide", label = L["Hide the arrow with the guide"], help = L["When the guide window is hidden, hide the arrow too."],
 			child = true, disabled = function() return not ns.Get("nav.arrow") end }),
 		H({ kind = "toggle", key = "nav.arrowEta", label = L["Arrival time"], help = L["Estimated time under the distance."], search = "eta, time left, travel time" }),
