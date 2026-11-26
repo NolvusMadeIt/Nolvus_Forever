@@ -1,0 +1,42 @@
+-- Nolvus Guides: plugin interface. This addon ships with no guide content.
+-- A content plugin hands the window its steps and (optionally) a waypoint:
+--
+--   NolvusGuides:LoadGuide({
+--       title = "My guide",
+--       steps = { { text = "Do something" }, { text = "Do the next thing" } },
+--       current = 1,
+--       onSelect = function(index) end,          -- a step row was clicked
+--       onCheck  = function(index, done) end,    -- the current step's box was ticked
+--       onArrive = function(waypoint) end,       -- arrow reached the step waypoint
+--   })
+--   NolvusGuides:SetStepWaypoint(mapID, x, y, title)   -- x, y are 0..1
+--   NolvusGuides:ClearStepWaypoint()
+--   NolvusGuides:Refresh()
+local _, NG = ...
+
+function NG:LoadGuide(guide)
+	self.guide = guide
+	self:Refresh()
+end
+
+function NG:UnloadGuide()
+	self.guide = nil
+	self.guideWaypoint = nil
+	self:Refresh()
+end
+
+function NG:SetStepWaypoint(mapID, x, y, title)
+	self.guideWaypoint = { mapID = mapID, x = x, y = y, title = title }
+	if self.RefreshArrow then self:RefreshArrow() end
+end
+
+function NG:ClearStepWaypoint()
+	self.guideWaypoint = nil
+	if self.RefreshArrow then self:RefreshArrow() end
+end
+
+function NG:Refresh()
+	if not self.ready then return end
+	if self.RefreshWindow then self:RefreshWindow() end
+	if self.RefreshArrow then self:RefreshArrow() end
+end

@@ -1,0 +1,167 @@
+-- Nolvus Guides: settings controls. Each control is tied to one saved key and
+-- re-reads it whenever any setting changes, so the panel always shows the truth.
+local _, NG = ...
+
+local W = {}
+NG.Widgets = W
+
+local function tooltip(frame, title, desc)
+	if not desc then return end
+	frame:HookScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(title, 1, 1, 1)
+		GameTooltip:AddLine(desc, nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	frame:HookScript("OnLeave", GameTooltip_Hide)
+end
+
+function W.Header(parent, text)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(26)
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	fs:SetPoint("BOTTOMLEFT", 0, 4)
+	fs:SetText(text)
+	local line = f:CreateTexture(nil, "ARTWORK")
+	line:SetTexture("Interface\\Buttons\\WHITE8X8")
+	line:SetVertexColor(1, 0.82, 0, 0.35)
+	line:SetHeight(1)
+	line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
+	return f
+end
+
+function W.Check(parent, key, label, desc)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(26)
+	local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+	cb:SetSize(24, 24)
+	cb:SetPoint("LEFT")
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	fs:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+	fs:SetText(label)
+	cb:SetScript("OnClick", function(self)
+		PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		NG:Set(key, self:GetChecked() and true or false)
+	end)
+	tooltip(cb, label, desc)
+	f.Refresh = function() cb:SetChecked(NG:Get(key) and true or false) end
+	return f
+end
+
+function W.Slider(parent, key, label, minV, maxV, step, fmt, desc)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(32)
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	fs:SetPoint("LEFT")
+	fs:SetWidth(170)
+	fs:SetJustifyH("LEFT")
+	fs:SetText(label)
+	local s = CreateFrame("Frame", nil, f, "MinimalSliderWithSteppersTemplate")
+	s:SetPoint("LEFT", 175, 0)
+	s:SetSize(220, 20)
+	local formatter = function(v) return string.format(fmt or "%s", v) end
+	local steps = math.floor((maxV - minV) / step + 0.5)
+	s:Init(NG:Get(key), minV, maxV, steps, { [MinimalSliderWithSteppersMixin.Label.Right] = formatter })
+	local updating
+	s:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, v)
+		if updating then return end
+		v = math.floor(v / step + 0.5) * step
+		if math.abs((NG:Get(key) or 0) - v) > 1e-6 then NG:Set(key, v) end
+	end, f)
+	tooltip(s.Slider, label, desc)
+	f.Refresh = function()
+		updating = true
+		s:SetValue(NG:Get(key))
+		updating = false
+	end
+	return f
+end
+
+function W.Dropdown(parent, key, label, options, desc)
+	-- options: list of { id, label }
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(32)
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	fs:SetPoint("LEFT")
+	fs:SetWidth(170)
+	fs:SetJustifyH("LEFT")
+	fs:SetText(label)
+	local dd = CreateFrame("DropdownButton", nil, f, "WowStyle1DropdownTemplate")
+	dd:SetPoint("LEFT", 175, 0)
+	dd:SetWidth(200)
+	dd:SetupMenu(function(_, root)
+		for _, o in ipairs(type(options) == "function" and options() or options) do
+			root:CreateRadio(o.label,
+				function() return NG:Get(key) == o.id end,
+				function() NG:Set(key, o.id) end)
+		end
+	end)
+	tooltip(dd, label, desc)
+	f.Refresh = function() dd:GenerateMenu() end
+	return f
+end
+
+function W.Color(parent, key, label, desc)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(26)
+	local sw = CreateFrame("Button", nil, f)
+	sw:SetSize(20, 20)
+	sw:SetPoint("LEFT", 2, 0)
+	local edge = sw:CreateTexture(nil, "BACKGROUND")
+	edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+	edge:SetVertexColor(0.6, 0.6, 0.6, 1)
+	edge:SetAllPoints()
+	local fill = sw:CreateTexture(nil, "ARTWORK")
+	fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+	fill:SetPoint("TOPLEFT", 1, -1); fill:SetPoint("BOTTOMRIGHT", -1, 1)
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	fs:SetPoint("LEFT", sw, "RIGHT", 8, 0)
+	fs:SetText(label)
+	sw:SetScript("OnClick", function()
+		local c = NG:Get(key)
+		local prev = { c[1], c[2], c[3], c[4] }
+		local function apply()
+			local r, g, b = ColorPickerFrame:GetColorRGB()
+			local a = ColorPickerFrame:GetColorAlpha()
+			NG:Set(key, { r, g, b, a or prev[4] })
+		end
+		ColorPickerFrame:SetupColorPickerAndShow({
+			r = c[1], g = c[2], b = c[3], opacity = c[4], hasOpacity = true,
+			swatchFunc = apply, opacityFunc = apply,
+			cancelFunc = function() NG:Set(key, prev) end,
+		})
+	end)
+	tooltip(sw, label, desc)
+	f.Refresh = function()
+		local c = NG:Get(key)
+		fill:SetVertexColor(c[1], c[2], c[3], 1)
+		sw:SetEnabled(NG:Get("customColors"))
+		sw:SetAlpha(NG:Get("customColors") and 1 or 0.4)
+	end
+	return f
+end
+
+function W.Button(parent, label, onClick, desc)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(30)
+	local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	b:SetSize(200, 22)
+	b:SetPoint("LEFT")
+	b:SetText(label)
+	b:SetScript("OnClick", onClick)
+	tooltip(b, label, desc)
+	f.Refresh = function() end
+	return f
+end
+
+function W.Note(parent, text)
+	local f = CreateFrame("Frame", nil, parent)
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	fs:SetPoint("TOPLEFT")
+	fs:SetPoint("RIGHT")
+	fs:SetJustifyH("LEFT")
+	fs:SetText(text)
+	f:SetHeight(18)
+	f.Refresh = function() fs:SetWidth(f:GetWidth()); f:SetHeight(fs:GetStringHeight() + 6) end
+	return f
+end

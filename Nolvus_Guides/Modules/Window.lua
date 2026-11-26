@@ -1,0 +1,347 @@
+-- Nolvus Guides: the guide window.
+-- Layout (top to bottom): header (book icon + guide title), current step card,
+-- scrollable step list, footer (settings cog, status text, resize grip).
+-- When "current step anchor" is bottom, the card moves below the list.
+-- Nothing here runs per frame; it only redraws when a setting or the steps change.
+local _, NG = ...
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local HEADER_H, FOOTER_H, PAD = 30, 18, 4
+local MIN_W, MIN_H, MAX_W, MAX_H = 220, 90, 600, 900
+
+local win, header, card, list, scroll, content, footer, grip
+local rows, cardLines = {}, {}
+
+local function solid(frame, layer)
+	local t = frame:CreateTexture(nil, layer or "BACKGROUND")
+	t:SetTexture(WHITE)
+	return t
+end
+
+local function border(frame)
+	-- 1px outline drawn with four Blizzard white textures (never stretched art).
+	local edges = {}
+	for i = 1, 4 do edges[i] = solid(frame, "BORDER") end
+	edges[1]:SetPoint("TOPLEFT"); edges[1]:SetPoint("TOPRIGHT"); edges[1]:SetHeight(1)
+	edges[2]:SetPoint("BOTTOMLEFT"); edges[2]:SetPoint("BOTTOMRIGHT"); edges[2]:SetHeight(1)
+	edges[3]:SetPoint("TOPLEFT"); edges[3]:SetPoint("BOTTOMLEFT"); edges[3]:SetWidth(1)
+	edges[4]:SetPoint("TOPRIGHT"); edges[4]:SetPoint("BOTTOMRIGHT"); edges[4]:SetWidth(1)
+	return edges
+end
+
+-- Step data -----------------------------------------------------------------
+-- A step is { text = "...", done = bool }. Content is supplied by plugins (Plugins\API.lua).
+local function visibleSteps()
+	local steps = NG.preview and NG.preview.steps or NG.guide and NG.guide.steps or {}
+	local current = NG.preview and NG.preview.current or NG.guide and NG.guide.current or 1
+	return steps, current
+end
+
+local function guideTitle()
+	if NG:Get("preview") then return "Preview" end
+	return NG.guide and NG.guide.title or "No guide loaded"
+end
+
+-- Rows ------------------------------------------------------------------------
+local function acquireRow(i)
+	local r = rows[i]
+	if r then return r end
+	r = CreateFrame("Button", nil, content)
+	r.bg = solid(r)
+	r.bg:SetAllPoints()
+	r.num = r:CreateFontString(nil, "OVERLAY")
+	r.num:SetPoint("TOPLEFT", 4, -3)
+	r.num:SetJustifyH("LEFT")
+	r.text = r:CreateFontString(nil, "OVERLAY")
+	r.text:SetPoint("TOPLEFT", 28, -3)
+	r.text:SetPoint("RIGHT", -4, 0)
+	r.text:SetJustifyH("LEFT")
+	r.text:SetWordWrap(true)
+	r:SetScript("OnClick", function(self)
+		if NG:Get("preview") then
+			NG.preview.current = self.index
+		elseif NG.guide then
+			NG.guide.current = self.index
+			if NG.guide.onSelect then NG.guide.onSelect(self.index) end
+		end
+		NG:RefreshWindow()
+	end)
+	r:SetScript("OnEnter", function(self) self.bg:SetVertexColor(unpack(NG:Color("highlight"))) end)
+	r:SetScript("OnLeave", function(self) NG:PaintRow(self) end)
+	rows[i] = r
+	return r
+end
+
+function NG:PaintRow(r)
+	local c = r.isCurrent and self:Color("highlight") or self:Color("list")
+	r.bg:SetVertexColor(c[1], c[2], c[3], self:Get("hideBackground") and 0 or c[4])
+end
+
+local function layoutList(steps, current)
+	local size = NG:Get("fontSize")
+	local width = scroll:GetWidth()
+	content:SetWidth(width)
+	local tc = NG:Color("text")
+	local y, shown = 0, 0
+	for i, step in ipairs(steps) do
+		local hide = NG:Get("hideCompleted") and step.done and i ~= current
+		local r = acquireRow(i)
+		if hide then
+			r:Hide()
+		else
+			shown = shown + 1
+			r.index, r.isCurrent = i, (i == current)
+			NG:StyleText(r.num, size, "")
+			NG:StyleText(r.text, size, "")
+			r.num:SetText(i)
+			r.text:SetText(step.text or "")
+			local a = step.done and 0.5 or 1
+			r.num:SetTextColor(tc[1], tc[2], tc[3], a)
+			r.text:SetTextColor(tc[1], tc[2], tc[3], a)
+			r:SetWidth(width)
+			r.text:SetWidth(math.max(80, width - 32))
+			local h = math.max(size + 8, r.text:GetStringHeight() + 7)
+			r:SetHeight(h)
+			r:ClearAllPoints()
+			r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+			NG:PaintRow(r)
+			r:Show()
+			y = y + h + 2
+		end
+	end
+	for i = #steps + 1, #rows do rows[i]:Hide() end
+	content:SetHeight(math.max(1, y))
+	list.empty:SetShown(shown == 0)
+	NG:StyleText(list.empty, size, "")
+	list.empty:SetTextColor(tc[1], tc[2], tc[3], 0.6)
+end
+
+local function layoutCard(steps, current)
+	local size = NG:Get("fontSize")
+	local tc = NG:Color("text")
+	local step = steps[current]
+	NG:StyleText(card.text, size + 1, "")
+	card.text:SetTextColor(tc[1], tc[2], tc[3], tc[4])
+	NG:StyleText(card.num, size + 1, "")
+	local ac = NG:Color("accent")
+	card.num:SetTextColor(ac[1], ac[2], ac[3], 1)
+	if step then
+		card.num:SetText(current)
+		card.text:SetText(step.text or "")
+		card.check:Show()
+		card.check:SetChecked(step.done and true or false)
+	else
+		card.num:SetText("")
+		card.text:SetText("Pick a guide to start. Steps will show here.")
+		card.check:Hide()
+	end
+	card.text:SetWidth(math.max(120, card:GetWidth() - 44))
+	card:SetHeight(math.max(size + 16, card.text:GetStringHeight() + 14))
+end
+
+-- Arrange header / card / list / footer for the current anchor and list setting.
+local function arrange()
+	local showList = NG:Get("showStepList")
+	local top = NG:Get("stepAnchor") ~= "bottom"
+	card:ClearAllPoints(); list:ClearAllPoints()
+	if top then
+		card:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAD)
+		card:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -PAD)
+		list:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -PAD)
+		list:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", 0, PAD)
+	else
+		card:SetPoint("BOTTOMLEFT", footer, "TOPLEFT", 0, PAD)
+		card:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", 0, PAD)
+		list:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAD)
+		list:SetPoint("BOTTOMRIGHT", card, "TOPRIGHT", 0, PAD)
+	end
+	list:SetShown(showList)
+	grip:SetShown(showList and not NG:Get("lockFrames"))
+	win.sizing = true -- our own height changes must not trigger another redraw
+	if showList then
+		local p = NG.db.positions.window
+		win:SetHeight(p and p[6] or 300)
+	else
+		-- Collapse to header + card + footer.
+		win:SetHeight(HEADER_H + card:GetHeight() + FOOTER_H + PAD * 4)
+		card:ClearAllPoints()
+		card:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAD)
+		card:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -PAD)
+	end
+	win.sizing = nil
+end
+
+function NG:RefreshColors()
+	if not win then return end
+	local hb = self:Get("hideBackground")
+	local bg, lc = self:Color("background"), self:Color("list")
+	win.bg:SetVertexColor(bg[1], bg[2], bg[3], hb and 0 or bg[4])
+	for _, e in ipairs(win.edges) do local a = self:Color("accent"); e:SetVertexColor(a[1], a[2], a[3], hb and 0 or 0.5) end
+	header.bg:SetVertexColor(lc[1], lc[2], lc[3], hb and 0 or lc[4])
+	footer.bg:SetVertexColor(lc[1], lc[2], lc[3], hb and 0 or lc[4])
+	card.bg:SetVertexColor(lc[1], lc[2], lc[3], hb and 0 or lc[4])
+	local tc, ac = self:Color("text"), self:Color("accent")
+	self:StyleText(header.title, self:Get("fontSize") + 2, "")
+	header.title:SetTextColor(ac[1], ac[2], ac[3], 1)
+	self:StyleText(footer.text, math.max(8, self:Get("fontSize") - 2), "")
+	footer.text:SetTextColor(tc[1], tc[2], tc[3], 0.7)
+end
+
+function NG:RefreshWindow()
+	if not win then return end
+	local show = self:Get("showWindow") and not self:IsSuppressed()
+	win:SetShown(show)
+	if not show then return end
+	win:SetScale(self:Get("windowScale"))
+	self:RefreshColors()
+	header.title:SetText(guideTitle())
+	local steps, current = visibleSteps()
+	layoutCard(steps, current)
+	arrange()
+	if self:Get("showStepList") then layoutList(steps, current) end
+	local done = 0
+	for _, s in ipairs(steps) do if s.done then done = done + 1 end end
+	footer.text:SetText(#steps > 0 and string.format("%d / %d", done, #steps) or ("v" .. self.version))
+	win:SetMovable(not self:Get("lockFrames"))
+end
+
+-- Preview: placeholder steps so every layout option can be seen without a guide.
+local function setPreview(on)
+	if on then
+		NG.preview = { current = 2, steps = {
+			{ text = "Sample step one. Finished steps fade out.", done = true },
+			{ text = "Sample step two. This is the current step; it uses the highlight colour.", done = false },
+			{ text = "Sample step three. Long lines wrap to the window width so you can check the font size.", done = false },
+			{ text = "Sample step four.", done = false },
+		} }
+	else
+		NG.preview = nil
+	end
+end
+
+-- Build ---------------------------------------------------------------------
+NG:AddModule("Window", function()
+	win = CreateFrame("Frame", "NolvusGuidesWindow", UIParent)
+	win:SetSize(260, 300)
+	win:SetClampedToScreen(true)
+	win:SetFrameStrata("MEDIUM")
+	win:SetResizable(true)
+	if win.SetResizeBounds then win:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H) end
+	win:EnableMouse(true)
+	win:RegisterForDrag("LeftButton")
+	win:SetScript("OnDragStart", function(self) if not NG:Get("lockFrames") then self:StartMoving() end end)
+	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); NG:SavePosition("window", self) end)
+	win.bg = solid(win); win.bg:SetAllPoints()
+	win.edges = border(win)
+	NG:RestorePosition("window", win, "LEFT", 20, 40, true)
+
+	header = CreateFrame("Frame", nil, win)
+	header:SetPoint("TOPLEFT", PAD, -PAD); header:SetPoint("TOPRIGHT", -PAD, -PAD)
+	header:SetHeight(HEADER_H)
+	header.bg = solid(header); header.bg:SetAllPoints()
+	header.icon = header:CreateTexture(nil, "ARTWORK")
+	header.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+	header.icon:SetSize(HEADER_H - 6, HEADER_H - 6)
+	header.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	header.icon:SetPoint("LEFT", 3, 0)
+	header.title = header:CreateFontString(nil, "OVERLAY")
+	header.title:SetPoint("LEFT", header.icon, "RIGHT", 6, 0)
+	header.title:SetPoint("RIGHT", -24, 0)
+	header.title:SetJustifyH("LEFT")
+	header.title:SetWordWrap(false)
+	header.close = CreateFrame("Button", nil, header, "UIPanelCloseButton")
+	header.close:SetSize(22, 22)
+	header.close:SetPoint("RIGHT", 1, 0)
+	header.close:SetScript("OnClick", function() NG:Set("showWindow", false) end)
+	-- Header also drags the window.
+	header:EnableMouse(true)
+	header:RegisterForDrag("LeftButton")
+	header:SetScript("OnDragStart", function() if not NG:Get("lockFrames") then win:StartMoving() end end)
+	header:SetScript("OnDragStop", function() win:StopMovingOrSizing(); NG:SavePosition("window", win) end)
+
+	footer = CreateFrame("Frame", nil, win)
+	footer:SetPoint("BOTTOMLEFT", PAD, PAD); footer:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+	footer:SetHeight(FOOTER_H)
+	footer.bg = solid(footer); footer.bg:SetAllPoints()
+	footer.cog = CreateFrame("Button", nil, footer)
+	footer.cog:SetSize(16, 16)
+	footer.cog:SetPoint("LEFT", 2, 0)
+	footer.cog:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+	footer.cog:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
+	footer.cog:SetScript("OnClick", function() NG:OpenSettings() end)
+	footer.cog:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Settings"); GameTooltip:Show()
+	end)
+	footer.cog:SetScript("OnLeave", GameTooltip_Hide)
+	footer.text = footer:CreateFontString(nil, "OVERLAY")
+	footer.text:SetPoint("LEFT", footer.cog, "RIGHT", 6, 0)
+	footer.text:SetPoint("RIGHT", -20, 0)
+	footer.text:SetJustifyH("LEFT")
+
+	grip = CreateFrame("Button", nil, win)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -2, 2)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetScript("OnMouseDown", function() if not NG:Get("lockFrames") then win:StartSizing("BOTTOMRIGHT") end end)
+	grip:SetScript("OnMouseUp", function()
+		win:StopMovingOrSizing()
+		NG:SavePosition("window", win)
+		NG:RefreshWindow()
+	end)
+
+	card = CreateFrame("Frame", nil, win)
+	card:SetHeight(40)
+	card.bg = solid(card); card.bg:SetAllPoints()
+	card.check = CreateFrame("CheckButton", nil, card, "UICheckButtonTemplate")
+	card.check:SetSize(20, 20)
+	card.check:SetPoint("TOPLEFT", 2, -3)
+	card.check:SetScript("OnClick", function(self)
+		local steps, current = visibleSteps()
+		local s = steps[current]
+		if s then
+			s.done = self:GetChecked() and true or false
+			if NG.guide and not NG:Get("preview") and NG.guide.onCheck then NG.guide.onCheck(current, s.done) end
+			NG:RefreshWindow()
+		end
+	end)
+	card.num = card:CreateFontString(nil, "OVERLAY")
+	card.num:SetPoint("TOPRIGHT", -4, -6)
+	card.text = card:CreateFontString(nil, "OVERLAY")
+	card.text:SetPoint("TOPLEFT", 26, -7)
+	card.text:SetJustifyH("LEFT")
+	card.text:SetWordWrap(true)
+
+	list = CreateFrame("Frame", nil, win)
+	scroll = CreateFrame("ScrollFrame", "NolvusGuidesStepScroll", list, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 0, 0)
+	scroll:SetPoint("BOTTOMRIGHT", -22, 0)
+	content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(1, 1)
+	scroll:SetScrollChild(content)
+	list.empty = list:CreateFontString(nil, "OVERLAY")
+	list.empty:SetPoint("CENTER")
+	list.empty:SetText("No steps")
+
+	-- Re-wrap text when the window is resized (event-driven, not per frame).
+	local pending
+	win:SetScript("OnSizeChanged", function()
+		if win.sizing or pending then return end
+		pending = true
+		C_Timer.After(0.05, function() pending = nil; NG:RefreshWindow() end)
+	end)
+
+	setPreview(NG:Get("preview"))
+	NG:Watch({ "preview" }, function(_, v) setPreview(v); NG:RefreshWindow() end)
+	NG:Watch({ "showWindow", "windowScale", "fontSize", "stepAnchor", "showStepList", "hideCompleted",
+		"hideBackground", "theme", "font", "customColors", "colorBackground", "colorList", "colorHighlight",
+		"colorText", "lockFrames", "suppressed" }, function() NG:RefreshWindow() end)
+	NG:Watch({ "position:window" }, function()
+		win:SetSize(260, 300)
+		NG:RestorePosition("window", win, "LEFT", 20, 40, true)
+		NG:RefreshWindow()
+	end)
+	NG:On("PLAYER_ENTERING_WORLD", function() NG:RefreshWindow() end)
+	NG.window = win
+end)

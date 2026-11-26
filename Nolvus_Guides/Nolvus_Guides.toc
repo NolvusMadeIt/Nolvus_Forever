@@ -1,26 +1,19 @@
 ## Interface: 16001
 ## Title: Nolvus Guides
-## Notes: Leveling guides for World of Warcraft: Forever.
+## Notes: Guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## X-License: GPL-3.0-only
-## Version: 2.1.2
+## Version: 3.0.0-shell
 ## Category: Nolvus Guides
-## IconTexture: Interface\AddOns\Nolvus_Guides\Media\UI\logo
-## AddonCompartmentFunc: Nolvus_OnAddonCompartmentClick
-## AddonCompartmentFuncOnEnter: Nolvus_OnAddonCompartmentEnter
-## AddonCompartmentFuncOnLeave: Nolvus_OnAddonCompartmentLeave
-## OptionalDeps: EllesmereUI, TomTom, OpenMap
-## SavedVariables: NolvusDB, NolvusCompassDB, NolvusAccessDB, NolvusLauncherCodes
-## SavedVariablesPerCharacter: NolvusCharDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
+## SavedVariables: NolvusGuidesDB
 
-Links.lua
-Core\Core.xml
-Theme\Theme.xml
-Nav\Nav.xml
-Quests\Quests.xml
-Gear\Gear.xml
-Maps\Maps.xml
-QoL\QoL.xml
-Lookup\Lookup.xml
-UI\UI.xml
-Alts\Alts.xml
+Core.lua
+Theme.lua
+Modules\Window.lua
+Modules\Arrow.lua
+Modules\MinimapButton.lua
+Modules\WorldMapButton.lua
+Settings\Widgets.lua
+Settings\Panel.lua
+Plugins\API.lua
