@@ -102,7 +102,8 @@ function W.Dropdown(parent, key, label, options, desc)
 	return f
 end
 
-function W.Color(parent, key, label, desc)
+-- always = true: usable whether or not custom theme colours are on (arrow colours).
+function W.Color(parent, key, label, desc, always)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetHeight(26)
 	local sw = CreateFrame("Button", nil, f)
@@ -123,10 +124,10 @@ function W.Color(parent, key, label, desc)
 		local function apply()
 			local r, g, b = ColorPickerFrame:GetColorRGB()
 			local a = ColorPickerFrame:GetColorAlpha()
-			NG:Set(key, { r, g, b, a or prev[4] })
+			NG:Set(key, { r, g, b, always and 1 or (a or prev[4]) })
 		end
 		ColorPickerFrame:SetupColorPickerAndShow({
-			r = c[1], g = c[2], b = c[3], opacity = c[4], hasOpacity = true,
+			r = c[1], g = c[2], b = c[3], opacity = c[4], hasOpacity = not always,
 			swatchFunc = apply, opacityFunc = apply,
 			cancelFunc = function() NG:Set(key, prev) end,
 		})
@@ -135,8 +136,9 @@ function W.Color(parent, key, label, desc)
 	f.Refresh = function()
 		local c = NG:Get(key)
 		fill:SetColorTexture(c[1], c[2], c[3], 1)
-		sw:SetEnabled(NG:Get("customColors"))
-		sw:SetAlpha(NG:Get("customColors") and 1 or 0.4)
+		local usable = always or NG:Get("customColors")
+		sw:SetEnabled(usable)
+		sw:SetAlpha(usable and 1 or 0.4)
 	end
 	return f
 end

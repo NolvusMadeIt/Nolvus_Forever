@@ -41,6 +41,13 @@ NG.defaults = {
 	manualWaypoints = true,      -- Ctrl / Shift + right-click on the world map places waypoints
 	pinsShow        = true,      -- show waypoint pins on the world map and minimap
 	pinsLines       = true,      -- dotted line between pins
+	showCorpseArrow = true,      -- point the arrow at your corpse while you are dead or a ghost
+	waypointSound   = true,      -- short ping when a waypoint or guide point is reached
+	arrowDirColor   = true,      -- tint the arrow by how well you face the target
+	arrowColorBad    = { 1, 0, 0, 1 },     -- facing away
+	arrowColorMiddle = { 1, 0.5, 0, 1 },
+	arrowColorGood   = { 1, 0.5, 0, 1 },
+	arrowColorExact  = { 1, 1, 0, 1 },     -- facing it
 	updateInterval  = 50,        -- ms between arrow redraws while it is visible
 }
 

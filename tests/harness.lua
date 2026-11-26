@@ -165,10 +165,11 @@ local function Texture()
 		colored = { r, g, b, a }
 		file = nil
 	end
-	function o:SetVertexColor()
+	function o:SetVertexColor(r, g, b)
 		if not file and not colored then
 			fail("Texture:SetVertexColor(): no texture set")
 		end
+		o._tint = { r, g, b }
 	end
 	function o:SetAtlas(name, useAtlasSize)
 		if not VALID_ATLASES[name] then
@@ -189,7 +190,7 @@ local function Texture()
 	function o:SetBlendMode(m) o._blend = m end
 	function o:SetRotation(r) o._rot = r end
 	function o:SetTexCoord() end
-	function o:SetDesaturated() end
+	function o:SetDesaturated(v) o._desat = v and true or false end
 	function o:ClearAllPoints() end
 	function o:SetAlpha() end
 	function o:Show() o._shown = true end
@@ -455,10 +456,13 @@ _G.C_Map = {
 	ClearUserWaypoint = function() end,
 	CanSetUserWaypointOnMap = function() return true end,
 	SetUserWaypoint = function() end,
+	GetMapPosFromWorldPos = function() return nil end,   -- a point on another map: not on the map shown
 }
 function CreateVector2D(x, y) return { x = x, y = y } end
 _G.UiMapPoint = { CreateFromCoordinates = function() return {} end }
 function GetPlayerFacing() return 0 end
+TEST_TIME = 0
+function GetTime() return TEST_TIME end
 function IsInRaid() return false end
 function UnitClass() return "Mage", "MAGE" end
 -- Player and quest log for the step engine (Orc mage at the start of Durotar).
@@ -488,7 +492,7 @@ _G.SlashCmdList = {}
 _G.SLASH_NOLVUSGUIDES1 = nil
 _G.StaticPopupDialogs = {}
 function StaticPopup_Show() end
-_G.SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 1, IG_MAINMENU_OPTION_CHECKBOX_OFF = 2 }
+_G.SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 1, IG_MAINMENU_OPTION_CHECKBOX_OFF = 2, MAP_PING = 3175 }
 function PlaySound() end
 function GetCursorPosition() return 0, 0 end
 _G.YES, _G.NO = "Yes", "No"
@@ -1219,6 +1223,147 @@ do
 	if t and (t:GetWidth() > 128 or t:GetHeight() > 128) then fail("arrow drawn past native size at scale 3") end
 	NG:Set("arrowScale", 1); NG:Set("arrowIcon", "quest")
 	NG:ClearWaypoints()
+end
+
+-- 17. Arrow 3.0.11: time to arrive, direction colour, corpse arrow, waypoint ping.
+do
+	local oldPos, oldUser, oldHas = C_Map.GetPlayerMapPosition, C_Map.GetUserWaypoint, C_Map.HasUserWaypoint
+	local PX, PY = 0.5, 0.5
+	C_Map.GetPlayerMapPosition = function() return { GetXY = function() return PX, PY end } end
+	C_Map.HasUserWaypoint = function() return false end
+	NG:Set("showArrow", true); NG:Set("arrowStyle", "orbit"); NG:Set("arrowIcon", "quest")
+	NG:Set("arrowClearDist", 15); NG:Set("clearFinalOnReach", true); NG:Set("arrowDirColor", true)
+	NG:Set("showCorpseArrow", true); NG:Set("waypointSound", true)
+	NG:ClearWaypoints(); NG:ClearStepWaypoint()
+	local function arrowTex()
+		for _, t in ipairs(ALL_TEXTURES) do if t._file == "Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowQuest" then return t end end
+	end
+	local function said(text) for _, fs in ipairs(ALL_FONTSTRINGS) do if fs._text == text then return true end end end
+	local function tick() NG.arrow:GetScript("OnUpdate")(NG.arrow, 1) end
+	local function near(t, r, g, b) return t and t._tint and math.abs(t._tint[1] - r) < 0.01 and math.abs(t._tint[2] - g) < 0.01 and math.abs(t._tint[3] - b) < 0.01 end
+
+	-- New settings exist with Dugi's defaults.
+	for _, k in ipairs({ "showCorpseArrow", "waypointSound", "arrowDirColor" }) do
+		if NG:Get(k) ~= true then fail(k .. " should default to on") end
+	end
+	local d = NG.defaults
+	if not (d.arrowColorBad[1] == 1 and d.arrowColorBad[2] == 0 and d.arrowColorMiddle[2] == 0.5 and d.arrowColorGood[2] == 0.5 and d.arrowColorExact[2] == 1) then
+		fail("direction colour defaults are not Dugi's (red, orange, orange, yellow)")
+	end
+
+	-- Time to arrive: 100 yd ahead, then 50 yd in one second.
+	NG:AddWaypoint(1, 0.5, 0.4, nil, false)
+	TEST_TIME = 0; tick()
+	if not said("100 yd") then fail("no distance on the first tick") end
+	PY = 0.45; TEST_TIME = 1; tick()
+	if not said("50 yd  0:01") then fail("ETA after closing 50 yd in 1 s should read '50 yd  0:01'") end
+	local eta = NG.FormatEta
+	if eta(65) ~= "1:05" or eta(3725) ~= "1:02:05" or eta(9) ~= "0:09" then fail("ETA format wrong: " .. eta(65) .. " " .. eta(3725) .. " " .. eta(9)) end
+	local stars
+	for i = 1, 6 do
+		PY = PY + 0.05; TEST_TIME = TEST_TIME + 1; tick()
+		if said(string.format("%d yd  ***", math.floor((PY - 0.4) * 1000 + 0.5))) then stars = true end
+	end
+	if not stars then fail("moving away should show *** for the ETA") end
+	PY = 0.5
+
+	-- Direction colour: exact when facing it, bad facing away, orange to the side; custom colours; off.
+	NG:RefreshArrow()
+	_G.GetPlayerFacing = function() return 0 end; tick()
+	local t = arrowTex()
+	if not (t._desat and near(t, 1, 1, 0)) then fail("facing the target should tint exact yellow") end
+	_G.GetPlayerFacing = function() return math.pi end; tick()
+	if not near(t, 1, 0, 0) then fail("facing away should tint bad red") end
+	_G.GetPlayerFacing = function() return math.pi / 2 end; tick()
+	if not near(t, 1, 0.5, 0) then fail("target to the side should tint orange") end
+	NG:Set("arrowColorBad", { 0, 0, 1, 1 })
+	_G.GetPlayerFacing = function() return math.pi end; tick()
+	if not near(t, 0, 0, 1) then fail("custom bad colour not used") end
+	NG:ResetArrowColors()
+	if NG:Get("arrowColorBad")[1] ~= 1 or NG:Get("arrowColorBad")[3] ~= 0 then fail("Reset arrow colours did not restore the defaults") end
+	NG:Set("arrowDirColor", false)
+	if t._desat or not near(t, 1, 1, 1) then fail("direction colour off should restore the art's own colours") end
+	_G.GetPlayerFacing = function() return 0 end; tick()
+	if t._desat or not near(t, 1, 1, 1) then fail("arrow still tinted with the setting off") end
+	NG:Set("arrowDirColor", true)
+	NG:ClearWaypoints()
+
+	-- Waypoint ping: sound file 567455 on a chained arrival, the last one cleared, and a guide point.
+	local pings, kits = {}, 0
+	_G.PlaySoundFile = function(f) pings[#pings + 1] = f; return true end
+	local oldPlay = _G.PlaySound
+	_G.PlaySound = function(k) if k == 3175 then kits = kits + 1 end end
+	NG:AddWaypoint(1, 0.5, 0.4999, nil, false); NG:AddWaypoint(1, 0.5, 0.3, nil, true)
+	tick()
+	if #pings ~= 1 or pings[1] ~= 567455 then fail("reaching a chained waypoint should ping file 567455 once, pinged " .. #pings) end
+	NG:ClearWaypoints(); NG:AddWaypoint(1, 0.5, 0.4999, nil, false); tick()
+	if #pings ~= 2 then fail("clearing the final waypoint on reach should ping") end
+	NG:SetStepWaypoint(1, 0.5, 0.4999, "Guide point", 10, "k1"); tick()
+	if #pings ~= 3 then fail("reaching a guide point should ping") end
+	tick()
+	if #pings ~= 3 then fail("a guide point must ping only once") end
+	NG:ClearStepWaypoint()
+	NG:Set("waypointSound", false)
+	NG:AddWaypoint(1, 0.5, 0.4999, nil, false); tick()
+	if #pings ~= 3 then fail("ping played with the setting off") end
+	NG:Set("waypointSound", true)
+	_G.PlaySoundFile = function() return false end
+	NG:AddWaypoint(1, 0.5, 0.4999, nil, false); tick()
+	if kits ~= 1 then fail("map ping sound kit should stand in when PlaySoundFile declines") end
+	_G.PlaySoundFile = nil
+	NG:AddWaypoint(1, 0.5, 0.4999, nil, false); tick()
+	if kits ~= 2 then fail("map ping sound kit should stand in when PlaySoundFile is missing") end
+	_G.PlaySound = oldPlay
+
+	-- Corpse arrow.
+	local dead, corpsePos, inInstance = false, nil, false
+	_G.UnitIsDeadOrGhost = function() return dead end
+	_G.IsInInstance = function() return inInstance, "none" end
+	C_DeathInfo = { GetCorpseMapPosition = function(m) if corpsePos and m == corpsePos.map then return { GetXY = function() return corpsePos.x, corpsePos.y end } end end }
+	NG:AddWaypoint(1, 0.5, 0.2, "Waypoint 1", false)
+	local function first() return NG:ActivePoints()[1] end
+	if first().corpse then fail("corpse target while alive") end
+	dead, corpsePos = true, { map = 1, x = 0.5, y = 0.3 }
+	fire("PLAYER_DEAD")
+	if not first().corpse or first().title ~= "My Corpse" then fail("dying should put the arrow on My Corpse") end
+	if #NG.manual ~= 1 then fail("dying must not delete your waypoints") end
+	tick()
+	if not said("My Corpse") or not said("200 yd") then fail("arrow does not read My Corpse / 200 yd") end
+	local p = NG:PinStats()
+	if p.world ~= 1 then fail("corpse pin not on the world map, shows " .. tostring(p.world)) end
+	-- The game has no corpse on this map: where you died is used, and arriving never clears it.
+	corpsePos = nil
+	fire("ZONE_CHANGED_NEW_AREA")
+	if not first().corpse or first().x ~= 0.5 or first().y ~= 0.5 then fail("death spot not used when the game has no corpse position") end
+	tick()
+	if not said("You are here") then fail("arriving at the corpse should say You are here") end
+	if not first().corpse then fail("arriving cleared the corpse") end
+	-- Setting off hides it, on brings it back.
+	NG:Set("showCorpseArrow", false)
+	if first().corpse then fail("corpse arrow shown with the setting off") end
+	NG:Set("showCorpseArrow", true)
+	if not first().corpse then fail("corpse arrow did not come back with the setting on") end
+	-- Alive again: gone, and your own waypoint is the target again.
+	dead = false; fire("PLAYER_UNGHOST")
+	if first().corpse or first().title ~= "Waypoint 1" then fail("corpse still the target after you are alive") end
+	-- Inside an instance: nothing.
+	dead, inInstance = true, true; fire("PLAYER_DEAD")
+	if first().corpse then fail("corpse arrow used inside an instance") end
+	dead, inInstance = false, false; fire("PLAYER_ALIVE")
+	-- Logged in as a ghost with the corpse on another map of the continent.
+	local oldInfo, oldKids = C_Map.GetMapInfo, C_Map.GetMapChildrenInfo
+	C_Map.GetMapInfo = function(m) if m == 1 then return { mapID = 1, mapType = 3, parentMapID = 2 } end return { mapID = m, mapType = 2, parentMapID = 0 } end
+	C_Map.GetMapChildrenInfo = function() return { { mapID = 1 }, { mapID = 5 } } end
+	corpsePos = { map = 5, x = 0.1, y = 0.1 }
+	dead = true; fire("PLAYER_ENTERING_WORLD")
+	if not (first().corpse and first().mapID == 5) then fail("corpse on another map of the continent not found") end
+	dead = false; fire("PLAYER_ALIVE")
+	C_Map.GetMapInfo, C_Map.GetMapChildrenInfo = oldInfo, oldKids
+	if first().corpse then fail("corpse left after revive") end
+	NG:ClearWaypoints(); NG:ClearStepWaypoint()
+	_G.UnitIsDeadOrGhost, _G.IsInInstance, _G.C_DeathInfo, _G.PlaySoundFile = nil, nil, nil, nil
+	C_Map.GetPlayerMapPosition, C_Map.GetUserWaypoint, C_Map.HasUserWaypoint = oldPos, oldUser, oldHas
+	_G.GetPlayerFacing = function() return 0 end
 end
 
 if #failures == 0 then
