@@ -142,10 +142,20 @@ local function layoutContents(self)
 		block:AddObjective(i, line.text or "", nil, true, dash, color)
 	end
 	if not self:LayoutBlock(block) then return end
+
+	local party = NG.PartyLines and NG:PartyLines() or {}
+	if #party > 0 then
+		local pb = self:GetBlock("party")
+		pb:SetHeader("Party")
+		for i, text in ipairs(party) do
+			pb:AddObjective(i, text, nil, true, OBJECTIVE_DASH_STYLE_SHOW)
+		end
+		if not self:LayoutBlock(pb) then return end
+	end
 end
 
 local function onHeaderClick(self, block, mouseButton)
-	if block.id == "progress" then return end
+	if block.id == "progress" or block.id == "party" then return end
 	local g = guideView()
 	local idx = block.guideIndex
 	if mouseButton == "RightButton" then

@@ -1,10 +1,11 @@
--- Nolvus Guides: settings panel, shown under Options > AddOns > Nolvus Guides.
+-- Nolvus Guides: the Nolvus main window (our own frame, not the game's settings panel).
+-- It holds the guide picker, the NPC journal and every setting.
 -- Left: section list. Right: that section's controls. Every control writes one
 -- saved key; the module that owns the key reacts through NG:Watch.
 local _, NG = ...
 local W = NG.Widgets
 
-local panel, category
+local panel, category, main
 local sections, navButtons, current, currentIndex = {}, {}, nil, 1
 
 local function themeOptions()
@@ -26,7 +27,182 @@ local function confirm(text, fn)
 	StaticPopup_Show("NOLVUSGUIDES_CONFIRM")
 end
 
+local GROUP_MODES = {
+	{ id = "always", label = "Always show" },
+	{ id = "party", label = "Only when in a group" },
+	{ id = "never", label = "Never show" },
+}
+
+local reshow -- forward: redraw the visible section
+
+local function zoneName(mapID)
+	local info = mapID and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+	return info and info.name or ("Map " .. tostring(mapID))
+end
+
+local function listRow(f, i)
+	f.rows = f.rows or {}
+	local r = f.rows[i]
+	if not r then
+		r = CreateFrame("Button", nil, f)
+		r:SetHeight(20)
+		r:RegisterForClicks("LeftButtonUp")
+		r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+		r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		r.text:SetPoint("LEFT", 6, 0)
+		r.text:SetPoint("RIGHT", -6, 0)
+		r.text:SetJustifyH("LEFT")
+		r.text:SetWordWrap(false)
+		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		f.rows[i] = r
+	end
+	r:ClearAllPoints()
+	r:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(i - 1) * 20)
+	r:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+	r:Show()
+	return r
+end
+
+local function hideRows(f, from)
+	for i = from, #(f.rows or {}) do f.rows[i]:Hide() end
+end
+
+-- Guide picker, grouped by category (Leveling, Professions, ...).
+local function GuideList(parent)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(20)
+	function f:Refresh()
+		local list = NG.GuideList and NG:GuideList() or {}
+		local cats, order = {}, {}
+		for _, g in ipairs(list) do
+			if not cats[g.category] then cats[g.category] = {}; order[#order + 1] = g.category end
+			table.insert(cats[g.category], g)
+		end
+		if not cats.Professions then cats.Professions = {}; order[#order + 1] = "Professions" end
+		local n = 0
+		for _, cat in ipairs(order) do
+			n = n + 1
+			local h = listRow(f, n)
+			h.text:SetFontObject("GameFontNormal")
+			h.text:SetText(cat)
+			h:SetScript("OnClick", nil)
+			h:SetScript("OnEnter", nil)
+			h:EnableMouse(false)
+			local items = cats[cat]
+			table.sort(items, function(a, b) return (a.minLevel or 0) < (b.minLevel or 0) end)
+			if #items == 0 then
+				n = n + 1
+				local r = listRow(f, n)
+				r.text:SetFontObject("GameFontDisable")
+				r.text:SetText("    No " .. cat:lower() .. " guides are installed yet.")
+				r:SetScript("OnClick", nil)
+				r:SetScript("OnEnter", nil)
+				r:EnableMouse(false)
+			end
+			for _, g in ipairs(items) do
+				n = n + 1
+				local r = listRow(f, n)
+				r:EnableMouse(true)
+				r.text:SetFontObject(g.current and "GameFontGreen" or "GameFontHighlight")
+				local lv = g.minLevel and string.format(" (%d-%d)", g.minLevel, g.maxLevel or g.minLevel) or ""
+				r.text:SetText("    " .. g.title .. lv .. (g.current and "  - current" or ""))
+				r:SetScript("OnEnter", function(self)
+					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+					GameTooltip:SetText(g.title)
+					GameTooltip:AddLine("Click to load this guide. Your progress in each guide is kept.", 1, 1, 1, true)
+					GameTooltip:Show()
+				end)
+				r:SetScript("OnClick", function()
+					if g.current then return end
+					if NG:LoadGuideById(g.id) then
+						NG:Set("showWindow", true)
+						if reshow then reshow() end
+					end
+				end)
+			end
+		end
+		hideRows(f, n + 1)
+		f:SetHeight(math.max(20, n * 20))
+	end
+	return f
+end
+
+-- NPC journal: the NPCs of the loaded guide (our own guide data), with a model of
+-- your target when it is one of them. Click a name for a waypoint.
+local function NpcJournal(parent)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(20)
+	local model = CreateFrame("PlayerModel", nil, f)
+	model:SetSize(160, 160)
+	model:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, 0)
+	local cap = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	cap:SetPoint("TOP", model, "BOTTOM", 0, -2)
+	cap:SetWidth(160)
+	local body = CreateFrame("Frame", nil, f)
+	body:SetPoint("TOPLEFT")
+	body:SetPoint("RIGHT", model, "LEFT", -8, 0)
+	body:SetHeight(20)
+	local names = {}
+	local function showModel()
+		local t = UnitExists and UnitExists("target") and not UnitIsPlayer("target") and UnitName("target")
+		if issecretvalue and issecretvalue(t) then t = nil end
+		if t and names[t] then
+			model:SetUnit("target")
+			model:Show()
+			cap:SetText(t)
+		else
+			model:ClearModel()
+			cap:SetText("Target an NPC from this list to see its model.")
+		end
+	end
+	f:RegisterEvent("PLAYER_TARGET_CHANGED")
+	f:SetScript("OnEvent", function() if f:IsVisible() then showModel() end end)
+	function f:Refresh()
+		local list = NG.GuideNPCs and NG:GuideNPCs() or {}
+		names = {}
+		for i, e in ipairs(list) do
+			names[e.name] = true
+			local r = listRow(body, i)
+			r.text:SetText(string.format("%s  |cff999999%s %.1f, %.1f|r", e.name, zoneName(e.map), e.x, e.y))
+			r:SetScript("OnEnter", function(self)
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetText(e.name)
+				GameTooltip:AddLine(zoneName(e.map) .. string.format("  %.1f, %.1f", e.x, e.y), 1, 1, 1)
+				for _, q in ipairs(e.quests) do GameTooltip:AddLine(q, 1, 0.82, 0) end
+				GameTooltip:AddLine("Click: waypoint to this NPC.", 0.7, 0.7, 0.7)
+				GameTooltip:Show()
+			end)
+			r:SetScript("OnClick", function()
+				if NG.AddWaypoint then NG:AddWaypoint(e.map, e.x / 100, e.y / 100, e.name) end
+			end)
+		end
+		if #list == 0 then
+			local r = listRow(body, 1)
+			r.text:SetText("No guide loaded.")
+			r:SetScript("OnClick", nil)
+			r:SetScript("OnEnter", nil)
+		end
+		hideRows(body, math.max(#list, 1) + 1)
+		body:SetHeight(math.max(1, #list) * 20)
+		f:SetHeight(math.max(190, #list * 20))
+		showModel()
+	end
+	return f
+end
+
 local layout = {
+	{ name = "Guides", build = function(p) return {
+		W.Header(p, "Pick a guide"),
+		W.Note(p, "The guide loads in the guide window. Profession guides appear under Professions when they are installed."),
+		GuideList(p),
+		W.Header(p, "Group content"),
+		W.Dropdown(p, "groupQuests", "Group quest steps", GROUP_MODES, "Steps our guides tag as group quests (elite quests that need help)."),
+		W.Dropdown(p, "dungeonSteps", "Dungeon steps", GROUP_MODES, "Steps our guides tag as dungeon runs."),
+	} end },
+	{ name = "NPC Journal", build = function(p) return {
+		W.Note(p, "Every NPC in the current guide, from the guide itself. Hover for its quests, click for a waypoint."),
+		NpcJournal(p),
+	} end },
 	{ name = "General", build = function(p) return {
 		W.Header(p, "Frames"),
 		W.Check(p, "showWindow", "Show guide window", "Show or hide the guide window."),
@@ -136,6 +312,9 @@ local layout = {
 		W.Check(p, "autoFlight", "Auto select flight path", "When the flight map opens, take the node that matches this step's Fly to location, if exactly one node matches."),
 		W.Check(p, "autoBind", "Innkeeper bind automation", "Confirm an innkeeper bind only when the current step is to set your hearthstone."),
 		W.Check(p, "autoShare", "Share accepted quests", "If you are in a party, share a quest you just accepted."),
+		W.Header(p, "Trainer"),
+		W.Check(p, "autoTrain", "Auto-train skills", "At a class trainer, learn every skill you can afford, one after another, with the game's own trainer calls. Off by default. Profession trainers are left alone. Hold Shift when you open the trainer to stop it."),
+		W.Slider(p, "autoTrainKeep", "Gold to keep when training", 0, 100, 1, "%d", "Auto-train never spends below this much gold."),
 		W.Header(p, "Item and target buttons"),
 		W.Check(p, "itemButton", "Show item button", "A floating button that uses the current step's item (or the quest's usable item). Drag it when frames are unlocked."),
 		W.Check(p, "targetButton", "Show target button", "A floating button that targets the NPC named in the current step."),
@@ -158,6 +337,14 @@ local layout = {
 		W.Check(p, "healthWarning", "Low health warning", "Show an on-screen warning when your health drops below the threshold. No chat messages."),
 		W.Slider(p, "healthWarningPct", "Health warning percent", 5, 50, 1, "%d", "The health percent that trips the low-health warning."),
 		W.Check(p, "levelTimer", "Session leveling timer", "Show this session's XP per hour and an estimate of time to the next level. Drag it when frames are unlocked."),
+		W.Header(p, "Rares"),
+		W.Check(p, "rareScan", "Rare scan", "Alert on screen when a rare mob shows up: the game's own minimap vignettes and rare nameplates. Click the alert for a waypoint, right-click to hide it. No chat messages."),
+		W.Check(p, "rareTreasures", "Also alert for treasures", "Treasure vignettes on the minimap alert too."),
+		W.Check(p, "rareSound", "Rare alert sound", "Play the game's raid warning sound with a rare alert."),
+		W.Header(p, "Gear"),
+		W.Check(p, "gearUpgrade", "Show item level upgrades", "Item tooltips say when an item you can wear has a higher item level than what you have on in that slot. Item level only: Nolvus has no stat weights."),
+		W.Header(p, "Party"),
+		W.Check(p, "partySync", "Party progress sync", "Share your guide step with party members who also run Nolvus Guides, and show theirs in the Guides tracker block. Only progress is shared, never the guide. Uses the hidden addon channel, no chat."),
 		W.Header(p, "Window"),
 		W.Check(p, "stickyFrame", "Sticky frame", "Shift-click a step in the window or the Guides tracker to pin it in a small frame. Right-click a pin to remove it."),
 		W.Check(p, "stepTooltips", "Step tooltips", "Hover a step in the guide window to see its lines in a tooltip."),
@@ -295,8 +482,50 @@ local function build()
 		if nav.bg then NG:Fill(nav.bg, NG:Color("list"), 0.45) end
 	end)
 
+	reshow = function() if panel:IsVisible() then showSection(currentIndex) end end
+
+	-- Our own main window, built from the game's basic frame art.
+	main = CreateFrame("Frame", "NolvusGuidesMainWindow", UIParent, "BasicFrameTemplateWithInset")
+	main:SetSize(780, 600)
+	main:SetFrameStrata("HIGH")
+	main:SetClampedToScreen(true)
+	main:SetMovable(true)
+	main:EnableMouse(true)
+	main:RegisterForDrag("LeftButton")
+	main:SetScript("OnDragStart", function(self) self:StartMoving() end)
+	main:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		NG:SavePosition("mainWindow", self)
+	end)
+	main.title = main:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	main.title:SetPoint("TOP", 0, -5)
+	main.title:SetText("Nolvus Guides")
+	NG:RestorePosition("mainWindow", main, "CENTER", 0, 0)
+	NG:Watch({ "position:mainWindow" }, function() NG:RestorePosition("mainWindow", main, "CENTER", 0, 0) end)
+	tinsert(UISpecialFrames, "NolvusGuidesMainWindow")
+	panel:SetParent(main)
+	panel:ClearAllPoints()
+	panel:SetPoint("TOPLEFT", 6, -26)
+	panel:SetPoint("BOTTOMRIGHT", -8, 6)
+	panel:Show()
+	main:Hide()
+
+	-- Options > AddOns > Nolvus Guides keeps one button that opens our window.
+	local stub = CreateFrame("Frame", "NolvusGuidesSettingsStub")
+	stub.name = "Nolvus Guides"
+	local st = stub:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+	st:SetPoint("TOPLEFT", 16, -14)
+	st:SetText("Nolvus Guides")
+	local open = CreateFrame("Button", nil, stub, "UIPanelButtonTemplate")
+	open:SetSize(240, 26)
+	open:SetPoint("TOPLEFT", st, "BOTTOMLEFT", 0, -16)
+	open:SetText("Open the Nolvus Guides window")
+	open:SetScript("OnClick", function()
+		if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then HideUIPanel(SettingsPanel) end
+		NG:OpenSettings(true)
+	end)
 	if Settings and Settings.RegisterCanvasLayoutCategory then
-		local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, "Nolvus Guides")
+		local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, stub, "Nolvus Guides")
 		if ok and cat then
 			pcall(Settings.RegisterAddOnCategory, cat)
 			category = cat
@@ -304,25 +533,24 @@ local function build()
 	end
 end
 
-function NG:OpenSettings()
-	if not panel then return end
-	local id = category and category.GetID and category:GetID()
-	-- Prefer the panel's own Lua API. Settings.OpenToCategory goes through
-	-- C_SettingsUtil.OpenSettingsPanel, which Forever marks as restricted.
-	if id and SettingsPanel and SettingsPanel.OpenToCategory then
-		SettingsPanel:OpenToCategory(id)
-		return
+-- Opens (or closes) the Nolvus main window. show = true always opens it.
+function NG:OpenSettings(show)
+	if not main then return end
+	if show or not main:IsShown() then
+		main:Show()
+		main:Raise()
+	else
+		main:Hide()
 	end
-	if id and Settings and Settings.OpenToCategory then
-		Settings.OpenToCategory(id)
-		return
+end
+
+function NG:OpenMainSection(name)
+	if not main then return end
+	for i, sec in ipairs(sections) do
+		if sec.name == name then currentIndex = i end
 	end
-	panel:SetParent(UIParent)
-	panel:SetFrameStrata("DIALOG")
-	panel:SetSize(640, 520)
-	panel:ClearAllPoints()
-	panel:SetPoint("CENTER")
-	panel:SetShown(not panel:IsShown())
+	NG:OpenSettings(true)
+	showSection(currentIndex)
 end
 
 NG:AddModule("Settings", build)

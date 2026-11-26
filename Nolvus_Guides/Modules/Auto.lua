@@ -1,4 +1,4 @@
--- Nolvus Guides: auto accept, turn-in, loot, gossip, flight, bind and share.
+-- Nolvus Guides: auto accept, turn-in, loot, gossip, flight, bind, share and train.
 -- Shift held down stops every automatic action, like Dugi and RestedXP.
 -- Only uses quest, gossip, loot and taxi calls already used by Forever's own UI.
 local _, NG = ...
@@ -212,7 +212,35 @@ local function onAccepted(_, qid)
 	end)
 end
 
+-- Auto-train (off by default) -----------------------------------------------------------
+-- At a class trainer, buy every skill you can learn and afford, one per TRAINER_UPDATE,
+-- with the same calls Forever's trainer window uses. Profession trainers are left alone.
+local trainBuys = 0
+local function onTrainer(ev)
+	if ev == "TRAINER_SHOW" then trainBuys = 0 end
+	if not (allowed() and NG:Get("autoTrain")) then return end
+	if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceCost and BuyTrainerService) then return end
+	if IsTradeskillTrainer and IsTradeskillTrainer() then return end
+	if trainBuys >= 60 then return end
+	local money = GetMoney and GetMoney() or 0
+	local keep = (NG:Get("autoTrainKeep") or 0) * 10000
+	for i = 1, (GetNumTrainerServices() or 0) do
+		local _, serviceType = GetTrainerServiceInfo(i)
+		if serviceType == "available" then
+			local cost, isProfession = GetTrainerServiceCost(i)
+			cost = cost or 0
+			if not isProfession and money - cost >= keep then
+				trainBuys = trainBuys + 1
+				BuyTrainerService(i)
+				return -- the list changes; TRAINER_UPDATE brings us back for the next one
+			end
+		end
+	end
+end
+
 NG:AddModule("Auto", function()
+	NG:On("TRAINER_SHOW", onTrainer)
+	NG:On("TRAINER_UPDATE", onTrainer)
 	NG:On("QUEST_DETAIL", function() onDetail() end)
 	NG:On("QUEST_PROGRESS", function() onProgress() end)
 	NG:On("QUEST_COMPLETE", function() onComplete() end)

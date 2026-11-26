@@ -183,8 +183,14 @@ local function predicate(p)
 		local rank = skillRank(p.skillLine)
 		if rank == nil then return nil end
 		ok = rank >= (p.n or 1)
+	elseif k == "group" or k == "dungeon" then
+		-- Group quests and dungeon runs are tagged in our guides. "always" keeps the
+		-- old behaviour (listed), "party" lists them only while you are in a group.
+		local mode = NG:Get(k == "group" and "groupQuests" or "dungeonSteps") or "always"
+		if mode == "always" then return nil end
+		ok = mode == "party" and IsInGroup and IsInGroup() and true or false
 	else
-		return nil -- e.g. "group": the group-quest question is a later part
+		return nil
 	end
 	if p.neg then ok = not ok end
 	return ok
@@ -784,6 +790,8 @@ end
 
 loadEntry = function(r)
 	meta = r.meta
+	view.id = meta.id
+	view.category = meta.category or "Leveling"
 	guide = r.build()
 	steps = guide
 	turnStep, labelStep, starter, byKey, visited = {}, {}, {}, {}, {}
@@ -851,6 +859,60 @@ function Engine.Load(entry)
 	loadEntry(r)
 end
 
+-- Guide picker: every guide loaded for this character, with its category.
+-- Profession guides set category = "Professions" in their meta; the rest are Leveling.
+function Engine.List()
+	local out = {}
+	for _, r in ipairs(registry) do
+		local m = r.meta
+		out[#out + 1] = {
+			id = m.id, title = m.title or m.id, category = m.category or "Leveling",
+			minLevel = m.minLevel, maxLevel = m.maxLevel, current = meta and m.id == meta.id or false,
+		}
+	end
+	return out
+end
+
+function NG:GuideList() return Engine.List() end
+
+function NG:LoadGuideById(id)
+	local r = id and byId[id]
+	if not (r and Engine.logReady) then return false end
+	Engine.Load(r)
+	Engine.Evaluate(true)
+	return true
+end
+
+-- NPC journal: every named NPC in the loaded guide, from the guide's own data.
+function Engine.GuideNPCs()
+	local out, seen = {}, {}
+	if not steps then return out end
+	for s, step in ipairs(steps) do
+		if matches(step.only) then
+			for _, g in ipairs(step.goals) do
+				if g.npcName and g.map and g.x and g.y and matches(g.only) then
+					local key = g.npcName .. "@" .. g.map
+					local e = seen[key]
+					if not e then
+						e = { name = g.npcName, map = g.map, x = g.x, y = g.y, step = s, quests = {}, qseen = {} }
+						seen[key] = e
+						out[#out + 1] = e
+					end
+					local qt = g.title
+					if qt and not e.qseen[qt] then
+						e.qseen[qt] = true
+						e.quests[#e.quests + 1] = qt
+					end
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b) return a.name < b.name end)
+	return out
+end
+
+function NG:GuideNPCs() return Engine.GuideNPCs() end
+
 Engine.switches = 0
 Engine.logReady = false
 
@@ -895,6 +957,16 @@ NG:AddModule("Engine", function()
 		"HEARTHSTONE_BOUND", "SKILL_LINES_CHANGED" }) do
 		NG:On(ev, function() schedule(true) end)
 	end
+	NG:On("GROUP_ROSTER_UPDATE", function()
+		if NG:Get("groupQuests") == "party" or NG:Get("dungeonSteps") == "party" then
+			lastSig = nil
+			schedule(false)
+		end
+	end)
+	NG:Watch({ "groupQuests", "dungeonSteps" }, function()
+		lastSig = nil
+		schedule(false)
+	end)
 	for _, ev in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY" }) do
 		NG:On(ev, function() schedule(false) end)
 	end

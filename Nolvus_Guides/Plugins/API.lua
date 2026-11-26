@@ -58,4 +58,5 @@ function NG:Refresh()
 	if self.RefreshZoneMap then self:RefreshZoneMap() end
 	if self.RefreshTracker then self:RefreshTracker() end
 	if self.RefreshButtons then self:RefreshButtons() end
+	if self.RefreshParty then self:RefreshParty() end
 end
