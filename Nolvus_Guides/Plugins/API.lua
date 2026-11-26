@@ -35,12 +35,19 @@ function NG:SetStepWaypoint(mapID, x, y, title, radius, key, icon)
 	self.guideWaypoint = { mapID = mapID, x = x, y = y, title = title, radius = radius, key = key, icon = icon }
 	if self.RefreshArrow then self:RefreshArrow() end
 	if self.RefreshPins then self:RefreshPins() end
+	if self.RefreshZoneMap then self:RefreshZoneMap() end
+	if self.RefreshTracker then self:RefreshTracker() end
+	if self.RefreshButtons then self:RefreshButtons() end
+	if self.StartMapPreview then self:StartMapPreview() end
 end
 
 function NG:ClearStepWaypoint()
 	self.guideWaypoint = nil
 	if self.RefreshArrow then self:RefreshArrow() end
 	if self.RefreshPins then self:RefreshPins() end
+	if self.RefreshZoneMap then self:RefreshZoneMap() end
+	if self.RefreshTracker then self:RefreshTracker() end
+	if self.RefreshButtons then self:RefreshButtons() end
 end
 
 function NG:Refresh()
@@ -48,4 +55,7 @@ function NG:Refresh()
 	if self.RefreshWindow then self:RefreshWindow() end
 	if self.RefreshArrow then self:RefreshArrow() end
 	if self.RefreshPins then self:RefreshPins() end
+	if self.RefreshZoneMap then self:RefreshZoneMap() end
+	if self.RefreshTracker then self:RefreshTracker() end
+	if self.RefreshButtons then self:RefreshButtons() end
 end

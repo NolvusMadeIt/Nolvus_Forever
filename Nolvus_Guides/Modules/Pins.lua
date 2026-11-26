@@ -14,7 +14,8 @@
 local _, NG = ...
 
 local PIN_TEX = "Interface\\Minimap\\Minimap-Waypoint-MapPin-Tracked"
-local EDGE_TEX = "Interface\\Vehicles\\Arrow"
+local PREVIEW_TEX = "Interface\\Minimap\\Minimap-Waypoint-MapPin-Untracked"
+local EDGE_TEX = "Interface\\Minimap\\Minimap-QuestArrow"
 local WORLD_SIZE, MINI_SIZE = 18.5, 16.5
 local WORLD_GAP, MINI_GAP = 14, 9      -- pixels between path dots
 local MAX_WORLD_DOTS, MAX_MINI_DOTS = 90, 40
@@ -140,11 +141,33 @@ local function refreshWorld()
 			shownCount = shownCount + 1
 			local pin = pinAt(worldPins, worldLayer, shownCount, WORLD_SIZE)
 			pin.point = p
+			pin.icon:SetTexture(PIN_TEX)
 			pin:SetSize(WORLD_SIZE, WORLD_SIZE)
 			pin:SetScale(k)
 			pin:ClearAllPoints()
 			pin:SetPoint("CENTER", canvas, "TOPLEFT", pos[i][1], pos[i][2])
 			pin:Show()
+		end
+	end
+	-- Upcoming guide-step pins (world map only). They do not join the path dots
+	-- and are not drawn on the minimap, so the rim arrow and trailing dots stay as they are.
+	if NG:Get("previewPins") and NG.UpcomingPoints then
+		local first = points[1]
+		if first and first == NG.guideWaypoint then
+			for _, p in ipairs(NG:UpcomingPoints(NG:Get("previewPinCount") or 5)) do
+				local nx, ny = onMap(shown, p)
+				if nx then
+					shownCount = shownCount + 1
+					local pin = pinAt(worldPins, worldLayer, shownCount, WORLD_SIZE)
+					pin.point = p
+					pin.icon:SetTexture(PREVIEW_TEX)
+					pin:SetSize(WORLD_SIZE, WORLD_SIZE)
+					pin:SetScale(k)
+					pin:ClearAllPoints()
+					pin:SetPoint("CENTER", canvas, "TOPLEFT", nx * w, -ny * h)
+					pin:Show()
+				end
+			end
 		end
 	end
 	hideFrom(worldPins, shownCount + 1)
@@ -197,13 +220,12 @@ local function refreshMini()
 			if not pin.edge then
 				pin.edge = pin:CreateTexture(nil, "ARTWORK")
 				pin.edge:SetTexture(EDGE_TEX)
-				pin.edge:SetBlendMode("ADD")
-				pin.edge:SetSize(28, 14)
+				pin.edge:SetSize(32, 32)
 				pin.edge:SetPoint("CENTER")
 			end
 			if edge then
 				pin.icon:Hide(); pin.edge:Show()
-				pin.edge:SetRotation(math.atan2(ny, nx))
+				pin.edge:SetRotation(math.atan2(-nx, ny))
 				hidden = true            -- the rest wait behind this one
 			else
 				pin.icon:Show(); pin.edge:Hide()
@@ -274,6 +296,6 @@ NG:AddModule("Pins", function()
 	setupWorld()
 	NG:On("ADDON_LOADED", function() setupWorld() end)
 	NG:On("PLAYER_ENTERING_WORLD", function() setupWorld(); NG:RefreshPins() end)
-	NG:Watch({ "pinsShow", "pinsLines", "suppressed", "standby", "hideInRaid" }, function() NG:RefreshPins() end)
+	NG:Watch({ "pinsShow", "pinsLines", "previewPins", "previewPinCount", "suppressed", "standby", "hideInRaid" }, function() NG:RefreshPins() end)
 	NG:RefreshPins()
 end)

@@ -10,6 +10,7 @@ NG.defaults = {
 	showWindow      = true,
 	lockFrames      = false,
 	hideInRaid      = false,
+	hideInCombat    = false,
 	standby         = false,
 	minimapButton   = true,
 	worldMapButton  = true,
@@ -41,6 +42,44 @@ NG.defaults = {
 	manualWaypoints = true,      -- Ctrl / Shift + right-click on the world map places waypoints
 	pinsShow        = true,      -- show waypoint pins on the world map and minimap
 	pinsLines       = true,      -- dotted line between pins
+	previewPins     = true,      -- upcoming guide steps as extra world-map pins
+	previewPinCount = 5,         -- how many upcoming steps to show
+	zoneMap         = true,      -- small current-zone map (game map art)
+	zoneMapAutoZoom = true,      -- zoom so you and the current waypoint both fit
+	zoneMapAutoHide = true,      -- hide the zone map when there is no waypoint
+	zoneMapScale    = 1.0,       -- size of the zone map window
+	mapCoords       = false,     -- player and cursor coords at the bottom of the world map
+	mapPreview      = false,     -- briefly show the zone map when a guide waypoint changes
+	mapPreviewDuration = 5,      -- seconds the map preview stays up
+	trackerGuides   = true,      -- Guides block inside Blizzard's Objective Tracker
+	colorCodeQuest  = true,      -- use the game's showQuestDifficultyColor on tracker titles
+	autoSuperTrack  = true,      -- super-track the current step's quest
+	syncWatchList   = true,      -- add the current step's quests to the watch list
+	autoTrackLocal  = false,     -- when syncing, untrack quests that are not in this zone
+	autoAccept      = false,     -- accept quests automatically (Shift to stop)
+	autoAcceptGuideOnly = true,  -- only auto-accept / turn-in quests that are in the current guide
+	autoTurnIn      = false,     -- turn in quests automatically (Shift to stop)
+	autoReward      = false,     -- when a turn-in has several rewards, pick the highest item level
+	autoLootQuest   = true,      -- loot quest items automatically from a loot window
+	skipGossip      = false,     -- if a gossip has a single leftover option, click it
+	autoFlight      = false,     -- take the taxi node that matches the current "Fly to" step
+	autoBind        = false,     -- confirm innkeeper bind when the current step is Set your hearthstone
+	autoShare       = false,     -- share a just-accepted quest with your party
+	itemButton      = true,      -- floating use-item button for the current step
+	targetButton    = true,      -- floating target button for the current step NPC
+	targetInRange   = false,     -- only show the target button when that NPC is your target
+	targetMacro     = "",        -- optional custom macro; %n is replaced with the NPC name
+	autoSellJunk    = true,      -- sell junk at a merchant (C_MerchantFrame.SellAllJunkItems)
+	autoRepair      = true,      -- repair at a merchant
+	autoRepairGuild = false,     -- use guild funds for repair when you can
+	flightTimer     = true,      -- elapsed time while you are on a taxi
+	autoMount       = false,     -- mount a favourite (or first usable) mount when you start moving
+	trainReminder   = true,      -- on-screen reminder after you level up
+	healthWarning   = false,     -- on-screen warning when health is low
+	healthWarningPct = 25,       -- percent health that trips the warning
+	levelTimer      = false,     -- session XP per hour and time to level
+	stickyFrame     = true,      -- pin steps with Shift-click
+	stepTooltips    = true,      -- hover a step in the window to see its lines
 	showCorpseArrow = true,      -- point the arrow at your corpse while you are dead or a ghost
 	waypointSound   = true,      -- short ping when a waypoint or guide point is reached
 	arrowDirColor   = true,      -- tint the arrow by how well you face the target
@@ -141,6 +180,7 @@ end
 function NG:IsSuppressed()
 	if self:Get("standby") then return true end
 	if self:Get("hideInRaid") and IsInRaid and IsInRaid() then return true end
+	if self:Get("hideInCombat") and UnitAffectingCombat and UnitAffectingCombat("player") then return true end
 	return false
 end
 
@@ -186,7 +226,9 @@ local function recheck()
 end
 NG:On("GROUP_ROSTER_UPDATE", recheck)
 NG:On("PLAYER_ENTERING_WORLD", recheck)
-NG:Watch({ "standby", "hideInRaid" }, recheck)
+NG:On("PLAYER_REGEN_DISABLED", recheck)
+NG:On("PLAYER_REGEN_ENABLED", recheck)
+NG:Watch({ "standby", "hideInRaid", "hideInCombat" }, recheck)
 
 -- Slash commands ---------------------------------------------------------
 local function help()

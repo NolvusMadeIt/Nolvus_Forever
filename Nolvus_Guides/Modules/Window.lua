@@ -233,7 +233,11 @@ local function acquireRow(i)
 	local r = rows[i]
 	if r then return r end
 	r = newBlock(content, "Button")
-	r:SetScript("OnClick", function(self)
+	r:SetScript("OnClick", function(self, button)
+		if button == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() then
+			if NG.AddStickyStep and self.index then NG:AddStickyStep(self.index) end
+			return
+		end
 		if NG:Get("preview") then
 			NG.preview.current = self.index
 		elseif NG.guide then
@@ -242,8 +246,26 @@ local function acquireRow(i)
 		end
 		NG:RefreshWindow()
 	end)
-	r:SetScript("OnEnter", function(self) NG:Fill(self.bg, NG:Color("highlight")) end)
-	r:SetScript("OnLeave", function(self) NG:PaintRow(self) end)
+	r:SetScript("OnEnter", function(self)
+		NG:Fill(self.bg, NG:Color("highlight"))
+		if not NG:Get("stepTooltips") then return end
+		local step = NG.guide and NG.guide.steps and NG.guide.steps[self.index]
+		if not step then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(step.title or step.text or "Step")
+		for _, line in ipairs(step.lines or {}) do
+			GameTooltip:AddLine(line.text or "", 1, 1, 1, true)
+		end
+		if step.detail and not step.lines then
+			GameTooltip:AddLine(step.detail, 1, 1, 1, true)
+		end
+		GameTooltip:AddLine("Shift-click to pin this step.", 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	r:SetScript("OnLeave", function(self)
+		NG:PaintRow(self)
+		GameTooltip:Hide()
+	end)
 	rows[i] = r
 	return r
 end

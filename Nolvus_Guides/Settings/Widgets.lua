@@ -175,3 +175,34 @@ function W.Note(parent, text)
 	end
 	return f
 end
+
+function W.Input(parent, key, label, desc)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetHeight(desc and 52 or 36)
+	local lab = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	lab:SetPoint("TOPLEFT")
+	lab:SetText(label)
+	local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+	box:SetAutoFocus(false)
+	box:SetPoint("TOPLEFT", lab, "BOTTOMLEFT", 6, -4)
+	box:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+	box:SetHeight(20)
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEditFocusLost", function(self)
+		NG:Set(key, self:GetText() or "")
+	end)
+	if desc then
+		f:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:SetText(label)
+			GameTooltip:AddLine(desc, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	end
+	function f:Refresh()
+		if not box:HasFocus() then box:SetText(NG:Get(key) or "") end
+	end
+	return f
+end

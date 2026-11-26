@@ -474,6 +474,143 @@ Engine.view = view
 local lastSig
 local FULL_AHEAD = 8
 
+-- Upcoming open steps after the current one, for preview pins (row 52). Does not
+-- change which point the arrow follows.
+function Engine.UpcomingPoints(maxN)
+	maxN = tonumber(maxN) or 5
+	local list = {}
+	local current = view.current
+	if not (current and steps) or maxN < 1 then return list end
+	for s = current + 1, #steps do
+		if #list >= maxN then break end
+		local step = steps[s]
+		if step and not step.along and stepStatus(s) == "open" then
+			local g = pickWaypoint(s)
+			if g and hasPos(g) and g._key ~= wpKey then
+				list[#list + 1] = {
+					mapID = g.map,
+					x = g.x / 100,
+					y = g.y / 100,
+					title = goalText(g),
+					preview = true,
+				}
+			end
+		end
+	end
+	return list
+end
+
+function NG:UpcomingPoints(maxN)
+	return Engine.UpcomingPoints(maxN)
+end
+
+function Engine.StepQuestIDs(s)
+	local ids, seen = {}, {}
+	local step = steps and steps[s]
+	if not step then return ids end
+	for _, goal in ipairs(step.goals or {}) do
+		local q = goal.quest
+		if q and not seen[q] and matches(goal.only) then
+			seen[q] = true
+			ids[#ids + 1] = q
+		end
+	end
+	return ids
+end
+
+function NG:StepQuestIDs(s)
+	return Engine.StepQuestIDs(s)
+end
+
+function Engine.GuideHasQuest(qid)
+	if not (qid and steps) then return false end
+	for _, step in ipairs(steps) do
+		if matches(step.only) then
+			for _, goal in ipairs(step.goals or {}) do
+				if goal.quest == qid and matches(goal.only) then return true end
+			end
+		end
+	end
+	return false
+end
+
+function NG:GuideHasQuest(qid)
+	return Engine.GuideHasQuest(qid)
+end
+
+function Engine.StepHasType(s, kind)
+	local step = steps and steps[s]
+	if not step then return false end
+	for _, goal in ipairs(step.goals or {}) do
+		if goal.t == kind and matches(goal.only) then return true end
+	end
+	return false
+end
+
+function NG:StepHasType(s, kind)
+	return Engine.StepHasType(s, kind)
+end
+
+function Engine.CurrentFlyLocation()
+	local current = view.current
+	local step = current and steps and steps[current]
+	if not step then return end
+	for _, goal in ipairs(step.goals or {}) do
+		if goal.t == "fly" and goal.location and matches(goal.only) then
+			return goal.location
+		end
+	end
+end
+
+function NG:CurrentFlyLocation()
+	return Engine.CurrentFlyLocation()
+end
+
+function Engine.CurrentUseItem()
+	local current = view.current
+	local step = current and steps and steps[current]
+	if not step then return end
+	for _, goal in ipairs(step.goals or {}) do
+		if (goal.t == "use") and matches(goal.only) and goalStatus(goal) == "open" then
+			return goal.item or goal.itemName, goal.itemName or goal.item
+		end
+	end
+	if GetQuestLogSpecialItemInfo and C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
+		for _, qid in ipairs(Engine.StepQuestIDs(current)) do
+			local idx = C_QuestLog.GetLogIndexForQuestID(qid)
+			if idx then
+				local link, item, charges, showWhenComplete = GetQuestLogSpecialItemInfo(idx)
+				if item then
+					if showWhenComplete or not (C_QuestLog.IsComplete and C_QuestLog.IsComplete(qid)) then
+						return item, item, charges
+					end
+				end
+			end
+		end
+	end
+end
+
+function NG:CurrentUseItem()
+	return Engine.CurrentUseItem()
+end
+
+function Engine.CurrentNpcName()
+	local current = view.current
+	local step = current and steps and steps[current]
+	if not step then return end
+	local g = nextGoal(current)
+	if g and g.npcName and matches(g.only) then return g.npcName end
+	for _, goal in ipairs(step.goals or {}) do
+		if goal.npcName and matches(goal.only) and goalStatus(goal) ~= "done" and goalStatus(goal) ~= "na" then
+			return goal.npcName
+		end
+	end
+end
+
+function NG:CurrentNpcName()
+	return Engine.CurrentNpcName()
+end
+
 local function firstOpen(from)
 	for s = from, #steps do
 		if not steps[s].along and stepStatus(s) == "open" then return s end
