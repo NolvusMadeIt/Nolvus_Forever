@@ -142,6 +142,19 @@ end
 
 local categoryOf = UI.Category
 
+-- The guides this window lists. A private guide set can name the only guides shown here
+-- (NG.MainWindowGuides); without one the window lists every guide, as before.
+local function shownList()
+	local G = ns.Guides
+	local all = G and G.List and G.List() or {}
+	local only = NG and NG.MainWindowGuides
+	if type(only) ~= "table" or next(only) == nil then return all end
+	local out = {}
+	for _, g in ipairs(all) do if only[g.id] then out[#out + 1] = g end end
+	return out
+end
+P.ShownList = shownList
+
 local PACK = "pack:"
 
 local function packOf(g)
@@ -337,7 +350,7 @@ end
 
 function P.Entries(filter, q, cat)
 	local G, C = ns.Guides, ns.Compat
-	local list = G and G.List and G.List() or {}
+	local list = shownList()
 	q = (q or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
 	cat = cat or "All"
 	local mine = UI.PlayerFaction()
@@ -417,7 +430,7 @@ end
 local function headersById()
 	local G = ns.Guides
 	local byId = {}
-	for _, g in ipairs(G and G.List and G.List() or {}) do byId[g.id] = g end
+	for _, g in ipairs(shownList()) do byId[g.id] = g end
 	return byId
 end
 
@@ -1637,7 +1650,7 @@ P.plugins = P.plugins or {}
 
 local function navItems(counts, total, commTotal)
 	local exists = {}
-	for _, g in ipairs(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) do
+	for _, g in ipairs(shownList()) do
 		if not isCommunity(g) then exists[categoryOf(g)] = true end
 	end
 	local items = {}
@@ -2028,10 +2041,15 @@ end
 -- three groups (UI/Options.lua). The band along the top lists them; the list on the left shows the
 -- open category's pages, each with its name and game icon. A skin without the band lists every
 -- category under its own heading.
+local function sectionShown(s)
+	local only = NG and NG.MainWindowSections
+	if type(only) ~= "table" then return true end
+	return s.key == GUIDES.key or only[s.key] == true
+end
 local function groupSections(gk)
 	local out = {}
 	for _, s in ipairs(sections) do
-		if groupOf(s) == gk then out[#out + 1] = s end
+		if groupOf(s) == gk and sectionShown(s) then out[#out + 1] = s end
 	end
 	return out
 end
@@ -2121,7 +2139,6 @@ end
 function P.DockItems(onOptions)
 	return {
 		{ key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"], onClick = onOptions or function() if UI.ShowOptions then UI.ShowOptions() end end },
-		{ key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() if UI.ShowOptions then UI.ShowOptions("thanks") end end },
 	}
 end
 
@@ -2206,7 +2223,7 @@ renderHub = function()
 		if category ~= COMM_ALL and not COMMUNITY_CAT[category:sub(#COMM + 1)] then category = COMM_ALL end
 	elseif category ~= "All" and category ~= "Favorites" then
 		local shown = false
-		for _, g in ipairs(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) do
+		for _, g in ipairs(shownList()) do
 			if not isCommunity(g) and categoryOf(g) == category then
 				shown = true
 				break
@@ -2358,7 +2375,7 @@ renderHub = function()
 			end
 		end
 		if n == 0 and not (query ~= "" and UI.LookupCount and UI.LookupCount() > 0) then
-			if #(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) == 0 then
+			if #(shownList()) == 0 then
 				local Pk = UI.Packs
 				if Pk and Pk.OursSwitchedOff() then
 					empty = L["No guides shown: Nolvus Guides' own guides are switched off. Turn them on under Options, Community guides (/nolvus packs)."]
@@ -2423,7 +2440,7 @@ renderHub = function()
 	for i = ng + 1, #rowPool do rowPool[i]:Hide() end
 	for i = nf + 1, #folderPool do folderPool[i]:Hide() end
 	if empty then
-		if #(ns.Guides and ns.Guides.List and ns.Guides.List() or {}) > 0 then empty = empty .. "\n\n" .. loadHint() end
+		if #(shownList()) > 0 then empty = empty .. "\n\n" .. loadHint() end
 		win.Empty:SetText(empty)
 		win.Empty:ClearAllPoints()
 		win.Empty:SetPoint("TOPLEFT", win.Body, "TOPLEFT", SH.pad, -(y + 16))

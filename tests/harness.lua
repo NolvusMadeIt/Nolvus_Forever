@@ -787,7 +787,10 @@ end
 if not _G.NolvusGuidesWindow then fail("window missing") end
 
 -- 11. Every 3.0 settings section is a page of the main window, opens, and every key in it is a row.
+-- (3.0.24 lists only the guide window page; the rest stay built and are checked with the list unfiltered.)
 do
+	local keepPages = NG.MainWindowPages
+	NG.MainWindowPages = nil
 	local O = NG.Legacy.UI.Options
 	local keys = {}
 	for _, p in ipairs(O.Pages()) do keys[p.key] = p end
@@ -806,6 +809,7 @@ do
 	end
 	if shown < 100 then fail("only " .. shown .. " settings rows were built") end
 	print("main window rows built: " .. shown)
+	NG.MainWindowPages = keepPages
 	-- a toggle row changes the 3.0 setting, and the 3.0 setting shows in the row
 	NG:Set("showArrow", true)
 	NG.Legacy.Set("showArrow", false)
@@ -1481,6 +1485,8 @@ do
 	end
 	local L = NG.Legacy
 	local UI = L.UI
+	local keepPages = NG.MainWindowPages
+	NG.MainWindowPages = nil
 	local pages = {}
 	for _, p in ipairs(UI.Options.Pages()) do pages[p.key] = p end
 	for _, key in ipairs({ "dungeons", "lookup", "studiowriter", "recorder" }) do
@@ -1498,6 +1504,7 @@ do
 		if not ok then fail("Collections section " .. key .. " failed: " .. tostring(err)) end
 		if UI.Picker.Section() ~= key then fail("Collections section " .. key .. " did not open") end
 	end
+	NG.MainWindowPages = keepPages
 	-- our own data behind them
 	if not (NG.QuestDBChunks and #NG.QuestDBChunks.quests > 0) then fail("QuestDB chunks were not loaded") end
 	local found = {}
@@ -1741,6 +1748,64 @@ do
 	if not NolvusPicker:IsShown() then fail("ShowPicker did not bring the main window back") end
 	NolvusPicker:Hide()
 	if UI.Options and UI.Options.frame then UI.Options.frame:Hide() end
+end
+
+-- 3.0.24: the main window lists only the guide list and the guide window (tracker) settings
+do
+	local UI = NG.Legacy.UI
+	local O, P = UI.Options, UI.Picker
+	local listed = {}
+	for _, it in ipairs(O.NavItems()) do if it.key and not it.heading and not it.separator then listed[#listed + 1] = it.key end end
+	if #listed ~= 1 or listed[1] ~= "guidewindow" then fail("main window lists other pages: " .. table.concat(listed, ", ")) end
+	for _, c in ipairs(P.Categories()) do
+		if c.key == "tools" or c.key == "create" or c.key == "community" or c.key == "help" then fail("main window still shows the " .. c.key .. " band") end
+	end
+	for _, it in ipairs(P.HubItems()) do
+		if it.key and not it.heading and it.key ~= "Guides" and it.key ~= "guidewindow" then fail("main window lists " .. tostring(it.key)) end
+	end
+	-- hidden pages still open by name (their code is kept)
+	local ok = pcall(UI.ShowOptions, "waypointarrow")
+	if not ok then fail("a hidden page no longer opens by name") end
+	UI.ShowOptions()
+	if not (O.page and O.page.key == "guidewindow") then fail("settings did not open on the guide window page") end
+	-- a private guide set narrows the list; without one every guide is listed
+	local all = #P.ShownList()
+	local firstId = (NG:GuideList()[1] or {}).id
+	NG.MainWindowGuides = { [firstId or "?"] = true }
+	local narrowed = P.ShownList()
+	for _, g in ipairs(narrowed) do if g.id ~= firstId then fail("the main window guide filter let " .. g.id .. " through") end end
+	if #narrowed == 0 or #narrowed >= all then fail("the main window guide filter did not narrow the list") end
+	NG.MainWindowGuides = nil
+	if #P.ShownList() ~= all then fail("the guide list changed without a private set") end
+	-- the owner's private guide files (box only, never committed) load and build
+	local dir = "/workspace/private_dugi/out/Dugi/"
+	local xml = io.open(dir .. "Dugi.xml")
+	if xml then
+		local n = 0
+		for f in xml:read("*a"):gmatch('file="([^"]+)"') do
+			local fn, err = loadfile(dir .. f)
+			if not fn then fail("private guide " .. f .. ": " .. tostring(err)) else
+				local okf, errf = pcall(fn, "Nolvus_Guides", NG)
+				if not okf then fail("private guide " .. f .. ": " .. tostring(errf)) end
+				n = n + 1
+			end
+		end
+		xml:close()
+		local built = 0
+		for _, g in ipairs(NG:GuideList()) do
+			if g.id:find("^private/") then
+				local e = NG:GuideEntry(g.id)
+				local okb, steps = pcall(e.build)
+				if not (okb and type(steps) == "table" and #steps > 0) then fail("private guide " .. g.id .. " did not build") else built = built + 1 end
+				if NG.Engine.logReady then
+					local okl, errl = pcall(NG.LoadGuideById, NG, g.id)
+					if not okl then fail("private guide " .. g.id .. " failed to load: " .. tostring(errl)) end
+				end
+			end
+		end
+		print("private guide files: " .. n .. ", built for this character: " .. built .. ", window lists: " .. #P.ShownList())
+		NG.MainWindowGuides = nil
+	end
 end
 
 local miss = {}

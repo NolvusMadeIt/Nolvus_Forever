@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides
 ## Notes: Leveling guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.23
+## Version: 3.0.24
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
@@ -157,3 +157,5 @@ Guides\Horde_Troll_01_Durotar.lua
 Guides\Horde_Undead_01_Tirisfal_Glades.lua
 Guides\Professions\Professions_Alliance.lua
 Guides\Professions\Professions_Horde.lua
+# private guide set, only on the owner's PC (not in shared builds; a missing file is skipped)
+Guides\Private\Dugi\Dugi.xml

@@ -167,6 +167,11 @@ UI.LevelTip = {
 	end,
 }
 
+-- For now the main window lists only the guide list and the guide window (tracker) settings.
+-- The other pages and tools keep their code and still open by name; they are just not listed.
+NG.MainWindowPages = NG.MainWindowPages or { guidewindow = true }
+NG.MainWindowSections = NG.MainWindowSections or {}
+
 ns.On("TOGGLE_PICKER", function()
 	local P = UI.Picker
 	if P and P.frame and P.frame:IsShown() then

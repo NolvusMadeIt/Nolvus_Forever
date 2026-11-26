@@ -1449,7 +1449,13 @@ local function shownTabs(p)
 	return out
 end
 
+-- the main window can name the only pages it lists (NG.MainWindowPages); others stay built, just not listed
+local function windowHides(p)
+	local only = NG.MainWindowPages
+	return type(only) == "table" and not only[p.key]
+end
 local function pageShown(p)
+	if windowHides(p) then return false end
 	if p.custom or p.empty then return true end
 	for _, t in ipairs(p.tabs) do
 		if tabHasControls(t) then return true end
@@ -1474,7 +1480,7 @@ local function navItems(cat)
 	local only = cat and CAT_GROUP[cat]
 	for _, p in ipairs(pageList) do
 		local g = navGroup(p)
-		if (pageShown(p) or p == current) and (not only or g == only) then
+		if (pageShown(p) or (p == current and not windowHides(p))) and (not only or g == only) then
 			if not only then
 				local kit = Theme.Kit()
 				if kit and kit.plainHeadings or not cat then
@@ -1836,7 +1842,9 @@ function UI.ShowOptions(section)
 	renderRail()
 	win:Show()
 	W.psQuiet = nil
-	O.Select(section or (current and current.key) or pageList[1].key)
+	local first = pageList[1]
+	for _, p in ipairs(pageList) do if pageShown(p) then first = p; break end end
+	O.Select(section or (current and pageShown(current) and current.key) or first.key)
 end
 
 W.OnFontChanged(function()
