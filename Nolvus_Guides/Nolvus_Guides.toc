@@ -1,19 +1,40 @@
 ## Interface: 16001
 ## Title: Nolvus Guides
-## Notes: Guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
+## Notes: Guide window, waypoint arrow, settings and tracker for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.2-shell
+## Version: 3.1.0
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
-## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
-## SavedVariables: NolvusGuidesDB
+## OptionalDeps: Questie, TomTom
+## SavedVariables: NolvusGuidesData, NolvusGuidesImportDB, NolvusGuidesDB, NolvusGuidesString
+## SavedVariablesPerCharacter: NolvusGuidesChar, NolvusGuidesCharTracking, NolvusGuidesCharComms, NolvusGuidesCharSettings
 
-Core.lua
-Theme.lua
+libs\embeds_Mainline.xml
+locale\locales.xml
+
+Modules\Locale.lua
+Modules\Compat.lua
+Modules\Themes.lua
+Modules\Communications.lua
+Modules\Core.lua
 Modules\Window.lua
-Modules\Arrow.lua
-Modules\MinimapButton.lua
-Modules\WorldMapButton.lua
-Settings\Widgets.lua
+Modules\Help.lua
 Settings\Panel.lua
+
+DB\forever.xml
+
+Modules\HSBatching.lua
+Modules\QuestLog.lua
+Modules\ActiveItems.lua
+Modules\Tracker.lua
+Modules\Timers.lua
+Modules\Targeting.lua
+Modules\Tips.lua
+Modules\Inventory.lua
+Modules\Map.lua
+Modules\Engine.lua
+Modules\GuideLoader.lua
+Modules\Talents.lua
+Modules\ItemUpgrades.lua
+Modules\VendorTreasures.lua
 Plugins\API.lua

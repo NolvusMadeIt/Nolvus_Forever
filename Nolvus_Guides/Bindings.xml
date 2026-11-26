@@ -1,0 +1,15 @@
+<Bindings>
+    <Binding name="CLICK NolvusGuides_DeleteJunk:LeftButton" header="Inventory Management" category="BINDING_HEADER_NolvusGuidesInventory" />
+    <Binding name="CLICK NolvusGuidesItemButton1:LeftButton" header="Active Items" category="BINDING_HEADER_NolvusGuides" />
+    <Binding name="CLICK NolvusGuidesItemButton2:LeftButton" category="BINDING_HEADER_NolvusGuides"/>
+    <Binding name="CLICK NolvusGuidesItemButton3:LeftButton" category="BINDING_HEADER_NolvusGuides"/>
+    <Binding name="CLICK NolvusGuidesItemButton4:LeftButton" category="BINDING_HEADER_NolvusGuides"/>
+    <Binding name="CLICK NolvusGuidesFriendlyButton1:LeftButton" header="Active Friendly Targets" category="BINDING_HEADER_NolvusGuidesTargeting" />
+    <Binding name="CLICK NolvusGuidesFriendlyButton2:LeftButton" category="BINDING_HEADER_NolvusGuidesTargeting"/>
+    <Binding name="CLICK NolvusGuidesFriendlyButton3:LeftButton" category="BINDING_HEADER_NolvusGuidesTargeting"/>
+    <Binding name="CLICK NolvusGuidesFriendlyButton4:LeftButton" category="BINDING_HEADER_NolvusGuidesTargeting"/>
+    <Binding name="CLICK NolvusGuidesEnemyButton1:LeftButton" header="Active Enemy Targets" category="BINDING_HEADER_NolvusGuidesTargeting" />
+    <Binding name="CLICK NolvusGuidesEnemyButton2:LeftButton" category="BINDING_HEADER_NolvusGuidesTargeting"/>
+    <Binding name="CLICK NolvusGuidesEnemyButton3:LeftButton" category="BINDING_HEADER_NolvusGuidesTargeting"/>
+    <Binding name="CLICK NolvusGuidesEnemyButton4:LeftButton" category="BINDING_HEADER_NolvusGuidesTargeting"/>
+</Bindings>
