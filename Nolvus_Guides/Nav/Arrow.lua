@@ -399,7 +399,7 @@ local function applyStyle(new)
 end
 
 local function shouldShow()
-	return ns.Get("nav.arrow") and not Nav.ArrowSuppressedByDrop() and (not Nav.arrow or Nav.arrow.StyleFor(ns.Get("nav.arrowStyle")) ~= "ground") and not Nav.HiddenWithGuide() and Nav.GetTarget() ~= nil and not Nav.UsingTomTomArrow() and not Nav.HandedOff()
+	return ns.Get("nav.arrow") and not Nav.ArrowSuppressedByDrop() and not Nav.HiddenWithGuide() and Nav.GetTarget() ~= nil and not Nav.UsingTomTomArrow() and not Nav.HandedOff()
 end
 
 local function showSeconds(secs)
@@ -640,7 +640,9 @@ function Arrow.StyleFor(v)
 		local Theme = ns.Theme
 		return SKIN_ARROW[Theme and Theme.SkinKey and Theme.SkinKey() or "nolvus"] or "3d"
 	end
-	if v == "flat" or v == "halo" or v == "hearth" or v == "ground" then return v end
+	-- "ground" was the old Around you style; that ring is now its own toggle.
+	if v == "ground" then v = "skin" end
+	if v == "flat" or v == "halo" or v == "hearth" then return v end
 	return "3d"
 end
 
