@@ -4,7 +4,10 @@
 --   NolvusGuides:LoadGuide({
 --       title = "My guide",
 --       steps = { { text = "Do something" }, { text = "Do the next thing" } },
---       -- a step may also carry detail = "longer text" shown on the current-step card
+--       -- a step may also carry: title = "short name", hidden = true (not listed),
+--       -- lines = { { icon = "accept", text = "Accept ...", done = false, dim = false } }
+--       -- (icons: accept turnin complete kill collect interact use talk goto level train
+--       --  buy fly getfp sethome die note), or detail = "longer text" for the card
 --       current = 1,
 --       onSelect = function(index) end,          -- a step row was clicked
 --       onCheck  = function(index, done) end,    -- the current step's box was ticked

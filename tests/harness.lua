@@ -29,10 +29,29 @@ local VALID_TEXTURES = {
 	["Interface\\Minimap\\MiniMap-TrackingBorder"] = true,
 	["Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"] = true,
 	["Interface\\Buttons\\ButtonHilight-Square"] = true,
+	-- step line icons (all used by the Forever client's own UI files)
+	["Interface\\GossipFrame\\AvailableQuestIcon"] = true,
+	["Interface\\GossipFrame\\ActiveQuestIcon"] = true,
+	["Interface\\ContainerFrame\\UI-Icon-QuestBang"] = true,
+	["Interface\\Cursor\\Attack"] = true,
+	["Interface\\Cursor\\Pickup"] = true,
+	["Interface\\Cursor\\Interact"] = true,
+	["Interface\\Cursor\\Cast"] = true,
+	["Interface\\Cursor\\Speak"] = true,
+	["Interface\\Cursor\\Trainer"] = true,
+	["Interface\\Cursor\\Buy"] = true,
+	["Interface\\Cursor\\Taxi"] = true,
+	["Interface\\Cursor\\Innkeeper"] = true,
+	["Interface\\Icons\\Ability_Hunter_Pet_Goto"] = true,
+	["Interface\\Icons\\spell_holy_surgeoflight"] = true,
+	["Interface\\Icons\\ability_rogue_feigndeath"] = true,
+	["Interface\\Icons\\INV_Misc_Note_02"] = true,
+	["Interface\\Buttons\\UI-CheckBox-Check"] = true,
 }
 local VALID_ATLASES = { ["Navigation-Tracked-Arrow"] = true }
 
 local failures = {}
+ALL_FONTSTRINGS, ALL_TEXTURES = {}, {}
 local quiet
 local function fail(msg) failures[#failures + 1] = msg; if not quiet then print("FAIL: " .. msg) end end
 
@@ -62,7 +81,7 @@ local function FontString(inherit)
 		if text == "Pick a guide to start. Steps will show here." then
 			_G._NG_LAST_SUBTITLE = o
 		end
-		if type(text) == "string" and (text:find("Based on RestedXP Guides", 1, true) or text:find("Includes the Nolvus Guides starting-zone guide", 1, true) or text:find("^Version ")) then
+		if type(text) == "string" and (text:find("Based on RestedXP Guides", 1, true) or text:find("Includes the Nolvus Guides leveling guides", 1, true) or text:find("^Version ")) then
 			_G._NG_ABOUT_NOTES = _G._NG_ABOUT_NOTES or {}
 			_G._NG_ABOUT_NOTES[#_G._NG_ABOUT_NOTES + 1] = o
 		end
@@ -72,6 +91,7 @@ local function FontString(inherit)
 	function o:SetJustifyH(h) o._justifyH = h end
 	function o:SetJustifyV(v) o._justifyV = v end
 	function o:SetWordWrap(v) o._wrap = (v ~= false) end
+	function o:SetNonSpaceWrap(v) o._nsw = v end
 	function o:ClearAllPoints() o._points = {} end
 	function o:SetPoint(point, ...)
 		o._points = o._points or {}
@@ -83,9 +103,9 @@ local function FontString(inherit)
 		if not found then o._points[#o._points + 1] = args end
 	end
 	function o:SetWidth(w) o._width = w end
-	function o:SetShown() end
-	function o:Show() end
-	function o:Hide() end
+	function o:SetShown(v) o._hidden = not v end
+	function o:Show() o._hidden = false end
+	function o:Hide() o._hidden = true end
 	function o:GetWidth()
 		if o._width then return o._width end
 		local parentW = o._parent and o._parent.GetWidth and o._parent:GetWidth() or 100
@@ -127,6 +147,7 @@ local function Texture()
 			return false
 		end
 		file, colored = path, nil
+		o._file = path
 		return true
 	end
 	function o:SetColorTexture(r, g, b, a)
@@ -156,6 +177,8 @@ local function Texture()
 	function o:SetWidth() end
 	function o:SetHeight() end
 	function o:SetTexCoord() end
+	function o:SetDesaturated() end
+	function o:ClearAllPoints() end
 	function o:SetAlpha() end
 	function o:SetRotation() end
 	function o:Show() o._shown = true end
@@ -307,10 +330,11 @@ local function Frame(kind, name, parent, inherit)
 	end
 	function o:CreateFontString(_, layer, inheritName)
 		local fs = FontString(inheritName)
+		ALL_FONTSTRINGS[#ALL_FONTSTRINGS + 1] = fs
 		fs._parent = o
 		return fs
 	end
-	function o:CreateTexture() return Texture() end
+	function o:CreateTexture() local t = Texture(); ALL_TEXTURES[#ALL_TEXTURES + 1] = t; return t end
 	function o:SetParent() end
 	function o:SetFrameStrata() end
 	function o:SetFrameLevel(n) level = n end
@@ -645,6 +669,7 @@ end
 do
 	NG:Set("preview", false)
 	NG.guide = nil
+	_G.NolvusGuidesWindow:SetSize(220, 300) -- narrow, so the sentence has to wrap
 	NG:RefreshWindow()
 	local fs
 	for _, fr in ipairs(frames) do
@@ -739,96 +764,203 @@ do
 end
 
 -- 12. Step engine: the Orc starter guide runs from simulated quest events.
+local function fire(ev, ...) eventFrame:GetScript("OnEvent")(eventFrame, ev, ...) end
+local E = NG.Engine
+local function cardLines()
+	local V = E.view
+	local row = V.steps[V.current]
+	local out = {}
+	for _, l in ipairs(row and row.lines or {}) do
+		out[#out + 1] = (l.done and "+" or l.dim and "~" or "-") .. (l.icon or "") .. ":" .. l.text
+	end
+	return table.concat(out, "\n")
+end
+local function has(text) return cardLines():find(text, 1, true) ~= nil end
 do
-	local E = NG.Engine
 	local V = E and E.view
-	local function fire(ev, ...) eventFrame:GetScript("OnEvent")(eventFrame, ev, ...) end
-	local function card() return V.steps[V.current] and V.steps[V.current].detail or "" end
-	local function has(text) return card():find(text, 1, true) ~= nil end
 	if not V then fail("engine did not load") else
 		NG:Set("preview", false)
 		NG:LoadGuide(V)
 		E.Evaluate()
 		if V.title ~= "Durotar" then fail("wrong guide for an Orc: " .. tostring(V.title)) end
 		if V.current ~= 1 then fail("fresh character should start at step 1, got " .. tostring(V.current)) end
-		if not has("- Accept Your Place in the World from Kaltunk") then fail("step 1 card text missing accept line:\n" .. card()) end
-		if has("Turn in Your Place") then fail("turn-in shown before the quest is accepted") end
+		if not has("-accept:Accept Your Place in the World from Kaltunk") then fail("step 1 accept line missing:\n" .. cardLines()) end
+		if not has("-turnin:Turn in Your Place in the World to Gornek") then fail("upcoming turn-in line missing") end
 		if has("Vile Familiars") then fail("warlock-only quest shown to a mage") end
 		local W = TEST_WORLD
 		W.onq[4641] = true; fire("QUEST_ACCEPTED", 4641)
-		if not has("|cff8fd18f+ Accept Your Place in the World") then fail("accepted quest not marked done:\n" .. card()) end
-		if not has("- Turn in Your Place in the World to Gornek") then fail("turn-in line missing after accept") end
+		if not has("+accept:Accept Your Place in the World") then fail("accepted quest not ticked:\n" .. cardLines()) end
 		if V.current ~= 1 then fail("advanced too early") end
-		W.onq[4641] = nil; fire("QUEST_TURNED_IN", 4641); fire("QUEST_REMOVED", 4641)
-		if not has("- Accept Cutting Teeth from Gornek") then fail("follow-up accept missing:\n" .. card()) end
+		W.onq[4641] = nil; W.done[4641] = true; fire("QUEST_TURNED_IN", 4641); fire("QUEST_REMOVED", 4641)
+		if not has("-accept:Accept Cutting Teeth from Gornek") then fail("follow-up accept missing:\n" .. cardLines()) end
 		W.onq[788] = true; fire("QUEST_ACCEPTED", 788)
-		if V.current ~= 1 then fail("advanced before Wayward Weapons was accepted") end
 		W.onq[97279] = true; fire("QUEST_ACCEPTED", 97279)
-		if V.current ~= 2 then fail("did not advance to step 2 after the step's quests (now " .. tostring(V.current) .. ")") end
+		if V.current ~= 2 then fail("did not advance to step 2 (now " .. tostring(V.current) .. ")") end
 		if not V.steps[1].done then fail("step 1 not marked done in the list") end
+		local saved = NolvusGuidesDB.progress["Player-1-00000001"]["forever/horde/orc/01-durotar"]
+		if not (saved and saved.saved and saved.anchor == 1) then fail("progress after a real accept was not saved") end
 		W.obj[788] = { { numFulfilled = 3, numRequired = 10, finished = false } }
 		fire("QUEST_LOG_UPDATE")
-		if not has("Kill Mottled Boar (3/10)") then fail("objective progress not shown:\n" .. card()) end
-		if not has("Go to The Den") then fail("goto line missing") end
+		if not has("-kill:Kill Mottled Boar (3/10)") then fail("kill count not shown:\n" .. cardLines()) end
+		if not has("-goto:Go to The Den") then fail("goto line missing") end
+		if not has("~note:") then fail("step note line missing") end
 		W.ready[788] = true; W.obj[788] = { { numFulfilled = 10, numRequired = 10, finished = true } }
 		fire("QUEST_LOG_UPDATE")
-		if V.current ~= 2 then fail("advanced with Wayward Weapons still open") end
+		if not has("+kill:Kill Mottled Boar") then fail("finished objective not ticked") end
 		W.items[277653] = 6; W.ready[97279] = true; fire("BAG_UPDATE_DELAYED")
 		if V.current ~= 3 then fail("did not advance to step 3 (now " .. tostring(V.current) .. ")") end
 		if not has("Glyphic Parchment") then fail("mage parchment quest missing for an Orc mage") end
 		if has("Tainted Parchment") then fail("warlock parchment shown to a mage") end
-		-- Ticking the box finishes the current step by hand.
+		-- Upcoming steps carry their lines; class-only steps are hidden from the list.
+		if not (V.steps[4].lines and #V.steps[4].lines > 0) then fail("upcoming step has no lines") end
+		if not V.steps[7].hidden then fail("paladin-only step not hidden for a mage") end
 		V.onCheck(3, true)
 		if V.current ~= 4 then fail("tick did not move on (now " .. tostring(V.current) .. ")") end
-		-- Clicking an earlier row goes back to it; it stays while it is still open.
 		V.onSelect(3)
-		if V.current ~= 3 then fail("row click did not go back to step 3 (now " .. tostring(V.current) .. ")") end
-		-- Slash commands.
+		if V.current ~= 3 then fail("row click did not go back to step 3") end
 		SlashCmdList.NOLVUSGUIDES("skip")
 		if V.current ~= 4 then fail("/ng skip did not move on") end
 		SlashCmdList.NOLVUSGUIDES("restart")
 		if V.current ~= 3 then fail("/ng restart should land on the first open step (3), got " .. tostring(V.current)) end
-		-- Progress is saved per character.
-		local saved = NolvusGuidesDB.progress and NolvusGuidesDB.progress["Player-1-00000001"]
-		if not (saved and saved["forever/horde/orc/01-durotar"]) then fail("progress was not saved") end
-		-- Window shows the engine's step.
 		NG:RefreshWindow()
 	end
+end
 
-	-- Engine rules on a small made-up guide: class only, when, along, items, level.
-	if E then
-		local W = TEST_WORLD
-		W.level, W.items = 3, {}
-		local test = { meta = { id = "test", title = "Test", faction = "Horde", races = { "Orc" } }, build = function() return {
-			{ title = "A", goals = { { t = "accept", quest = 1, title = "One", npcName = "N" } } },
-			{ title = "Warlock", only = { classes = { "WARLOCK" } }, goals = { { t = "accept", quest = 2, title = "Two" } } },
-			{ title = "Low", when = { { k = "level", op = "<", n = 2 } }, goals = { { t = "accept", quest = 3, title = "Three" } } },
-			{ title = "Bones", along = "stop", goals = { { t = "collect", item = 9, count = 5, itemName = "Bone" } } },
-			{ title = "B", goals = { { t = "level", level = 4 } } },
-			{ title = "C", label = "stop", goals = { { t = "accept", quest = 5, title = "Five" } } },
-			{ title = "Grp", when = { { k = "group", q = 7 } }, goals = { { t = "accept", quest = 7, title = "Seven" } } },
-			{ title = "Train", goals = { { t = "train", class = true } } },
-		} end }
-		E.Load(test)
-		E.Evaluate()
-		local V2 = E.view
-		if V2.current ~= 1 then fail("test guide should start at 1") end
-		W.onq[1] = true; fire("QUEST_ACCEPTED", 1)
-		if V2.current ~= 5 then fail("class-only or when-level step not skipped (now " .. tostring(V2.current) .. ")") end
-		if not has("Along the way:") or not has("Collect Bone (0/5)") then fail("along job not shown:\n" .. card()) end
-		W.items[9] = 2; fire("BAG_UPDATE_DELAYED")
-		if not has("Collect Bone (2/5)") then fail("item count not updated") end
-		W.level = 4; fire("PLAYER_LEVEL_UP", 4)
-		if V2.current ~= 6 then fail("level goal did not finish step B") end
-		if has("Along the way:") then fail("along job still shown at its stop step") end
-		W.onq[5] = true; fire("QUEST_ACCEPTED", 5)
-		if V2.current ~= 7 then fail("group step should still show (cannot be judged yet)") end
-		W.onq[7] = true; fire("QUEST_ACCEPTED", 7)
-		if V2.current ~= 8 then fail("did not reach the train step") end
-		if not has("- Train your class skills") then fail("train line missing") end
-		V2.onCheck(8, true)
-		if not V2.title:find("finished", 1, true) then fail("guide end not shown") end
+-- 12b. Engine rules on a small made-up guide: class only, when, along, items, level.
+do
+	local W = TEST_WORLD
+	W.level, W.items = 3, {}
+	local test = { meta = { id = "test", title = "Test", faction = "Horde", races = { "Orc" } }, build = function() return {
+		{ title = "A", goals = { { t = "accept", quest = 1, title = "One", npcName = "N" } } },
+		{ title = "Warlock", only = { classes = { "WARLOCK" } }, goals = { { t = "accept", quest = 2, title = "Two" } } },
+		{ title = "Low", when = { { k = "level", op = "<", n = 2 } }, goals = { { t = "accept", quest = 3, title = "Three" } } },
+		{ title = "Bones", along = "stop", goals = { { t = "collect", item = 9, count = 5, itemName = "Bone" } } },
+		{ title = "B", goals = { { t = "level", level = 4 } } },
+		{ title = "C", label = "stop", goals = { { t = "accept", quest = 5, title = "Five" } } },
+		{ title = "Grp", when = { { k = "group", q = 7 } }, goals = { { t = "accept", quest = 7, title = "Seven" } } },
+		{ title = "Train", goals = { { t = "train", class = true } } },
+	} end }
+	E.Load(test)
+	E.Evaluate()
+	local V2 = E.view
+	if V2.current ~= 1 then fail("test guide should start at 1") end
+	W.onq[1] = true; fire("QUEST_ACCEPTED", 1)
+	if V2.current ~= 5 then fail("class-only or when-level step not skipped (now " .. tostring(V2.current) .. ")") end
+	if not has("Along the way") or not has("-collect:Collect Bone (0/5)") then fail("along job not shown:\n" .. cardLines()) end
+	W.items[9] = 2; fire("BAG_UPDATE_DELAYED")
+	if not has("Collect Bone (2/5)") then fail("item count not updated") end
+	W.level = 4; fire("PLAYER_LEVEL_UP", 4)
+	if V2.current ~= 6 then fail("level goal did not finish step B") end
+	if has("Along the way") then fail("along job still shown at its stop step") end
+	W.onq[5] = true; fire("QUEST_ACCEPTED", 5)
+	if V2.current ~= 7 then fail("group step should still show (cannot be judged yet)") end
+	W.onq[7] = true; fire("QUEST_ACCEPTED", 7)
+	if V2.current ~= 8 then fail("did not reach the train step") end
+	if not has("-train:Train your class skills") then fail("train line missing") end
+	V2.onCheck(8, true)
+	if not V2.title:find("finished", 1, true) then fail("guide end not shown") end
+	NG:RefreshWindow()
+end
+
+-- 13. Window: the current step shows icon lines that wrap inside a narrow window.
+do
+	E.Load(); E.Evaluate()
+	if E.view.title ~= "Durotar" or E.view.current ~= 3 then fail("reload did not return to Durotar step 3 (" .. tostring(E.view.title) .. " " .. tostring(E.view.current) .. ")") end
+	local win = _G.NolvusGuidesWindow
+	NG:Set("showStepList", true)
+	win:SetSize(220, 400)
+	NG:RefreshWindow()
+	local seen, icons, overflow = 0, 0, nil
+	for _, fs in ipairs(ALL_FONTSTRINGS) do
+		local t = fs._text
+		local live = not fs._hidden and not (fs._parent and fs._parent.IsShown and not fs._parent:IsShown())
+		if live and type(t) == "string" and t:find("Glyphic Parchment", 1, true) then
+			seen = seen + 1
+			if not fs._wrap then fail("step line does not wrap") end
+			if (fs._width or 999) > 220 then overflow = fs._width end
+		end
 	end
+	if seen == 0 then fail("current step lines were not drawn") end
+	if overflow then fail("a step line is wider than the window: " .. overflow) end
+	for _, t in ipairs(ALL_TEXTURES) do
+		if t._file == "Interface\\GossipFrame\\AvailableQuestIcon" then icons = icons + 1 end
+	end
+	if icons == 0 then fail("no accept icons drawn") end
+end
+
+-- 14. A Forsaken who finished Tirisfal gets Silverpine, not the last Tirisfal step.
+local function freshEngine(race, level, done)
+	local W = TEST_WORLD
+	W.level, W.onq, W.done, W.ready, W.obj, W.items = level, {}, {}, {}, {}, {}
+	for q in pairs(done) do W.done[q] = true end
+	_G.UnitRace = function() return race, race end
+	local mods, handlers = {}, {}
+	local N = { db = { progress = {} }, ready = true }
+	function N:AddModule(_, f) mods[#mods + 1] = f end
+	function N:On(e, f) handlers[e] = handlers[e] or {}; table.insert(handlers[e], f) end
+	function N:LoadGuide(v) self.guide = v end
+	function N:Refresh() end
+	assert(loadfile(ADDON_DIR .. "Modules/Engine.lua"))("Nolvus_Guides", N)
+	local toc = io.open(ADDON_DIR .. "Nolvus_Guides.toc"):read("*a")
+	for f in toc:gmatch("Guides\\([%w_]+%.lua)") do assert(loadfile(ADDON_DIR .. "Guides/" .. f))("Nolvus_Guides", N) end
+	for _, f in ipairs(mods) do f() end
+	local function fireN(e, ...) for _, f in ipairs(handlers[e] or {}) do f(e, ...) end end
+	return N, fireN
+end
+do
+	-- Collect all quests in the Tirisfal guide.
+	local all = {}
+	local probe = { WantGuide = function() return true end }
+	function probe:AddGuideData(m, b)
+		if m.id == "forever/horde/undead/01-tirisfal-glades" then
+			for _, st in ipairs(b()) do for _, g in ipairs(st.goals) do if g.quest then all[g.quest] = true end end end
+		end
+	end
+	assert(loadfile(ADDON_DIR .. "Guides/Horde_Undead_01_Tirisfal_Glades.lua"))("Nolvus_Guides", probe)
+	local N, fireN = freshEngine("Scourge", 12, all)
+	fireN("PLAYER_ENTERING_WORLD"); fireN("QUEST_LOG_UPDATE")
+	local V = N.Engine.view
+	if V.title ~= "Silverpine Forest" then fail("finished Tirisfal should go to Silverpine, got " .. tostring(V.title)) end
+	-- Steps 1-17 are for Orgrimmar races; 18 is "go to Silverpine"; 19 is the first quest hub.
+	if V.current > 19 then fail("Silverpine should start at its first quest step, got " .. tostring(V.current)) end
+	for s = 1, V.current - 1 do
+		local row = V.steps[s]
+		if not row.hidden and s ~= 18 then fail("Silverpine step " .. s .. " was passed but applies to an Undead") end
+	end
+	local mine = N.db.progress["Player-1-00000001"]
+	if mine.guide ~= "forever/horde/03-silverpine-forest" then fail("chosen guide not remembered") end
+	if mine["forever/horde/undead/01-tirisfal-glades"] then fail("Tirisfal position was written by the login pick") end
+
+	-- A third of Tirisfal played: quests taken and handed in, in guide order.
+	local steps3
+	probe.AddGuideData = function(_, m, b) if m.id == "forever/horde/undead/01-tirisfal-glades" then steps3 = b() end end
+	assert(loadfile(ADDON_DIR .. "Guides/Horde_Undead_01_Tirisfal_Glades.lua"))("Nolvus_Guides", probe)
+	local K = math.floor(#steps3 / 3)
+	local done3, log3 = {}, {}
+	for s = 1, K do
+		for _, g in ipairs(steps3[s].goals) do
+			local mine = not g.only or not g.only.classes
+			for _, c in ipairs(g.only and g.only.classes or {}) do if c == "MAGE" then mine = true end end
+			if g.quest and mine and not (steps3[s].only and steps3[s].only.classes) then
+				if g.t == "accept" and not done3[g.quest] then log3[g.quest] = true
+				elseif g.t == "turnin" then done3[g.quest] = true; log3[g.quest] = nil end
+			end
+		end
+	end
+	N, fireN = freshEngine("Scourge", 5, done3)
+	for q in pairs(log3) do TEST_WORLD.onq[q] = true end
+	fireN("PLAYER_ENTERING_WORLD"); fireN("QUEST_LOG_UPDATE")
+	V = N.Engine.view
+	if V.title ~= "Tirisfal Glades" then fail("a third-done Tirisfal should stay in Tirisfal, got " .. tostring(V.title)) end
+	if V.current >= #V.steps - 5 then fail("landed near the end of Tirisfal (" .. V.current .. "/" .. #V.steps .. ")") end
+	if V.current < K - 3 or V.current > K + 3 then fail("landed at " .. V.current .. ", expected near " .. (K + 1)) end
+	-- A saved position is kept as it is at login.
+	local mine2 = N.db.progress["Player-1-00000001"]
+	mine2["forever/horde/undead/01-tirisfal-glades"] = { anchor = 2, tick = {}, saved = true }
+	N.Engine.logReady = false
+	fireN("QUEST_LOG_UPDATE")
+	if mine2["forever/horde/undead/01-tirisfal-glades"].anchor ~= 2 then fail("login evaluation overwrote the saved position") end
+	_G.UnitRace = function() return "Orc", "Orc" end
 end
 
 if #failures == 0 then

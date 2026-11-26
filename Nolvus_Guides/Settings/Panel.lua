@@ -92,7 +92,7 @@ local layout = {
 		W.Header(p, "Nolvus Guides"),
 		W.Note(p, "Version " .. (NG.version or "?") .. "."),
 		W.Note(p, "Based on RestedXP Guides, CC BY-NC-SA 4.0"),
-		W.Note(p, "Includes the Nolvus Guides starting-zone guide for your race. Steps complete on their own as you accept, finish and turn in quests."),
+		W.Note(p, "Includes the Nolvus Guides leveling guides: your race's starting zone, then the zone chain to level 60. Steps complete on their own as you accept, finish and turn in quests."),
 	} end },
 }
 

@@ -1,5 +1,7 @@
--- Nolvus Guides: step engine (part 1).
--- Runs one of our own guides (Guides\*.lua) and shows its current step in the guide window.
+-- Nolvus Guides: step engine.
+-- Runs our own leveling guides (Guides\*.lua) and shows the steps in the guide window.
+--   * The guide is picked from your race's starting zone, then along the zone chain
+--     (each guide names the next one) past guides you have finished.
 --   * The current step is the first step that is still open and applies to this character.
 --   * Goals complete from quest, bag and level events; nothing runs per frame.
 --   * A step can hold several jobs (goals). "Along the way" steps stay listed beside the
@@ -10,7 +12,7 @@ local Engine = {}
 NG.Engine = Engine
 
 local QL = C_QuestLog
-local registry = {}
+local registry, byId = {}, {}
 
 -- Player ---------------------------------------------------------------------
 local function lower(v) return type(v) == "string" and v:lower() or "" end
@@ -63,7 +65,9 @@ function NG:WantGuide(faction, races)
 end
 
 function NG:AddGuideData(meta, build)
-	registry[#registry + 1] = { meta = meta, build = build }
+	local entry = { meta = meta, build = build }
+	registry[#registry + 1] = entry
+	byId[meta.id] = entry
 end
 
 -- Game state (cached for one evaluation) -------------------------------------------
@@ -168,12 +172,12 @@ end
 
 -- Guide state -------------------------------------------------------------------------
 local guide, steps, meta, state
+local anchor = 0 -- steps before this one are passed (session copy; saved only on real progress)
 local turnStep, labelStep, starter = {}, {}, {}
-local logReady = false
 
 local function coming(q)
 	local s = turnStep[q]
-	return s ~= nil and s > state.anchor
+	return s ~= nil and s > anchor
 end
 
 local function preOK(goal)
@@ -270,7 +274,7 @@ local function stepStatus(s)
 	return "open"
 end
 
--- Text ------------------------------------------------------------------------------
+-- Lines shown in the window ------------------------------------------------------------
 local function goalText(goal)
 	local t = goal.t
 	if goal.text and t ~= "goto" then return goal.text end
@@ -296,114 +300,157 @@ local function goalText(goal)
 	return goal.note or t
 end
 
-local DIM, GREEN, END = "|cff8c8c8c", "|cff8fd18f", "|r"
+local ICON = { accept = "accept", turnin = "turnin", complete = "complete", kill = "kill", collect = "collect",
+	interact = "interact", use = "use", talk = "talk", ["goto"] = "goto", level = "level", train = "train",
+	buy = "buy", fly = "fly", getfp = "getfp", sethome = "sethome", die = "die", note = "note" }
 
-local function goalLines(step, out)
+-- One line per goal that applies to this character. Goals for a quest you do not have
+-- yet still show (they are coming up); an accept whose quest is not offered is dimmed.
+local function addLines(step, out)
 	for _, goal in ipairs(step.goals) do
-		local st, have, need = goalStatus(goal)
-		if st ~= "na" then
-			local line = goalText(goal)
-			if have and need and need > 1 then line = string.format("%s (%d/%d)", line, have, need) end
+		if matches(goal.only) then
+			local st, have, need = goalStatus(goal)
+			local text = goalText(goal)
+			if have and need and need > 1 then text = string.format("%s (%d/%d)", text, have, need) end
+			local line = { icon = ICON[goal.t] or "note", text = text }
 			if st == "done" then
-				out[#out + 1] = GREEN .. "+ " .. line .. END
+				line.done = true
 			elseif st == "optional" then
-				out[#out + 1] = DIM .. "- " .. line .. " (optional)" .. END
-			else
-				out[#out + 1] = "- " .. line
+				line.dim = true
+				line.text = text .. " (optional)"
+			elseif st == "na" and goal.t == "accept" then
+				line.dim = true
+			end
+			out[#out + 1] = line
+		end
+	end
+end
+
+local function stepLines(s, current, withAlong)
+	local step = steps[s]
+	local out = {}
+	addLines(step, out)
+	if step.note then out[#out + 1] = { icon = "note", text = step.note, dim = true } end
+	if withAlong then
+		local header
+		for a, st in ipairs(steps) do
+			if a >= current then break end
+			if st.along and not state.tick[a] then
+				local stop = st.along ~= true and labelStep[st.along]
+				if not (stop and current >= stop) and stepStatus(a) == "open" then
+					if not header then header = true; out[#out + 1] = { header = true, text = "Along the way" } end
+					addLines(st, out)
+				end
 			end
 		end
 	end
+	return out
 end
 
 -- Evaluation --------------------------------------------------------------------------
 local view = { title = "", steps = {}, current = 1 }
 Engine.view = view
 local lastSig
+local FULL_AHEAD = 8
 
-local function alongOpen(s, current)
-	local step = steps[s]
-	if state.tick[s] then return false end
-	if step.along ~= true then
-		local stop = labelStep[step.along]
-		if stop and current and current >= stop then return false end
+local function firstOpen(from)
+	for s = from, #steps do
+		if not steps[s].along and stepStatus(s) == "open" then return s end
 	end
-	return stepStatus(s) == "open"
 end
 
-function Engine.Evaluate()
-	if not (guide and logReady) then return end
+-- On a guide's first use: the first step with a quest job still to do. Steps made only
+-- of directions or trainer visits before it are passed; nothing is ever saved by this.
+local function hasTrackedOpen(s)
+	for _, goal in ipairs(steps[s].goals) do
+		-- Loose items are skipped here: once handed in they are gone from the bags.
+		local loose = (goal.t == "collect" or goal.t == "buy") and not goal.quest
+		if not loose and goalStatus(goal) == "open" then return true end
+	end
+	return false
+end
+
+local function landing()
+	for s = 1, #steps do
+		if not steps[s].along and stepStatus(s) == "open" and hasTrackedOpen(s) then return s end
+	end
+end
+
+local loadEntry -- forward
+
+function Engine.Evaluate(persist)
+	if not (guide and Engine.logReady) then return end
 	memo = {}
 	readPlayer()
-	local current
-	for s = state.anchor + 1, #steps do
-		if not steps[s].along and stepStatus(s) == "open" then current = s break end
+	local current = firstOpen(anchor + 1)
+	if not current then
+		-- This guide is finished: go on to the next one in the chain.
+		local nxt = meta.next and byId[meta.next]
+		if nxt and Engine.switches < 3 then
+			Engine.switches = Engine.switches + 1
+			Engine.charData().guide = nxt.meta.id
+			loadEntry(nxt)
+			return Engine.Evaluate(persist)
+		end
 	end
-	state.anchor = (current or (#steps + 1)) - 1
+	if current then Engine.switches = 0 end
+	anchor = (current or (#steps + 1)) - 1
+	if persist then
+		state.anchor = anchor
+		state.saved = true
+	end
 
 	local list = view.steps
+	local last = current or #steps
 	for s = 1, #steps do
+		local step = steps[s]
 		local row = list[s] or {}
 		list[s] = row
-		row.text = steps[s].title or ("Step " .. s)
+		row.title = step.title or ("Step " .. s)
+		row.text = row.title
 		row.done = s < (current or (#steps + 1))
-		row.detail = nil
+		row.hidden = step.along or not matches(step.only) or not whenHolds(step) or nil
+		if s == current then
+			row.lines = stepLines(s, current, true)
+		elseif current and s > current and s <= current + FULL_AHEAD and not row.hidden then
+			row.lines = stepLines(s, current, false)
+		else
+			row.lines = nil
+		end
 	end
 	for s = #steps + 1, #list do list[s] = nil end
-
-	local sig
-	if current then
-		local step = steps[current]
-		local lines = { step.title or ("Step " .. current) }
-		goalLines(step, lines)
-		if step.note then lines[#lines + 1] = DIM .. step.note .. END end
-		local along
-		for s, st in ipairs(steps) do
-			if st.along and s < current and alongOpen(s, current) then
-				if not along then along = true; lines[#lines + 1] = "Along the way:" end
-				goalLines(st, lines)
-			end
-		end
-		list[current].detail = table.concat(lines, "\n")
-		view.current = current
-		sig = current .. "\1" .. list[current].detail
-	else
-		view.current = #steps
-		sig = "end"
-	end
+	view.current = current or #steps
 	view.title = meta.title .. (current and "" or " (finished)")
+
+	-- Redraw only when something visible changed.
+	local parts = { view.title, view.current }
+	for s = view.current, math.min(#steps, view.current + FULL_AHEAD) do
+		local row = list[s]
+		parts[#parts + 1] = row.hidden and "h" or "v"
+		for _, l in ipairs(row.lines or {}) do
+			parts[#parts + 1] = (l.done and "+" or l.dim and "~" or "-") .. l.text
+		end
+	end
+	local sig = table.concat(parts, "\1")
 	if sig ~= lastSig then
 		lastSig = sig
 		NG:Refresh()
 	end
 end
 
-local pending
-local function schedule()
+local pending, pendingPersist
+local function schedule(persist)
+	if persist == true then pendingPersist = true end
 	if pending then return end
 	pending = true
 	C_Timer.After(0.2, function()
 		pending = nil
-		Engine.Evaluate()
+		local p = pendingPersist
+		pendingPersist = nil
+		Engine.Evaluate(p)
 	end)
 end
 Engine.Schedule = schedule
-
--- Resume an older character: pass everything before the furthest step whose
--- turn-in is already done (only when the guide is loaded, never mid-play).
-local function resumePoint()
-	local best = 0
-	for s, step in ipairs(steps) do
-		if not step.along and matches(step.only) then
-			for _, goal in ipairs(step.goals) do
-				if goal.t == "turnin" and matches(goal.only) and not goal.optional and questDone(goal.quest) then
-					if stepStatus(s) ~= "open" then best = s end
-					break
-				end
-			end
-		end
-	end
-	return best
-end
 
 local function charKey()
 	local guid = UnitGUID and UnitGUID("player")
@@ -411,17 +458,70 @@ local function charKey()
 	return tostring(UnitName("player")) .. "-" .. tostring(GetRealmName and GetRealmName() or "")
 end
 
-local function pickGuide()
-	readPlayer()
-	for _, r in ipairs(registry) do
-		local m = r.meta
-		if lower(m.faction) == player.faction and listMatches(m.races, player.race, normRace) then return r end
-	end
+function Engine.charData()
+	local db = NG.db
+	db.progress = db.progress or {}
+	local key = charKey()
+	local mine = db.progress[key]
+	if type(mine) ~= "table" then mine = {}; db.progress[key] = mine end
+	return mine
 end
 
-function Engine.Load(entry)
-	local r = entry or pickGuide()
-	if not r then return end
+-- Picking the guide ---------------------------------------------------------------------
+-- Finished = at least nine in ten of the guide's turn-ins for you are done.
+local function finished(entry)
+	local list = entry.build()
+	local total, done = 0, 0
+	for _, step in ipairs(list) do
+		if matches(step.only) then
+			for _, goal in ipairs(step.goals) do
+				if goal.t == "turnin" and goal.quest and not goal.optional and matches(goal.only) then
+					total = total + 1
+					if questDone(goal.quest) then done = done + 1 end
+				end
+			end
+		end
+	end
+	return total > 0 and done >= total * 0.9
+end
+
+local function starterFor()
+	local fallback
+	for _, r in ipairs(registry) do
+		local m = r.meta
+		if lower(m.faction) == player.faction then
+			if type(m.races) == "table" and #m.races > 0 then
+				if listMatches(m.races, player.race, normRace) then return r end
+			elseif not fallback or (m.minLevel or 99) < (fallback.meta.minLevel or 99) then
+				fallback = r
+			end
+		end
+	end
+	return fallback
+end
+
+function Engine.Pick()
+	memo = {}
+	readPlayer()
+	local mine = Engine.charData()
+	local entry = mine.guide and byId[mine.guide]
+	local saved = entry ~= nil
+	if entry and lower(entry.meta.faction) ~= player.faction then entry, saved = nil, false end
+	entry = entry or starterFor()
+	-- Walk the chain past guides that are finished (or, for a new pick, out-levelled).
+	for _ = 1, 80 do
+		if not entry then break end
+		local m = entry.meta
+		local nxt = m.next and byId[m.next]
+		if not nxt then break end
+		local outLevelled = not saved and player.level > (m.maxLevel or 99)
+		if not (outLevelled or finished(entry)) then break end
+		entry, saved = nxt, false
+	end
+	return entry
+end
+
+loadEntry = function(r)
 	meta = r.meta
 	guide = r.build()
 	steps = guide
@@ -433,75 +533,92 @@ function Engine.Load(entry)
 			if goal.t == "accept" and goal.item and goal.quest then starter[goal.item] = goal.quest end
 		end
 	end
-	local db = NG.db
-	db.progress = db.progress or {}
-	local key = charKey()
-	db.progress[key] = db.progress[key] or {}
-	local mine = db.progress[key]
-	mine[meta.id] = mine[meta.id] or { anchor = 0, tick = {} }
-	state = mine[meta.id]
-	state.anchor = state.anchor or 0
-	state.tick = state.tick or {}
+	local mine = Engine.charData()
+	local st = mine[meta.id]
+	-- Positions saved before 3.0.6 came from an old skip-ahead rule and are not trusted.
+	if type(st) ~= "table" or not st.saved then st = { tick = {} } end
+	mine[meta.id] = st
+	st.tick = st.tick or {}
+	state = st
 	lastSig = nil
 	view.title = meta.title
 	view.steps = {}
 	view.current = 1
+	memo = {}
+	if st.saved and st.anchor then
+		anchor = st.anchor
+	else
+		anchor = (landing() or (#steps + 1)) - 1
+	end
 	view.onCheck = function(index, done)
 		state.tick[index] = done and true or nil
-		if not done and index <= state.anchor then state.anchor = index - 1 end
+		if not done and index <= anchor then anchor = index - 1 end
 		lastSig = nil
-		schedule()
+		Engine.Evaluate(true)
 	end
 	view.onSelect = function(index)
-		state.anchor = math.max(0, index - 1)
+		anchor = math.max(0, index - 1)
 		for s in pairs(state.tick) do if s >= index then state.tick[s] = nil end end
 		lastSig = nil
-		schedule()
+		Engine.Evaluate(true)
 	end
 	NG:LoadGuide(view)
 end
 
+-- For tests and future guide pickers: load one guide by its entry.
+function Engine.Load(entry)
+	Engine.switches = 0
+	local r = entry or Engine.Pick()
+	if not r then return end
+	Engine.charData().guide = r.meta.id
+	loadEntry(r)
+end
+
+Engine.switches = 0
+Engine.logReady = false
+
 local function startLog()
-	if logReady or not guide then return end
-	logReady = true
-	memo = {}
-	readPlayer()
-	local resume = resumePoint()
-	if resume > state.anchor then state.anchor = resume end
-	Engine.Evaluate()
+	if Engine.logReady then return end
+	Engine.logReady = true
+	Engine.Load()
+	Engine.Evaluate(false)
 end
 
 -- /ng restart, /ng skip
 function Engine.Command(msg)
 	if not state then return false end
 	if msg == "restart" then
-		state.anchor, state.tick = 0, {}
+		anchor, state.tick = 0, {}
 		lastSig = nil
-		Engine.Evaluate()
+		Engine.Evaluate(true)
 		return true
 	elseif msg == "skip" then
 		if view.current then state.tick[view.current] = true end
 		lastSig = nil
-		Engine.Evaluate()
+		Engine.Evaluate(true)
 		return true
 	end
 	return false
 end
 
 NG:AddModule("Engine", function()
+	-- The quest log is ready after the first QUEST_LOG_UPDATE that follows login;
+	-- three seconds after entering the world is the fallback.
 	NG:On("PLAYER_ENTERING_WORLD", function()
-		if not guide then Engine.Load() end
-		if not logReady then C_Timer.After(3, startLog) end
+		if not Engine.logReady then C_Timer.After(3, startLog) end
 	end)
 	NG:On("QUEST_LOG_UPDATE", function()
-		if not logReady then startLog() else schedule() end
+		if not Engine.logReady then startLog() else schedule(false) end
 	end)
 	NG:On("QUEST_TURNED_IN", function(_, q)
 		if q then recentTurnIn[q] = true end
-		schedule()
+		schedule(true)
 	end)
 	for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP",
-		"PLAYER_XP_UPDATE", "PLAYER_MONEY", "SKILL_LINES_CHANGED", "HEARTHSTONE_BOUND" }) do
-		NG:On(ev, schedule)
+		"HEARTHSTONE_BOUND", "SKILL_LINES_CHANGED" }) do
+		NG:On(ev, function() schedule(true) end)
+	end
+	for _, ev in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY" }) do
+		NG:On(ev, function() schedule(false) end)
 	end
 end)

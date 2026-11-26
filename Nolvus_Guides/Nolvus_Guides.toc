@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Nolvus Guides
-## Notes: Starting-zone guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
+## Notes: Leveling guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.5
+## Version: 3.0.6
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
@@ -18,13 +18,68 @@ Settings\Widgets.lua
 Settings\Panel.lua
 Plugins\API.lua
 Modules\Engine.lua
-Guides\Alliance_Dwarf_DunMorogh.lua
-Guides\Alliance_Gnome_DunMorogh.lua
-Guides\Alliance_Human_Elwynn.lua
-Guides\Alliance_NightElf_Teldrassil.lua
-Guides\Alliance_Skyborne_Zephras.lua
-Guides\Horde_Orc_Durotar.lua
-Guides\Horde_Skyborne_Zephras.lua
-Guides\Horde_Tauren_Mulgore.lua
-Guides\Horde_Troll_Durotar.lua
-Guides\Horde_Undead_Tirisfal.lua
+Guides\Alliance_02_Westfall.lua
+Guides\Alliance_03_Darkshore.lua
+Guides\Alliance_03_Darkshore_Return.lua
+Guides\Alliance_03_Loch_Modan.lua
+Guides\Alliance_04_Redridge_Mountains.lua
+Guides\Alliance_05_Duskwood.lua
+Guides\Alliance_06_Ashenvale.lua
+Guides\Alliance_06_Wetlands.lua
+Guides\Alliance_07_Thousand_Needles.lua
+Guides\Alliance_30_40_01_Hillsbrad_Foothills.lua
+Guides\Alliance_30_40_02_Desolace.lua
+Guides\Alliance_30_40_03_Ashenvale.lua
+Guides\Alliance_30_40_04_Stranglethorn_Vale.lua
+Guides\Alliance_30_40_04b_Stranglethorn_Vale.lua
+Guides\Alliance_30_40_05_Arathi_Highlands.lua
+Guides\Alliance_30_40_06_Badlands.lua
+Guides\Alliance_40_50_01_Stranglethorn_Vale.lua
+Guides\Alliance_40_50_02_Badlands.lua
+Guides\Alliance_40_50_03_Feralas.lua
+Guides\Alliance_40_50_04_Tanaris.lua
+Guides\Alliance_40_50_05_The_Hinterlands.lua
+Guides\Alliance_40_50_06_Searing_Gorge.lua
+Guides\Alliance_40_50_07_Un_Goro_Crater.lua
+Guides\Alliance_50_60_01_Burning_Steppes.lua
+Guides\Alliance_50_60_02_Felwood.lua
+Guides\Alliance_50_60_03_Winterspring.lua
+Guides\Alliance_50_60_04_Western_Plaguelands.lua
+Guides\Alliance_50_60_05_Silithus.lua
+Guides\Alliance_50_60_06_Silithus.lua
+Guides\Alliance_Dwarf_01_Dun_Morogh.lua
+Guides\Alliance_Gnome_01_Dun_Morogh.lua
+Guides\Alliance_Human_01_Elwynn_Forest.lua
+Guides\Alliance_Nightelf_01_Teldrassil.lua
+Guides\Alliance_Nightelf_02_Darkshore.lua
+Guides\Alliance_Skyborne_01_Zephras_Isle.lua
+Guides\Horde_02_The_Barrens.lua
+Guides\Horde_03_Silverpine_Forest.lua
+Guides\Horde_04_The_Barrens.lua
+Guides\Horde_05_Stonetalon_Mountains.lua
+Guides\Horde_06_Hillsbrad_Foothills.lua
+Guides\Horde_07_Ashenvale.lua
+Guides\Horde_30_40_01_Hillsbrad_Foothills.lua
+Guides\Horde_30_40_02_Thousand_Needles.lua
+Guides\Horde_30_40_03_Stranglethorn_Vale.lua
+Guides\Horde_30_40_04_Dustwallow_Marsh.lua
+Guides\Horde_30_40_05_Arathi_Highlands.lua
+Guides\Horde_30_40_06_Badlands.lua
+Guides\Horde_40_50_01_Stranglethorn_Vale.lua
+Guides\Horde_40_50_02_Feralas.lua
+Guides\Horde_40_50_03_Feralas.lua
+Guides\Horde_40_50_04_Tanaris.lua
+Guides\Horde_40_50_05_The_Hinterlands.lua
+Guides\Horde_40_50_06_Azshara.lua
+Guides\Horde_50_60_01_Un_Goro_Crater.lua
+Guides\Horde_50_60_02_Felwood.lua
+Guides\Horde_50_60_03_Winterspring.lua
+Guides\Horde_50_60_04_Azshara.lua
+Guides\Horde_50_60_05_Eastern_Plaguelands.lua
+Guides\Horde_50_60_06_Silithus.lua
+Guides\Horde_50_60_07_Felwood.lua
+Guides\Horde_Orc_01_Durotar.lua
+Guides\Horde_Skyborne_01_Zephras_Isle.lua
+Guides\Horde_Tauren_01_Mulgore.lua
+Guides\Horde_Troll_01_Durotar.lua
+Guides\Horde_Undead_01_Tirisfal_Glades.lua

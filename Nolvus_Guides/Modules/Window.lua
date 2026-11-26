@@ -9,7 +9,7 @@ local HEADER_H, FOOTER_H, PAD = 30, 18, 4
 local MIN_W, MIN_H, MAX_W, MAX_H = 220, 90, 600, 900
 
 local win, header, card, list, scroll, content, footer, grip
-local rows, cardLines = {}, {}
+local rows = {}
 
 local function solid(frame, layer, color)
 	return NG:Solid(frame, layer, color or NG:Color("background"))
@@ -37,80 +37,6 @@ end
 local function guideTitle()
 	if NG:Get("preview") then return "Preview" end
 	return NG.guide and NG.guide.title or "No guide loaded"
-end
-
--- Rows ------------------------------------------------------------------------
-local function acquireRow(i)
-	local r = rows[i]
-	if r then return r end
-	r = CreateFrame("Button", nil, content)
-	r.bg = solid(r, "BACKGROUND", NG:Color("list"))
-	r.bg:SetAllPoints()
-	r.num = NG:CreateText(r, "OVERLAY", NG:Get("fontSize"))
-	r.num:SetPoint("TOPLEFT", 4, -3)
-	r.num:SetJustifyH("LEFT")
-	r.text = NG:CreateText(r, "OVERLAY", NG:Get("fontSize"))
-	r.text:SetPoint("TOPLEFT", 28, -3)
-	r.text:SetPoint("RIGHT", -4, 0)
-	r.text:SetJustifyH("LEFT")
-	r.text:SetWordWrap(true)
-	r:SetScript("OnClick", function(self)
-		if NG:Get("preview") then
-			NG.preview.current = self.index
-		elseif NG.guide then
-			NG.guide.current = self.index
-			if NG.guide.onSelect then NG.guide.onSelect(self.index) end
-		end
-		NG:RefreshWindow()
-	end)
-	r:SetScript("OnEnter", function(self) NG:Fill(self.bg, NG:Color("highlight")) end)
-	r:SetScript("OnLeave", function(self) NG:PaintRow(self) end)
-	rows[i] = r
-	return r
-end
-
-function NG:PaintRow(r)
-	local c = r.isCurrent and self:Color("highlight") or self:Color("list")
-	self:Fill(r.bg, c, self:Get("hideBackground") and 0 or nil)
-end
-
-local function layoutList(steps, current)
-	local size = NG:Get("fontSize")
-	local width = scroll:GetWidth()
-	content:SetWidth(width)
-	local tc = NG:Color("text")
-	local y, shown = 0, 0
-	for i, step in ipairs(steps) do
-		local hide = NG:Get("hideCompleted") and step.done and i ~= current
-		local r = acquireRow(i)
-		if hide then
-			r:Hide()
-		else
-			shown = shown + 1
-			r.index, r.isCurrent = i, (i == current)
-			NG:StyleText(r.num, size)
-			NG:StyleText(r.text, size)
-			NG:SetLabel(r.num, i, size)
-			NG:SetLabel(r.text, step.text or "", size)
-			local a = step.done and 0.5 or 1
-			r.num:SetTextColor(tc[1], tc[2], tc[3], a)
-			r.text:SetTextColor(tc[1], tc[2], tc[3], a)
-			r:SetWidth(width)
-			r.text:SetWidth(math.max(80, width - 32))
-			local h = math.max(size + 8, r.text:GetStringHeight() + 7)
-			r:SetHeight(h)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-			NG:PaintRow(r)
-			r:Show()
-			y = y + h + 2
-		end
-	end
-	for i = #steps + 1, #rows do rows[i]:Hide() end
-	content:SetHeight(math.max(1, y))
-	list.empty:SetShown(shown == 0)
-	NG:StyleText(list.empty, size)
-	list.empty:SetTextColor(tc[1], tc[2], tc[3], 0.6)
 end
 
 local BAR_W = 6
@@ -159,27 +85,249 @@ local function updateScrollBar()
 	end
 end
 
+-- Step blocks -------------------------------------------------------------------
+-- A step may carry lines = { { icon = "accept", text = "...", done = bool, dim = bool,
+-- header = bool } }. Each line gets a small Blizzard icon; finished lines get a tick
+-- and turn grey. Steps without lines show their text only.
+-- Every path below is used by the Forever client's own UI files.
+local ICONS = {
+	accept   = "Interface\\GossipFrame\\AvailableQuestIcon",
+	turnin   = "Interface\\GossipFrame\\ActiveQuestIcon",
+	complete = "Interface\\ContainerFrame\\UI-Icon-QuestBang",
+	kill     = "Interface\\Cursor\\Attack",
+	collect  = "Interface\\Cursor\\Pickup",
+	interact = "Interface\\Cursor\\Interact",
+	use      = "Interface\\Cursor\\Cast",
+	talk     = "Interface\\Cursor\\Speak",
+	train    = "Interface\\Cursor\\Trainer",
+	buy      = "Interface\\Cursor\\Buy",
+	fly      = "Interface\\Cursor\\Taxi",
+	getfp    = "Interface\\Cursor\\Taxi",
+	sethome  = "Interface\\Cursor\\Innkeeper",
+	["goto"] = "Interface\\Icons\\Ability_Hunter_Pet_Goto",
+	level    = "Interface\\Icons\\spell_holy_surgeoflight",
+	die      = "Interface\\Icons\\ability_rogue_feigndeath",
+	note     = "Interface\\Icons\\INV_Misc_Note_02",
+	done     = "Interface\\Buttons\\UI-CheckBox-Check",
+}
+local CROP = { ["goto"] = true, level = true, die = true, note = true }
+
+local function setIcon(tex, key)
+	local path = key and ICONS[key]
+	if not path then tex:Hide(); return end
+	if tex._path ~= path then
+		tex:SetTexture(path)
+		tex._path = path
+		if CROP[key] then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else tex:SetTexCoord(0, 1, 0, 1) end
+	end
+	tex:Show()
+end
+
+local function newBlock(parent, kind)
+	local b = CreateFrame(kind or "Frame", nil, parent)
+	b.bg = solid(b, "BACKGROUND", NG:Color("list"))
+	b.bg:SetAllPoints()
+	b.bar = solid(b, "BORDER", NG:Color("accent"))
+	b.bar:SetPoint("TOPLEFT"); b.bar:SetPoint("BOTTOMLEFT"); b.bar:SetWidth(3)
+	b.title = NG:CreateText(b, "OVERLAY", NG:Get("fontSize"))
+	b.title:SetJustifyH("LEFT"); b.title:SetJustifyV("TOP")
+	b.title:SetWordWrap(true)
+	if b.title.SetNonSpaceWrap then b.title:SetNonSpaceWrap(true) end
+	b.lines = {}
+	return b
+end
+
+local function blockLine(b, i)
+	local l = b.lines[i]
+	if l then return l end
+	l = { icon = b:CreateTexture(nil, "ARTWORK"), text = NG:CreateText(b, "OVERLAY", NG:Get("fontSize")) }
+	l.text:SetJustifyH("LEFT"); l.text:SetJustifyV("TOP")
+	l.text:SetWordWrap(true)
+	if l.text.SetNonSpaceWrap then l.text:SetNonSpaceWrap(true) end
+	b.lines[i] = l
+	return l
+end
+
+-- Lays a step out inside block b, width wide, text starting at x0.
+-- full = show the action lines; alpha dims the whole block. Returns the height.
+local function fillBlock(b, step, index, width, x0, full, alpha, titleSize)
+	local size = NG:Get("fontSize")
+	local tsize = titleSize or size
+	local tc, ac = NG:Color("text"), NG:Color("accent")
+	local w = math.max(60, width - x0 - 6)
+	local y = 4
+	NG:StyleText(b.title, tsize)
+	b.title:ClearAllPoints()
+	b.title:SetPoint("TOPLEFT", b, "TOPLEFT", x0, -y)
+	b.title:SetWidth(w)
+	local label = step and (step.title or step.text) or ""
+	if index then label = index .. ". " .. label end
+	NG:SetLabel(b.title, label, tsize)
+	b.title:SetTextColor(ac[1], ac[2], ac[3], alpha)
+	y = y + math.max(tsize, b.title:GetStringHeight() or tsize) + 3
+	local n = 0
+	local lines = full and step and step.lines
+	if lines then
+		local isz = size + 2
+		for _, line in ipairs(lines) do
+			n = n + 1
+			local l = blockLine(b, n)
+			NG:StyleText(l.text, size)
+			l.text:ClearAllPoints()
+			local tx = x0
+			if line.header then
+				l.icon:Hide()
+			else
+				l.icon:ClearAllPoints()
+				l.icon:SetSize(isz, isz)
+				l.icon:SetPoint("TOPLEFT", b, "TOPLEFT", x0, -(y - 1))
+				setIcon(l.icon, line.done and "done" or line.icon)
+				if l.icon.SetDesaturated then l.icon:SetDesaturated(line.dim and true or false) end
+				l.icon:SetAlpha((line.done or line.dim) and 0.6 * alpha or alpha)
+				tx = x0 + isz + 4
+			end
+			l.text:SetPoint("TOPLEFT", b, "TOPLEFT", tx, -y)
+			l.text:SetWidth(math.max(40, w - (tx - x0)))
+			NG:SetLabel(l.text, line.text or "", size)
+			if line.header then
+				l.text:SetTextColor(ac[1], ac[2], ac[3], alpha)
+			elseif line.done then
+				l.text:SetTextColor(0.55, 0.55, 0.55, alpha)
+			elseif line.dim then
+				l.text:SetTextColor(tc[1], tc[2], tc[3], 0.6 * alpha)
+			else
+				l.text:SetTextColor(tc[1], tc[2], tc[3], alpha)
+			end
+			l.text:Show()
+			local h = l.text:GetStringHeight() or size
+			y = y + math.max(line.header and size or isz, h) + 2
+		end
+	elseif full and step and step.detail then
+		n = 1
+		local l = blockLine(b, 1)
+		NG:StyleText(l.text, size)
+		l.icon:Hide()
+		l.text:ClearAllPoints()
+		l.text:SetPoint("TOPLEFT", b, "TOPLEFT", x0, -y)
+		l.text:SetWidth(w)
+		NG:SetLabel(l.text, step.detail, size)
+		l.text:SetTextColor(tc[1], tc[2], tc[3], alpha)
+		l.text:Show()
+		y = y + (l.text:GetStringHeight() or size) + 2
+	end
+	for i = n + 1, #b.lines do
+		b.lines[i].icon:Hide()
+		b.lines[i].text:Hide()
+	end
+	return y + 3
+end
+
+local function acquireRow(i)
+	local r = rows[i]
+	if r then return r end
+	r = newBlock(content, "Button")
+	r:SetScript("OnClick", function(self)
+		if NG:Get("preview") then
+			NG.preview.current = self.index
+		elseif NG.guide then
+			NG.guide.current = self.index
+			if NG.guide.onSelect then NG.guide.onSelect(self.index) end
+		end
+		NG:RefreshWindow()
+	end)
+	r:SetScript("OnEnter", function(self) NG:Fill(self.bg, NG:Color("highlight")) end)
+	r:SetScript("OnLeave", function(self) NG:PaintRow(self) end)
+	rows[i] = r
+	return r
+end
+
+function NG:PaintRow(r)
+	local c = r.isCurrent and self:Color("highlight") or self:Color("list")
+	self:Fill(r.bg, c, self:Get("hideBackground") and 0 or nil)
+	self:Fill(r.bar, self:Color("accent"), r.isCurrent and 1 or 0)
+end
+
+-- Inner width of the window, from the window's own size (never from a child
+-- that may not have been laid out yet, which is what cut text off before).
+local function innerWidth()
+	return math.max(MIN_W, win:GetWidth() or MIN_W) - PAD * 2
+end
+
+local FULL_AHEAD = 8 -- upcoming steps that show their action lines; the rest show titles
+local lastScrolled
+
+local function layoutList(steps, current, withBar)
+	local width = innerWidth()
+	local sb = scrollBar()
+	if withBar == nil then withBar = sb and sb:IsShown() or false end
+	local rowW = width - (withBar and (BAR_W + 2) or 0)
+	content:SetWidth(rowW)
+	local tc = NG:Color("text")
+	local size = NG:Get("fontSize")
+	local y, shown, ahead, curY = 0, 0, 0, nil
+	for i, step in ipairs(steps) do
+		local r = acquireRow(i)
+		local hide = step.hidden or (NG:Get("hideCompleted") and step.done and i ~= current)
+		if hide then
+			r:Hide()
+		else
+			shown = shown + 1
+			r.index, r.isCurrent = i, (i == current)
+			local full = false
+			if i > current and ahead < FULL_AHEAD then
+				full = true
+				ahead = ahead + 1
+			end
+			r:SetWidth(rowW)
+			local h = fillBlock(r, step, i, rowW, 8, full, step.done and 0.5 or 1)
+			r:SetHeight(h)
+			r:ClearAllPoints()
+			r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+			NG:PaintRow(r)
+			r:Show()
+			if i == current then curY = y end
+			y = y + h + 2
+		end
+	end
+	for i = #steps + 1, #rows do rows[i]:Hide() end
+	content:SetHeight(math.max(1, y))
+	-- If the scroll bar is about to appear or go away, lay out once more at the new width.
+	local need = y > (scroll:GetHeight() or 0) + 1
+	if sb and need ~= withBar then return layoutList(steps, current, need) end
+	list.empty:SetShown(shown == 0)
+	NG:StyleText(list.empty, size)
+	list.empty:SetTextColor(tc[1], tc[2], tc[3], 0.6)
+	-- Keep the current step in view when it changes (not on every redraw).
+	if curY and lastScrolled ~= current and scroll.SetVerticalScroll then
+		lastScrolled = current
+		local max = math.max(0, y - (scroll:GetHeight() or 0))
+		scroll:SetVerticalScroll(math.min(max, math.max(0, curY - 4)))
+	end
+end
+
 local function layoutCard(steps, current)
 	local size = NG:Get("fontSize")
 	local tc = NG:Color("text")
 	local step = steps[current]
-	NG:StyleText(card.text, size + 1)
-	card.text:SetTextColor(tc[1], tc[2], tc[3], tc[4])
-	NG:StyleText(card.num, size + 1)
-	local ac = NG:Color("accent")
-	card.num:SetTextColor(ac[1], ac[2], ac[3], 1)
-	if step then
-		NG:SetLabel(card.num, current, size + 1)
-		NG:SetLabel(card.text, step.detail or step.text or "", size + 1)
+	local width = innerWidth()
+	if step and (step.lines or step.detail or step.text) then
+		card.text:Hide()
+		card:SetWidth(width)
+		local h = fillBlock(card, step, current, width, 26, true, 1, size + 1)
 		card.check:Show()
 		card.check:SetChecked(step.done and true or false)
-	else
-		NG:SetLabel(card.num, "")
-		NG:SetLabel(card.text, "Pick a guide to start. Steps will show here.")
-		card.check:Hide()
+		card:SetHeight(math.max(size + 16, h))
+		return
 	end
-	-- Width comes from LEFT+RIGHT anchors (set at build). Do not rely on
-	-- GetWidth() before arrange() has run; wrap, then grow the card to fit.
+	-- Empty state: one wrapped sentence.
+	card:SetWidth(width)
+	fillBlock(card, nil, nil, width, 26, false, 0)
+	NG:SetLabel(card.title, "")
+	card.check:Hide()
+	NG:StyleText(card.text, size + 1)
+	card.text:SetTextColor(tc[1], tc[2], tc[3], tc[4])
+	NG:SetLabel(card.text, "Pick a guide to start. Steps will show here.", size + 1)
+	card.text:Show()
 	card.text:SetJustifyV("TOP")
 	card.text:SetWordWrap(true)
 	card:SetHeight(math.max(size + 16, (card.text:GetStringHeight() or size) + 14))
@@ -227,6 +375,7 @@ function NG:RefreshColors()
 	self:Fill(header.bg, lc, hb and 0 or nil)
 	self:Fill(footer.bg, lc, hb and 0 or nil)
 	self:Fill(card.bg, lc, hb and 0 or nil)
+	self:Fill(card.bar, ac, 1)
 	local tc, ac = self:Color("text"), self:Color("accent")
 	self:StyleText(header.title, self:Get("fontSize") + 2)
 	header.title:SetTextColor(ac[1], ac[2], ac[3], 1)
@@ -275,9 +424,14 @@ function NG:RefreshWindow()
 	end
 	clampWindow()
 	self:PinFrame(win)
-	local done = 0
-	for _, s in ipairs(steps) do if s.done then done = done + 1 end end
-	self:SetLabel(footer.text, #steps > 0 and string.format("%d / %d", done, #steps) or ("v" .. self.version))
+	local done, total = 0, 0
+	for _, s in ipairs(steps) do
+		if not s.hidden then
+			total = total + 1
+			if s.done then done = done + 1 end
+		end
+	end
+	self:SetLabel(footer.text, total > 0 and string.format("%d / %d", done, total) or ("v" .. self.version))
 	win:SetMovable(not self:Get("lockFrames"))
 end
 
@@ -387,12 +541,12 @@ NG:AddModule("Window", function()
 		NG:PinFrame(win)
 	end)
 
-	card = CreateFrame("Frame", nil, win)
+	card = newBlock(win)
 	card:SetHeight(40)
-	card.bg = solid(card); card.bg:SetAllPoints()
+	NG:Fill(card.bar, NG:Color("accent"), 1)
 	card.check = CreateFrame("CheckButton", nil, card, "UICheckButtonTemplate")
 	card.check:SetSize(20, 20)
-	card.check:SetPoint("TOPLEFT", 2, -3)
+	card.check:SetPoint("TOPLEFT", 4, -2)
 	card.check:SetScript("OnClick", function(self)
 		local steps, current = visibleSteps()
 		local s = steps[current]
@@ -402,8 +556,6 @@ NG:AddModule("Window", function()
 			NG:RefreshWindow()
 		end
 	end)
-	card.num = NG:CreateText(card, "OVERLAY", NG:Get("fontSize") + 1)
-	card.num:SetPoint("TOPRIGHT", -4, -6)
 	card.text = NG:CreateText(card, "OVERLAY", NG:Get("fontSize") + 1)
 	card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 26, -7)
 	card.text:SetPoint("RIGHT", card, "RIGHT", -8, 0)
