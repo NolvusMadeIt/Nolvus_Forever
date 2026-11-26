@@ -3524,7 +3524,16 @@ function Own.findGuideWaypoint()
 	if fly then return fly end
 	local groups, focus = stepGroups(current)
 	local grp = focus and groups[focus]
-	if not grp then return nil end
+	if not grp then
+		-- Looking back at a finished (or empty) step still has a location.
+		if computed and current ~= computed then
+			for g, goal in ipairs(goals) do
+				local wp = waypointOf(g, goal, nil, current, true)
+				if wp then return wp end
+			end
+		end
+		return nil
+	end
 	local cg, header = Own.currentGoal(current, groups, focus)
 	local lead = cg and Own.leadGoal(current, cg)
 	if lead then

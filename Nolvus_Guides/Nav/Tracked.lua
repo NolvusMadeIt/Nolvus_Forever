@@ -271,6 +271,11 @@ local function lookDiamond()
 	local key, map, x, y, label, r, quest = diamondRead()
 	if key and key == dismissedDiamond then key = nil end
 	if key and autoQuest and key == "q" .. autoQuest and guideRunning() then key = nil end
+	if key and guideRunning() then
+		local B = Nav.bridges
+		local ours = B and B.TrackedQuest and B.TrackedQuest()
+		if ours and key == "q" .. ours then key = nil end
+	end
 	if not key then
 		if dismissedDiamond and not diamondRead() then dismissedDiamond = nil end
 		if diamondCur then

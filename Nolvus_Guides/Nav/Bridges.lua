@@ -91,11 +91,21 @@ local function clearWaypointUI(W)
 	questSet = nil
 end
 
+-- The game's minimap-edge arrow and the highlighted quest area on the world map
+-- come from super-tracking the quest itself (C_SuperTrack.SetSuperTrackedQuestID),
+-- which is what a left-click on the tracker's Focus / "..." control does
+-- (Blizzard POIButton and the objective tracker). A user map pin
+-- (SetUserWaypoint + SetSuperTrackedUserWaypoint) does not paint that area.
+-- Accept steps are not yet in the log, so they still use the map pin on the NPC.
 local function questTrackable(target)
+	if type(target) ~= "table" then return nil end
 	local q = tonumber(target.quest)
-	if not q or target.kind == "accept" or not inLog(q) then return nil end
-	if target.kind ~= "turnin" and (target.area or target.spots or target.search) then return nil end
+	if not q or q <= 0 or target.kind == "accept" or not inLog(q) then return nil end
 	return q
+end
+
+function Bridges.TrackedQuest()
+	return questSet
 end
 
 local inCombatWait = false
@@ -120,11 +130,55 @@ local function clearOurs()
 	remember(nil)
 end
 
+local function isCorpse()
+	local ST = C_SuperTrack
+	return ST and ST.IsSuperTrackingCorpse and ST.IsSuperTrackingCorpse() and true or false
+end
+
+local function ensureWatched(q)
+	local QL = C_QuestLog
+	if not (QL and QL.AddQuestWatch) then return end
+	if QL.GetQuestWatchType then
+		local ok, watch = pcall(QL.GetQuestWatchType, q)
+		if ok and watch ~= nil then return end
+	end
+	pcall(QL.AddQuestWatch, q)
+end
+
+local function syncQuest(target)
+	local ST = C_SuperTrack
+	if not (ST and ST.SetSuperTrackedQuestID) then return false end
+	if isCorpse() then return true end
+	local q = questTrackable(target)
+	if not q then
+		if questSet and ST.GetSuperTrackedQuestID and ST.GetSuperTrackedQuestID() == questSet then
+			-- Leave the game focused until a user pin or a new quest replaces it.
+		end
+		questSet = nil
+		return false
+	end
+	ensureWatched(q)
+	local cur = ST.GetSuperTrackedQuestID and ST.GetSuperTrackedQuestID()
+	if cur ~= q then
+		pcall(ST.SetSuperTrackedQuestID, q)
+	end
+	questSet = q
+	-- A user pin would replace the quest super-track and hide the area.
+	clearOurs()
+	return true
+end
+
 local function syncBlizzard(target)
-	if wuiSet or questSet then clearWaypointUI(nil) end
+	if wuiSet then clearWaypointUI(nil) end
 	if InCombatLockdown and InCombatLockdown() then inCombatWait = true return end
 	inCombatWait = false
 	local on = ns.Get("nav.blizzardWaypoint") and type(target) == "table" and not Nav.HandedOff()
+	if on and syncQuest(target) then return end
+	if not on then
+		questSet = nil
+		clearOurs()
+		return
+	end
 	local map, x, y
 	if on then map, x, y = Nav.LiveCoords(target) end
 	if not (map and C_Map and C_Map.SetUserWaypoint)
@@ -170,11 +224,9 @@ end)
 local resyncQueued = false
 local function resync()
 	resyncQueued = false
-	local ST = C_SuperTrack
-	if ST and ST.IsSuperTrackingAnything and not ST.IsSuperTrackingAnything() then
-		stealKey = nil
-		syncBlizzard(Nav.GuideTarget())
-	end
+	if isCorpse() then return end
+	stealKey = nil
+	syncBlizzard(Nav.GuideTarget())
 end
 for _, event in ipairs({ "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED" }) do
 	ns.RegisterEvent(event, function()
