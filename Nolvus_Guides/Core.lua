@@ -35,8 +35,11 @@ NG.defaults = {
 	arrowTextSize   = 11,
 	arrowStyle      = "orbit",   -- "orbit" (circles your character) or "fixed" (stays where dragged)
 	arrowOrbit      = 7,         -- size of the circle around your character, 2-10
-	arrowClearDist  = 5,         -- yards: "You are here" near your own map pin (never removes it); 0 = off
-	-- Advanced
+	arrowClearDist  = 15,        -- yards: you have reached one of your waypoints; 0 = never counts as reached
+	clearFinalOnReach = true,    -- clear the last waypoint of yours when you reach it
+	manualWaypoints = true,      -- Ctrl / Shift + right-click on the world map places waypoints
+	pinsShow        = true,      -- show waypoint pins on the world map and minimap
+	pinsLines       = true,      -- dotted line between pins
 	updateInterval  = 50,        -- ms between arrow redraws while it is visible
 }
 
@@ -204,9 +207,9 @@ SlashCmdList.NOLVUSGUIDES = function(msg)
 		NG:ResetPosition("window")
 		NG:ResetPosition("arrow")
 	else
-		local x, y = msg:match("^way%s+([%d%.]+)[,%s]+([%d%.]+)")
+		local add, x, y = msg:match("^way(%+?)%s+([%d%.]+)[,%s]+([%d%.]+)")
 		if x and NG.SetMapWaypoint then
-			NG:SetMapWaypoint(tonumber(x), tonumber(y))
+			NG:SetMapWaypoint(tonumber(x), tonumber(y), add == "+")
 		else
 			help()
 		end

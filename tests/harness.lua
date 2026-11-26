@@ -47,6 +47,9 @@ local VALID_TEXTURES = {
 	["Interface\\Icons\\ability_rogue_feigndeath"] = true,
 	["Interface\\Icons\\INV_Misc_Note_02"] = true,
 	["Interface\\Buttons\\UI-CheckBox-Check"] = true,
+	-- arrow and pins (both in the Forever client's files)
+	["Interface\\Vehicles\\Arrow"] = true,
+	["Interface\\Minimap\\Minimap-Waypoint-MapPin-Tracked"] = true,
 }
 local VALID_ATLASES = { ["Navigation-Tracked-Arrow"] = true }
 
@@ -173,14 +176,18 @@ local function Texture()
 	end
 	function o:SetAllPoints() end
 	function o:SetPoint() end
-	function o:SetSize() end
-	function o:SetWidth() end
-	function o:SetHeight() end
+	local tw, th = 0, 0
+	function o:SetSize(w, h) tw, th = w or 0, h or 0 end
+	function o:SetWidth(w) tw = w or 0 end
+	function o:SetHeight(h) th = h or 0 end
+	function o:GetWidth() return tw end
+	function o:GetHeight() return th end
+	function o:SetBlendMode(m) o._blend = m end
+	function o:SetRotation(r) o._rot = r end
 	function o:SetTexCoord() end
 	function o:SetDesaturated() end
 	function o:ClearAllPoints() end
 	function o:SetAlpha() end
-	function o:SetRotation() end
 	function o:Show() o._shown = true end
 	function o:Hide() o._shown = false end
 	function o:SetShown(v) if v then o:Show() else o:Hide() end end
@@ -296,7 +303,8 @@ local function Frame(kind, name, parent, inherit)
 	function o:GetBottom() if not bottom then resolve() end; return bottom end
 	function o:GetRight() local l = o:GetLeft(); return l and (l + width) end
 	function o:GetTop() local b = o:GetBottom(); return b and (b + height) end
-	function o:SetScale() end
+	function o:SetScale(v) o._scale = v end
+	function o:GetScale() return o._scale or 1 end
 	function o:GetEffectiveScale() return 1 end
 	function o:GetScale() return 1 end
 	function o:GetCenter()
@@ -392,6 +400,35 @@ UIParent:SetSize(1920, 1080)
 UIParent:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
 _G.Minimap = Frame("Frame", "Minimap")
 _G.WorldMapFrame = Frame("Frame", "WorldMapFrame")
+-- World map canvas, click handlers, minimap radius, menus (names verified in Forever's UI files).
+do
+	local canvas = Frame("Frame", "WorldMapCanvasMock")
+	canvas:SetSize(1000, 700)
+	WorldMapFrame._shownMap = 1
+	function WorldMapFrame:GetCanvas() return canvas end
+	function WorldMapFrame:GetMapID() return WorldMapFrame._shownMap end
+	WorldMapFrame._handlers = {}
+	function WorldMapFrame:AddCanvasClickHandler(fn, prio) table.insert(WorldMapFrame._handlers, { fn = fn, prio = prio or 0 }) end
+	function WorldMapFrame:OnMapChanged() end
+	function WorldMapFrame:OnCanvasScaleChanged() end
+	Minimap:SetSize(140, 140)
+end
+_G.hooksecurefunc = function(t, name, fn)
+	local old = t[name]
+	t[name] = function(...) local r = old and old(...); fn(...); return r end
+end
+_G.C_Minimap = { GetViewRadius = function() return 200 end }
+_G.GetCVar = function() return "0" end
+_G.IsControlKeyDown = function() return TEST_CTRL or false end
+_G.IsShiftKeyDown = function() return TEST_SHIFT or false end
+_G.MenuUtil = { CreateContextMenu = function(_, gen)
+	local items = {}
+	local root = {}
+	function root:CreateTitle(t) items[#items + 1] = "title:" .. tostring(t) end
+	function root:CreateButton(t, fn) items[#items + 1] = t; items[t] = fn end
+	gen(nil, root)
+	_G.LAST_MENU = items
+end }
 _G.GameTooltip = Frame("Frame", "GameTooltip")
 function GameTooltip:SetOwner() end
 function GameTooltip:AddLine() end
@@ -506,7 +543,7 @@ end
 local NG = {}
 local files = {
 	"Core.lua", "Theme.lua",
-	"Modules/Window.lua", "Modules/Arrow.lua",
+	"Modules/Window.lua", "Modules/Arrow.lua", "Modules/Pins.lua",
 	"Modules/MinimapButton.lua", "Modules/WorldMapButton.lua",
 	"Settings/Widgets.lua", "Settings/Panel.lua",
 	"Plugins/API.lua",
@@ -1021,42 +1058,134 @@ do
 	if not (wp and math.abs(wp.x - 0.441) < 1e-6 and wp.icon == "accept") then fail("arrow should point at the accept you can take, with its icon") end
 	W.onq[866] = true; fire("QUEST_ACCEPTED", 866)
 	if E.view.current ~= 2 then fail("a level-13 accept held a level-3 character (current " .. tostring(E.view.current) .. ")") end
-	-- Map pin only.
+	-- Your own waypoint (the game's Ctrl+click pin), 100 yards ahead.
 	E.Load(); NG:ClearStepWaypoint()
+	if NG:Get("arrowClearDist") ~= 15 then fail("arrival distance default should be 15") end
 	local cleared = 0
 	local oldClear, oldGet = C_Map.ClearUserWaypoint, C_Map.GetUserWaypoint
 	C_Map.ClearUserWaypoint = function() cleared = cleared + 1 end
 	local pin = { x = 0.5, y = 0.4 }
 	C_Map.GetUserWaypoint = function() return { uiMapID = 1, position = pin } end
-	NG:Set("showArrow", true); NG:Set("arrowStyle", "orbit"); NG:Set("arrowClearDist", 5)
-	NG:RefreshArrow()
+	NG:Set("showArrow", true); NG:Set("arrowStyle", "orbit"); NG:Set("arrowClearDist", 15)
+	NG:Set("clearFinalOnReach", true); NG:Set("pinsShow", true); NG:Set("pinsLines", true); NG:Set("arrowScale", 1)
+	fire("USER_WAYPOINT_UPDATED")
+	if #NG.manual ~= 1 or not NG.manual[1].game then fail("the game pin was not taken into the waypoint list") end
 	local on = NG.arrow:GetScript("OnUpdate")
-	if not on then fail("arrow has no OnUpdate with a pin set") else
-		local function center()
-			local p = NG.arrow._points and NG.arrow._points[1]
-			if not p then local a, _, _, x, y = NG.arrow:GetPoint(); return a, x, y end
-			return p[1], p[4], p[5]
-		end
+	local function arrowTex()
+		for _, t in ipairs(ALL_TEXTURES) do if t._file == "Interface\\Vehicles\\Arrow" and t._blend == "ADD" and t._rot then return t end end
+	end
+	local function center()
+		local p = NG.arrow._points and NG.arrow._points[1]
+		if not p then local a, _, _, x, y = NG.arrow:GetPoint(); return a, x, y end
+		return p[1], p[4], p[5]
+	end
+	local function said(text)
+		for _, fs in ipairs(ALL_FONTSTRINGS) do if fs._text == text then return true end end
+	end
+	if not on then fail("arrow has no OnUpdate with a waypoint set") else
 		on(NG.arrow, 1)
 		local a, x, y = center()
-		if a ~= "CENTER" or math.abs(x or 99) > 0.01 or not (y and y > 50) then fail(string.format("pin straight ahead should sit above the centre (%s %s %s)", tostring(a), tostring(x), tostring(y))) end
-		local subText
-		for _, fs in ipairs(ALL_FONTSTRINGS) do if fs._text == "100 yd" then subText = true end end
-		if not subText then fail("distance text 100 yd not shown") end
+		if a ~= "CENTER" or math.abs(x or 99) > 0.01 or not (y and y > 50) then fail(string.format("waypoint straight ahead should sit above the centre (%s %s %s)", tostring(a), tostring(x), tostring(y))) end
+		local t = arrowTex()
+		if not t then fail("arrow art is not the Vehicles arrow with additive blend")
+		elseif math.abs(t._rot - math.pi / 2) > 1e-6 then fail("arrow ahead should be rotated 90 degrees (art points right), got " .. tostring(t._rot))
+		elseif t:GetWidth() ~= 80 or t:GetHeight() ~= 40 then fail("arrow size at scale 1 should be 80x40, got " .. t:GetWidth() .. "x" .. t:GetHeight()) end
+		if not said("100 yd") then fail("distance text 100 yd not shown") end
+		NG:Set("arrowScale", 2.0)
+		t = arrowTex()
+		if t:GetWidth() > 128 or t:GetHeight() > 64 then fail("arrow drawn past its native 128x64") end
+		NG:Set("arrowScale", 1)
 		_G.GetPlayerFacing = function() return math.pi / 2 end -- facing west: north is to the right
 		on(NG.arrow, 1)
 		a, x, y = center()
 		if not (x and x > 50) or math.abs(y) > 0.01 then fail(string.format("facing west the arrow should be right of centre (%s %s)", tostring(x), tostring(y))) end
 		_G.GetPlayerFacing = function() return 0 end
-		pin.y = 0.499 -- 1 yard away (the game fires USER_WAYPOINT_UPDATED)
-		NG:RefreshArrow(); on(NG.arrow, 1)
-		local here
-		for _, fs in ipairs(ALL_FONTSTRINGS) do if fs._text == "You are here" then here = true end end
-		if not here then fail("no You are here at the pin") end
-		if cleared ~= 0 then fail("arrival distance cleared the user's map pin") end
-		NG:Set("arrowStyle", "fixed"); NG:RefreshArrow(); on(NG.arrow, 1)
+
+		-- Arrival: the last waypoint is cleared (and the game's pin with it).
+		pin.y = 0.499
+		fire("USER_WAYPOINT_UPDATED")
+		on = NG.arrow:GetScript("OnUpdate"); on(NG.arrow, 1)
+		if #NG.manual ~= 0 then fail("final waypoint not cleared on reach") end
+		if cleared ~= 1 then fail("game pin should be cleared once on reach, cleared=" .. cleared) end
+		if NG.arrow:GetScript("OnUpdate") then fail("arrow still updating with nothing to point at") end
+		-- Setting off: it stays, says You are here, and nothing is cleared.
+		NG:Set("clearFinalOnReach", false)
+		fire("USER_WAYPOINT_UPDATED")
+		on = NG.arrow:GetScript("OnUpdate"); on(NG.arrow, 1)
+		if #NG.manual ~= 1 or not said("You are here") then fail("with clear-final off the waypoint should stay and say You are here") end
+		if cleared ~= 1 then fail("cleared a pin although clear-final is off") end
+		NG:Set("clearFinalOnReach", true)
+		NG:ClearWaypoints()
+
+		-- A chain: the first is reached and removed, the arrow turns to the next.
+		NG:AddWaypoint(1, 0.5, 0.4999, nil, false)
+		NG:AddWaypoint(1, 0.5, 0.3, nil, true)
+		if #NG.manual ~= 2 or NG.manual[2].title ~= "Waypoint 2" then fail("chain not built / names wrong: " .. #NG.manual) end
+		on = NG.arrow:GetScript("OnUpdate"); on(NG.arrow, 1)
+		if #NG.manual ~= 1 or NG.manual[1].title ~= "Waypoint 2" then fail("reached waypoint not removed in favour of the next") end
+		if not said("Waypoint 2") then fail("arrow label not on the next waypoint") end
+		NG:ClearWaypoints()
+
+		-- World map clicks: Ctrl + right replaces, Shift + right adds, plain right-click is left to the map.
+		local h = WorldMapFrame._handlers[1] and WorldMapFrame._handlers[1].fn
+		if not h then fail("no world map click handler") else
+			TEST_CTRL, TEST_SHIFT = true, false
+			if not h(WorldMapFrame, "RightButton", 0.3, 0.3) or #NG.manual ~= 1 then fail("Ctrl + right-click did not place a waypoint") end
+			TEST_CTRL, TEST_SHIFT = false, true
+			h(WorldMapFrame, "RightButton", 0.35, 0.3)
+			h(WorldMapFrame, "RightButton", 0.4, 0.3)
+			if #NG.manual ~= 3 then fail("Shift + right-click did not add waypoints (" .. #NG.manual .. ")") end
+			TEST_CTRL, TEST_SHIFT = false, false
+			if h(WorldMapFrame, "RightButton", 0.1, 0.1) or #NG.manual ~= 3 then fail("a plain right-click must be left to the map") end
+			TEST_SHIFT = true
+			if h(WorldMapFrame, "LeftButton", 0.1, 0.1) then fail("left click must be left to the map") end
+			NG:Set("manualWaypoints", false)
+			if h(WorldMapFrame, "RightButton", 0.1, 0.1) or #NG.manual ~= 3 then fail("clicks used although Manual waypoints is off") end
+			NG:Set("manualWaypoints", true)
+			TEST_CTRL, TEST_SHIFT = false, false
+		end
+
+		-- Pins: world map shows all three with dots between; the minimap shows the near ones
+		-- and puts the first out-of-range one on the rim, hiding what follows.
+		NG:ClearWaypoints()
+		NG:AddWaypoint(1, 0.5, 0.4999, nil, false)   -- 0.1 yd away: far inside the minimap
+		NG:AddWaypoint(1, 0.5, 0.3, nil, true)       -- 200 yd: beyond the 0.9 rim
+		NG:AddWaypoint(1, 0.3, 0.3, nil, true)       -- behind the rim pin: hidden on the minimap
+		local st = NG:PinStats()
+		if st.world ~= 3 then fail("world map should show 3 pins, shows " .. st.world) end
+		if st.worldDots == 0 then fail("no path dots on the world map") end
+		if st.mini ~= 2 then fail("minimap should show 2 pins (one on the rim, the rest hidden), shows " .. st.mini) end
+		if not st.miniPins[2].edge or not st.miniPins[2].edge:IsShown() or st.miniPins[2].icon:IsShown() then fail("out-of-range minimap pin should be a rim arrow") end
+		if st.miniPins[1].edge and st.miniPins[1].edge:IsShown() then fail("in-range minimap pin shown as a rim arrow") end
+		NG:Set("pinsLines", false)
+		st = NG:PinStats()
+		if st.worldDots ~= 0 or st.miniDots ~= 0 then fail("path dots still shown with the setting off") end
+		NG:Set("pinsLines", true)
+		NG:Set("pinsShow", false)
+		st = NG:PinStats()
+		if st.world ~= 0 or st.mini ~= 0 then fail("pins still shown with the setting off") end
+		NG:Set("pinsShow", true)
+		-- Right-clicking one of your pins offers Remove / Remove all.
+		st = NG:PinStats()
+		st.worldPins[1]:GetScript("OnClick")(st.worldPins[1], "RightButton")
+		local menuText = table.concat(LAST_MENU or {}, "|")
+		if not menuText:find("Remove waypoint", 1, true) or not menuText:find("Remove all waypoints", 1, true) then fail("pin menu missing: " .. menuText) end
+		LAST_MENU["Remove waypoint"]()
+		if #NG.manual ~= 2 then fail("Remove waypoint did not remove one") end
+		LAST_MENU["Remove all waypoints"]()
+		if #NG.manual ~= 0 or NG:PinStats().world ~= 0 then fail("Remove all did not clear pins") end
+		-- Arrow menu.
+		NG:AddWaypoint(1, 0.5, 0.4, nil, false)
+		NG.arrow:GetScript("OnClick")(NG.arrow, "RightButton")
+		menuText = table.concat(LAST_MENU or {}, "|")
+		if not menuText:find("Remove all waypoints", 1, true) then fail("arrow menu missing: " .. menuText) end
+		NG:ClearWaypoints()
+
+		NG:Set("arrowStyle", "fixed"); NG:AddWaypoint(1, 0.5, 0.4, nil, false)
+		on = NG.arrow:GetScript("OnUpdate"); on(NG.arrow, 1)
 		a = NG.arrow:GetPoint()
 		if a == "CENTER" then fail("fixed style should restore the saved/top position, got " .. tostring(a)) end
+		NG:ClearWaypoints()
 		NG:Set("arrowStyle", "orbit")
 	end
 	C_Map.ClearUserWaypoint, C_Map.GetUserWaypoint = oldClear, oldGet

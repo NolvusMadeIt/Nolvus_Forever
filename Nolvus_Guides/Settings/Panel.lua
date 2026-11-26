@@ -74,15 +74,22 @@ local layout = {
 			"Move the guide window back to the left side of the screen at its default size."),
 	} end },
 	{ name = "Waypoint Arrow", build = function(p) return {
-		W.Note(p, "The arrow points at the current step's waypoint. With no guide loaded it points at the map pin you place on the world map, or one set with /ng way X Y."),
-		W.Slider(p, "arrowScale", "Arrow scale", 0.5, 2.0, 0.05, "%.2f", "Size of the waypoint arrow."),
-		W.Slider(p, "arrowTextSize", "Arrow text size", 8, 20, 1, "%d", "Size of the name and distance under the arrow."),
+		W.Note(p, "The arrow points at your own waypoint first (a map pin placed with Ctrl + click on the world map, Ctrl or Shift + right-click, or /ng way X Y; /ng way+ X Y adds one behind), then at the current guide step."),
+		W.Header(p, "Arrow"),
 		W.Dropdown(p, "arrowStyle", "Arrow style",
 			{ { id = "orbit", label = "Around your character" }, { id = "fixed", label = "Fixed in place" } },
 			"Around your character: the arrow circles the middle of the screen on the side the target lies. Fixed in place: it stays where you drag it."),
 		W.Slider(p, "arrowOrbit", "Circle size", 2, 10, 1, "%d", "How far from the middle of the screen the arrow circles (Around your character style)."),
-		W.Slider(p, "arrowClearDist", "Map pin arrival distance (yards)", 0, 30, 1, "%d", "Say \"You are here\" when you get this close to your own map pin. Your pin is never removed. 0 turns it off. Guide points use their own distance."),
+		W.Slider(p, "arrowScale", "Arrow size", 0.5, 1.6, 0.05, "%.2f", "Size of the arrow. 1.6 is the art's full size; it is never drawn larger, so it stays sharp."),
+		W.Slider(p, "arrowTextSize", "Arrow text size", 8, 20, 1, "%d", "Size of the name and distance under the arrow."),
 		W.Button(p, "Reset arrow position", function() NG:ResetPosition("arrow") end, "Move the fixed arrow back to the top of the screen."),
+		W.Header(p, "Your waypoints"),
+		W.Check(p, "manualWaypoints", "Manual waypoints", "Ctrl + right-click on the world map starts a waypoint, Shift + right-click adds another behind it. Turn off if the keys clash with another addon."),
+		W.Slider(p, "arrowClearDist", "Arrival distance (yards)", 0, 30, 1, "%d", "You have reached a waypoint of yours at this distance: it is removed and the arrow turns to the next one. 0 never counts as reached. Guide points use their own distance."),
+		W.Check(p, "clearFinalOnReach", "Clear final waypoint on reach", "Remove the last waypoint of yours when you reach it. Off keeps it and the arrow says You are here."),
+		W.Header(p, "Map and minimap pins"),
+		W.Check(p, "pinsShow", "Show waypoint pins", "Show your waypoints, or the guide's current point, as small pins on the world map and minimap. Right-click one of yours to remove it."),
+		W.Check(p, "pinsLines", "Show path dots", "Dotted line between the pins (on the minimap, from you to the first pin)."),
 	} end },
 	{ name = "Advanced", build = function(p) return {
 		W.Slider(p, "updateInterval", "Arrow update interval (ms)", 16, 250, 1, "%d",
@@ -90,7 +97,7 @@ local layout = {
 		W.Button(p, "Reset all settings", function()
 			confirm("Reset every Nolvus Guides setting to its default?", function() NG:ResetAll() end)
 		end, "Put every setting back to its default. Frame positions are kept."),
-		W.Note(p, "Settings are saved for your whole account. Commands: /ng (show/hide window), /ng options, /ng standby, /ng lock, /ng arrow, /ng reset, /ng way X Y, /ng skip (skip the current step), /ng restart (start the guide again)."),
+		W.Note(p, "Settings are saved for your whole account. Commands: /ng (show/hide window), /ng options, /ng standby, /ng lock, /ng arrow, /ng reset, /ng way X Y, /ng way+ X Y, /ng skip (skip the current step), /ng restart (start the guide again)."),
 	} end },
 	{ name = "About", build = function(p) return {
 		W.Header(p, "Nolvus Guides"),

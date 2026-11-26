@@ -1,19 +1,29 @@
--- Nolvus Guides: waypoint arrow.
--- Points at the active target: the guide's next point (Engine.lua), or else the map pin
--- the player placed (the game's own user waypoint).
+-- Nolvus Guides: waypoint arrow and waypoint list.
+-- The arrow points at the active target: your own waypoints first (the game's Ctrl+click
+-- map pin, Ctrl or Shift + right-click on the world map, or /ng way), else the guide's
+-- next point (Engine.lua). Your waypoints work as a short list: reaching one that has
+-- another behind it removes it and the arrow turns to the next; the last one is cleared
+-- on arrival when "Clear final waypoint on reach" is on (otherwise it stays and the arrow
+-- says "You are here").
 --
 -- Two styles:
---   "orbit" (default): a chevron that circles the middle of the screen, where your
---     character stands, on the side the target lies, and turns to point at it. Same
---     method as the circling "icon arrow" of other guide addons: an ellipse around the
---     screen centre, because the game gives addons no way to draw on the ground.
---   "fixed": the chevron stays where you drag it and turns in place.
--- Art is Blizzard's own tracked-objective chevron at its atlas size (only scaled evenly).
+--   "orbit" (default): the arrow circles the middle of the screen, where your character
+--     stands, on the side the target lies, and turns to point at it. Method: an ellipse
+--     around the screen centre, because the game gives addons no way to draw on the ground.
+--   "fixed": the arrow stays where you drag it and turns in place.
+-- Art is Blizzard's own Interface\Vehicles\Arrow (128x64, points right). It is drawn with
+-- additive blending so its black background vanishes, and never larger than 128 wide.
 -- It redraws on a timer only while shown; with nothing to point at, OnUpdate is removed.
 local _, NG = ...
 
-local arrow, spin, tex, dot, label, sub
-local target          -- { mapID, x, y, title, radius, key, icon, isUserPin }
+local ARROW_TEX = "Interface\\Vehicles\\Arrow"
+local NATIVE_W, NATIVE_H = 128, 64
+local BASE_W = 80                -- width at arrowScale 1; scale 1.6 = native size
+
+local arrow, tex, dot, label, sub
+local target          -- the point the arrow is on: { mapID, x, y, title, radius, key, icon, manual }
+local manual = {}     -- your own waypoints, first = the one the arrow points at
+NG.manual = manual
 local elapsed = 0
 local axes = {}       -- per-map world axis cache: east/south unit vectors
 
@@ -22,6 +32,7 @@ local function worldPos(mapID, x, y)
 	if not cont or not pos then return end
 	return cont, pos.x, pos.y
 end
+NG.WorldPos = worldPos
 
 -- Work out how map directions line up with world coordinates for this map, once.
 local function mapAxes(mapID)
@@ -49,31 +60,110 @@ local function playerPosition()
 	return mapID, px, py
 end
 
--- Distance in yards from the player to a map point, or nil when it cannot be told
--- (no position here, or the point is on another continent). World positions come
--- from C_Map.GetWorldPosFromMapPos for both ends, so different zone maps compare fine.
-function NG:MapDistance(mapID, x, y)
+-- Where a map point lies from the player: yards east, yards north, straight-line yards.
+-- nil when it cannot be told (no position here, or another continent). World positions
+-- come from C_Map.GetWorldPosFromMapPos for both ends, so different zone maps compare fine.
+function NG:Offset(mapID, x, y)
 	local m, px, py = playerPosition()
 	if not m then return end
 	local cp, wx, wy = worldPos(m, px, py)
 	local ct, tx, ty = worldPos(mapID, x, y)
-	if not (cp and ct) or cp ~= ct then return end
+	local a = mapAxes(m)
+	if not (cp and ct and a) or cp ~= ct then return end
 	local dx, dy = tx - wx, ty - wy
-	return math.sqrt(dx * dx + dy * dy)
+	return dx * a[1] + dy * a[2], -(dx * a[3] + dy * a[4]), math.sqrt(dx * dx + dy * dy)
+end
+
+function NG:MapDistance(mapID, x, y)
+	local _, _, d = self:Offset(mapID, x, y)
+	return d
+end
+
+-- The points the map and minimap draw: your waypoints, or the guide's point when you
+-- have none.
+function NG:ActivePoints()
+	if #manual > 0 then return manual end
+	if self.guideWaypoint then return { self.guideWaypoint } end
+	return manual
 end
 
 local function currentTarget()
-	if NG.guideWaypoint then return NG.guideWaypoint end
-	if C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then
-		local p = C_Map.GetUserWaypoint()
-		if p and p.position then
-			return { mapID = p.uiMapID, x = p.position.x, y = p.position.y, title = "Map pin", isUserPin = true }
-		end
-	end
+	return manual[1] or NG.guideWaypoint
 end
 
 local function orbiting() return NG:Get("arrowStyle") ~= "fixed" end
 
+-- Waypoint list ----------------------------------------------------------------
+local function changed()
+	NG:RefreshArrow()
+	if NG.RefreshPins then NG:RefreshPins() end
+end
+
+local function nextTitle()
+	local highest = 0
+	for _, p in ipairs(manual) do
+		local n = p.title and tonumber(p.title:match("^Waypoint (%d+)$"))
+		if n and n > highest then highest = n end
+	end
+	return "Waypoint " .. (highest + 1)
+end
+
+-- Same place as the last one: the older is replaced by the new one.
+function NG:AddWaypoint(mapID, x, y, title, chain, fromGame)
+	if not (mapID and x and y) then return end
+	if not chain then self:ClearWaypoints(true) end
+	local last = manual[#manual]
+	if last and last.mapID == mapID and math.abs(last.x - x) < 0.0005 and math.abs(last.y - y) < 0.0005 then
+		table.remove(manual)
+	end
+	manual[#manual + 1] = { mapID = mapID, x = x, y = y, title = title or nextTitle(), manual = true, game = fromGame or nil }
+	changed()
+end
+
+function NG:RemoveWaypoint(p)
+	for i, q in ipairs(manual) do
+		if q == p then
+			table.remove(manual, i)
+			if p.game and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then C_Map.ClearUserWaypoint() end
+			break
+		end
+	end
+	changed()
+end
+
+function NG:ClearWaypoints(quiet)
+	local hadGame
+	for i = #manual, 1, -1 do
+		if manual[i].game then hadGame = true end
+		manual[i] = nil
+	end
+	if hadGame and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then C_Map.ClearUserWaypoint() end
+	if not quiet then changed() end
+end
+
+-- The game's own pin (Ctrl+click on the map, /way style links) is mirrored into the list.
+local function syncGamePin()
+	if C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then
+		local p = C_Map.GetUserWaypoint()
+		if p and p.position then
+			local first = manual[1]
+			if first and first.game and first.mapID == p.uiMapID
+				and math.abs(first.x - p.position.x) < 0.0005 and math.abs(first.y - p.position.y) < 0.0005 then
+				return
+			end
+			-- A new pin replaces the list (the game already holds the new pin itself).
+			for i = #manual, 1, -1 do manual[i] = nil end
+			NG:AddWaypoint(p.uiMapID, p.position.x, p.position.y, "Map pin", true, true)
+			return
+		end
+	end
+	for i = #manual, 1, -1 do
+		if manual[i].game then table.remove(manual, i) end
+	end
+	changed()
+end
+
+-- Arrow ------------------------------------------------------------------------
 -- Place the arrow on the ellipse around the screen centre. angle 0 = straight ahead
 -- (above the centre), growing counter-clockwise like GetPlayerFacing.
 local function placeOrbit(angle)
@@ -81,10 +171,13 @@ local function placeOrbit(angle)
 	local w, h = UIParent:GetWidth() or 1024, UIParent:GetHeight() or 768
 	local rx = w * size * 0.09 * 0.5
 	local ry = h * size * 0.09 * 0.6 * 0.6
-	local s = arrow:GetEffectiveScale() / UIParent:GetEffectiveScale()
-	if s <= 0 then s = 1 end
 	arrow:ClearAllPoints()
-	arrow:SetPoint("CENTER", UIParent, "CENTER", -rx * math.sin(angle) / s, ry * math.cos(angle) / s)
+	arrow:SetPoint("CENTER", UIParent, "CENTER", -rx * math.sin(angle), ry * math.cos(angle))
+end
+
+local function arrowSize()
+	local w = math.min(NATIVE_W, BASE_W * NG:Get("arrowScale"))
+	return w, w * NATIVE_H / NATIVE_W
 end
 
 local function arrived(text)
@@ -97,25 +190,28 @@ local function update(_, dt)
 	elapsed = elapsed + dt
 	if elapsed < NG:Get("updateInterval") / 1000 then return end
 	elapsed = 0
-	local mapID, px, py = playerPosition()
 	local facing = GetPlayerFacing()
-	if not (mapID and facing and target) then
+	if not (facing and target) then
 		tex:SetAlpha(0.25); NG:SetLabel(sub, "No position here")
 		return
 	end
-	local cp, wx, wy = worldPos(mapID, px, py)
-	local ct, tx, ty = worldPos(target.mapID, target.x, target.y)
-	local a = mapAxes(mapID)
-	if not (cp and ct and a) or cp ~= ct then
+	local east, north, dist = NG:Offset(target.mapID, target.x, target.y)
+	if not east then
 		tex:SetAlpha(0.25); NG:SetLabel(sub, "Different continent")
 		return
 	end
-	local dx, dy = tx - wx, ty - wy
-	local dist = math.sqrt(dx * dx + dy * dy)
-	if target.isUserPin then
-		-- Your own map pin is never removed; within the arrival distance we just say so.
+	if target.manual then
+		-- Your own waypoint: at the arrival distance it is done. One with another behind it
+		-- is removed and the arrow turns to the next; the last is cleared if that is on.
 		local near = NG:Get("arrowClearDist")
-		if near > 0 and dist <= near then arrived("You are here"); return end
+		if near > 0 and dist <= near then
+			if #manual > 1 or NG:Get("clearFinalOnReach") then
+				NG:RemoveWaypoint(target)
+				return
+			end
+			arrived("You are here")
+			return
+		end
 	else
 		-- A guide point: within its own arrival distance, say so and tell the guide once.
 		local radius = target.radius or NG:Get("arrowClearDist")
@@ -129,16 +225,15 @@ local function update(_, dt)
 		end
 		if target.arrived and dist > radius * 2 then target.arrived = nil end
 	end
-	local east = dx * a[1] + dy * a[2]
-	local north = -(dx * a[3] + dy * a[4])
 	-- Bearing counter-clockwise from north (same convention as GetPlayerFacing).
-	local bearing = math.atan2(-east, north)
-	local angle = bearing - facing
-	tex:SetRotation(angle)
+	local angle = math.atan2(-east, north) - facing
+	-- The art points right, so +90 degrees makes angle 0 point up the screen.
+	tex:SetRotation(angle + math.pi / 2)
 	tex:SetAlpha(1)
 	if dot:IsShown() then
+		local d = tex:GetWidth() * 0.5 + 10
 		dot:ClearAllPoints()
-		dot:SetPoint("CENTER", spin, "CENTER", -22 * math.sin(angle), 22 * math.cos(angle))
+		dot:SetPoint("CENTER", arrow, "CENTER", d * math.sin(angle), -d * math.cos(angle))
 	end
 	if orbiting() then placeOrbit(angle) end
 	NG:SetLabel(sub, string.format("%d yd", dist + 0.5))
@@ -148,13 +243,12 @@ function NG:RefreshArrow()
 	if not arrow then return end
 	target = currentTarget()
 	local show = self:Get("showArrow") and not self:IsSuppressed() and target ~= nil
-	arrow:SetScale(self:Get("arrowScale"))
+	local w, h = arrowSize()
+	tex:SetSize(w, h)
 	arrow:SetMovable(not self:Get("lockFrames") and not orbiting())
 	local ts = self:Get("arrowTextSize")
 	self:StyleText(label, ts, "OUTLINE")
 	self:StyleText(sub, math.max(8, ts - 1), "OUTLINE")
-	local ac = self:Color("accent")
-	tex:SetVertexColor(ac[1], ac[2], ac[3], 1)
 	self:SetLabel(label, target and target.title or "")
 	local icon, crop
 	if target and target.icon and self.StepIconPath then icon, crop = self.StepIconPath(target.icon) end
@@ -176,13 +270,27 @@ function NG:RefreshArrow()
 	end
 end
 
--- Place a map pin on the player's current map from /ng way X Y (0-100 values).
-function NG:SetMapWaypoint(x, y)
+-- /ng way X Y puts a waypoint on the map you are in (0-100 values); chain adds it behind
+-- the ones you already have.
+function NG:SetMapWaypoint(x, y, chain)
 	local mapID = C_Map.GetBestMapForUnit("player")
 	if not (mapID and x and y) then return end
-	if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(mapID) then return end
-	C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x / 100, y / 100))
+	self:AddWaypoint(mapID, x / 100, y / 100, nil, chain)
 end
+
+local function showMenu()
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
+	MenuUtil.CreateContextMenu(arrow, function(_, root)
+		root:CreateTitle(target and target.title or "Waypoint arrow")
+		if #manual > 0 then
+			root:CreateButton("Remove waypoint", function() if manual[1] then NG:RemoveWaypoint(manual[1]) end end)
+			root:CreateButton("Remove all waypoints", function() NG:ClearWaypoints() end)
+		end
+		local locked = NG:Get("lockFrames")
+		root:CreateButton(locked and "Unlock frames" or "Lock frames", function() NG:Set("lockFrames", not locked) end)
+	end)
+end
+NG.ShowArrowMenu = showMenu
 
 NG:AddModule("Arrow", function()
 	arrow = CreateFrame("Button", "NolvusGuidesArrow", UIParent)
@@ -199,21 +307,15 @@ NG:AddModule("Arrow", function()
 		self:StopMovingOrSizing()
 		if not orbiting() then NG:SavePosition("arrow", self) end
 	end)
-	arrow:SetScript("OnClick", function()
-		-- Right-click clears a map pin target (your choice; nothing clears it on its own).
-		if target and target.isUserPin then C_Map.ClearUserWaypoint() end
-	end)
-	-- The chevron sits in its own frame scaled up evenly, so the atlas keeps its shape.
-	spin = CreateFrame("Frame", nil, arrow)
-	spin:SetSize(32, 32)
-	spin:SetPoint("CENTER")
-	spin:SetScale(1.6)
-	tex = spin:CreateTexture(nil, "ARTWORK")
-	tex:SetAtlas("Navigation-Tracked-Arrow", true) -- native size, never stretched
+	arrow:SetScript("OnClick", showMenu)
+	tex = arrow:CreateTexture(nil, "ARTWORK")
+	tex:SetTexture(ARROW_TEX)
+	tex:SetBlendMode("ADD")
 	tex:SetPoint("CENTER")
+	tex:SetSize(arrowSize())
 	dot = arrow:CreateTexture(nil, "OVERLAY")
-	dot:SetSize(18, 18)
-	dot:SetPoint("CENTER", spin, "CENTER", 0, 22)
+	dot:SetSize(20, 20)
+	dot:SetPoint("CENTER", arrow, "CENTER", 0, -40)
 	dot:Hide()
 	label = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"), "OUTLINE")
 	label:SetPoint("TOP", arrow, "BOTTOM", 0, -2)
@@ -225,8 +327,8 @@ NG:AddModule("Arrow", function()
 	NG:RestorePosition("arrow", arrow, "TOP", 0, -120)
 	arrow:Hide()
 
-	NG:On("USER_WAYPOINT_UPDATED", function() NG:RefreshArrow() end)
-	NG:On("PLAYER_ENTERING_WORLD", function() NG:RefreshArrow() end)
+	NG:On("USER_WAYPOINT_UPDATED", syncGamePin)
+	NG:On("PLAYER_ENTERING_WORLD", function() syncGamePin() end)
 	NG:Watch({ "showArrow", "arrowScale", "arrowTextSize", "arrowStyle", "arrowOrbit", "lockFrames",
 		"suppressed", "theme", "customColors", "font" }, function() NG:RefreshArrow() end)
 	NG:Watch({ "position:arrow" }, function() NG:RefreshArrow() end)
