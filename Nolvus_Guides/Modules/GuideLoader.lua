@@ -1417,19 +1417,17 @@ function addon.guideImporter:Setup()
 end
 
 function addon.guideImporter:Open()
-    if _G.InCombatLockdown() then
-        addon.settingsPanelAfterCombat = "Import"
+    -- The V2 guide-importer UI is not shipped (no RXP importer art or service).
+    return
+end
 
-        return
-    end
+function addon.guideImporter:UpdateImportStatusHistory()
+end
 
-    if not self.widgets.import then
-        addon.ui.v2:InitializeGuideImporter()
-        addon.ui.v2:CreateGuideImporter()
-    end
+function addon.guideImporter:UpdateImportUI()
+end
 
-    self.widgets.import:Show()
-    self:UpdateImportUI()
+function addon.guideImporter:UpdateTheme()
 end
 
 addon.guideImporter.importBufferSize = 0

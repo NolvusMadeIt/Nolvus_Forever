@@ -304,10 +304,17 @@ local NG_ART = {
     logo = "Interface\\Icons\\INV_Misc_Book_09",
     cog = "Interface\\Buttons\\UI-OptionsButton",
     borders = "Interface\\Tooltips\\UI-Tooltip-Border",
+    banner = "Interface\\Tooltips\\UI-Tooltip-Background",
     ["btn-blank"] = "Interface\\Buttons\\UI-Quickslot2",
+    ["btn-close"] = "Interface\\Buttons\\UI-Panel-MinimizeButton-Up",
     checked = "Interface\\Buttons\\UI-CheckBox-Check",
-    scrollbar = "Interface\\Buttons\\UI-ScrollBar-Button-Up",
+    scrollbar = "Interface\\Buttons\\UI-ScrollBar-Knob",
+    ["scrollbar_up"] = "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up",
+    ["scrollbar_down"] = "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up",
+    ["scrollbar_knob"] = "Interface\\Buttons\\UI-ScrollBar-Knob",
     arrow = "Interface\\Minimap\\MiniMap-TrackingArrow",
+    ["dropdown-chevron"] = "Interface\\ChatFrame\\ChatFrameExpandArrow",
+    ["skip-step-hover"] = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
     ["icon-stopwatch"] = "Interface\\Icons\\INV_Misc_PocketWatch_01",
     ["icon-speed"] = "Interface\\Icons\\Spell_Nature_Earthbind",
     ["icon-route"] = "Interface\\Icons\\INV_Misc_Map_01",
@@ -354,7 +361,7 @@ addon.v2.themes['Nolvo Dusk V2'] = {
     },
     guideWindow = {
         logo = addon.GetV1Texture("logo"),
-        settingsIcon = addon.GetV1Texture("logo"),
+        settingsIcon = addon.GetV1Texture("cog"),
         guideSelectIcon = addon.GetV1Texture("logo")
     },
     auctionHouse = {
@@ -362,10 +369,10 @@ addon.v2.themes['Nolvo Dusk V2'] = {
         upgradeEPColor = "|cffff00ff",
         upgradeIcon = addon.GetV1Texture("logo"),
         valueIcon = addon.GetV1Texture("logo"),
-        legacyUpgradeIcon = "Interface/AddOns/" .. addonName .. "/Media/logo",
+        legacyUpgradeIcon = addon.GetV1Texture("logo"),
         legacyValueIcon = "Interface/GossipFrame/VendorGossipIcon.blp"
     },
-    navigationArrow = addon.GetV1Texture("logo"),
+    navigationArrow = addon.GetV1Texture("arrow"),
 
     backgroundColors = {
         common = {26 / 255, 28 / 255, 48 / 255, 0.95}, -- #1A1C30F2
@@ -435,7 +442,7 @@ function addon.v2:ConvertThemes()
                 converted.guideWindow = {
                     logo = source.texturePath .. "logo",
                     settingsIcon = source.texturePath .. "cog",
-                    guideSelectIcon = addon.ui.v2:GetV1Texture("logo")
+                    guideSelectIcon = addon.GetV1Texture("logo")
                 }
                 converted.navigationArrow = addon.GetV1Texture("arrow")
                 converted.edge.edgeFile = source.bgTextures and source.bgTextures.edge or "Interface/Tooltips/UI-Tooltip-Background"

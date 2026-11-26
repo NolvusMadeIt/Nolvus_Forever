@@ -1544,7 +1544,7 @@ ScrollFrame:SetPoint("BOTTOMRIGHT", BottomFrame, -20, 7)
 ScrollFrame.ScrollBar:SetPoint("TOPLEFT", ScrollFrame, "TOPRIGHT", 0, -18)
 
 function NolvusGuidesWindow.UpdateScrollBar()
-    -- Official Forever UI-ScrollBar files (RXP shipped its own art; we cannot).
+    -- Official Forever UI-ScrollBar files (we do not ship third-party scrollbar art).
     local s = ScrollFrame.ScrollBar.ScrollDownButton
     s.Normal:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
     s.Highlight:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Highlight")

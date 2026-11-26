@@ -861,6 +861,7 @@ do
 
         elseif ev == "PLAYER_ENTERING_WORLD" then
             CreateCleanupButton()
+            if not cleanupBtn then return end
             cleanupBtn.hook = function()
                 CreateCleanupButton()
                 ReanchorCleanupButtonIfNeeded()

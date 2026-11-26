@@ -19,11 +19,22 @@ function addon.v2:GetAuctionHouseTheme()
 end
 
 function addon.ui.v2.UpdateTheme() end
-addon.ui.v2.configurator = { IsSupportedClient = function() return false end, Open = function() end, SetScale = function() end }
-addon.guideImporter = { Open = function() end }
+addon.ui.v2.configurator = {
+    IsSupportedClient = function() return false end,
+    Open = function() end,
+    SetScale = function() end,
+    Setup = function() end,
+    IsShown = function() return false end,
+}
+addon.guideImporter = addon.guideImporter or { Open = function() end }
 function addon.ui.v2:GetTexture(name)
     if addon.GetV1Texture then return addon.GetV1Texture(name) end
 end
+function addon.ui.v2:GetV1Texture(name)
+    return addon.GetV1Texture and addon.GetV1Texture(name)
+end
+function addon.ui.v2:InitializeGuideImporter() end
+function addon.ui.v2:CreateGuideImporter() end
 
 -- Font safety: any FontString created without a font object gets GameFontNormal
 -- so SetText never errors with "Font not set".

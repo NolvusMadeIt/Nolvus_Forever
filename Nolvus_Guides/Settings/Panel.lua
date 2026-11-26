@@ -3769,7 +3769,7 @@ function addon.settings:UpdateMinimapButton()
 
     local icon = addon.GetV1Texture("logo")
     if addon.v2:IsEnabled() then
-        icon = addon.ui.v2:GetV1Texture("logo")
+        icon = addon.ui.v2:GetTexture("logo")
     end
 
     local minimapButton = LibDataBroker:NewDataObject(addonName, {
