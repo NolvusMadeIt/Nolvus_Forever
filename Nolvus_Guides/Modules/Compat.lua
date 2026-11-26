@@ -19,7 +19,7 @@ function addon.v2:GetAuctionHouseTheme()
 end
 
 function addon.ui.v2.UpdateTheme() end
-addon.ui.v2.configurator = { IsSupportedClient = function() return false end, Open = function() end }
+addon.ui.v2.configurator = { IsSupportedClient = function() return false end, Open = function() end, SetScale = function() end }
 addon.guideImporter = { Open = function() end }
 function addon.ui.v2:GetTexture(name)
     if addon.GetV1Texture then return addon.GetV1Texture(name) end

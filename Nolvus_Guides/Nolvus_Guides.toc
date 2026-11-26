@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides
 ## Notes: Guide window, waypoint arrow, settings and tracker for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.1.0
+## Version: 3.1.1
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## OptionalDeps: Questie, TomTom

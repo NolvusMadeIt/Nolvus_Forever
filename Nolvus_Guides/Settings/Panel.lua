@@ -272,6 +272,10 @@ local settingsDBDefaults = {
 }
 
 function addon.settings:InitializeDatabase()
+    -- Drop the 3.0 shell saved table if present; AceDB needs its own layout.
+    if _G.NolvusGuidesDB and _G.NolvusGuidesDB.settings and not _G.NolvusGuidesDB.profiles then
+        _G.NolvusGuidesDB = nil
+    end
     -- New character settings format
     -- Only set defaults for enabled = true
     if type(NolvusGuidesData.defaultProfile) ~= "table" or not NolvusGuidesData.defaultProfile.profile then
@@ -601,32 +605,25 @@ function addon.settings:CreateAceOptionsPanel()
         name = fmt("%s - %s", addon.title, addon.versionText),
         get = GetProfileOption,
         set = SetProfileOption,
-        childGroups = "tab",
+        childGroups = "tree",
         args = {
-            aboutCredit = {
-                order = 1.0,
-                name = "Based on RestedXP Guides, CC BY-NC-SA 4.0",
-                type = "description",
-                fontSize = "medium",
-                width = "full",
-            },
-            resetGuideProgressTop = {
-                name = L("Reset Guide Progress"),
-                desc = L("Clear guide progress for current character"),
-                type = "execute",
-                width = optionsWidth,
-                order = 1.3,
-                func = addon.ResetGuideProgress,
-                confirm = function()
-                    return L("Clear guide progress for current character")
-                end,
-                hidden = addon.player.level > 1,
-            },
             generalSettings = {
                 type = "group",
                 name = _G.GENERAL,
                 order = 2,
                 args = {
+                    resetGuideProgress = {
+                        name = L("Reset Guide Progress"),
+                        desc = L("Clear guide progress for current character"),
+                        type = "execute",
+                        width = optionsWidth,
+                        order = 1.05,
+                        func = addon.ResetGuideProgress,
+                        confirm = function()
+                            return L("Clear guide progress for current character")
+                        end,
+                        hidden = addon.player.level > 1,
+                    },
                     showEnabled = {
                         name = L("Show all Enabled Frames"),
                         desc = L("Toggles all addon frames on or off"), -- TODO locale
@@ -3045,146 +3042,6 @@ function addon.settings:CreateAceOptionsPanel()
                             self:DisableTextColors()
                         end,
                     },
-                    guideWindowHeader = {
-                        name = L("Guide Window"),
-                        type = "header",
-                        width = "full",
-                        order = 3.0
-                    },
-                    windowScale = {
-                        name = L("Window Scale"),
-                        desc =
-                            L"Scale of the Main Window, use alt+left click on the main window to resize it",
-                        type = "range",
-                        width = optionsWidth,
-                        order = 3.1,
-                        min = 0.2,
-                        max = 2,
-                        step = 0.05,
-                        isPercent = true,
-                        set = function(info, value)
-                            SetProfileOption(info, value)
-                            addon.NolvusGuidesWindow:SetScale(value)
-                            addon.ui.v2.configurator:SetScale(value)
-
-                            if addon.v2:IsEnabled() then
-                                local window = addon.v2:GetGuideWindowAnchorFrame()
-
-                                if window then window:SetScale(value) end
-
-                                addon.v2.events:Trigger("GuideWindowRefresh", "layout")
-                            end
-                        end
-                    },
-                    guideFontSize = {
-                        name = L("Guide Font Size"), -- TODO locale
-                        desc = L("Change font size of the Guide Window"),
-                        type = "range",
-                        width = optionsWidth,
-                        order = 3.2,
-                        min = 9,
-                        max = 18,
-                        step = 1,
-                        confirm = requiresReload,
-                        set = function(info, value)
-                            SetProfileOption(info, value)
-                            _G.ReloadUI()
-                        end
-                    },
-                    anchorOrientation = {
-                        name = L("Current step frame anchor"),
-                        desc =
-                            L"Sets the current step frame to grow from bottom to top or top to bottom",
-                        type = "select",
-                        values = {top = _G.TRACK_QUEST_TOP_SORTING, bottom = L("Bottom")},
-                        sorting = {"top", "bottom"},
-                        width = optionsWidth,
-                        order = 3.3,
-                        set = function(info, value)
-                            SetProfileOption(info, value)
-                            addon.NolvusGuidesWindow.SetStepFrameAnchor()
-                        end
-                    },
-                    showStepList = { -- Not actually a direct setting, indirectly frameHeight
-                        name = L("Show step list"),
-                        desc =
-                            L"Show/Hide the bottom frame listing all the steps of the current guide",
-                        type = "toggle",
-                        width = optionsWidth,
-                        order = 3.4,
-                        get = function()
-                            return self:IsStepListShown()
-                        end,
-                        set = function(_, value)
-                            self:SetStepListShown(value)
-                        end,
-                    },
-                    hideCompletedSteps = {
-                        name = L("Hide completed steps"),
-                        desc =
-                            L"Only shows current and future steps on the step list window",
-                        type = "toggle",
-                        width = optionsWidth,
-                        order = 3.5,
-                        set = function(_, value) self:SetHideCompletedSteps(value) end
-                    },
-                    showUnusedGuides = {
-                        name = L("Show unused guides"),
-                        desc =
-                            L"Displays guides that are not applicable for your class/race such as starting zones for other races",
-                        type = "toggle",
-                        width = optionsWidth,
-                        order = 3.6,
-                        set = function(info, value)
-                            SetProfileOption(info, value)
-                            addon.NolvusGuidesWindow.GenerateMenuTable()
-                        end
-                    },
-                    arrowHeader = {
-                        name = L("Waypoint Arrow"), -- TODO locale
-                        type = "header",
-                        width = "full",
-                        order = 5.0
-                    },
-                    arrowScale = {
-                        name = L("Arrow Scale"),
-                        desc = L("Scale of the Waypoint Arrow"),
-                        type = "range",
-                        width = optionsWidth,
-                        order = 5.1,
-                        min = 0.2,
-                        max = 2,
-                        step = 0.05,
-                        isPercent = true,
-                        set = function(info, value)
-                            SetProfileOption(info, value)
-                            addon.arrowFrame:SetSize(32 * value, 32 * value)
-                        end
-                    },
-                    arrowText = {
-                        name = L("Arrow Text Size"),
-                        desc = L("Size of the waypoint arrow text"),
-                        type = "range",
-                        width = optionsWidth,
-                        order = 5.2,
-                        min = 5,
-                        max = 20,
-                        step = 1,
-                        set = function(info, value)
-                            SetProfileOption(info, value)
-                            addon.arrowFrame.text:SetFont(addon.font, value,
-                                                          "OUTLINE")
-                        end
-                    },
-                    resetArrowPosition = {
-                        name = L("Reset Arrow Position"), -- TODO locale
-                        order = 5.3,
-                        type = "execute",
-                        width = optionsWidth,
-                        func = function()
-                            addon.ResetArrowPosition()
-                        end
-                    },
                     activeItemsHeader = {
                         name = L("Active Items"),
                         type = "header",
@@ -3334,6 +3191,190 @@ function addon.settings:CreateAceOptionsPanel()
                             addon.UpdateMap()
                         end
                     }
+                }
+            },
+            guideWindowSettings = {
+                type = "group",
+                name = L("Guide Window"),
+                order = 11,
+                args = {
+                    guideWindowHeader = {
+                        name = L("Guide Window"),
+                        type = "header",
+                        width = "full",
+                        order = 3.0
+                    },
+                    windowScale = {
+                        name = L("Window Scale"),
+                        desc =
+                            L"Scale of the Main Window, use alt+left click on the main window to resize it",
+                        type = "range",
+                        width = optionsWidth,
+                        order = 3.1,
+                        min = 0.2,
+                        max = 2,
+                        step = 0.05,
+                        isPercent = true,
+                        set = function(info, value)
+                            SetProfileOption(info, value)
+                            addon.NolvusGuidesWindow:SetScale(value)
+                            addon.ui.v2.configurator:SetScale(value)
+
+                            if addon.v2:IsEnabled() then
+                                local window = addon.v2:GetGuideWindowAnchorFrame()
+
+                                if window then window:SetScale(value) end
+
+                                addon.v2.events:Trigger("GuideWindowRefresh", "layout")
+                            end
+                        end
+                    },
+                    guideFontSize = {
+                        name = L("Guide Font Size"), -- TODO locale
+                        desc = L("Change font size of the Guide Window"),
+                        type = "range",
+                        width = optionsWidth,
+                        order = 3.2,
+                        min = 9,
+                        max = 18,
+                        step = 1,
+                        confirm = requiresReload,
+                        set = function(info, value)
+                            SetProfileOption(info, value)
+                            _G.ReloadUI()
+                        end
+                    },
+                    anchorOrientation = {
+                        name = L("Current step frame anchor"),
+                        desc =
+                            L"Sets the current step frame to grow from bottom to top or top to bottom",
+                        type = "select",
+                        values = {top = _G.TRACK_QUEST_TOP_SORTING, bottom = L("Bottom")},
+                        sorting = {"top", "bottom"},
+                        width = optionsWidth,
+                        order = 3.3,
+                        set = function(info, value)
+                            SetProfileOption(info, value)
+                            addon.NolvusGuidesWindow.SetStepFrameAnchor()
+                        end
+                    },
+                    showStepList = { -- Not actually a direct setting, indirectly frameHeight
+                        name = L("Show step list"),
+                        desc =
+                            L"Show/Hide the bottom frame listing all the steps of the current guide",
+                        type = "toggle",
+                        width = optionsWidth,
+                        order = 3.4,
+                        get = function()
+                            return self:IsStepListShown()
+                        end,
+                        set = function(_, value)
+                            self:SetStepListShown(value)
+                        end,
+                    },
+                    hideCompletedSteps = {
+                        name = L("Hide completed steps"),
+                        desc =
+                            L"Only shows current and future steps on the step list window",
+                        type = "toggle",
+                        width = optionsWidth,
+                        order = 3.5,
+                        set = function(_, value) self:SetHideCompletedSteps(value) end
+                    },
+                    showUnusedGuides = {
+                        name = L("Show unused guides"),
+                        desc =
+                            L"Displays guides that are not applicable for your class/race such as starting zones for other races",
+                        type = "toggle",
+                        width = optionsWidth,
+                        order = 3.6,
+                        set = function(info, value)
+                            SetProfileOption(info, value)
+                            addon.NolvusGuidesWindow.GenerateMenuTable()
+                        end
+                    },
+                }
+            },
+            waypointArrowSettings = {
+                type = "group",
+                name = L("Waypoint Arrow"),
+                order = 12,
+                args = {
+                    arrowHeader = {
+                        name = L("Waypoint Arrow"), -- TODO locale
+                        type = "header",
+                        width = "full",
+                        order = 5.0
+                    },
+                    arrowScale = {
+                        name = L("Arrow Scale"),
+                        desc = L("Scale of the Waypoint Arrow"),
+                        type = "range",
+                        width = optionsWidth,
+                        order = 5.1,
+                        min = 0.2,
+                        max = 2,
+                        step = 0.05,
+                        isPercent = true,
+                        set = function(info, value)
+                            SetProfileOption(info, value)
+                            addon.arrowFrame:SetSize(32 * value, 32 * value)
+                        end
+                    },
+                    arrowText = {
+                        name = L("Arrow Text Size"),
+                        desc = L("Size of the waypoint arrow text"),
+                        type = "range",
+                        width = optionsWidth,
+                        order = 5.2,
+                        min = 5,
+                        max = 20,
+                        step = 1,
+                        set = function(info, value)
+                            SetProfileOption(info, value)
+                            addon.arrowFrame.text:SetFont(addon.font, value,
+                                                          "OUTLINE")
+                        end
+                    },
+                    resetArrowPosition = {
+                        name = L("Reset Arrow Position"), -- TODO locale
+                        order = 5.3,
+                        type = "execute",
+                        width = optionsWidth,
+                        func = function()
+                            addon.ResetArrowPosition()
+                        end
+                    },
+                }
+            },
+            aboutPanel = {
+                type = "group",
+                name = "About",
+                order = 21,
+                args = {
+                    credit = {
+                        type = "description",
+                        name = "Based on RestedXP Guides, CC BY-NC-SA 4.0",
+                        fontSize = "medium",
+                        width = "full",
+                        order = 1,
+                    },
+                    version = {
+                        type = "description",
+                        name = function()
+                            return "Version " .. tostring(addon.release or addon.versionText or "?")
+                        end,
+                        fontSize = "medium",
+                        width = "full",
+                        order = 2,
+                    },
+                    note = {
+                        type = "description",
+                        name = "This addon ships with no guide content. A content plugin can load steps through the plugin interface.",
+                        fontSize = "medium",
+                        width = "full",
+                        order = 3,
+                    },
                 }
             },
             advancedSettings = {

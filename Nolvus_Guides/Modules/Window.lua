@@ -1544,19 +1544,18 @@ ScrollFrame:SetPoint("BOTTOMRIGHT", BottomFrame, -20, 7)
 ScrollFrame.ScrollBar:SetPoint("TOPLEFT", ScrollFrame, "TOPRIGHT", 0, -18)
 
 function NolvusGuidesWindow.UpdateScrollBar()
-    local prefix = addon.GetV1Texture("scrollbar")
-
+    -- Official Forever UI-ScrollBar files (RXP shipped its own art; we cannot).
     local s = ScrollFrame.ScrollBar.ScrollDownButton
-    s.Normal:SetTexture(prefix .. "Down-Normal")
-    s.Highlight:SetTexture(prefix .. "Down-Highlight") -- ?
-    s.Pushed:SetTexture(prefix .. "Down-Pushed")
-    s.Disabled:SetTexture(prefix .. "Down-Disabled")
+    s.Normal:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+    s.Highlight:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Highlight")
+    s.Pushed:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Down")
+    s.Disabled:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Disabled")
     s = ScrollFrame.ScrollBar.ScrollUpButton
-    s.Normal:SetTexture(prefix .. "Up-Normal")
-    s.Highlight:SetTexture(prefix .. "Up-Highlight")
-    s.Pushed:SetTexture(prefix .. "Up-Pushed")
-    s.Disabled:SetTexture(prefix .. "Up-Disabled")
-    ScrollFrame.ScrollBar:SetThumbTexture(prefix .. "Knob")
+    s.Normal:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up")
+    s.Highlight:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Highlight")
+    s.Pushed:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Down")
+    s.Disabled:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Disabled")
+    ScrollFrame.ScrollBar:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
 end
 
 hooksecurefunc(ScrollFrame.ScrollBar, "SetValue", function(self, value)
