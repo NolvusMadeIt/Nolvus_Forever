@@ -567,6 +567,15 @@ function Nav.HandoffOption(c)
 	return c
 end
 
+-- "Drops over targets" hides the arrow only while a drop is actually on a unit.
+-- Otherwise the arrow (or the Around you ring) still points at the step's location
+-- (exploration, objects, or a target too far for a nameplate).
+function Nav.ArrowSuppressedByDrop()
+	if ns.Get("nav.pointer") ~= "drops" then return false end
+	local P = Nav.platePin
+	return P and P.DropCount and P.DropCount() > 0
+end
+
 function Nav.HiddenWithGuide()
 	if ns.GuideShown() or not ns.Get("nav.hideArrowWithGuide") then return false end
 	local D = ns.QoL and ns.QoL.Death

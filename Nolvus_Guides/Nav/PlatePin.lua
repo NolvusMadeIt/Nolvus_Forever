@@ -265,7 +265,10 @@ local function setDropsShown(n)
 	if dropClock then
 		if n > 0 then dropClock:Show() else dropClock:Hide() end
 	end
-	if (was > 0) ~= (n > 0) then wakeWorld() end
+	if (was > 0) ~= (n > 0) then
+		wakeWorld()
+		if Nav.Refresh then Nav.Refresh() end
+	end
 end
 
 -- The drop marks the same target the arrow is pointing at (the current guide

@@ -3572,6 +3572,14 @@ function Own.findGuideWaypoint()
 			if before.map and Own.dealsWith(before, goals, quest) then return waypointOf(cg, goals[cg], before) end
 		end
 	end
+	-- Looking back (or ahead) at a step that is already done: still point at its
+	-- location so the arrow does not vanish while the window is on that step.
+	if computed and current ~= computed then
+		for g, goal in ipairs(goals) do
+			local wp = waypointOf(g, goal, nil, current, true)
+			if wp then return wp end
+		end
+	end
 	return nil
 end
 

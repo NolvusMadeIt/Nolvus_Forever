@@ -38,7 +38,7 @@ function Ground.Style()
 end
 
 function Ground.Wanted()
-	if not ns.Get("nav.arrow") or ns.Get("nav.pointer") == "drops" then return false end
+	if not ns.Get("nav.arrow") or (Nav.ArrowSuppressedByDrop and Nav.ArrowSuppressedByDrop()) then return false end
 	if not Ground.Style() then return false end
 	if hidden() then return false end
 	return Nav.GetTarget and Nav.GetTarget() ~= nil
