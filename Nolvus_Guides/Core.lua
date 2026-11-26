@@ -32,6 +32,7 @@ NG.defaults = {
 	hideBackground  = false,
 	-- Waypoint arrow
 	arrowScale      = 1.0,
+	arrowIcon       = "quest",  -- nav / super / quest / vignette (high-res copies of Forever arrows 1, 6, 7, 9)
 	arrowTextSize   = 11,
 	arrowStyle      = "orbit",   -- "orbit" (circles your character) or "fixed" (stays where dragged)
 	arrowOrbit      = 7,         -- size of the circle around your character, 2-10

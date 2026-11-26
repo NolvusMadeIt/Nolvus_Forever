@@ -11,14 +11,22 @@
 --     stands, on the side the target lies, and turns to point at it. Method: an ellipse
 --     around the screen centre, because the game gives addons no way to draw on the ground.
 --   "fixed": the arrow stays where you drag it and turns in place.
--- Art is Blizzard's own Interface\Vehicles\Arrow (128x64, points right). It is drawn with
--- additive blending so its black background vanishes, and never larger than 128 wide.
+-- Art is our own 128x128 high-res copies of four Forever in-game arrows (nav chevron,
+-- super-tracker, quest, vignette). The default is the quest arrow. Each is a TGA with a
+-- true alpha channel, drawn at or below its native 128 px so it stays sharp. The art
+-- points up, the same way GetPlayerFacing of 0 does.
 -- It redraws on a timer only while shown; with nothing to point at, OnUpdate is removed.
 local _, NG = ...
 
-local ARROW_TEX = "Interface\\Vehicles\\Arrow"
-local NATIVE_W, NATIVE_H = 128, 64
-local BASE_W = 80                -- width at arrowScale 1; scale 1.6 = native size
+local MEDIA = "Interface\\AddOns\\Nolvus_Guides\\Media\\"
+local ICONS = {
+	nav      = MEDIA .. "ArrowNav",
+	super    = MEDIA .. "ArrowSuper",
+	quest    = MEDIA .. "ArrowQuest",
+	vignette = MEDIA .. "ArrowVignette",
+}
+local NATIVE = 128
+local BASE   = 64                -- size at arrowScale 1; scale 2.0 = native 128 px
 
 local arrow, tex, dot, label, sub
 local target          -- the point the arrow is on: { mapID, x, y, title, radius, key, icon, manual }
@@ -175,9 +183,13 @@ local function placeOrbit(angle)
 	arrow:SetPoint("CENTER", UIParent, "CENTER", -rx * math.sin(angle), ry * math.cos(angle))
 end
 
+local function iconPath()
+	return ICONS[NG:Get("arrowIcon")] or ICONS.quest
+end
+
 local function arrowSize()
-	local w = math.min(NATIVE_W, BASE_W * NG:Get("arrowScale"))
-	return w, w * NATIVE_H / NATIVE_W
+	local s = math.min(NATIVE, BASE * NG:Get("arrowScale"))
+	return s, s
 end
 
 local function arrived(text)
@@ -227,8 +239,7 @@ local function update(_, dt)
 	end
 	-- Bearing counter-clockwise from north (same convention as GetPlayerFacing).
 	local angle = math.atan2(-east, north) - facing
-	-- The art points right, so +90 degrees makes angle 0 point up the screen.
-	tex:SetRotation(angle + math.pi / 2)
+	tex:SetRotation(angle)
 	tex:SetAlpha(1)
 	if dot:IsShown() then
 		local d = tex:GetWidth() * 0.5 + 10
@@ -244,6 +255,7 @@ function NG:RefreshArrow()
 	target = currentTarget()
 	local show = self:Get("showArrow") and not self:IsSuppressed() and target ~= nil
 	local w, h = arrowSize()
+	tex:SetTexture(iconPath())
 	tex:SetSize(w, h)
 	arrow:SetMovable(not self:Get("lockFrames") and not orbiting())
 	local ts = self:Get("arrowTextSize")
@@ -309,13 +321,12 @@ NG:AddModule("Arrow", function()
 	end)
 	arrow:SetScript("OnClick", showMenu)
 	tex = arrow:CreateTexture(nil, "ARTWORK")
-	tex:SetTexture(ARROW_TEX)
-	tex:SetBlendMode("ADD")
+	tex:SetTexture(iconPath())
 	tex:SetPoint("CENTER")
 	tex:SetSize(arrowSize())
 	dot = arrow:CreateTexture(nil, "OVERLAY")
 	dot:SetSize(20, 20)
-	dot:SetPoint("CENTER", arrow, "CENTER", 0, -40)
+	dot:SetPoint("CENTER", arrow, "CENTER", 0, -arrowSize() * 0.5 - 4)
 	dot:Hide()
 	label = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"), "OUTLINE")
 	label:SetPoint("TOP", arrow, "BOTTOM", 0, -2)
@@ -329,7 +340,7 @@ NG:AddModule("Arrow", function()
 
 	NG:On("USER_WAYPOINT_UPDATED", syncGamePin)
 	NG:On("PLAYER_ENTERING_WORLD", function() syncGamePin() end)
-	NG:Watch({ "showArrow", "arrowScale", "arrowTextSize", "arrowStyle", "arrowOrbit", "lockFrames",
+	NG:Watch({ "showArrow", "arrowScale", "arrowTextSize", "arrowStyle", "arrowIcon", "arrowOrbit", "lockFrames",
 		"suppressed", "theme", "customColors", "font" }, function() NG:RefreshArrow() end)
 	NG:Watch({ "position:arrow" }, function() NG:RefreshArrow() end)
 	NG.arrow = arrow

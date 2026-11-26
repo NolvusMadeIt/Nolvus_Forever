@@ -50,6 +50,10 @@ local VALID_TEXTURES = {
 	-- arrow and pins (both in the Forever client's files)
 	["Interface\\Vehicles\\Arrow"] = true,
 	["Interface\\Minimap\\Minimap-Waypoint-MapPin-Tracked"] = true,
+	["Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowNav"] = true,
+	["Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowSuper"] = true,
+	["Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowQuest"] = true,
+	["Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowVignette"] = true,
 }
 local VALID_ATLASES = { ["Navigation-Tracked-Arrow"] = true }
 
@@ -1072,7 +1076,8 @@ do
 	if #NG.manual ~= 1 or not NG.manual[1].game then fail("the game pin was not taken into the waypoint list") end
 	local on = NG.arrow:GetScript("OnUpdate")
 	local function arrowTex()
-		for _, t in ipairs(ALL_TEXTURES) do if t._file == "Interface\\Vehicles\\Arrow" and t._blend == "ADD" and t._rot then return t end end
+		local want = "Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowQuest"
+		for _, t in ipairs(ALL_TEXTURES) do if t._file == want then return t end end
 	end
 	local function center()
 		local p = NG.arrow._points and NG.arrow._points[1]
@@ -1087,13 +1092,13 @@ do
 		local a, x, y = center()
 		if a ~= "CENTER" or math.abs(x or 99) > 0.01 or not (y and y > 50) then fail(string.format("waypoint straight ahead should sit above the centre (%s %s %s)", tostring(a), tostring(x), tostring(y))) end
 		local t = arrowTex()
-		if not t then fail("arrow art is not the Vehicles arrow with additive blend")
-		elseif math.abs(t._rot - math.pi / 2) > 1e-6 then fail("arrow ahead should be rotated 90 degrees (art points right), got " .. tostring(t._rot))
-		elseif t:GetWidth() ~= 80 or t:GetHeight() ~= 40 then fail("arrow size at scale 1 should be 80x40, got " .. t:GetWidth() .. "x" .. t:GetHeight()) end
+		if not t then fail("arrow art is not the quest arrow")
+		elseif math.abs(t._rot) > 1e-6 then fail("arrow ahead should be unrotated (art points up), got " .. tostring(t._rot))
+		elseif t:GetWidth() ~= 64 or t:GetHeight() ~= 64 then fail("arrow size at scale 1 should be 64x64, got " .. t:GetWidth() .. "x" .. t:GetHeight()) end
 		if not said("100 yd") then fail("distance text 100 yd not shown") end
 		NG:Set("arrowScale", 2.0)
 		t = arrowTex()
-		if t:GetWidth() > 128 or t:GetHeight() > 64 then fail("arrow drawn past its native 128x64") end
+		if t:GetWidth() > 128 or t:GetHeight() > 128 then fail("arrow drawn past its native 128x128") end
 		NG:Set("arrowScale", 1)
 		_G.GetPlayerFacing = function() return math.pi / 2 end -- facing west: north is to the right
 		on(NG.arrow, 1)
@@ -1189,6 +1194,31 @@ do
 		NG:Set("arrowStyle", "orbit")
 	end
 	C_Map.ClearUserWaypoint, C_Map.GetUserWaypoint = oldClear, oldGet
+end
+
+-- 16. Arrow icon setting actually swaps the texture; default is quest; never past 128 px.
+do
+	NG:Set("showArrow", true); NG:Set("arrowStyle", "orbit"); NG:Set("arrowIcon", "quest")
+	NG:AddWaypoint(1, 0.5, 0.4, nil, false)
+	NG:RefreshArrow()
+	local function fileOf()
+		for _, t in ipairs(ALL_TEXTURES) do
+			if type(t._file) == "string" and t._file:find("Media\\Arrow", 1, true) then return t._file, t end
+		end
+	end
+	local f = fileOf()
+	if f ~= "Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowQuest" then fail("default icon is not the quest arrow: " .. tostring(f)) end
+	for _, id in ipairs({ "nav", "super", "vignette", "quest" }) do
+		NG:Set("arrowIcon", id); NG:RefreshArrow()
+		local expect = "Interface\\AddOns\\Nolvus_Guides\\Media\\Arrow" .. ({ nav = "Nav", super = "Super", quest = "Quest", vignette = "Vignette" })[id]
+		f = fileOf()
+		if f ~= expect then fail("arrowIcon " .. id .. " did not apply (got " .. tostring(f) .. ")") end
+	end
+	NG:Set("arrowScale", 3); NG:RefreshArrow()
+	local _, t = fileOf()
+	if t and (t:GetWidth() > 128 or t:GetHeight() > 128) then fail("arrow drawn past native size at scale 3") end
+	NG:Set("arrowScale", 1); NG:Set("arrowIcon", "quest")
+	NG:ClearWaypoints()
 end
 
 if #failures == 0 then
