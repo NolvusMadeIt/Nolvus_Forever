@@ -2707,7 +2707,9 @@ local function layoutBody(f)
 	f.Content:ClearAllPoints()
 	f.Content:SetPoint("TOPLEFT", tabs and f.TabRow or f.Header, "BOTTOMLEFT", 0, 0)
 	f.Content:SetPoint("BOTTOMRIGHT", f.Footer, foot and "TOPRIGHT" or "BOTTOMRIGHT", 0, 0)
-	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - (f.psHeadH or f.psFitHeadH or SHELL.header) - (tabs and (f.psTabRowH or SHELL.tabs) or 0) - (foot and SHELL.footer or 0)
+	local headH = max(f.psHeadH or 0, f.psFitHeadH or 0)
+	if headH == 0 then headH = SHELL.header end
+	f.psViewH = f:GetHeight() - (f.psChromeV or 0) - headH - (tabs and (f.psTabRowH or SHELL.tabs) or 0) - (foot and SHELL.footer or 0)
 end
 
 local placeHeaderText, flareHeader
@@ -3111,23 +3113,46 @@ function placeHeaderText(f)
 			Theme.Font(title, "hero")
 			if rawget(f, "Subtitle") then Theme.Font(f.Subtitle, "note") end
 		end
-		title:ClearAllPoints()
-		title:SetPoint("TOPLEFT", head, "TOPLEFT", SHELL.pad + ix, -14)
-		if tools and tools:IsShown() then
-			title:SetPoint("RIGHT", tools, "LEFT", -16, 0)
-		else
-			title:SetPoint("RIGHT", head, "RIGHT", -SHELL.pad, 0)
-		end
+		-- the title and subtitle stay in the room left of the Menu scale and the thanks line,
+		-- and the header grows so nothing overlaps at any width
 		local thanks = rawget(f, "ThanksLink")
+		local sub = rawget(f, "Subtitle")
+		local rightW = 0
+		if tools and tools:IsShown() then rightW = tools:GetWidth() or 0 end
+		if thanks and thanks.IsShown and thanks:IsShown() then rightW = max(rightW, thanks:GetWidth() or 0) end
+		local left = SHELL.pad + ix
+		local room = max(80, (head:GetWidth() or 600) - left - SHELL.pad - (rightW > 0 and rightW + 16 or 0))
+		title:ClearAllPoints()
+		title:SetPoint("TOPLEFT", head, "TOPLEFT", left, -14)
+		title:SetWidth(room)
+		local titleH = math.ceil(title:GetStringHeight() or 22)
+		local subH = 0
+		if sub then
+			sub:ClearAllPoints()
+			sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+			sub:SetWidth(room)
+			if sub:IsShown() and (sub:GetText() or "") ~= "" then
+				fitLines(sub, f.psSubtitle or sub:GetText() or "", SUBTITLE_LINES)
+				subH = math.ceil(sub:GetStringHeight() or 0)
+			end
+		end
 		if thanks and thanks.IsShown and thanks:IsShown() then
 			thanks:ClearAllPoints()
-			local sub = rawget(f, "Subtitle")
 			if tools and tools:IsShown() then
-				-- just under the menu scale, right-aligned with it
 				thanks:SetPoint("TOPRIGHT", tools, "BOTTOMRIGHT", 0, -4)
 			else
-				thanks:SetPoint("TOPLEFT", (sub and sub:IsShown()) and sub or title, "BOTTOMLEFT", 0, -4)
+				thanks:SetPoint("TOPRIGHT", head, "TOPRIGHT", -SHELL.pad, -14)
 			end
+		end
+		local toolsH = (tools and tools:IsShown()) and (tools:GetHeight() or 20) or 0
+		local thanksH = (thanks and thanks.IsShown and thanks:IsShown()) and (thanks:GetHeight() or 20) or 0
+		local rightH = 14 + toolsH + ((thanks and thanks:IsShown() and thanks:IsShown()) and (4 + thanksH) or 0) + 8
+		local leftH = 14 + titleH + (subH > 0 and (6 + subH) or 0) + 10
+		local need = max(f.psHeadH, leftH, rightH)
+		if f.psFitHeadH ~= need then
+			f.psFitHeadH = need
+			head:SetHeight(need)
+			layoutBody(f)
 		end
 		return
 	end
@@ -3164,6 +3189,7 @@ function placeHeaderText(f)
 		end
 	end
 end
+W.PlaceHeaderText = placeHeaderText
 
 function W.HeaderScale(f, path)
 	local head = f.Header

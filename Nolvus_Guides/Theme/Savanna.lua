@@ -53,8 +53,23 @@ end
 -- every yellow / orange accent: the player's class colour (C_ClassColor / RAID_CLASS_COLORS)
 function Theme.SavannaAccent()
 	local r, g, b = Theme.ClassColor and Theme.ClassColor()
-	if r then return r, g, b end
+	if type(r) == "number" and type(g) == "number" and type(b) == "number" then return r, g, b end
 	return SV.amber[1], SV.amber[2], SV.amber[3]
+end
+
+-- Always three numbers, never a table or nil: a missing colour falls back to the gold title
+function Theme.SavannaTitleColor(fallback)
+	local r, g, b
+	if Theme.Savanna() then r, g, b = Theme.SavannaAccent() end
+	if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then
+		if type(fallback) == "table" then
+			if type(fallback[1]) == "number" then r, g, b = fallback[1], fallback[2], fallback[3]
+			elseif type(fallback.r) == "number" then r, g, b = fallback.r, fallback.g, fallback.b
+			end
+		end
+	end
+	if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then r, g, b = 1, 0.82, 0 end
+	return r, g, b
 end
 
 -- inside one of the frames Savanna dresses (flagged psSavanna), while Savanna is the theme
@@ -238,9 +253,6 @@ end
 
 -- the gold title colour of the tracker's title rows, in Savanna the class colour
 function Theme.SavannaTitle(default)
-	if Theme.Savanna() then
-		local r, g, b = Theme.SavannaAccent()
-		return { r, g, b }
-	end
-	return default
+	local r, g, b = Theme.SavannaTitleColor(default)
+	return { r, g, b }
 end

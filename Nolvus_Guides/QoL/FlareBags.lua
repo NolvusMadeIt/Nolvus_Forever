@@ -416,7 +416,9 @@ local function ConfigureBackpackClick(proxy, slot, backpack)
     proxy:SetAllPoints(slot)
     proxy:SetHitRectInsets(slot:GetHitRectInsets())
     proxy:SetMouseClickEnabled(true)
-    proxy:SetPassThroughButtons("MiddleButton", "Button4", "Button5")
+    if proxy.SetPassThroughButtons then
+        proxy:SetPassThroughButtons("MiddleButton", "Button4", "Button5")
+    end
     proxy:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     proxy:SetAttribute("useOnKeyDown", false)
     proxy:SetAttribute("type", "click")

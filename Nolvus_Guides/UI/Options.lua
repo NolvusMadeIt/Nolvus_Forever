@@ -427,6 +427,9 @@ local BUILTIN = {
 			help = L["A short chime the first time a class quest chain's card shows. Off while the game's sound effects are off."] },
 	} },
 	{ page = LOOK, tab = L["Windows"], section = L["Frame"], controls = {
+		{ kind = "dropdown", key = "ui.theme", label = L["Theme"], search = "skin, look, savanna, nolvo, layout, tracker",
+			help = L["Nolvo is the default look. Savanna is a compact dark-navy look with solid backgrounds, accents in your class colour, the Nolvus logo on the right and the guide tabs down the side. Only the look changes: everything works the same."],
+			choices = { { value = "nolvo", label = "Nolvo" }, { value = "savanna", label = "Savanna" } } },
 		{ kind = "toggle", key = "ui.border", label = L["Window border"], help = L["The line around every Nolvus Guides window."] },
 		{ kind = "color", key = "ui.borderColor", label = L["Border colour"], linked = { "ui.borderAccent" }, disabled = borderOff, child = true,
 			help = L["Click to pick your own, right-click to go back to the scheme's hairline."],
@@ -876,6 +879,8 @@ function O.LookPreview(view)
 	local gw = CreateFrame("Frame", nil, f)
 	gw:SetWidth(MINI_W)
 	gw.psGuide = true
+	gw.psHeadInside = true
+	gw.psSavanna = true  -- the live preview follows the tracker theme (Nolvo or Savanna)
 	Theme.Skin(gw, "window")
 	local band = Theme.Band(gw, "BACKGROUND", -5)
 	if Theme.BandEmblem then Theme.BandEmblem(band, false) end
@@ -914,7 +919,7 @@ function O.LookPreview(view)
 		t:SetWidth(MINI_W - 2 * MINI_PAD - 20)
 		return g, t
 	end
-	local _, done = goal(76, "check", "success", "textMuted")
+	local doneGlyph, done = goal(76, "check", "success", "textMuted")
 	done:SetText(L["Collect Doom Weed"] .. " 10/10")
 	local curGlyph, cur = goal(96, "icon-kill", "text", "text")
 	W.Painter(cur, function(fs)
@@ -929,6 +934,83 @@ function O.LookPreview(view)
 	progress:SetPoint("TOPRIGHT", gw, "TOPRIGHT", -MINI_PAD, -112)
 	W.SetProgress(progress, 0.38, MINI_W - 2 * MINI_PAD)
 	gw:SetHeight(112 + 3 + 9)
+
+	-- Savanna header over the same fake step data; Nolvo keeps the tab strip and band
+	local svHead = CreateFrame("Frame", nil, gw)
+	svHead:SetPoint("TOPLEFT", gw, "TOPLEFT", 0, 0)
+	svHead:SetPoint("TOPRIGHT", gw, "TOPRIGHT", 0, 0)
+	svHead:SetHeight(34)
+	svHead:Hide()
+	gw.psSavannaHeadTo = svHead
+	local svTitle = W.Text(svHead, "svHead", "accent")
+	svTitle:SetJustifyH("CENTER")
+	svTitle:SetWordWrap(false)
+	local svStep = W.Text(svHead, "svTiny", "textDim")
+	svStep:SetWordWrap(false)
+	local svLevel = W.Text(svHead, "svTiny", "textDim")
+	svLevel:SetJustifyH("RIGHT")
+	svLevel:SetWordWrap(false)
+
+	local function paintTheme()
+		local savanna = Theme.Savanna and Theme.Savanna() or false
+		local SV = Theme.SAVANNA
+		if savanna and Theme.SavannaDress then
+			Theme.SavannaDress(gw, "guide", { headTo = svHead })
+			if Theme.KitHide then Theme.KitHide(gw, "citadelBar") end
+		elseif Theme.SavannaDress then
+			Theme.SavannaDress(gw, false)
+			Theme.Repaint(gw)
+		end
+		band:SetShown(not savanna)
+		tabGlyph:SetShown(not savanna)
+		tab:SetShown(not savanna)
+		range:SetShown(not savanna)
+		tabRule:SetShown(not savanna)
+		tabBar:SetShown(not savanna)
+		svHead:SetShown(savanna)
+		if savanna and SV then
+			local clear = SV.rightClear or 26
+			local pad = SV.pad or 8
+			svTitle:ClearAllPoints()
+			svTitle:SetPoint("TOPLEFT", svHead, "TOPLEFT", pad, -(SV.titleTop or 5))
+			svTitle:SetPoint("TOPRIGHT", svHead, "TOPRIGHT", -clear, -(SV.titleTop or 5))
+			local lv = (range:GetText() or ""):gsub("[()]", "")
+			svTitle:SetText((lv ~= "" and (lv .. "  ") or "") .. (tab:GetText() or ""))
+			svStep:ClearAllPoints()
+			svStep:SetPoint("BOTTOMLEFT", svHead, "BOTTOMLEFT", pad, SV.stepBottom or 7)
+			svStep:SetText(string.format(L["Step %d of %d"], 2, 5))
+			svLevel:ClearAllPoints()
+			svLevel:SetPoint("BOTTOMRIGHT", svHead, "BOTTOMRIGHT", -clear, SV.stepBottom or 7)
+			svLevel:SetText(string.format(L["Level %d"], UnitLevel and UnitLevel("player") or 1))
+			progress:ClearAllPoints()
+			progress:SetPoint("BOTTOMLEFT", svHead, "BOTTOMLEFT", pad, SV.trackBottom or 3)
+			progress:SetPoint("BOTTOMRIGHT", svHead, "BOTTOMRIGHT", -clear, SV.trackBottom or 3)
+			progress:SetHeight(SV.trackH or 2)
+			W.SetProgress(progress, 0.38, MINI_W - pad - clear)
+			title:ClearAllPoints()
+			title:SetPoint("TOPLEFT", gw, "TOPLEFT", MINI_PAD, -40)
+			doneGlyph:ClearAllPoints()
+			doneGlyph:SetPoint("LEFT", gw, "TOPLEFT", MINI_PAD + 2, -62)
+			curGlyph:ClearAllPoints()
+			curGlyph:SetPoint("LEFT", gw, "TOPLEFT", MINI_PAD + 2, -82)
+			gw:SetHeight(106)
+		else
+			title:ClearAllPoints()
+			title:SetPoint("TOPLEFT", gw, "TOPLEFT", MINI_PAD, -32)
+			progress:ClearAllPoints()
+			progress:SetPoint("TOPLEFT", gw, "TOPLEFT", MINI_PAD, -112)
+			progress:SetPoint("TOPRIGHT", gw, "TOPRIGHT", -MINI_PAD, -112)
+			progress:SetHeight(3)
+			W.SetProgress(progress, 0.38, MINI_W - 2 * MINI_PAD)
+			doneGlyph:ClearAllPoints()
+			doneGlyph:SetPoint("LEFT", gw, "TOPLEFT", MINI_PAD + 2, -76)
+			curGlyph:ClearAllPoints()
+			curGlyph:SetPoint("LEFT", gw, "TOPLEFT", MINI_PAD + 2, -96)
+			gw:SetHeight(112 + 3 + 9)
+		end
+	end
+	Theme.OnChanged(paintTheme)
+	paintTheme()
 
 	local arrow = W.Tex(f, "ARTWORK", "dart", "arrow")
 	arrow:SetSize(56, 56)
@@ -945,6 +1027,7 @@ function O.LookPreview(view)
 	-- wide: the window and the arrow side by side; narrow (the Info Panel): the window scaled to
 	-- fit, the arrow under it
 	function f:Layout(width, narrow)
+		paintTheme()
 		self:SetWidth(width)
 		f.Lift:ClearAllPoints()
 		if narrow or width < MINI_W + 150 then

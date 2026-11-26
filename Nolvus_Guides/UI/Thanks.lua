@@ -149,20 +149,21 @@ function T.HeaderLink(f)
 
 	local function place()
 		b:SetWidth(b.Lead:GetStringWidth() + 4 + b.Name:GetStringWidth())
+		-- the window's header layout places this line clear of the title, subtitle and Menu scale
+		if W.PlaceHeaderText then
+			W.PlaceHeaderText(f)
+			return
+		end
 		b:ClearAllPoints()
 		local sub, title = rawget(f, "Subtitle"), rawget(f, "Title")
 		local anchor = (sub and sub:IsShown()) and sub or title
 		local tools = rawget(f, "HeaderTools")
 		if tools and tools:IsShown() then
-			-- under the menu scale, right-aligned with it
 			b:SetPoint("TOPRIGHT", tools, "BOTTOMRIGHT", 0, -6)
 		elseif anchor then
 			b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
 		else
 			b:SetPoint("BOTTOMLEFT", f.Header, "BOTTOMLEFT", SH.pad, 10)
-		end
-		if W.ShellTitle then
-			-- keep typography clear of the right-hand search cluster
 		end
 	end
 	local function draw()

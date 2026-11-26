@@ -457,7 +457,10 @@ function W.ShellChrome(f)
 		f.psRail = wd - sb - 2 - mainW
 		f.psChromeV = t + b
 		f.psHeadH = f.psInfoWanted and look.head or nil
-		f.Header:SetHeight(f.psHeadH or f.psFitHeadH or SHELL.header)
+		-- a fitted height (title + thanks + menu scale) may be taller than the look's base head
+		local headH = max(f.psHeadH or 0, f.psFitHeadH or 0)
+		if headH == 0 then headH = SHELL.header end
+		f.Header:SetHeight(headH)
 		mainInset(f, look)
 		setBrand(f, look.brand and true or false)
 		if rawget(f, "SideRule") then f.SideRule:SetShown(look.brand and true or false) end

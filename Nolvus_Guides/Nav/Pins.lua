@@ -829,8 +829,10 @@ do
 			passPending = true
 			return
 		end
-		f:SetPassThroughButtons("RightButton")
-		f.passThroughSet = true
+		if f.SetPassThroughButtons and not (InCombatLockdown and InCombatLockdown()) then
+			f:SetPassThroughButtons("RightButton")
+			f.passThroughSet = true
+		end
 	end
 	ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 		if not passPending then return end

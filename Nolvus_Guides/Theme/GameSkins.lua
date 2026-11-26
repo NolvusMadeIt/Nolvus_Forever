@@ -1318,8 +1318,17 @@ local function citadelGuide(f, kit)
 		local S = Theme.TRACKER_STYLE
 		local tf = _G[S.titleFont]
 		if type(tf) == "table" and tf.GetFont then bar.Text:SetFontObject(tf) end
-		local tc = Theme.SavannaTitle and Theme.SavannaTitle(S.titleColor) or S.titleColor
-		bar.Text:SetTextColor(tc[1], tc[2], tc[3], 1)
+		local r, g, b
+		if Theme.SavannaTitleColor then
+			r, g, b = Theme.SavannaTitleColor(S.titleColor)
+		elseif type(S.titleColor) == "table" then
+			r, g, b = S.titleColor[1], S.titleColor[2], S.titleColor[3]
+		end
+		if Theme.ApplyTextColor then
+			Theme.ApplyTextColor(bar.Text, r, g, b, 1)
+		elseif type(r) == "number" and type(g) == "number" and type(b) == "number" then
+			bar.Text:SetTextColor(r, g, b, 1)
+		end
 	end
 	bar:Show()
 	-- the second theme (Savanna) dresses the guide window over this frame; look only

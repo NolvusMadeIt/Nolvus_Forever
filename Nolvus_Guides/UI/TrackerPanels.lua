@@ -167,8 +167,17 @@ local function paintHead(p)
 		-- the tracker's own header: its gold name centred in the metal's title row, its icon buttons
 		local tf = fontObj(S.titleFont, "GameFontNormal")
 		if tf then head.Title:SetFontObject(tf) end
-		local tc = Theme.SavannaTitle and Theme.SavannaTitle(S.titleColor) or S.titleColor
-		head.Title:SetTextColor(tc[1], tc[2], tc[3])
+		local r, g, b
+		if Theme.SavannaTitleColor then
+			r, g, b = Theme.SavannaTitleColor(S.titleColor)
+		elseif type(S.titleColor) == "table" then
+			r, g, b = S.titleColor[1], S.titleColor[2], S.titleColor[3]
+		end
+		if Theme.ApplyTextColor then
+			Theme.ApplyTextColor(head.Title, r, g, b)
+		elseif type(r) == "number" and type(g) == "number" and type(b) == "number" then
+			head.Title:SetTextColor(r, g, b)
+		end
 		head.Title:SetJustifyH("CENTER")
 		head.Toggle:SetSize(S.btnSize, S.btnSize)
 		head.Toggle:ClearAllPoints()

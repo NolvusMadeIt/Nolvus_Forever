@@ -611,6 +611,26 @@ function Theme.Palette()
 	return P
 end
 
+-- FontString:SetTextColor needs three numbers; a table, a ColorMixin or a missing value must never error.
+function Theme.ApplyTextColor(fs, r, g, b, a)
+	if type(fs) ~= "table" or not fs.SetTextColor then return end
+	if type(r) == "table" then
+		if type(r.GetRGB) == "function" then
+			r, g, b = r:GetRGB()
+		elseif type(r.r) == "number" then
+			a = a or r.a
+			r, g, b = r.r, r.g, r.b
+		elseif type(r[1]) == "number" then
+			a = a or r[4]
+			r, g, b = r[1], r[2], r[3]
+		else
+			r, g, b = nil, nil, nil
+		end
+	end
+	if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then r, g, b = 1, 0.82, 0 end
+	fs:SetTextColor(r, g, b, type(a) == "number" and a or 1)
+end
+
 function Theme.Accent()
 	local c = Theme.Palette().accent
 	return c[1], c[2], c[3]
