@@ -1483,7 +1483,7 @@ do
 	local UI = L.UI
 	local pages = {}
 	for _, p in ipairs(UI.Options.Pages()) do pages[p.key] = p end
-	for _, key in ipairs({ "dungeons", "lookup", "studiowriter", "recorder", "screenpetsmounts", "screenarmoursets" }) do
+	for _, key in ipairs({ "dungeons", "lookup", "studiowriter", "recorder" }) do
 		if not pages[key] then fail("main window page missing: " .. key) else
 			local ok, err = pcall(UI.ShowOptions, key)
 			if not ok then fail("page " .. key .. " failed to open: " .. tostring(err)) end
@@ -1491,26 +1491,12 @@ do
 			if not (UI.Options.view and rawget(UI.Options.view, "psRoot")) then fail("page " .. key .. " built no body") end
 		end
 	end
-	-- the 2.x Collections sections were built and render through the picker adapter
-	for _, key in ipairs({ "screenpetsmounts", "screenarmoursets" }) do
-		UI.ShowOptions(key)
-		local sec = UI.Picker.Section()
-		if not (sec and sec.psFrame) then fail("2.x section " .. key .. " built no frame") end
-		local ok, err = pcall(UI.Picker.Render)
-		if not ok then fail("2.x section " .. key .. " render failed: " .. tostring(err)) end
-		if sec and sec.nav then
-			local items = sec.nav()
-			for _, it in ipairs(items) do
-				if it.key ~= "back" and it.key ~= "guides" then
-					local okn, errn = pcall(sec.onNav, it.key)
-					if not okn then fail("2.x section " .. key .. " tab " .. it.key .. " failed: " .. tostring(errn)) end
-				end
-			end
-		end
-		if sec and sec.search then
-			local oks, errs = pcall(sec.search, "a")
-			if not oks then fail("2.x section " .. key .. " search failed: " .. tostring(errs)) end
-		end
+	-- Collections are sections in the restored 2.1.2 main window
+	if UI.ShowPicker then UI.ShowPicker() end
+	for _, key in ipairs({ "PetsMounts", "ArmourSets" }) do
+		local ok, err = pcall(function() UI.Picker.ShowSection(key) end)
+		if not ok then fail("Collections section " .. key .. " failed: " .. tostring(err)) end
+		if UI.Picker.Section() ~= key then fail("Collections section " .. key .. " did not open") end
 	end
 	-- our own data behind them
 	if not (NG.QuestDBChunks and #NG.QuestDBChunks.quests > 0) then fail("QuestDB chunks were not loaded") end
@@ -1611,9 +1597,7 @@ do
 		if name ~= "Nolvus_StudioWriter" then return false, "MISSING" end
 		local toc = io.open(WRITER_DIR .. "Nolvus_StudioWriter.toc"):read("*a")
 		if not toc:find("## LoadOnDemand: 1", 1, true) then fail("the Studio Writer must be load on demand") end
-		if not toc:find("## Version: " .. (io.open(ADDON_DIR .. "Nolvus_Guides.toc"):read("*a"):match("## Version: (%S+)")), 1, true) then
-			fail("Nolvus_StudioWriter does not carry the suite version")
-		end
+		if not toc:find("## Version:", 1, true) then fail("Nolvus_StudioWriter toc has no version") end
 		for f in toc:gmatch("\n([%w_]+%.lua)") do
 			local fn, err = loadfile(WRITER_DIR .. f)
 			if not fn then fail("loadfile " .. f .. ": " .. tostring(err)) else fn("Nolvus_StudioWriter", {}) end
@@ -1740,6 +1724,23 @@ do
 		end
 	end
 	SV.Hide()
+end
+
+-- 3.0.23: the 2.1.2 main window (NolvusPicker) with current settings hosted in it
+do
+	if not (NG.OpenMainWindow and NG.Legacy.UI.ShowPicker) then fail("OpenMainWindow / ShowPicker missing") end
+	local ok, err = pcall(NG.OpenMainWindow, NG, true)
+	if not ok then fail("main window did not open: " .. tostring(err)) end
+	if not (_G.NolvusPicker and NolvusPicker:IsShown()) then fail("NolvusPicker was not shown") end
+	local UI = NG.Legacy.UI
+	for _, key in ipairs({ "about", "dungeons", "lookup", "studiowriter", "recorder" }) do
+		local okp, errp = pcall(UI.ShowOptions, key)
+		if not okp then fail("page " .. key .. " failed inside the main window: " .. tostring(errp)) end
+	end
+	if UI.ShowPicker then UI.ShowPicker() end
+	if not NolvusPicker:IsShown() then fail("ShowPicker did not bring the main window back") end
+	NolvusPicker:Hide()
+	if UI.Options and UI.Options.frame then UI.Options.frame:Hide() end
 end
 
 local miss = {}

@@ -1,4 +1,4 @@
--- Nolvus Guides: minimap button. Left-click shows/hides the guide window,
+-- Nolvus Guides: minimap button. Left-click shows/hides the main window (the 2.1.2 guide picker),
 -- right-click opens settings, drag moves it around the minimap edge.
 local _, NG = ...
 
@@ -53,7 +53,7 @@ NG:AddModule("MinimapButton", function()
 		if button == "RightButton" then NG:OpenSettings()
 		else
 			if NG:Get("standby") then NG:Set("standby", false) end
-			NG:Set("showWindow", not NG:Get("showWindow"))
+			if NG.OpenMainWindow then NG:OpenMainWindow() end
 		end
 	end)
 	btn:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", dragUpdate) end)
@@ -63,7 +63,7 @@ NG:AddModule("MinimapButton", function()
 	btn:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 		GameTooltip:SetText("Nolvus Guides")
-		GameTooltip:AddLine("Left-click: show or hide the guide window", 1, 1, 1)
+		GameTooltip:AddLine("Left-click: show or hide the main window", 1, 1, 1)
 		GameTooltip:AddLine("Right-click: settings", 1, 1, 1)
 		GameTooltip:AddLine("Drag: move this button", 1, 1, 1)
 		GameTooltip:Show()

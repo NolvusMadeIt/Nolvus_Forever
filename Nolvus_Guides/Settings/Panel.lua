@@ -549,6 +549,18 @@ function NG:OpenSettings(show)
 	ui.ShowOptions()
 end
 
+-- the 2.1.2 main window (guide picker); settings still open with OpenSettings
+function NG:OpenMainWindow(show)
+	local ui = U()
+	if not (ui and ui.ShowPicker) then return end
+	local win = ui.Picker and ui.Picker.frame
+	if not show and win and win:IsShown() then
+		win:Hide()
+		return
+	end
+	ui.ShowPicker()
+end
+
 function NG:OpenMainSection(name)
 	local ui = U()
 	if not (ui and ui.ShowOptions) then return end
