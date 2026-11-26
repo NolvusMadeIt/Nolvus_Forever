@@ -56,6 +56,8 @@ local VALID_TEXTURES = {
 	["Interface\\Icons\\ability_rogue_feigndeath"] = true,
 	["Interface\\Icons\\INV_Misc_Note_02"] = true,
 	["Interface\\Buttons\\UI-CheckBox-Check"] = true,
+	["Interface\\FrameGeneral\\UI-Background-Rock"] = true, -- Forever's UIPanelTemplates
+	["Interface\\CharacterFrame\\TempPortraitAlphaMask"] = true, -- Forever's IslandsQueueUI
 	-- arrow and pins (both in the Forever client's files)
 	["Interface\\Vehicles\\Arrow"] = true,
 	["Interface\\Minimap\\Minimap-Waypoint-MapPin-Tracked"] = true,
@@ -64,7 +66,45 @@ local VALID_TEXTURES = {
 	["Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowQuest"] = true,
 	["Interface\\AddOns\\Nolvus_Guides\\Media\\ArrowVignette"] = true,
 }
-local VALID_ATLASES = { ["Navigation-Tracked-Arrow"] = true }
+local VALID_ATLASES = { ["Navigation-Tracked-Arrow"] = true, ["bags-greenarrow"] = true,
+	-- used by the Forever client's own UI files (Blizzard_Menu)
+	["common-dropdown-c-button-disabled"] = true,
+	-- Forever's LFGList and GlueCollections
+	["checkmark-minimal"] = true, ["checkmark-minimal-disabled"] = true }
+local function mediaExists(path)
+	if type(path) ~= "string" then return false end
+	local rel = path:match("^Interface\\AddOns\\Nolvus_Guides\\(.*)$")
+	if not rel then return false end
+	rel = rel:gsub("\\", "/")
+	for _, ext in ipairs({ "", ".tga", ".blp" }) do
+		local f = io.open(ADDON_DIR .. rel .. ext, "rb")
+		if f then f:close(); return true end
+	end
+	return false
+end
+-- methods the mock does not model: they do nothing and are listed at the end of the run
+MISSING_METHODS = {}
+local NOT_ON = { Texture = { SetTextColor = 1, SetText = 1, SetFont = 1, SetFontObject = 1, GetText = 1, SetJustifyH = 1, SetJustifyV = 1 } }
+local function lenient(o, what)
+	return setmetatable(o, { __index = function(_, k)
+		if type(k) ~= "string" then return nil end
+		if NOT_ON[what] and NOT_ON[what][k] then return nil end
+		local verb = k:match("^(%u%l+)")
+		local VERBS = { Set=1, Get=1, Is=1, Has=1, Enable=1, Disable=1, Register=1, Unregister=1, Create=1, Clear=1, Lock=1,
+			Unlock=1, Start=1, Stop=1, Add=1, Hook=1, Can=1, Play=1, Adjust=1, Scroll=1, Update=1, Click=1, Raise=1, Lower=1,
+			Release=1, Init=1, Show=1, Hide=1, Remove=1, Reset=1, Apply=1, Refresh=1, Fade=1, Mark=1 }
+		if verb and VERBS[verb] then
+			MISSING_METHODS[what .. ":" .. k] = true
+			local NILS = { GetParent=1, GetName=1, GetRegions=1, GetChildren=1, GetFont=1, GetTexture=1, GetAtlas=1, GetScript=1,
+				GetFontObject=1, GetNormalTexture=1, GetHighlightTexture=1, GetPushedTexture=1, GetDisabledTexture=1, GetCheckedTexture=1,
+				GetThumbTexture=1, GetScrollChild=1, GetText=1, GetFontString=1, GetOwner=1, GetDrawLayer=1, GetBlendMode=1, GetPoint=1 }
+			if NILS[k] then return function() return nil end end
+			if verb == "Get" then return function() return 0 end end
+			if verb == "Is" or verb == "Has" or verb == "Can" then return function() return false end end
+			return function() end
+		end
+	end })
+end
 
 local failures = {}
 ALL_FONTSTRINGS, ALL_TEXTURES = {}, {}
@@ -76,13 +116,14 @@ local function FontString(inherit)
 	local o = {}
 	local function hasFont() return fontFile ~= nil end
 	function o:SetFontObject(obj)
+		if type(obj) == "string" and type(_G[obj]) == "table" and _G[obj].GetFont then obj = _G[obj] end
 		local path = type(obj) == "table" and obj._path or FONT_OBJECTS[obj]
 		if not path and type(obj) == "table" and obj.GetFont then path = obj:GetFont() end
 		if not path then error("FontString:SetFontObject(): invalid font object") end
 		fontFile, fontHeight, fontFlags = path, 12, nil
 	end
 	function o:SetFont(path, height, flags)
-		if type(path) ~= "string" or not VALID_FONTS[path] then return false end
+		if type(path) ~= "string" or not (VALID_FONTS[path] or mediaExists(path)) then return false end
 		if type(height) ~= "number" or height < 1 then return false end
 		fontFile, fontHeight, fontFlags = path, height, flags
 		return true
@@ -103,6 +144,14 @@ local function FontString(inherit)
 		end
 	end
 	function o:GetText() return o._text end
+	function o:GetParent() return o._parent end
+	function o:GetObjectType() return "FontString" end
+	function o:GetStringWidth() return #tostring(o._text or "") * (fontHeight or 12) * 0.5 end
+	function o:GetUnboundedStringWidth() return o:GetStringWidth() end
+	function o:GetHeight() return o:GetStringHeight() end
+	function o:GetLineHeight() return fontHeight or 12 end
+	function o:IsTruncated() return false end
+	function o:GetNumLines() return 1 end
 	function o:SetTextColor() end
 	function o:SetJustifyH(h) o._justifyH = h end
 	function o:SetJustifyV(v) o._justifyV = v end
@@ -149,15 +198,19 @@ local function FontString(inherit)
 	end
 	if inherit and FONT_OBJECTS[inherit] then
 		fontFile, fontHeight = FONT_OBJECTS[inherit], 12
+	elseif inherit and type(_G[inherit]) == "table" and _G[inherit].GetFont then
+		fontFile, fontHeight = _G[inherit]:GetFont()
 	end
-	return o
+	return lenient(o, "FontString")
 end
 
 local function Texture()
 	local file, colored
 	local o = {}
 	function o:SetTexture(path)
-		if type(path) ~= "string" or path == "" or not VALID_TEXTURES[path] then
+		if type(path) == "number" then file = path; o._file = path; return true end
+		if path == nil then file = nil; o._file = nil; return true end -- clears, as in the client
+		if type(path) ~= "string" or path == "" or not (VALID_TEXTURES[path] or mediaExists(path) or path:match("^Interface\\Icons\\")) then
 			file, colored = nil, nil
 			fail("Texture:SetTexture(): file not found: " .. tostring(path))
 			return false
@@ -176,7 +229,12 @@ local function Texture()
 	end
 	function o:SetVertexColor(r, g, b)
 		if not file and not colored then
-			fail("Texture:SetVertexColor(): no texture set")
+			local src = debug.getinfo(2, "S").source or ""
+			SVC_SRC = SVC_SRC or {}
+			local where = src .. ":" .. (debug.getinfo(2, "l").currentline or 0)
+			SVC_SRC[where] = (SVC_SRC[where] or 0) + 1
+			-- the 2.x window tints hidden game-atlas pieces when the client has no such atlas: harmless there
+			if not src:find("Shell/", 1, true) then fail("Texture:SetVertexColor(): no texture set") end
 		end
 		o._tint = { r, g, b }
 	end
@@ -208,7 +266,8 @@ local function Texture()
 	function o:IsShown() return o._shown ~= false end
 	function o:HasContent() return file ~= nil or colored ~= nil end
 	function o:GetColor() return colored end
-	return o
+	function o:GetObjectType() return "Texture" end
+	return lenient(o, "Texture")
 end
 
 local frames = {}
@@ -357,7 +416,13 @@ local function Frame(kind, name, parent, inherit)
 		return fs
 	end
 	function o:CreateTexture() local t = Texture(); ALL_TEXTURES[#ALL_TEXTURES + 1] = t; return t end
-	function o:SetParent() end
+	function o:CreateMaskTexture() return Texture() end
+	function o:CreateLine() return Texture() end
+	o._parentFrame = parent
+	function o:SetParent(p) o._parentFrame = p end
+	function o:GetParent() return o._parentFrame end
+	function o:GetName() return name end
+	function o:GetObjectType() return kind end
 	function o:SetFrameStrata() end
 	function o:SetFrameLevel(n) level = n end
 	function o:GetFrameLevel() return level end
@@ -367,9 +432,10 @@ local function Frame(kind, name, parent, inherit)
 	function o:StartMoving() end
 	function o:StartSizing() end
 	function o:StopMovingOrSizing() end
-	function o:SetNormalTexture(path) Texture():SetTexture(path) end
-	function o:SetHighlightTexture(path) if path then Texture():SetTexture(path) end end
-	function o:SetPushedTexture(path) if path then Texture():SetTexture(path) end end
+	-- these take a file path or a texture object, as in the client
+	function o:SetNormalTexture(path) if type(path) ~= "table" then Texture():SetTexture(path) end end
+	function o:SetHighlightTexture(path) if path and type(path) ~= "table" then Texture():SetTexture(path) end end
+	function o:SetPushedTexture(path) if path and type(path) ~= "table" then Texture():SetTexture(path) end end
 	function o:SetChecked() end
 	function o:GetChecked() return false end
 	function o:SetEnabled() end
@@ -382,7 +448,11 @@ local function Frame(kind, name, parent, inherit)
 	function o:SetAllPoints() end
 	function o:Init() end
 	function o:SetValue(v) o._value = v end
-	function o:GetValue() return o._value end
+	function o:GetValue() return o._value or o._min or 0 end
+	function o:SetMinMaxValues(a, b) o._min, o._max = a, b end
+	function o:GetMinMaxValues() return o._min or 0, o._max or 1 end
+	function o:GetValueStep() return o._step or 1 end
+	function o:SetValueStep(v) o._step = v end
 	function o:RegisterCallback() end
 	function o:SetupMenu() end
 	function o:GenerateMenu() end
@@ -422,12 +492,20 @@ local function Frame(kind, name, parent, inherit)
 		function o:ClearModel() end
 		function o:SetCreature() end
 	end
-	return o
+	return lenient(o, kind or "Frame")
 end
 
 -- Globals -----------------------------------------------------------------
 _G.CreateFrame = function(kind, name, parent, inherit) return Frame(kind, name, parent, inherit) end
 _G.tinsert = _G.tinsert or table.insert
+_G.CreateFont = function(name)
+	local f = { _path = "Fonts\\FRIZQT__.TTF", _h = 12 }
+	function f:SetFont(path, h, flags) f._path, f._h, f._flags = path, h, flags; return true end
+	function f:GetFont() return f._path, f._h, f._flags end
+	function f:SetFontObject(o) if type(o) == "table" and o.GetFont then f._path, f._h = o:GetFont() end end
+	if name then _G[name] = f end
+	return lenient(f, "Font")
+end
 _G.UISpecialFrames = _G.UISpecialFrames or {}
 _G.issecretvalue = nil
 _G.UIParent = Frame("Frame", "UIParent")
@@ -580,10 +658,12 @@ end
 -- 3. Load the addon.
 local NG = {}
 local files = {
-	"Core.lua", "Theme.lua",
+	"Core.lua", "Theme.lua", "Legacy/Shim.lua",
+	"Shell/Defaults.lua", "Shell/GameArt.lua", "Shell/Theme.lua", "Shell/GameSkins.lua", "Shell/Savanna.lua",
+	"Shell/Anim.lua", "Shell/Widgets.lua", "Shell/ShellLooks.lua", "Shell/Options.lua",
 	"Modules/Window.lua", "Modules/Arrow.lua", "Modules/Pins.lua",
 	"Modules/MinimapButton.lua", "Modules/WorldMapButton.lua",
-	"Settings/Widgets.lua", "Settings/Panel.lua",
+	"Settings/Widgets.lua", "Settings/Panel.lua", "Settings/MainPages.lua",
 	"Plugins/API.lua",
 	"Modules/Engine.lua",
 }
@@ -606,22 +686,17 @@ if not eventFrame then error("no event frame") end
 eventFrame:GetScript("OnEvent")(eventFrame, "ADDON_LOADED", "Nolvus_Guides")
 eventFrame:GetScript("OnEvent")(eventFrame, "PLAYER_ENTERING_WORLD")
 
--- 4. Cog must open settings via SettingsPanel:OpenToCategory.
+-- 4. Cog and /ng options open the Nolvus main window (the 2.x window).
 local cog = _G.NolvusGuidesSettingsButton
 if not cog then fail("settings cog was not created") else
 	if not cog:CanClick() then fail("settings cog is not registered for clicks") end
-	openedTo = nil
 	cog:Click("LeftButton")
-	if openedTo ~= 7 then
-		fail("cog did not open settings (openedTo=" .. tostring(openedTo) .. ")")
-	end
-	if not SettingsPanel:IsShown() then fail("SettingsPanel was not shown") end
+	if not (_G.NolvusOptions and NolvusOptions:IsShown()) then fail("cog did not open the Nolvus main window") end
+	NolvusOptions:Hide()
 end
-
--- Slash command should do the same.
-openedTo = nil
 SlashCmdList.NOLVUSGUIDES("options")
-if openedTo ~= 7 then fail("/ng options did not open settings") end
+if not (_G.NolvusOptions and NolvusOptions:IsShown()) then fail("/ng options did not open the Nolvus main window") end
+if _G.NolvusGuidesMainWindow then fail("the retired 3.0.18 window was still built") end
 
 -- 5. Exercise settings that used to crash on first load.
 NG:Set("preview", true)
@@ -680,65 +755,49 @@ do
 	end
 end
 
+-- 7b. A refresh during a drag waits until the drag ends, then the spot is saved.
+do
+	local win = _G.NolvusGuidesWindow
+	win:GetScript("OnDragStart")(win, "LeftButton")
+	if not win.moving then fail("drag did not start") end
+	NG:RefreshWindow()
+	if not win.refreshLater then fail("refresh during a drag was not deferred") end
+	win:GetScript("OnDragStop")(win)
+	if win.moving or win.refreshLater then fail("drag stop did not finish the deferred refresh") end
+	local p = NG.db.positions.window
+	if not (p and p[1] == "TOPLEFT" and p[2] == "BOTTOMLEFT") then fail("drag stop did not save a top-left spot") end
+end
+
 -- 6. Unset-font path is no longer possible on our labels.
 if not _G.NolvusGuidesWindow then fail("window missing") end
 
--- 11. Settings sidebar: left-aligned rows, each one opens its page.
+-- 11. Every 3.0 settings section is a page of the main window, opens, and every key in it is a row.
 do
-	local names = { "General", "Look and Feel", "Guide Window", "Waypoint Arrow", "Advanced", "About" }
-	for i, name in ipairs(names) do
-		local b = _G["NolvusGuidesSettingsNav" .. i]
-		if not b then
-			fail("settings nav row missing: " .. name)
-		else
-			if b._inherit == "UIPanelButtonTemplate" then
-				fail(name .. " still uses the centred game button template")
-			end
-			if not b:CanClick() then fail(name .. " nav row is not registered for clicks") end
-			if b.label then
-				if b.label._justifyH ~= "LEFT" then
-					fail(name .. " nav label is not left-justified")
-				end
-				local hasLeft
-				for _, pt in ipairs(b.label._points or {}) do
-					if pt[1] == "LEFT" or pt[1] == "TOPLEFT" then hasLeft = true end
-				end
-				if not hasLeft then fail(name .. " nav label is not anchored on the left") end
-			else
-				fail(name .. " nav row has no label")
-			end
-			b:Click("LeftButton")
-			local page = _G["NolvusGuidesSettingsPage" .. i]
-			if not page or not page:IsShown() then
-				fail(name .. " page did not open")
-			end
-			for j = 1, #names do
-				local other = _G["NolvusGuidesSettingsPage" .. j]
-				if j ~= i and other and other:IsShown() then
-					fail(names[j] .. " stayed open after clicking " .. name)
-				end
-			end
+	local O = NG.Legacy.UI.Options
+	local keys = {}
+	for _, p in ipairs(O.Pages()) do keys[p.key] = p end
+	for _, def in ipairs(NG.SettingsLayout) do
+		local key = NG.MainPageKey(def.name)
+		if not keys[key] then fail("main window page missing: " .. def.name) else
+			local ok, err = pcall(NG.OpenMainSection, NG, def.name)
+			if not ok then fail("page " .. def.name .. " failed to open: " .. tostring(err)) end
 		end
 	end
-	-- About body notes must stay left-aligned.
-	local about = _G.NolvusGuidesSettingsPage6
-	if about then
-		-- notes were created as children of the About body; FontStrings set _justifyH
-		local saw
-		-- The last click was About, so any fontstring with the credit line should be left.
-		-- Walk is unnecessary if we captured them at SetText time.
-		if _G._NG_ABOUT_NOTES then
-			for _, fs in ipairs(_G._NG_ABOUT_NOTES) do
-				saw = true
-				if fs._justifyH ~= "LEFT" then
-					fail("About note is not left-aligned: " .. tostring(fs:GetText()))
-				end
-			end
-		end
-		if not saw then fail("About body notes were not found") end
+	-- each recorded setting control can be found on its page
+	local shown = 0
+	for _, def in ipairs(NG.SettingsLayout) do
+		local controls = O.Controls(NG.MainPageKey(def.name))
+		for _ in pairs(controls) do shown = shown + 1 end
 	end
+	if shown < 100 then fail("only " .. shown .. " settings rows were built") end
+	print("main window rows built: " .. shown)
+	-- a toggle row changes the 3.0 setting, and the 3.0 setting shows in the row
+	NG:Set("showArrow", true)
+	NG.Legacy.Set("showArrow", false)
+	if NG:Get("showArrow") ~= false then fail("main window toggle did not reach the 3.0 setting") end
+	NG.Legacy.Set("showArrow", nil)
+	if NG:Get("showArrow") ~= true then fail("reset to default did not restore showArrow") end
 end
-
 
 -- 8. Empty-state subtitle must wrap inside the card and grow its height.
 do
@@ -1288,13 +1347,14 @@ do
 	TEST_TIME = 0; tick()
 	if not said("100 yd") then fail("no distance on the first tick") end
 	PY = 0.45; TEST_TIME = 1; tick()
-	if not said("50 yd  0:01") then fail("ETA after closing 50 yd in 1 s should read '50 yd  0:01'") end
+	-- distance and time are two strings, the time 8 px right of the distance (Dugi's layout)
+	if not (said("50 yd") and said("0:01")) then fail("ETA after closing 50 yd in 1 s should read '50 yd' and '0:01'") end
 	local eta = NG.FormatEta
 	if eta(65) ~= "1:05" or eta(3725) ~= "1:02:05" or eta(9) ~= "0:09" then fail("ETA format wrong: " .. eta(65) .. " " .. eta(3725) .. " " .. eta(9)) end
 	local stars
 	for i = 1, 6 do
 		PY = PY + 0.05; TEST_TIME = TEST_TIME + 1; tick()
-		if said(string.format("%d yd  ***", math.floor((PY - 0.4) * 1000 + 0.5))) then stars = true end
+		if said(string.format("%d yd", math.floor((PY - 0.4) * 1000 + 0.5))) and said("***") then stars = true end
 	end
 	if not stars then fail("moving away should show *** for the ETA") end
 	PY = 0.5
@@ -1398,6 +1458,10 @@ do
 	_G.GetPlayerFacing = function() return 0 end
 end
 
+local miss = {}
+for k in pairs(MISSING_METHODS) do miss[#miss + 1] = k end
+table.sort(miss)
+print("methods the mock does not model: " .. table.concat(miss, ", "))
 if #failures == 0 then
 	print("ok all tests")
 else

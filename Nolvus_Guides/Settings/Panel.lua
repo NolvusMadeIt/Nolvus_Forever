@@ -507,183 +507,27 @@ local layout = {
 	} end },
 }
 
-local function refreshSection(sec)
-	if not sec then return end
-	for _, c in ipairs(sec.controls) do if c.Refresh then c:Refresh() end end
-	local y = 0
-	for _, c in ipairs(sec.controls) do
-		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", sec.body, "TOPLEFT", 0, -y)
-		c:SetPoint("RIGHT", sec.body, "RIGHT", -10, 0)
-		y = y + c:GetHeight() + 4
-	end
-	sec.body:SetHeight(y + 10)
-end
+-- The layout above is shown in the Nolvus main window (the 2.x window, Shell\Options.lua), which
+-- turns each section into a page (Settings\MainPages.lua). The 3.0.18 basic-frame window is retired.
+NG.SettingsLayout = layout
+reshow = function() if NG.RefreshMain then NG:RefreshMain() end end
 
-local function paintNav(b, state)
-	local accent, highlight, textc = NG:Color("accent"), NG:Color("highlight"), NG:Color("text")
-	if state == "selected" then
-		NG:Fill(b.bg, accent, 0.35)
-		if b.bar then NG:Fill(b.bar, accent, 1); b.bar:Show() end
-		b.label:SetTextColor(accent[1], accent[2], accent[3], 1)
-	elseif state == "hover" then
-		NG:Fill(b.bg, highlight)
-		if b.bar then b.bar:Hide() end
-		b.label:SetTextColor(textc[1], textc[2], textc[3], 1)
-	else
-		NG:Fill(b.bg, { 0, 0, 0, 0 })
-		if b.bar then b.bar:Hide() end
-		b.label:SetTextColor(textc[1], textc[2], textc[3], 1)
-	end
-end
-
-local function showSection(i)
-	current, currentIndex = sections[i], i
-	for j, sec in ipairs(sections) do
-		sec.scroll:SetShown(i == j)
-		paintNav(navButtons[j], i == j and "selected" or "idle")
-	end
-	refreshSection(current)
-end
-
-local function build()
-	panel = CreateFrame("Frame", "NolvusGuidesSettingsPanel")
-	panel.name = "Nolvus Guides"
-	local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	title:SetPoint("TOPLEFT", 16, -14)
-	title:SetText("Nolvus Guides")
-	local ver = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	ver:SetPoint("LEFT", title, "RIGHT", 10, -2)
-	ver:SetText("v" .. NG.version)
-
-	local nav = CreateFrame("Frame", "NolvusGuidesSettingsNav", panel)
-	nav:SetPoint("TOPLEFT", 12, -50)
-	nav:SetPoint("BOTTOMLEFT", 12, 12)
-	nav:SetWidth(168)
-	nav.bg = NG:Solid(nav, "BACKGROUND", NG:Color("list"))
-	nav.bg:SetAllPoints()
-	NG:Fill(nav.bg, NG:Color("list"), 0.45)
-
-	local ROW_H = 26
-	for i, def in ipairs(layout) do
-		local b = CreateFrame("Button", "NolvusGuidesSettingsNav" .. i, nav)
-		b:SetHeight(ROW_H)
-		b:SetPoint("TOPLEFT", 0, -(i - 1) * (ROW_H + 2))
-		b:SetPoint("RIGHT", nav, "RIGHT", 0, 0)
-		b:EnableMouse(true)
-		b:RegisterForClicks("LeftButtonUp")
-		b.bg = NG:Solid(b, "BACKGROUND", { 0, 0, 0, 0 })
-		b.bg:SetAllPoints()
-		b.bar = NG:Solid(b, "ARTWORK", NG:Color("accent"))
-		b.bar:SetPoint("TOPLEFT")
-		b.bar:SetPoint("BOTTOMLEFT")
-		b.bar:SetWidth(3)
-		b.bar:Hide()
-		b.label = NG:CreateText(b, "OVERLAY", 12)
-		b.label:SetPoint("LEFT", 12, 0)
-		b.label:SetPoint("RIGHT", -8, 0)
-		b.label:SetJustifyH("LEFT")
-		b.label:SetWordWrap(false)
-		NG:SetLabel(b.label, def.name, 12)
-		b:SetScript("OnClick", function() showSection(i) end)
-		b:SetScript("OnEnter", function(self)
-			if currentIndex ~= i then paintNav(self, "hover") end
-		end)
-		b:SetScript("OnLeave", function(self)
-			paintNav(self, currentIndex == i and "selected" or "idle")
-		end)
-		navButtons[i] = b
-
-		local scroll = CreateFrame("ScrollFrame", "NolvusGuidesSettingsPage" .. i, panel, "UIPanelScrollFrameTemplate")
-		scroll:SetPoint("TOPLEFT", nav, "TOPRIGHT", 16, 0)
-		scroll:SetPoint("BOTTOMRIGHT", -30, 12)
-		local body = CreateFrame("Frame", nil, scroll)
-		body:SetSize(420, 10)
-		scroll:SetScrollChild(body)
-		scroll:SetScript("OnSizeChanged", function(_, w) body:SetWidth(w) end)
-		scroll:Hide()
-		sections[i] = { scroll = scroll, body = body, name = def.name, controls = def.build(body) }
-	end
-
-	panel:SetScript("OnShow", function() showSection(currentIndex) end)
-	NG:Watch(nil, function()
-		if not panel:IsVisible() then return end
-		refreshSection(current)
-		for j, b in ipairs(navButtons) do
-			paintNav(b, currentIndex == j and "selected" or "idle")
-		end
-		if nav.bg then NG:Fill(nav.bg, NG:Color("list"), 0.45) end
-	end)
-
-	reshow = function() if panel:IsVisible() then showSection(currentIndex) end end
-
-	-- Our own main window, built from the game's basic frame art.
-	main = CreateFrame("Frame", "NolvusGuidesMainWindow", UIParent, "BasicFrameTemplateWithInset")
-	main:SetSize(780, 600)
-	main:SetFrameStrata("HIGH")
-	main:SetClampedToScreen(true)
-	main:SetMovable(true)
-	main:EnableMouse(true)
-	main:RegisterForDrag("LeftButton")
-	main:SetScript("OnDragStart", function(self) self:StartMoving() end)
-	main:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		NG:SavePosition("mainWindow", self)
-	end)
-	main.title = main:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	main.title:SetPoint("TOP", 0, -5)
-	main.title:SetText("Nolvus Guides")
-	NG:RestorePosition("mainWindow", main, "CENTER", 0, 0)
-	NG:Watch({ "position:mainWindow" }, function() NG:RestorePosition("mainWindow", main, "CENTER", 0, 0) end)
-	tinsert(UISpecialFrames, "NolvusGuidesMainWindow")
-	panel:SetParent(main)
-	panel:ClearAllPoints()
-	panel:SetPoint("TOPLEFT", 6, -26)
-	panel:SetPoint("BOTTOMRIGHT", -8, 6)
-	panel:Show()
-	main:Hide()
-
-	-- Options > AddOns > Nolvus Guides keeps one button that opens our window.
-	local stub = CreateFrame("Frame", "NolvusGuidesSettingsStub")
-	stub.name = "Nolvus Guides"
-	local st = stub:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	st:SetPoint("TOPLEFT", 16, -14)
-	st:SetText("Nolvus Guides")
-	local open = CreateFrame("Button", nil, stub, "UIPanelButtonTemplate")
-	open:SetSize(240, 26)
-	open:SetPoint("TOPLEFT", st, "BOTTOMLEFT", 0, -16)
-	open:SetText("Open the Nolvus Guides window")
-	open:SetScript("OnClick", function()
-		if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then HideUIPanel(SettingsPanel) end
-		NG:OpenSettings(true)
-	end)
-	if Settings and Settings.RegisterCanvasLayoutCategory then
-		local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, stub, "Nolvus Guides")
-		if ok and cat then
-			pcall(Settings.RegisterAddOnCategory, cat)
-			category = cat
-		end
-	end
-end
+local function U() return NG.Legacy and NG.Legacy.UI end
 
 -- Opens (or closes) the Nolvus main window. show = true always opens it.
 function NG:OpenSettings(show)
-	if not main then return end
-	if show or not main:IsShown() then
-		main:Show()
-		main:Raise()
-	else
-		main:Hide()
+	local ui = U()
+	if not (ui and ui.ShowOptions) then return end
+	local win = ui.Options and ui.Options.frame
+	if not show and win and win:IsShown() then
+		win:Hide()
+		return
 	end
+	ui.ShowOptions()
 end
 
 function NG:OpenMainSection(name)
-	if not main then return end
-	for i, sec in ipairs(sections) do
-		if sec.name == name then currentIndex = i end
-	end
-	NG:OpenSettings(true)
-	showSection(currentIndex)
+	local ui = U()
+	if not (ui and ui.ShowOptions) then return end
+	ui.ShowOptions(NG.MainPageKey and NG.MainPageKey(name) or nil)
 end
-
-NG:AddModule("Settings", build)

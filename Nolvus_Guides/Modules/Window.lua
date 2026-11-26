@@ -454,13 +454,31 @@ local function clampWindow()
 	end
 end
 
+-- Scale change keeps the top-left corner on the same screen spot (offsets are in the frame's own
+-- scale), and the saved spot follows, so /reload puts it back exactly there.
+local function applyScale(s)
+	local old = win:GetScale() or 1
+	if math.abs(old - s) < 1e-4 then return end
+	local left, top = win:GetLeft(), win:GetTop()
+	win:SetScale(s)
+	if left and top then
+		win:ClearAllPoints()
+		win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / s, top * old / s)
+		if NG.db.positions.window then NG:SavePosition("window", win) end
+	end
+end
+
 function NG:RefreshWindow()
 	if not win then return end
+	-- Never re-anchor or resize while the window is being dragged or sized: that is what threw it
+	-- around the screen. The refresh runs once the drag ends.
+	if win.moving or win.sizing then win.refreshLater = true; return end
+	win.refreshLater = nil
 	local show = self:Get("showWindow") and not self:IsSuppressed()
 	win:SetShown(show)
 	if not show then return end
 	self:PinFrame(win)
-	win:SetScale(self:Get("windowScale"))
+	applyScale(self:Get("windowScale"))
 	self:RefreshColors()
 	self:SetLabel(header.title, guideTitle())
 	local steps, current = visibleSteps()
@@ -502,6 +520,22 @@ local function setPreview(on)
 	end
 end
 
+-- Move: the game drags the window; when you let go it is re-anchored at its top-left corner and
+-- that spot is saved (offsets in the window's own scale).
+local function startMove()
+	if not win or NG:Get("lockFrames") or win.sizing then return end
+	win.moving = true
+	win:StartMoving()
+end
+local function stopMove()
+	if not (win and win.moving) then return end
+	win:StopMovingOrSizing()
+	if win.SetUserPlaced then win:SetUserPlaced(false) end
+	win.moving = nil
+	NG:SavePosition("window", win)
+	if win.refreshLater then NG:RefreshWindow() end
+end
+
 -- Build ---------------------------------------------------------------------
 NG:AddModule("Window", function()
 	win = CreateFrame("Frame", "NolvusGuidesWindow", UIParent)
@@ -517,10 +551,15 @@ NG:AddModule("Window", function()
 	end
 	win:EnableMouse(true)
 	win:RegisterForDrag("LeftButton")
-	win:SetScript("OnDragStart", function(self) if not NG:Get("lockFrames") then self:StartMoving() end end)
-	win:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); NG:SavePosition("window", self) end)
+	-- Our own saved spot is the only one: the game's layout cache must not move it at login.
+	if win.SetDontSavePosition then win:SetDontSavePosition(true) end
+	win:SetScript("OnDragStart", startMove)
+	win:SetScript("OnDragStop", stopMove)
+	win:HookScript("OnHide", stopMove)
 	win.bg = solid(win); win.bg:SetAllPoints()
 	win.edges = border(win)
+	-- the scale first: the saved offsets are in the window's own scale
+	win:SetScale(NG:Get("windowScale") or 1)
 	NG:RestorePosition("window", win, "LEFT", 20, 40, true)
 
 	header = CreateFrame("Frame", nil, win)
@@ -544,8 +583,8 @@ NG:AddModule("Window", function()
 	-- Header also drags the window.
 	header:EnableMouse(true)
 	header:RegisterForDrag("LeftButton")
-	header:SetScript("OnDragStart", function() if not NG:Get("lockFrames") then win:StartMoving() end end)
-	header:SetScript("OnDragStop", function() win:StopMovingOrSizing(); NG:SavePosition("window", win) end)
+	header:SetScript("OnDragStart", startMove)
+	header:SetScript("OnDragStop", stopMove)
 
 	footer = CreateFrame("Frame", nil, win)
 	footer:SetPoint("BOTTOMLEFT", PAD, PAD); footer:SetPoint("BOTTOMRIGHT", -PAD, PAD)
@@ -575,24 +614,28 @@ NG:AddModule("Window", function()
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	grip:SetScript("OnMouseDown", function()
-		if NG:Get("lockFrames") then return end
+	grip:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" or NG:Get("lockFrames") or win.sizing then return end
+		NG:PinFrame(win) -- top-left fixed: only the bottom-right corner follows the mouse
 		win.sizing = true
-		NG:PinFrame(win)
 		win:StartSizing("BOTTOMRIGHT")
 	end)
-	grip:SetScript("OnMouseUp", function()
+	local function stopSizing()
+		if not win.sizing then return end
 		win:StopMovingOrSizing()
+		if win.SetUserPlaced then win:SetUserPlaced(false) end
+		win.sizing = nil
 		NG:PinFrame(win)
 		clampWindow()
 		NG:SavePosition("window", win)
-		win.sizing = nil
 		local steps, current = visibleSteps()
 		layoutCard(steps, current)
 		if NG:Get("showStepList") then layoutList(steps, current) end
 		updateScrollBar()
-		NG:PinFrame(win)
-	end)
+		if win.refreshLater then NG:RefreshWindow() end
+	end
+	grip:SetScript("OnMouseUp", stopSizing)
+	grip:SetScript("OnHide", stopSizing)
 
 	card = newBlock(win)
 	card:SetHeight(40)
@@ -628,18 +671,19 @@ NG:AddModule("Window", function()
 	list.empty:SetPoint("CENTER")
 	NG:SetLabel(list.empty, "No steps")
 
-	-- Re-wrap text when the window is resized. Do not change the frame size
-	-- or its anchor here, or the window will jump.
+	-- Re-wrap text as the window is resized, live while sizing, at most once per frame. Never change
+	-- the frame size or its anchor here, or the window will jump.
 	local pending
 	win:SetScript("OnSizeChanged", function()
-		if win.sizing or pending then return end
+		if pending then return end
 		pending = true
-		C_Timer.After(0.05, function()
+		C_Timer.After(0, function()
 			pending = nil
 			if not win:IsShown() then return end
 			local steps, current = visibleSteps()
 			layoutCard(steps, current)
 			if NG:Get("showStepList") then layoutList(steps, current) end
+			if win.sizing then updateScrollBar() end
 		end)
 	end)
 

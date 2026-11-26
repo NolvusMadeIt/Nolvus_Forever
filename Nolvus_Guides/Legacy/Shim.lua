@@ -22,8 +22,39 @@ function L.RegisterDefaults(group, defaults)
 	walk(group, defaults)
 end
 function L.Get(path) return NG:Get(path) end
-function L.Set(path, value) NG:Set(path, value) end
+function L.Set(path, value)
+	-- nil means "back to default": store the default so every watcher gets a real value.
+	if value == nil then value = NG.defaults[path] end
+	NG:Set(path, value)
+end
+function L.GetDefault(path) return NG.defaults[path] end
 function L.DB() return NG.db end
+L.version = NG.version
+L.stage = nil
+L.NEW = {}
+L.UI = { Report = { SidebarLink = function() end }, Thanks = { HeaderLink = function() end } }
+function L.GamepadUI() return false end
+function L.IsAddOnLoaded(name) return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) or false end
+function L.CloseOnEscape(name)
+	if UISpecialFrames and name then tinsert(UISpecialFrames, name) end
+end
+function L.Safe(fn)
+	if fn == nil then return nil end
+	return function(...)
+		local ok, err = pcall(fn, ...)
+		if not ok and geterrorhandler then geterrorhandler()(err) end
+	end
+end
+local initQueue, initDone = {}, false
+function L.OnInit(fn)
+	if initDone then pcall(fn) else initQueue[#initQueue + 1] = fn end
+end
+NG:AddModule("Legacy", function()
+	initDone = true
+	for _, fn in ipairs(initQueue) do pcall(fn) end
+	initQueue = {}
+end)
+
 
 -- Event bus between the 2.x files.
 function L.On(name, fn)
@@ -86,6 +117,16 @@ function Compat.IsSpellKnown(id)
 	local ok, v = pcall(C_SpellBook.IsSpellKnown, id)
 	return ok and v and true or false
 end
+function Compat.SpellLink(id)
+	if C_Spell and C_Spell.GetSpellLink then return C_Spell.GetSpellLink(id) end
+	return GetSpellLink and GetSpellLink(id) or nil
+end
+function Compat.RequestSpell(id)
+	if C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, id) end
+end
+function Compat.RequestItem(id)
+	if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
 function Compat.AddOnPresent(name)
 	local A = C_AddOns
 	if not A then return false end
@@ -104,6 +145,7 @@ L.Names = {
 -- Item tooltip lines through the game's TooltipDataProcessor.
 local itemLines = {}
 L.Hooks = {
+	OnItemClick = function() end,
 	ItemLines = function(name, fn) itemLines[#itemLines + 1] = fn end,
 	AddLine = function(tt, left, right, lr, lg, lb, rr, rg, rb)
 		if right then tt:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb) else tt:AddLine(left, lr, lg, lb) end
@@ -120,7 +162,7 @@ if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and
 end
 
 NG:Watch(nil, function(key)
-	if type(key) == "string" and key:sub(1, 5) == "gear." then L.Fire("SETTING_CHANGED", key) end
+	if type(key) == "string" then L.Fire("SETTING_CHANGED", key) end
 end)
 
 NG.Legacy = L

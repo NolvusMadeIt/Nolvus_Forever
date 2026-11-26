@@ -36,7 +36,29 @@ local ICONS = {
 local NATIVE = 128
 local BASE   = 64                -- size at arrowScale 1; scale 2.0 = native 128 px
 
-local arrow, tex, dot, label, sub
+local arrow, tex, dot, label, sub, etaFs
+
+-- Text the way Dugi's arrow shows it (arrow.lua 447-457, 1923-1988): the name in white, the
+-- distance and the time in the game's gold, all with the game's drop shadow and no outline;
+-- the time 8 px right of the distance, the pair centred under the name.
+local lastEtaW
+local function status(dist, eta)
+	NG:SetLabel(sub, dist)
+	NG:SetLabel(etaFs, eta or "")
+	local w = (eta and eta ~= "") and ((etaFs:GetStringWidth() or 0) + 8) or 0
+	if w ~= lastEtaW then
+		lastEtaW = w
+		sub:ClearAllPoints()
+		sub:SetPoint("TOP", label, "BOTTOM", -w / 2, 0)
+	end
+end
+
+local function styleText(fs, size, r, g, b)
+	NG:StyleText(fs, size)
+	fs:SetTextColor(r, g, b, 1)
+	if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
+	if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
+end
 local target          -- the point the arrow is on: { mapID, x, y, title, radius, key, icon, manual }
 local manual = {}     -- your own waypoints, first = the one the arrow points at
 NG.manual = manual
@@ -376,7 +398,7 @@ end
 
 local function arrived(text)
 	tex:SetAlpha(0.35)
-	NG:SetLabel(sub, text)
+	status(text)
 	if orbiting() then placeOrbit(0) end
 end
 
@@ -386,12 +408,12 @@ local function update(_, dt)
 	elapsed = 0
 	local facing = GetPlayerFacing()
 	if not (facing and target) then
-		tex:SetAlpha(0.25); NG:SetLabel(sub, "No position here")
+		tex:SetAlpha(0.25); status("No position here")
 		return
 	end
 	local east, north, dist = NG:Offset(target.mapID, target.x, target.y)
 	if not east then
-		tex:SetAlpha(0.25); NG:SetLabel(sub, "Different continent")
+		tex:SetAlpha(0.25); status("Different continent")
 		return
 	end
 	if target.corpse then
@@ -441,11 +463,7 @@ local function update(_, dt)
 	if orbiting() then placeOrbit(angle) end
 	if etaTarget ~= target then resetEta(target) end
 	sampleEta(dist)
-	if etaText then
-		NG:SetLabel(sub, string.format("%d yd  %s", dist + 0.5, etaText))
-	else
-		NG:SetLabel(sub, string.format("%d yd", dist + 0.5))
-	end
+	status(string.format("%d yd", dist + 0.5), etaText)
 end
 
 function NG:RefreshArrow()
@@ -459,8 +477,10 @@ function NG:RefreshArrow()
 	if self:Get("arrowDirColor") then lastTint = nil else untint() end
 	arrow:SetMovable(not self:Get("lockFrames") and not orbiting())
 	local ts = self:Get("arrowTextSize")
-	self:StyleText(label, ts, "OUTLINE")
-	self:StyleText(sub, math.max(8, ts - 1), "OUTLINE")
+	styleText(label, ts, 1, 1, 1)
+	styleText(sub, ts, 1, 0.82, 0)
+	styleText(etaFs, ts, 1, 0.82, 0)
+	lastEtaW = nil
 	self:SetLabel(label, target and target.title or "")
 	local icon, crop
 	if target and target.icon and self.StepIconPath then icon, crop = self.StepIconPath(target.icon) end
@@ -528,13 +548,17 @@ NG:AddModule("Arrow", function()
 	dot:SetSize(20, 20)
 	dot:SetPoint("CENTER", arrow, "CENTER", 0, -arrowSize() * 0.5 - 4)
 	dot:Hide()
-	label = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"), "OUTLINE")
-	label:SetPoint("TOP", arrow, "BOTTOM", 0, -2)
-	label:SetWidth(260)
+	label = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"))
+	label:SetPoint("TOP", arrow, "BOTTOM", 0, -5)
+	label:SetWidth(400)
 	label:SetWordWrap(true)
-	sub = NG:CreateText(arrow, "OVERLAY", math.max(8, NG:Get("arrowTextSize") - 1), "OUTLINE")
-	sub:SetPoint("TOP", label, "BOTTOM", 0, -1)
-	sub:SetTextColor(1, 0.82, 0)
+	sub = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"))
+	sub:SetPoint("TOP", label, "BOTTOM", 0, 0)
+	etaFs = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"))
+	etaFs:SetPoint("LEFT", sub, "RIGHT", 8, 0)
+	styleText(label, NG:Get("arrowTextSize"), 1, 1, 1)
+	styleText(sub, NG:Get("arrowTextSize"), 1, 0.82, 0)
+	styleText(etaFs, NG:Get("arrowTextSize"), 1, 0.82, 0)
 	NG:RestorePosition("arrow", arrow, "TOP", 0, -120)
 	arrow:Hide()
 
