@@ -1,6 +1,7 @@
 -- Nolvus Guides: core. Saved settings, change notifications, events, slash commands.
 local ADDON, NG = ...
 _G.NolvusGuides = NG
+NG.Lazy = NG.Lazy or {} -- big data tables, built on first use
 
 NG.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "?"
 
@@ -89,6 +90,27 @@ NG.defaults = {
 	partySync       = false,     -- send and show party members' guide step (addon channel, no chat)
 	groupQuests     = "always",  -- group-quest steps: always, only in a group, never
 	dungeonSteps    = "always",  -- dungeon steps: always, only in a group, never
+	travelRouter    = true,      -- work out the quickest way to the guide point (flights, boats, portals, hearth)
+	travelArrow     = false,     -- point the arrow at the first stop of that route (flight master, dock)
+	travelTracker   = true,      -- show the route in a Travel block in the quest tracker
+	travelFlights   = true,      -- use flight paths this character has learned
+	travelShips     = true,      -- use boats, zeppelins, the tram and portals
+	travelHearth    = true,      -- use the hearthstone when it is ready
+	mapIconsWorld   = true,      -- Nolvus icons on the world map
+	mapIconsMinimap = true,      -- the same icons on the minimap
+	iconSize        = 1.0,       -- icon size on both maps
+	iconFlight      = true,      -- flight masters (learned / not learned)
+	iconQuestGivers = true,      -- quest givers with quests you can take now
+	iconTurnIns     = true,      -- where to turn in finished quests
+	iconQuestTargets = true,     -- mobs, items and objects for quests in your log
+	iconVendors     = true,      -- vendors
+	iconTrainers    = true,      -- trainers
+	iconInns        = true,      -- innkeepers
+	iconRares       = true,      -- rare mobs
+	iconDungeons    = true,      -- dungeon and raid entrances
+	iconZoneLevels  = true,      -- zone names with level ranges on continent maps and the map title
+	iconLowLevel    = false,     -- also show quest givers for grey (low level) quests
+	gearPawnText    = "",        -- Pawn scale string waiting to be imported
 	showCorpseArrow = true,      -- point the arrow at your corpse while you are dead or a ghost
 	waypointSound   = true,      -- short ping when a waypoint or guide point is reached
 	arrowDirColor   = true,      -- tint the arrow by how well you face the target

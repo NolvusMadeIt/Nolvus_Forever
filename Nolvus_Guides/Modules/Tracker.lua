@@ -143,6 +143,16 @@ local function layoutContents(self)
 	end
 	if not self:LayoutBlock(block) then return end
 
+	local travel = NG.TravelLines and NG:TravelLines() or {}
+	if #travel > 0 then
+		local tb = self:GetBlock("travel")
+		tb:SetHeader("Travel")
+		for i, text in ipairs(travel) do
+			tb:AddObjective(i, text, nil, true, OBJECTIVE_DASH_STYLE_SHOW)
+		end
+		if not self:LayoutBlock(tb) then return end
+	end
+
 	local party = NG.PartyLines and NG:PartyLines() or {}
 	if #party > 0 then
 		local pb = self:GetBlock("party")

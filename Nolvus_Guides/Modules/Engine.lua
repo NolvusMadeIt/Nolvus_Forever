@@ -280,6 +280,25 @@ local function goalStatus(goal)
 		local rank = skillRank(goal.skillLine)
 		if rank and rank >= (goal.rank or 1) then return "done" end
 		status = "manual"
+	elseif (t == "skill" or t == "craft") and goal.skillLine then
+		-- Profession guides: reach a skill rank (skill) or craft until a rank (craft).
+		local want = t == "craft" and goal.untilSkill or goal.rank or goal.level or 1
+		local rank = skillRank(goal.skillLine)
+		if rank == nil then
+			status = "manual"
+		else
+			if rank >= want then return "done" end
+			have, need = rank, want
+			status = "open"
+		end
+	elseif t == "learn" and goal.spell then
+		local known
+		if C_SpellBook and C_SpellBook.IsSpellKnown then
+			local ok, v = pcall(C_SpellBook.IsSpellKnown, goal.spell)
+			if ok then known = v end
+		end
+		if known then return "done" end
+		status = "manual"
 	elseif t == "goto" and visited[goal._key] then
 		return "done"
 	elseif INFO[t] then
@@ -328,7 +347,10 @@ local function goalText(goal)
 	elseif t == "train" then
 		if goal.class then return "Train your class skills" end
 		return "Learn " .. (goal.skill or "the skill") .. (goal.npcName and (" from " .. goal.npcName) or "")
-	elseif t == "buy" then return "Buy " .. (goal.itemName or "")
+	elseif t == "buy" then return "Buy " .. (goal.count and goal.count > 1 and (goal.count .. " ") or "") .. (goal.itemName or "") .. (goal.npcName and (" from " .. goal.npcName) or "")
+	elseif t == "skill" then return "Reach " .. (goal.skill or "skill") .. " " .. tostring(goal.rank or goal.level or "")
+	elseif t == "craft" then return "Craft " .. (goal.spellName or goal.itemName or "") .. (goal.untilSkill and (" until skill " .. goal.untilSkill) or "")
+	elseif t == "learn" then return "Learn " .. (goal.spellName or "the recipe") .. (goal.npcName and (" from " .. goal.npcName) or "")
 	elseif t == "fly" then return "Fly to " .. (goal.location or "")
 	elseif t == "getfp" then return "Get the flight path" .. (goal.location and (" at " .. goal.location) or "")
 	elseif t == "sethome" then return "Set your hearthstone" .. (goal.location and (" at " .. goal.location) or "")
@@ -339,7 +361,7 @@ end
 
 local ICON = { accept = "accept", turnin = "turnin", complete = "complete", kill = "kill", collect = "collect",
 	interact = "interact", use = "use", talk = "talk", ["goto"] = "goto", level = "level", train = "train",
-	buy = "buy", fly = "fly", getfp = "getfp", sethome = "sethome", die = "die", note = "note" }
+	buy = "buy", skill = "train", craft = "use", learn = "train", fly = "fly", getfp = "getfp", sethome = "sethome", die = "die", note = "note" }
 
 -- One line per goal that applies to this character. Goals for a quest you do not have
 -- yet still show (they are coming up); an accept whose quest is not offered is dimmed.
@@ -756,7 +778,7 @@ local function starterFor()
 	local fallback
 	for _, r in ipairs(registry) do
 		local m = r.meta
-		if lower(m.faction) == player.faction then
+		if lower(m.faction) == player.faction and (m.category or "Leveling") == "Leveling" then
 			if type(m.races) == "table" and #m.races > 0 then
 				if listMatches(m.races, player.race, normRace) then return r end
 			elseif not fallback or (m.minLevel or 99) < (fallback.meta.minLevel or 99) then

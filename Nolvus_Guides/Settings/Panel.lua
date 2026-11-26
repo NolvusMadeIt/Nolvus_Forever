@@ -3,7 +3,8 @@
 -- Left: section list. Right: that section's controls. Every control writes one
 -- saved key; the module that owns the key reacts through NG:Watch.
 local _, NG = ...
-local W = NG.Widgets
+-- W is looked up on each call so another window can record the same layout (see Settings\Shell.lua).
+local W = setmetatable({}, { __index = function(_, k) return (NG.WidgetsOverride or NG.Widgets)[k] end })
 
 local panel, category, main
 local sections, navButtons, current, currentIndex = {}, {}, nil, 1
@@ -34,6 +35,62 @@ local GROUP_MODES = {
 }
 
 local reshow -- forward: redraw the visible section
+
+-- A line of text that is worked out again each time the page refreshes.
+local function Status(parent, fn)
+	if NG.WidgetsOverride and NG.WidgetsOverride.Status then return NG.WidgetsOverride.Status(parent, fn) end
+	local f = CreateFrame("Frame", nil, parent)
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	fs:SetPoint("TOPLEFT")
+	fs:SetPoint("RIGHT")
+	fs:SetJustifyH("LEFT")
+	fs:SetWordWrap(true)
+	f:SetHeight(18)
+	function f:Refresh()
+		fs:SetWidth(math.max(80, f:GetWidth() or 80))
+		fs:SetText(fn() or "")
+		f:SetHeight((fs:GetStringHeight() or 12) + 6)
+	end
+	return f
+end
+
+local function travelStatus()
+	local r = NG.TravelRoute and NG:TravelRoute()
+	local known = NG.KnownFlightCount and NG:KnownFlightCount() or 0
+	local head = string.format("Flight paths learned on this character: %d (open a flight master's map to update).", known)
+	if not r then return head .. "\nNo quicker route than walking to the current guide point." end
+	local lines = { head, "Current route:" }
+	for i, l in ipairs(r.legs) do lines[#lines + 1] = i .. ". " .. l.text end
+	lines[#lines + 1] = string.format("About %s%s", NG.FormatDuration(r.total), r.direct and (" (walking: " .. NG.FormatDuration(r.direct) .. ")") or "")
+	return table.concat(lines, "\n")
+end
+
+local function gearL() return NG.Legacy and NG.Legacy.Gear end
+
+local function specOptions()
+	local G = gearL()
+	local _, class = UnitClass("player")
+	local out = { { id = "auto", label = "Automatic (from your talents)" } }
+	local c = G and G.CLASSES and G.CLASSES[class]
+	for _, sp in ipairs(c and c.specs or {}) do out[#out + 1] = { id = sp.key, label = sp.label } end
+	for _, sc in ipairs(G and G.Scales and G.Scales.List(class) or {}) do
+		out[#out + 1] = { id = "custom:" .. sc.id, label = "Custom: " .. (sc.name or sc.id) }
+	end
+	return out
+end
+
+local gearMessage
+local function gearStatus()
+	local G = gearL()
+	if not G then return "" end
+	local _, label = G.GetSpec()
+	local info = G.GetWeightsInfo and G.GetWeightsInfo()
+	local lines = {}
+	lines[#lines + 1] = G.GetWeights() and ("Scoring with: " .. tostring(label or "?") .. (info and info.label and (" (" .. info.label .. ")") or ""))
+		or "No stat weights for this class yet: item tooltips fall back to the item-level check."
+	if gearMessage then lines[#lines + 1] = gearMessage end
+	return table.concat(lines, "\n")
+end
 
 local function zoneName(mapID)
 	local info = mapID and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
@@ -357,6 +414,80 @@ local layout = {
 			end)
 		end, "Abandons quests in your log that do not appear in this guide, one at a time. You will be asked to confirm."),
 	} end },
+	{ name = "Travel", build = function(p) return {
+		W.Note(p, "Works out the quickest way to the current guide point: walking, flight paths you have learned, boats, zeppelins, the tram, portals and your hearthstone. Flight times are the game's own. Walking is measured in straight lines."),
+		W.Header(p, "Router"),
+		W.Check(p, "travelRouter", "Travel router", "Find a quicker way than walking to the current guide point."),
+		W.Check(p, "travelTracker", "Show the route in the quest tracker", "A Travel block in the Guides tracker lists each leg and the time."),
+		W.Check(p, "travelArrow", "Point the arrow at the first stop", "When the route starts at a flight master, dock or portal, the arrow and pins go there first. Off keeps the arrow on the guide point."),
+		W.Header(p, "Use"),
+		W.Check(p, "travelFlights", "Flight paths", "Use flight paths this character has learned. Open a flight master's map once to record them."),
+		W.Check(p, "travelShips", "Boats, zeppelins, tram and portals", "Use the boats, zeppelins, the Deeprun Tram and city portals of your faction."),
+		W.Check(p, "travelHearth", "Hearthstone", "Use your hearthstone when it is ready and the inn it is set to is closer."),
+		W.Check(p, "flightTimer", "Flight timer", "While you are on a taxi, show the time left (from the game's flight times), or the time flown when the flight is not known."),
+		W.Header(p, "Now"),
+		Status(p, travelStatus),
+		W.Button(p, "Forget learned flight paths", function() NG:ForgetFlightPaths() end, "Clear this character's list of learned flight paths. It fills again the next time you open a flight master's map."),
+	} end },
+	{ name = "Gear Advisor", build = function(p) return {
+		W.Note(p, "Scores items with stat weights for your class and spec (Nolvus Guides leveling weights, mixed with wowsims Classic and SoD sims at higher levels; wowsims is MIT licensed). Item stats come from the game and from our item database."),
+		W.Header(p, "Advisor"),
+		W.Check(p, "gear.enabled", "Gear advisor", "Score gear with stat weights."),
+		W.Dropdown(p, "gear.spec." .. (select(2, UnitClass("player")) or "WARRIOR"), "Weights for", specOptions, "Automatic picks the spec you have the most talent points in. Custom scales come from a Pawn import below."),
+		W.Check(p, "gear.tooltip", "Upgrade line on item tooltips", "Shows how much better or worse an item is than what you wear in that slot."),
+		W.Check(p, "gear.pickTooltip", "Reward pick on item tooltips", "On a quest reward item, say if it is the best pick of that quest's rewards."),
+		W.Check(p, "gear.rewards", "Use the advisor for auto reward picks", "When Auto-pick a reward is on (Auto section), take the advisor's pick instead of the highest item level."),
+		W.Check(p, "gear.bagArrows", "Green arrow on bag upgrades", "Marks items in your bags that are upgrades, with the game's own green arrow."),
+		W.Check(p, "gear.hideForPawn", "Hide bag arrows when Pawn is installed", "Leave the bag arrows to Pawn if you use it."),
+		W.Check(p, "gear.useBags", "Count items in your bags", "Compare against the best item you carry as well as what you wear (weapons and off-hands)."),
+		W.Slider(p, "gear.minUpgrade", "Smallest upgrade to mark (%)", 0, 20, 1, "%d", "Upgrades smaller than this are not marked."),
+		W.Header(p, "Pawn import"),
+		W.Input(p, "gearPawnText", "Pawn scale string", "Paste a Pawn scale string, starting with ( Pawn: v1: \"Name\": ... ), then click Import."),
+		W.Button(p, "Import Pawn scale", function()
+			local G = gearL()
+			if not (G and G.Scales) then return end
+			local _, class = UnitClass("player")
+			local ok, res = G.Scales.Import(NG:Get("gearPawnText") or "", class)
+			gearMessage = ok and G.Scales.Summary(res) or G.Scales.ErrorText(res)
+			if ok then
+				NG:Set("gear.spec." .. res.class, "custom:" .. res.scale.id)
+				NG:Set("gearPawnText", "")
+			end
+			if reshow then reshow() end
+		end, "Adds the pasted scale as a custom scale for your class and uses it."),
+		W.Button(p, "Delete the chosen custom scale", function()
+			local G = gearL()
+			local _, class = UnitClass("player")
+			local id = tostring(NG:Get("gear.spec." .. class) or ""):match("^custom:(.+)$")
+			if not (G and id) then return end
+			confirm("Delete this custom scale?", function()
+				G.Scales.Delete(class, id)
+				NG:Set("gear.spec." .. class, "auto")
+				gearMessage = nil
+			end)
+		end, "Removes the custom scale picked in Weights for."),
+		W.Header(p, "Now"),
+		Status(p, gearStatus),
+	} end },
+	{ name = "Map Icons", build = function(p) return {
+		W.Note(p, "Icons from our own quest and world data on the world map and the minimap. Click any icon to set a waypoint there; the arrow points at it."),
+		W.Header(p, "Where"),
+		W.Check(p, "mapIconsWorld", "Show on the world map", "Nolvus icons on the world map."),
+		W.Check(p, "mapIconsMinimap", "Show on the minimap", "The same icons on the minimap, for your current zone."),
+		W.Slider(p, "iconSize", "Icon size", 0.6, 2.0, 0.05, "%.2f", "Size of the icons on both maps."),
+		W.Header(p, "Icons"),
+		W.Check(p, "iconFlight", "Flight masters", "Flight masters of your faction, grey when this character has not learned them. Right-click one, then hover another for the flight time."),
+		W.Check(p, "iconQuestGivers", "Quest givers", "Yellow ! where a quest you can take now starts."),
+		W.Check(p, "iconLowLevel", "Include low-level quests", "Also show quest givers for grey quests."),
+		W.Check(p, "iconTurnIns", "Turn-ins", "Yellow ? where a finished quest is turned in."),
+		W.Check(p, "iconQuestTargets", "Quest targets", "Mobs to kill, items to loot and objects to use for quests in your log, with your progress."),
+		W.Check(p, "iconVendors", "Vendors", "Vendors from our world data."),
+		W.Check(p, "iconTrainers", "Trainers", "Class and profession trainers."),
+		W.Check(p, "iconInns", "Innkeepers", "Innkeepers."),
+		W.Check(p, "iconRares", "Rare mobs", "Known rare mob spots."),
+		W.Check(p, "iconDungeons", "Dungeon entrances", "Dungeon and raid entrances with their level range."),
+		W.Check(p, "iconZoneLevels", "Zone level ranges", "Zone names with their level range on continent maps, and the level range in the map title (from the game's own map data)."),
+	} end },
 	{ name = "Advanced", build = function(p) return {
 		W.Slider(p, "updateInterval", "Arrow update interval (ms)", 16, 250, 1, "%d",
 			"How often the arrow redraws while it is on screen. Higher uses less CPU. It does nothing while the arrow is hidden."),
@@ -370,6 +501,8 @@ local layout = {
 		W.Note(p, "Version " .. (NG.version or "?") .. "."),
 		W.Note(p, "The four waypoint arrow icons are our own high-res drawings of Forever in-game arrows (nav, super-tracker, quest, vignette)."),
 		W.Note(p, "Based on RestedXP Guides, CC BY-NC-SA 4.0"),
+		W.Note(p, "Gear advisor weights: Nolvus Guides leveling weights mixed with wowsims (Classic and Season of Discovery sims), MIT licence."),
+		W.Note(p, "Quest, NPC, item and world data: NGForeverDB (ForeverDB.net, Forever client tables and the credited open Forever data). Travel data: Nolvus 2.x, flight times from the game client."),
 		W.Note(p, "Includes the Nolvus Guides leveling guides: your race's starting zone, then the zone chain to level 60. Steps complete on their own as you accept, finish and turn in quests."),
 	} end },
 }

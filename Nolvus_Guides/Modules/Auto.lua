@@ -58,6 +58,14 @@ local function pickReward()
 	local n = GetNumQuestChoices and GetNumQuestChoices() or 0
 	if n <= 1 then return 1 end
 	if not NG:Get("autoReward") then return end
+	-- Gear advisor (stat weights): take its pick when it has weights for your class.
+	local G = NG.Legacy and NG.Legacy.Gear
+	if G and NG:Get("gear.rewards") and G.IsEnabled() and G.GetWeights and G.GetWeights() and G.RankChoices then
+		local links = {}
+		for i = 1, n do links[i] = GetQuestItemLink and GetQuestItemLink("choice", i) or false end
+		local ok, _, pick = pcall(G.RankChoices, links)
+		if ok and pick then return pick end
+	end
 	local best, bestScore
 	for i = 1, n do
 		local link = GetQuestItemLink and GetQuestItemLink("choice", i)

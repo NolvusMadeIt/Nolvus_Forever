@@ -23,7 +23,7 @@ local function onMerchant()
 	end
 end
 
--- Flight timer (elapsed while you are on a taxi; no predicted duration database) -
+-- Flight timer (time left from the client's flight times; elapsed when the flight is unknown) -
 local flight
 local function ensureFlight()
 	if flight then return flight end
@@ -55,7 +55,14 @@ local function flightTick()
 	if on then
 		flightStart = flightStart or GetTime()
 		local sec = math.floor(GetTime() - flightStart)
-		f.text:SetText(string.format("In flight  %d:%02d", math.floor(sec / 60), sec % 60))
+		local eta = NG.FlightETA and NG:FlightETA()
+		if eta then
+			-- The client's own flight times (Data\Travel), counted from when you took off.
+			local left = math.max(0, math.floor(eta.seconds - (GetTime() - eta.start)))
+			f.text:SetText(string.format("Landing in  %d:%02d", math.floor(left / 60), left % 60))
+		else
+			f.text:SetText(string.format("In flight  %d:%02d", math.floor(sec / 60), sec % 60))
+		end
 		f:Show()
 	else
 		flightStart = nil

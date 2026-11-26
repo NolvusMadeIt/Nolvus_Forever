@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides
 ## Notes: Leveling guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.18
+## Version: 3.0.19
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
@@ -10,6 +10,25 @@
 
 Core.lua
 Theme.lua
+Legacy\Shim.lua
+Data\Travel\TravelData.lua
+Data\WorldData\Services.lua
+Data\QuestDB\Quests.lua
+Data\QuestDB\Npcs.lua
+Data\QuestDB\Objects.lua
+Data\QuestDB\Items.lua
+Data\ItemDB\Items.lua
+Data\ItemDB\Forever.lua
+Gear\ItemDB.lua
+Gear\Weights.lua
+Gear\SpecData.lua
+Gear\PawnStats.lua
+Gear\Pawn.lua
+Gear\Gear.lua
+Gear\Tooltip.lua
+Gear\Bags.lua
+Gear\Rewards.lua
+Gear\Picks.lua
 Modules\Window.lua
 Modules\Arrow.lua
 Modules\Pins.lua
@@ -29,6 +48,8 @@ Modules\Sticky.lua
 Modules\Rares.lua
 Modules\Gear.lua
 Modules\Party.lua
+Modules\Travel.lua
+Modules\MapIcons.lua
 Guides\Alliance_02_Westfall.lua
 Guides\Alliance_03_Darkshore.lua
 Guides\Alliance_03_Darkshore_Return.lua
@@ -94,3 +115,5 @@ Guides\Horde_Skyborne_01_Zephras_Isle.lua
 Guides\Horde_Tauren_01_Mulgore.lua
 Guides\Horde_Troll_01_Durotar.lua
 Guides\Horde_Undead_01_Tirisfal_Glades.lua
+Guides\Professions\Professions_Alliance.lua
+Guides\Professions\Professions_Horde.lua

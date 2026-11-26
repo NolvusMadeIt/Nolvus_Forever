@@ -18,9 +18,18 @@ local FONT_OBJECTS = {
 	GameFontNormalLarge = "Fonts\\FRIZQT__.TTF",
 	GameFontNormalHuge = "Fonts\\FRIZQT__.TTF",
 	GameFontDisableSmall = "Fonts\\FRIZQT__.TTF",
+	GameFontGreen = "Fonts\\FRIZQT__.TTF",
+	GameFontDisable = "Fonts\\FRIZQT__.TTF",
+	GameFontHighlightSmall = "Fonts\\FRIZQT__.TTF",
+	GameFontNormalSmall = "Fonts\\FRIZQT__.TTF",
+	NumberFontNormal = "Fonts\\FRIZQT__.TTF",
 }
 local VALID_TEXTURES = {
 	["Interface\\Icons\\INV_Misc_Book_09"] = true,
+	["Interface\\Minimap\\Minimap-QuestArrow"] = true,
+	["Interface\\Cursor\\Taxi"] = true, ["Interface\\Cursor\\Buy"] = true, ["Interface\\Cursor\\Trainer"] = true,
+	["Interface\\Cursor\\Innkeeper"] = true,
+	["Interface\\QuestFrame\\UI-QuestTitleHighlight"] = true,
 	["Interface\\Buttons\\UI-OptionsButton"] = true,
 	["Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up"] = true,
 	["Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight"] = true,
@@ -378,6 +387,10 @@ local function Frame(kind, name, parent, inherit)
 	function o:SetupMenu() end
 	function o:GenerateMenu() end
 	function o:SetScrollChild() end
+	function o:Raise() end
+	function o:SetMovable() end
+	function o:StartMoving() end
+	function o:StopMovingOrSizing() end
 	function o:LockHighlight() end
 	function o:UnlockHighlight() end
 	function o:GetID() return o._id end
@@ -395,11 +408,28 @@ local function Frame(kind, name, parent, inherit)
 		end
 	end
 	if kind == "Frame" and name == "WorldMapFrame" then o.ScrollContainer = Frame("Frame") end
+	if kind == "EditBox" then
+		local txt = ""
+		function o:SetAutoFocus() end
+		function o:SetText(t) txt = t or "" end
+		function o:GetText() return txt end
+		function o:HasFocus() return false end
+		function o:ClearFocus() end
+		function o:SetMaxLetters() end
+	end
+	if kind == "PlayerModel" then
+		function o:SetUnit() end
+		function o:ClearModel() end
+		function o:SetCreature() end
+	end
 	return o
 end
 
 -- Globals -----------------------------------------------------------------
 _G.CreateFrame = function(kind, name, parent, inherit) return Frame(kind, name, parent, inherit) end
+_G.tinsert = _G.tinsert or table.insert
+_G.UISpecialFrames = _G.UISpecialFrames or {}
+_G.issecretvalue = nil
 _G.UIParent = Frame("Frame", "UIParent")
 UIParent:SetSize(1920, 1080)
 UIParent:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
@@ -986,6 +1016,8 @@ local function freshEngine(race, level, done)
 	function N:On(e, f) handlers[e] = handlers[e] or {}; table.insert(handlers[e], f) end
 	function N:LoadGuide(v) self.guide = v end
 	function N:Refresh() end
+	function N:Watch() end
+	function N:Get() return nil end
 	assert(loadfile(ADDON_DIR .. "Modules/Engine.lua"))("Nolvus_Guides", N)
 	local toc = io.open(ADDON_DIR .. "Nolvus_Guides.toc"):read("*a")
 	for f in toc:gmatch("Guides\\([%w_]+%.lua)") do assert(loadfile(ADDON_DIR .. "Guides/" .. f))("Nolvus_Guides", N) end

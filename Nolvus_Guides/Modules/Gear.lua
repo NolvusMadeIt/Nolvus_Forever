@@ -37,6 +37,9 @@ end
 
 local function onItem(tooltip)
 	if not NG:Get("gearUpgrade") then return end
+	-- When the stat-weight advisor already writes its line for this class, skip the item-level line.
+	local G = NG.Legacy and NG.Legacy.Gear
+	if G and G.IsEnabled() and NG:Get("gear.tooltip") and G.GetWeights and G.GetWeights() then return end
 	if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
 	if not tooltip.GetItem then return end
 	local _, link = tooltip:GetItem()
