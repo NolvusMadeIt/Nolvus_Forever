@@ -7,8 +7,6 @@ local wrap = Nav.WrapAngle
 local MEDIA = Nav.MEDIA
 
 local SAMPLE_INTERVAL = 0.05
-local DAMPING = 12
-local MAX_TURN = 3.5
 local CLOSE_RANGE = 250
 local DIAL = 64
 
@@ -194,10 +192,7 @@ Nav.arrow = Arrow
 local mode
 local accum = 0
 local curAngle = 0
-local goalAngle = 0
-local curBearing = 0
 local hasAngle = false
-local byBearing = false
 
 local function facing()
 	local C = ns.Compat
@@ -477,15 +472,14 @@ local function sample(elapsed)
 
 	setMode("travel")
 	if angle then
-		local f = facing()
-		local bearing = f and wrap(angle + f) or angle
-		if not hasAngle or byBearing ~= (f ~= nil) then
-			byBearing = f ~= nil
-			curBearing, hasAngle = bearing, true
-			curAngle = angle
+		Nav.SetHeading(angle)
+		hasAngle = true
+		-- A zero-elapsed refresh (show, settings, tests) snaps both arrows to
+		-- the shared heading. Regular ticks leave the damping to OnUpdate.
+		if not elapsed or elapsed == 0 then
+			curAngle = Nav.AdvanceHeading(0) or angle
 			setRotation(curAngle)
 		end
-		goalAngle = bearing
 	end
 
 	local yards = floor(dist + 0.5)
@@ -532,16 +526,8 @@ frame:SetScript("OnUpdate", ns.Safe(function(_, elapsed)
 		if not sample(step) then return end
 	end
 	if mode == "travel" and hasAngle then
-		local diff = wrap(goalAngle - curBearing)
-		if abs(diff) > 1e-4 then
-			local step = diff * (1 - exp(-elapsed * DAMPING))
-			local cap = MAX_TURN * elapsed
-			if step > cap then step = cap elseif step < -cap then step = -cap end
-			curBearing = wrap(curBearing + step)
-		end
-		local f = byBearing and facing()
-		local shown = f and wrap(curBearing - f) or curBearing
-		if abs(wrap(shown - curAngle)) > 1e-4 then
+		local shown = Nav.AdvanceHeading(elapsed)
+		if shown and abs(wrap(shown - curAngle)) > 1e-4 then
 			curAngle = shown
 			setRotation(curAngle)
 		end

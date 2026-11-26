@@ -135,6 +135,13 @@ local aimC, aimX, aimY, aimFor, aimInside
 local floorHint
 local firing = false
 local ticker
+-- Smoothed on-screen heading shared by the HUD arrow and the around-you ring.
+local HEAD_DAMPING, HEAD_MAX_TURN = 12, 3.5
+local headRel, headWorld, headGoal, headHas, headByFacing, headTime = 0, 0, nil, false, false, nil
+
+local function resetHeading()
+	headRel, headWorld, headGoal, headHas, headByFacing, headTime = 0, 0, nil, false, false, nil
+end
 
 local function resolve()
 	tC, tX, tY, tZ = nil, nil, nil, nil
@@ -171,6 +178,7 @@ local function apply(shouldAnnounce)
 	if new ~= target then aimC, aimX, aimY, aimFor, aimInside = nil, nil, nil, nil, nil end
 	target = new
 	arrived = false
+	resetHeading()
 	resolve()
 	updateTicker()
 	local T = Nav.travel
@@ -424,6 +432,66 @@ function Nav.Sample()
 end
 
 function Nav.FloorHint() return floorHint end
+
+local function playerFacing()
+	local C = ns.Compat
+	return C and C.GetPlayerFacing and C.GetPlayerFacing() or nil
+end
+
+-- relative is Nav.Sample's angle (already minus facing). Both arrows use
+-- Nav.Heading() after AdvanceHeading so they always show the same bearing.
+function Nav.SetHeading(relative)
+	if type(relative) ~= "number" then return end
+	headGoal = relative
+	local f = playerFacing()
+	local bearing = f and wrap(relative + f) or relative
+	if not headHas or headByFacing ~= (f ~= nil) then
+		headByFacing, headHas = f ~= nil, true
+		headWorld, headRel = bearing, relative
+	end
+end
+
+function Nav.AdvanceHeading(elapsed)
+	if headGoal == nil and not headHas then return nil end
+	local now = GetTime and GetTime() or 0
+	if type(elapsed) ~= "number" then
+		elapsed = headTime and (now - headTime) or 0
+		if elapsed < 0 then elapsed = 0 end
+	end
+	-- One step per frame even if the HUD arrow and the ring both call this.
+	if headTime == now then
+		return headRel
+	end
+	headTime = now
+	local f = playerFacing()
+	local goal = headGoal
+	if goal == nil then return headRel end
+	local bearing = f and wrap(goal + f) or goal
+	if not headHas or headByFacing ~= (f ~= nil) then
+		headByFacing, headHas = f ~= nil, true
+		headWorld, headRel = bearing, goal
+		return headRel
+	end
+	if elapsed > 0 then
+		local diff = wrap(bearing - headWorld)
+		if diff > 1e-4 or diff < -1e-4 then
+			local step = diff * (1 - math.exp(-elapsed * HEAD_DAMPING))
+			local cap = HEAD_MAX_TURN * elapsed
+			if step > cap then step = cap elseif step < -cap then step = -cap end
+			headWorld = wrap(headWorld + step)
+		end
+	end
+	headRel = f and wrap(headWorld - f) or headWorld
+	return headRel
+end
+
+function Nav.Heading()
+	return headHas and headRel or nil
+end
+
+function Nav.ResetHeading()
+	resetHeading()
+end
 
 function Nav.IsHiddenState(state)
 	return state == "none" or state == "instance" or state == "taxi" or state == "unknown"
