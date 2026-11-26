@@ -58,6 +58,9 @@ local VALID_TEXTURES = {
 	["Interface\\Buttons\\UI-CheckBox-Check"] = true,
 	["Interface\\FrameGeneral\\UI-Background-Rock"] = true, -- Forever's UIPanelTemplates
 	["Interface\\CharacterFrame\\TempPortraitAlphaMask"] = true, -- Forever's IslandsQueueUI
+	["Interface\\RaidFrame\\ReadyCheck-Ready"] = true, -- Forever's Blizzard_Calendar
+	["Interface\\Common\\UI-ModelControlPanel"] = true, -- Forever's Blizzard_SharedXML model frames
+	["Interface\\Buttons\\UI-RefreshButton"] = true, -- Forever's LFGList
 	-- arrow and pins (both in the Forever client's files)
 	["Interface\\Vehicles\\Arrow"] = true,
 	["Interface\\Minimap\\Minimap-Waypoint-MapPin-Tracked"] = true,
@@ -554,10 +557,16 @@ _G.GameFontNormalHuge = GameFontNormal
 _G.GameFontDisableSmall = GameFontNormal
 
 _G.C_AddOns = { GetAddOnMetadata = function() return "3.0.5" end }
+-- errors the addon catches and hands to the game's error handler fail the run
+function geterrorhandler() return function(err) fail("caught error: " .. tostring(err)) end end
 _G.C_Timer = { After = function(_, fn) fn() end }
+-- tickers and timers never fire on their own in the harness; tests call what they drive
+local function handle() return { Cancel = function() end, IsCancelled = function() return false end } end
+C_Timer.NewTicker = function() return handle() end
+C_Timer.NewTimer = function() return handle() end
 _G.C_Map = {
 	GetBestMapForUnit = function() return 1 end,
-	GetPlayerMapPosition = function() return { GetXY = function() return 0.5, 0.5 end } end,
+	GetPlayerMapPosition = function() return { x = 0.5, y = 0.5, GetXY = function() return 0.5, 0.5 end } end,
 	GetWorldPosFromMapPos = function(_, v) return 1, { x = -v.y * 1000, y = -v.x * 1000 } end,
 	HasUserWaypoint = function() return true end,
 	GetUserWaypoint = function() return { uiMapID = 1, position = { x = 0.5, y = 0.4 } } end,
@@ -565,6 +574,7 @@ _G.C_Map = {
 	CanSetUserWaypointOnMap = function() return true end,
 	SetUserWaypoint = function() end,
 	GetMapPosFromWorldPos = function() return nil end,   -- a point on another map: not on the map shown
+	GetMapInfo = function(m) return { mapID = m, name = "Map " .. tostring(m), mapType = 3, parentMapID = 0 } end,
 }
 function CreateVector2D(x, y) return { x = x, y = y } end
 _G.UiMapPoint = { CreateFromCoordinates = function() return {} end }
@@ -670,6 +680,10 @@ local files = {
 do -- the guide files, in the order the TOC lists them
 	local toc = io.open(ADDON_DIR .. "Nolvus_Guides.toc"):read("*a")
 	for f in toc:gmatch("Guides\\([%w_]+%.lua)") do files[#files + 1] = "Guides/" .. f end
+	-- 3.0.21 screens and the Recorder, with the data they read, in TOC order
+	files[#files + 1] = "Data/WorldData/Services.lua"
+	local from = toc:find("Modules\\MapIcons.lua", 1, true)
+	for f in toc:sub(from):gmatch("([%w_\\]+%.lua)") do files[#files + 1] = (f:gsub("\\", "/")) end
 end
 for _, f in ipairs(files) do
 	local fn, err = loadfile(ADDON_DIR .. f)
@@ -1456,6 +1470,135 @@ do
 	_G.UnitIsDeadOrGhost, _G.IsInInstance, _G.C_DeathInfo, _G.PlaySoundFile = nil, nil, nil, nil
 	C_Map.GetPlayerMapPosition, C_Map.GetUserWaypoint, C_Map.HasUserWaypoint = oldPos, oldUser, oldHas
 	_G.GetPlayerFacing = function() return 0 end
+end
+
+-- 3.0.21: Dungeons, Lookup, Studio Writer, Recorder and Collections pages in the main window.
+do
+	for _, fr in ipairs(frames) do
+		local on = fr ~= eventFrame and fr.GetScript and fr:GetScript("OnEvent")
+		if on then pcall(on, fr, "ADDON_LOADED", "Nolvus_Guides") end
+	end
+	local L = NG.Legacy
+	local UI = L.UI
+	local pages = {}
+	for _, p in ipairs(UI.Options.Pages()) do pages[p.key] = p end
+	for _, key in ipairs({ "dungeons", "lookup", "studiowriter", "recorder", "screenpetsmounts", "screenarmoursets" }) do
+		if not pages[key] then fail("main window page missing: " .. key) else
+			local ok, err = pcall(UI.ShowOptions, key)
+			if not ok then fail("page " .. key .. " failed to open: " .. tostring(err)) end
+			if not (UI.Options.page and UI.Options.page.key == key) then fail("page " .. key .. " did not become the open page") end
+			if not (UI.Options.view and rawget(UI.Options.view, "psRoot")) then fail("page " .. key .. " built no body") end
+		end
+	end
+	-- the 2.x Collections sections were built and render through the picker adapter
+	for _, key in ipairs({ "screenpetsmounts", "screenarmoursets" }) do
+		UI.ShowOptions(key)
+		local sec = UI.Picker.Section()
+		if not (sec and sec.psFrame) then fail("2.x section " .. key .. " built no frame") end
+		local ok, err = pcall(UI.Picker.Render)
+		if not ok then fail("2.x section " .. key .. " render failed: " .. tostring(err)) end
+		if sec and sec.nav then
+			local items = sec.nav()
+			for _, it in ipairs(items) do
+				if it.key ~= "back" and it.key ~= "guides" then
+					local okn, errn = pcall(sec.onNav, it.key)
+					if not okn then fail("2.x section " .. key .. " tab " .. it.key .. " failed: " .. tostring(errn)) end
+				end
+			end
+		end
+		if sec and sec.search then
+			local oks, errs = pcall(sec.search, "a")
+			if not oks then fail("2.x section " .. key .. " search failed: " .. tostring(errs)) end
+		end
+	end
+	-- our own data behind them
+	if not (NG.QuestDBChunks and #NG.QuestDBChunks.quests > 0) then fail("QuestDB chunks were not loaded") end
+	local found = {}
+	NG.DBSearch("quests", "defias brotherhood", 10, function(id) found[id] = true end)
+	if not found[166] then fail("Lookup search did not find The Defias Brotherhood") end
+	local q = L.Codex.Quest(166)
+	if not (q and q.title == "The Defias Brotherhood" and q.objectives[1] and q.objectives[1].type == "item") then fail("Codex.Quest(166) wrong") end
+	local srcs = L.Lookup.Sources("item", 3637)
+	if not (srcs[1] and srcs[1].type == "drop" and srcs[1].map == 1436) then fail("Head of VanCleef should drop from VanCleef in Westfall's map") end
+	local dl = NG.DungeonList()
+	local dm
+	for _, d in ipairs(dl) do if d.id == 36 then dm = d end end
+	if #dl < 30 or not dm then fail("dungeon list incomplete: " .. #dl) else
+		local has = false
+		for _, id in ipairs(dm.quests) do if id == 166 then has = true end end
+		if not has then fail("Deadmines should list The Defias Brotherhood") end
+	end
+	-- Lookup page searches and shows a quest
+	UI.ShowLookup({ query = "Defias Brotherhood" })
+	if not (UI.Options.page and UI.Options.page.key == "lookup") then fail("ShowLookup did not open the Lookup page") end
+	-- clicking through the Dungeons and Lookup lists (each row's own click) works
+	local function clickRows(sf, n)
+		local done = 0
+		for _, r in ipairs(sf.psRows or {}) do
+			if r:IsShown() and r.psItem and r.psItem.data and done < n then
+				local ok, err = pcall(r:GetScript("OnClick"), r, "LeftButton")
+				if not ok then fail("row click failed: " .. tostring(err)) end
+				done = done + 1
+			end
+		end
+		return done
+	end
+	UI.ShowOptions("dungeons")
+	local DP = NG.ScreenPages.dungeons
+	if clickRows(DP.List, 40) < 20 then fail("Dungeons list has too few rows") end
+	if clickRows(DP.Detail, 10) < 2 then fail("a dungeon shows too few rows") end
+	UI.ShowLookup({ query = "VanCleef" })
+	local LP = NG.ScreenPages.lookup
+	if clickRows(LP.Results, 5) < 1 then fail("Lookup found nothing for VanCleef") end
+	clickRows(LP.Detail, 5)
+	for _, k in ipairs({ "quests", "npcs", "items", "objects" }) do
+		LP.kind = k
+		UI.ShowLookup({ query = "the" })
+		if clickRows(LP.Results, 3) < 1 then fail("Lookup " .. k .. " found nothing for 'the'") end
+		clickRows(LP.Detail, 3)
+	end
+	LP.kind = "all"
+	-- Studio Writer: a template compiles and plays as a 3.0 guide; a built-in guide copies into an editable draft
+	local S = L.Studio
+	if not S then fail("Studio not loaded") else
+		local text = "guide tester/my-test\ntitle My test\nlevels 1-3\nfaction Alliance\nzone map 1429\ncoords live\n\nstep First\n  goto 47.6,35.1 \"Start here\"\n  accept 783\n"
+		local key = S.NewDraft(text)
+		local ok, errs, id = S.Play(text, key)
+		if not ok then fail("Studio Play failed: " .. table.concat(errs or {}, "; ")) else
+			local e = NG:GuideEntry(id)
+			if not (e and e.meta.category == "Studio") then fail("played Studio guide not in the 3.0 list") end
+			local steps = e and e.build()
+			if not (steps and steps[1] and steps[1].goals[1] and steps[1].goals[1].t == "goto") then fail("Studio steps did not reach the engine") end
+			local ok2 = S.Play(text, key)
+			local n = 0
+			for _, g in ipairs(NG:GuideList()) do if g.id == id then n = n + 1 end end
+			if n ~= 1 then fail("replaying a Studio guide should replace it, found " .. n) end
+		end
+		local builtin
+		for _, g in ipairs(NG:GuideList()) do if g.category ~= "Studio" then builtin = g.id break end end
+		local okc, ck, report = pcall(NG.CopyGuideToStudio, NG, builtin)
+		if not (okc and ck) then fail("Copy to Studio failed for " .. tostring(builtin) .. ": " .. tostring(report)) end
+		if L.Guides.Get(builtin).pack ~= "guides" then fail("built-in guide not marked built-in") end
+		local okp = S.Play("guide forever/x\ntitle x\nlevels 1-2\nzone map 1429\nstep a\n  goto 1,1\n", nil)
+		if okp then fail("a Studio guide must not take a built-in id prefix") end
+	end
+	-- Recorder: its own minimap button, on/off, no chat
+	local btn = _G.NolvusGuidesRecorderButton
+	if not btn then fail("Recorder minimap button missing") else
+		if btn:GetWidth() ~= _G.NolvusGuidesMinimapButton:GetWidth() then fail("Recorder button not the same size as the N button") end
+		btn:GetScript("OnClick")(btn, "RightButton")
+		if not (UI.Options.page and UI.Options.page.key == "recorder") then fail("Recorder button right-click did not open the Recorder page") end
+	end
+	local R = NG.Recorder
+	if not (R and R.Command and R.IsEnabled) then fail("Recorder not loaded") else
+		R.Command("on")
+		if not R.IsEnabled() then fail("Recorder did not turn on") end
+		R.Command("off")
+		if R.IsEnabled() then fail("Recorder did not turn off") end
+		if type(_G.NolvusRecorderDB) ~= "table" then fail("Recorder data table missing") end
+	end
+	if SlashCmdList.NOLVUSREC then fail("the Recorder must not add its own slash command") end
+	if _G.NolvusOptions then NolvusOptions:Hide() end
 end
 
 local miss = {}

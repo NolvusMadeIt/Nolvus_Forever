@@ -23,6 +23,8 @@ function L.RegisterDefaults(group, defaults)
 end
 function L.Get(path) return NG:Get(path) end
 function L.Set(path, value)
+	-- the 2.x "show the guide" switch is our guide window
+	if path == "ui.shown" then NG:Set("showWindow", value and true or false) return end
 	-- nil means "back to default": store the default so every watcher gets a real value.
 	if value == nil then value = NG.defaults[path] end
 	NG:Set(path, value)

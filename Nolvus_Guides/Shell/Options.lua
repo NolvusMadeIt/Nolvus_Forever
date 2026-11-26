@@ -146,7 +146,7 @@ local GAME_ICON = {
 	guide = "INV_Misc_Book_11", tracker = "Ability_Tracking", appearance = "INV_Misc_Gem_Variety_02", map = "INV_Misc_Map_01",
 	questing = "INV_Misc_Note_01", gear = "INV_Helmet_03", discovery = "INV_Misc_Spyglass_03",
 	qualityoflife = "INV_Misc_PocketWatch_01", gamepad = "INV_Gizmo_02", integrations = "Trade_Engineering",
-	guidepacks = "INV_Misc_Book_07", thanks = "INV_Misc_Gift_01", recorder = "INV_Scroll_03",
+	guidepacks = "INV_Misc_Book_07", thanks = "INV_Misc_Gift_01", recorder = "INV_Misc_Note_02",
 	whatsnew = "INV_Letter_15", about = "INV_Misc_QuestionMark", search = "INV_Misc_Spyglass_02",
 }
 local function gameIconOf(key)
@@ -1048,7 +1048,7 @@ local function buildView(p, t)
 	view:SetPoint("RIGHT", win.Body, "RIGHT", 0, 0)
 	view.cache, view.headers, view.panels = {}, {}, {}
 	if p.custom then
-		p.custom(view)
+		p.custom(view, t and t.name)
 	else
 		view.Refresh = function()
 			local y = 16

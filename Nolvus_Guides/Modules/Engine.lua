@@ -897,6 +897,17 @@ end
 
 function NG:GuideList() return Engine.List() end
 
+-- Studio Writer guides are added while you play: one entry per id (a new one replaces the old).
+function NG:GuideEntry(id) return id and byId[id] or nil end
+function NG:CurrentGuideId() return meta and meta.id or nil end
+function NG:RemoveGuideData(id)
+	if not (id and byId[id]) then return end
+	for i = #registry, 1, -1 do
+		if registry[i].meta.id == id then table.remove(registry, i) end
+	end
+	byId[id] = nil
+end
+
 function NG:LoadGuideById(id)
 	local r = id and byId[id]
 	if not (r and Engine.logReady) then return false end

@@ -10,6 +10,7 @@ local _, NG = ...
 -- QuestDB reader (records stay as text until asked for)
 ---------------------------------------------------------------------------
 local chunks = { quests = {}, npcs = {}, objects = {}, items = {} }
+NG.QuestDBChunks = chunks -- read-only, for the Lookup and Dungeons pages (Screens\Data.lua)
 function NG.AddDBChunk(kind, lo, hi, text)
 	if chunks[kind] and type(text) == "string" then
 		local list = chunks[kind]

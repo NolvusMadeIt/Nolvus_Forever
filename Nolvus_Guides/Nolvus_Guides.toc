@@ -2,11 +2,12 @@
 ## Title: Nolvus Guides
 ## Notes: Leveling guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.20
+## Version: 3.0.21
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
-## SavedVariables: NolvusGuidesDB
+## SavedVariables: NolvusGuidesDB, NolvusRecorderDB
+## SavedVariablesPerCharacter: NolvusRecorderCharDB
 
 Core.lua
 Theme.lua
@@ -22,10 +23,6 @@ Shell\ShellLooks.lua
 Shell\Options.lua
 Data\Travel\TravelData.lua
 Data\WorldData\Services.lua
-Data\QuestDB\Quests.lua
-Data\QuestDB\Npcs.lua
-Data\QuestDB\Objects.lua
-Data\QuestDB\Items.lua
 Data\ItemDB\Items.lua
 Data\ItemDB\Forever.lua
 Gear\ItemDB.lua
@@ -60,6 +57,34 @@ Modules\Gear.lua
 Modules\Party.lua
 Modules\Travel.lua
 Modules\MapIcons.lua
+Data\QuestDB\Quests.lua
+Data\QuestDB\Npcs.lua
+Data\QuestDB\Objects.lua
+Data\QuestDB\Items.lua
+Recorder\Host.lua
+Recorder\Recorder.lua
+Recorder\Quests.lua
+Recorder\World.lua
+Recorder\Finds.lua
+Recorder\Progress.lua
+Recorder\Route.lua
+Recorder\Trail.lua
+Recorder\Spots.lua
+Recorder\Panel.lua
+Recorder\Commands.lua
+Recorder\Button.lua
+Data\Dungeons\Dungeons.lua
+Screens\Data.lua
+Screens\Picker.lua
+Screens\Kit.lua
+Studio\Bridge.lua
+Studio\Studio.lua
+Screens\DungeonsPage.lua
+Screens\LookupPage.lua
+Screens\StudioPage.lua
+Screens\RecorderPage.lua
+Screens\Collections\PetsMounts.lua
+Screens\Collections\ArmourSets.lua
 Guides\Alliance_02_Westfall.lua
 Guides\Alliance_03_Darkshore.lua
 Guides\Alliance_03_Darkshore_Return.lua

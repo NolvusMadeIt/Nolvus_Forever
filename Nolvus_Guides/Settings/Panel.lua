@@ -113,6 +113,8 @@ local function listRow(f, i)
 		r:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		f.rows[i] = r
 	end
+	if r.copy then r.copy:Hide() end
+	r.text:SetPoint("RIGHT", -6, 0)
 	r:ClearAllPoints()
 	r:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -(i - 1) * 20)
 	r:SetPoint("RIGHT", f, "RIGHT", 0, 0)
@@ -176,6 +178,27 @@ local function GuideList(parent)
 						if reshow then reshow() end
 					end
 				end)
+				-- Built-in guides cannot be edited: Copy to Studio makes an editable copy (Studio Writer page).
+				if NG.CopyGuideToStudio then
+					if not r.copy then
+						r.copy = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+						r.copy:SetSize(112, 18)
+						r.copy:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+						r.copy:SetNormalFontObject("GameFontHighlightSmall")
+						r.copy:SetHighlightFontObject("GameFontHighlightSmall")
+					end
+					local mine = g.category == "Studio"
+					r.copy:SetText(mine and "Edit in Studio" or "Copy to Studio")
+					r.copy:SetScript("OnClick", function()
+						if mine then
+							if NG.Legacy and NG.Legacy.UI.ShowOptions then NG.Legacy.UI.ShowOptions("studiowriter") end
+						else
+							NG:CopyGuideToStudio(g.id)
+						end
+					end)
+					r.copy:Show()
+					r.text:SetPoint("RIGHT", r.copy, "LEFT", -6, 0)
+				end
 			end
 		end
 		hideRows(f, n + 1)

@@ -15,6 +15,8 @@ local GAME_ICON = {
 	lookandfeel = "INV_Misc_Gem_Variety_02", guidewindow = "Ability_Tracking", waypointarrow = "Ability_Hunter_Pathfinding",
 	auto = "INV_Misc_PocketWatch_01", extras = "INV_Misc_Bag_08", travel = "Ability_Mount_Wyvern_01",
 	gearadvisor = "INV_Helmet_03", mapicons = "INV_Misc_Map_01", advanced = "Trade_Engineering", about = "INV_Misc_QuestionMark",
+	dungeons = "INV_Misc_Map_01", lookup = "INV_Misc_Spyglass_02", studiowriter = "INV_Misc_Book_07", recorder = "INV_Misc_Note_02",
+	screenpetsmounts = "INV_Misc_Bag_08", screenarmoursets = "INV_Helmet_03",
 }
 NG.MainGameIcons = GAME_ICON
 
