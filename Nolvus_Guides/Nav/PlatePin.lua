@@ -268,20 +268,87 @@ local function setDropsShown(n)
 	if (was > 0) ~= (n > 0) then wakeWorld() end
 end
 
+-- The drop marks the same target the arrow is pointing at (the current guide
+-- waypoint's NPC or quest mob), not every matching unit on screen. Among
+-- nameplates that still fit, the closest to that waypoint wins. Drops only
+-- appear when you are CLOSE yards from the waypoint (or have arrived).
+local function currentWant()
+	local t = Nav.GetTarget and Nav.GetTarget()
+	if not (t and type(t) == "table") then return nil, nil end
+	local talk, work
+	local E = ns.Engine
+	local guide = E and E.GetGuide and E.GetGuide()
+	local step = guide and t.stepIndex and guide.steps and guide.steps[t.stepIndex]
+	local goal = step and type(step.goals) == "table" and t.goalIndex and step.goals[t.goalIndex]
+	if type(goal) == "table" then
+		if goal.t == "accept" or goal.t == "turnin" or goal.t == "talk" then
+			local n = lower(goal.npcName)
+			if n then talk = {}; talk[n] = true end
+		end
+		if type(goal.quest) == "number" and goal.t ~= "accept" and goal.t ~= "turnin" then
+			local QL = C_QuestLog
+			local title = QL and QL.GetTitleForQuestID and call(QL.GetTitleForQuestID, goal.quest)
+			work = {}
+			work[goal.quest] = lower(title) or lower(goal.title) or true
+		end
+	elseif type(t.quest) == "number" and t.kind ~= "accept" and t.kind ~= "turnin" and t.kind ~= "talk" then
+		work = {}
+		work[t.quest] = true
+	end
+	return talk, work
+end
+
+local function unitWorld(unit)
+	local C = ns.Compat
+	if C and C.GetUnitMapPosition and C.MapToWorld then
+		local map, x, y = C.GetUnitMapPosition(unit)
+		if type(map) == "number" and type(x) == "number" and type(y) == "number" then
+			return C.MapToWorld(map, x, y)
+		end
+	end
+	if UnitPosition then
+		local ok, x, y, z, inst = pcall(UnitPosition, unit)
+		if ok and type(x) == "number" and type(y) == "number" then return inst, x, y end
+	end
+end
+
+local function closeEnough()
+	if not (Nav and Nav.Sample) then return false end
+	local state, dist = Nav.Sample()
+	if state == "arrived" or state == "search" then return true end
+	local close = (Nav.ground and Nav.ground.CloseYards and Nav.ground.CloseYards()) or 12
+	return type(dist) == "number" and dist <= close
+end
+
 local function lookDrops()
-	local talk, work = stepWants()
-	local n = 0
+	if not closeEnough() then
+		hideDrops()
+		setDropsShown(0)
+		return
+	end
+	local talk, work = currentWant()
+	local n, best, bestPlate, bestD = 0
 	if talk or work then
+		local tc, tx, ty = Nav.GetTargetWorld and Nav.GetTargetWorld()
 		for _, unit in ipairs(order) do
-			if n >= DROP_MAX then break end
 			if plates[unit] then
 				local plate = plateOf(unit)
 				if plate and ((talk and isTalkTarget(unit, talk)) or (work and needed(unit, work))) then
-					n = n + 1
-					putDrop(n, plate)
+					local d, uc, ux, uy = 0, unitWorld(unit)
+					if type(tx) == "number" and type(ux) == "number" and (tc == nil or uc == nil or tc == uc) then
+						local dx, dy = ux - tx, uy - ty
+						d = dx * dx + dy * dy
+					end
+					if not best or d < bestD then
+						best, bestPlate, bestD = unit, plate, d
+					end
 				end
 			end
 		end
+	end
+	if best then
+		n = 1
+		putDrop(1, bestPlate)
 	end
 	hideDrops(n + 1)
 	setDropsShown(n)
@@ -380,6 +447,97 @@ local function rebuild()
 end
 PlatePin.Rebuild = rebuild
 
+
+-- Forever 1.60 nameplate CVars (from Blizzard_SettingsDefinitions_Frame/NamePlates
+-- and NamePlateConstants): nameplateShowEnemies, nameplateShowFriendlyNpcs
+-- (not nameplateShowFriends / FriendlyNPCs), and nameplateShowAll ("Always Show
+-- Nameplates", otherwise plates often only appear in combat). Global SetCVar is
+-- C_CVar.SetCVar. Its documented preconditions are public, non-read-only,
+-- non-secure; combat lockdown is not listed. We still wait until you leave
+-- combat, as we do for other option changes, and we skip a CVar that GetCVarInfo
+-- says is secure, read-only or locked.
+local PLATE_CVARS = { "nameplateShowEnemies", "nameplateShowFriendlyNpcs", "nameplateShowAll" }
+local plateCVarPending = false
+
+local function cvarGet(name)
+	if C_CVar and C_CVar.GetCVar then
+		local ok, v = pcall(C_CVar.GetCVar, name)
+		if ok then return v end
+	end
+	if GetCVar then
+		local ok, v = pcall(GetCVar, name)
+		if ok then return v end
+	end
+end
+
+local function cvarSet(name, value)
+	value = value == nil and "0" or tostring(value)
+	if C_CVar and C_CVar.SetCVar then
+		local ok, r = pcall(C_CVar.SetCVar, name, value)
+		if ok then return r ~= false end
+	end
+	if SetCVar then
+		local ok, r = pcall(SetCVar, name, value)
+		if ok then return r ~= false end
+	end
+	return false
+end
+
+local function cvarWritable(name)
+	local info = C_CVar and C_CVar.GetCVarInfo
+	if not info then return cvarGet(name) ~= nil end
+	local ok, value, _, _, _, locked, secure, readOnly = pcall(info, name)
+	if not ok or value == nil then return false end
+	if locked or secure or readOnly then return false end
+	return true
+end
+
+local function inLockdown()
+	return InCombatLockdown ~= nil and InCombatLockdown() and true or false
+end
+
+local function restoreBox()
+	local db = ns.DB and ns.DB()
+	if not db then return nil end
+	return db
+end
+
+function PlatePin.SyncNameplates()
+	local want = ns.Get("nav.pointer")
+	want = want == "drops" or want == "both"
+	local db = restoreBox()
+	if not db then return end
+	if inLockdown() then
+		plateCVarPending = true
+		return
+	end
+	plateCVarPending = false
+	if want then
+		if type(db.plateCVarRestore) ~= "table" then
+			local saved = {}
+			for _, name in ipairs(PLATE_CVARS) do
+				if cvarWritable(name) then
+					saved[name] = cvarGet(name)
+				end
+			end
+			db.plateCVarRestore = saved
+		end
+		for _, name in ipairs(PLATE_CVARS) do
+			if db.plateCVarRestore[name] ~= nil and cvarWritable(name) then
+				local cur = cvarGet(name)
+				if cur ~= "1" and cur ~= 1 and cur ~= true then
+					cvarSet(name, "1")
+				end
+			end
+		end
+	elseif type(db.plateCVarRestore) == "table" then
+		for name, value in pairs(db.plateCVarRestore) do
+			if cvarWritable(name) then cvarSet(name, value) end
+		end
+		db.plateCVarRestore = nil
+	end
+end
+
 ns.RegisterEvent("NAME_PLATE_UNIT_ADDED", added)
 ns.RegisterEvent("NAME_PLATE_UNIT_REMOVED", removed)
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", rebuild)
@@ -394,7 +552,13 @@ if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
 		if type(path) == "string" and (path == "" or path == "nav" or path:find("^nav%.platePin") or path:find("^nav%.goalPin")
 			or path == "nav.pointer" or path == "nav.dropScale" or path == "nav.hideArrowWithGuide" or path == "ui.shown" or path == "ui") then
+			if path == "" or path == "nav" or path == "nav.pointer" then PlatePin.SyncNameplates() end
 			PlatePin.Look()
 		end
 	end)
 end
+
+ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	if plateCVarPending then PlatePin.SyncNameplates() end
+end)
+if ns.OnLogin then ns.OnLogin(PlatePin.SyncNameplates) end

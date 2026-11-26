@@ -279,8 +279,8 @@ local BUILTIN = {
 		subtitle = L["The guide window, the arrow and its routes, and what Nolvus Guides does for you."], controls = {
 		H({ kind = "toggle", key = "nav.arrow", label = L["Show arrow"], help = L["Points to the current goal. Its look and colours are under Appearance, Arrow."],
 			search = "arrow, waypoint, pointer, direction, compass, navigation, hud" }),
-		H({ kind = "dropdown", key = "nav.pointer", label = L["Show the way with"], help = L["Drops: a yellow drop bounces over each mob the step still needs (to kill or loot from) and over the NPC to talk to, on top of the unit itself. The game shows addons where a unit is only through its nameplate, so turn on the game's nameplates (Show Friendly NPCs too, for quest givers). Objects and items on the ground have no nameplate and get no drop; for those the arrow, or the gold pin on the spot, still shows the way. In dungeons the game hides nameplates from addons."],
-			search = "drop, water drop, teardrop, marker over mob, marker over npc, bounce, dugi, nameplate marker, objective marker, pointer",
+		H({ kind = "dropdown", key = "nav.pointer", label = L["Show the way with"], help = L["The arrow points at the current step's target by itself: the first open objective on the tracker, then the closest spot for that objective, then turn-ins and pick-ups. Drops: when you are a few yards from that same target, a yellow drop bounces on top of it (on its nameplate). Choosing Drops or Arrow and drops turns on the game's enemy nameplates, Friendly NPCs, and Always Show Nameplates, so the drop can appear; your previous values come back when you switch to Arrow only. This waits until you leave combat. Objects and items on the ground have no nameplate and get no drop; the arrow or the gold pin still shows the way. In dungeons the game hides nameplates from addons."],
+			search = "drop, water drop, teardrop, marker over mob, marker over npc, bounce, dugi, nameplate marker, objective marker, pointer, nameplates",
 			choices = { { value = "arrow", label = L["Arrow"] }, { value = "drops", label = L["Drops over targets"] }, { value = "both", label = L["Arrow and drops"] } } }),
 		H({ kind = "slider", key = "nav.dropScale", label = L["Drop size"], min = 0.6, max = 2, step = 0.05, format = percent,
 			child = true, disabled = function() return ns.Get("nav.pointer") ~= "drops" and ns.Get("nav.pointer") ~= "both" end, search = "drop size, bigger drop, smaller drop" }),
@@ -452,8 +452,10 @@ local BUILTIN = {
 			help = L["The guide menu and this window; applies when you let go. Right-click to reset."] },
 	} },
 	{ page = LOOK, tab = L["Arrow"], section = L["Arrow"], controls = {
-		H({ kind = "dropdown", key = "nav.arrowStyle", label = L["Arrow style"], choices = { { value = "skin", label = L["The skin's arrow"] }, { value = "3d", label = L["3D"] }, { value = "flat", label = L["Flat"] },
-			{ value = "halo", label = L["Halo"] }, { value = "hearth", label = L["Hearth"] } } }),
+		H({ kind = "dropdown", key = "nav.arrowStyle", label = L["Arrow style"], help = L["Around you: a yellow arrow in a horseshoe ring around your character, pointing at the current target, with the step and the distance underneath. It is drawn on the screen around where you stand; the game does not let addons paint on the ground. With Drops or Arrow and drops, the yellow drop takes over a few yards from the target if that unit has a nameplate."],
+			choices = { { value = "skin", label = L["The skin's arrow"] }, { value = "3d", label = L["3D"] }, { value = "flat", label = L["Flat"] },
+			{ value = "halo", label = L["Halo"] }, { value = "hearth", label = L["Hearth"] }, { value = "ground", label = L["Around you"] } },
+			search = "arrow style, ground arrow, ring, horseshoe, at your feet, around you, dugi arrow" }),
 		H({ kind = "slider", key = "nav.arrowScale", label = L["Arrow scale"], min = 0.5, max = 2, step = 0.05, format = percent, search = "arrow size, bigger arrow, smaller arrow" }),
 		H({ kind = "slider", key = "nav.arrowAlpha", label = L["Arrow opacity"], min = 0.2, max = 1, step = 0.05, format = percent, search = "arrow transparency, alpha" }),
 	} },

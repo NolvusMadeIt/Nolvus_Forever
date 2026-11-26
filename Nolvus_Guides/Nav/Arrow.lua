@@ -399,7 +399,7 @@ local function applyStyle(new)
 end
 
 local function shouldShow()
-	return ns.Get("nav.arrow") and ns.Get("nav.pointer") ~= "drops" and not Nav.HiddenWithGuide() and Nav.GetTarget() ~= nil and not Nav.UsingTomTomArrow() and not Nav.HandedOff()
+	return ns.Get("nav.arrow") and ns.Get("nav.pointer") ~= "drops" and (not Nav.arrow or Nav.arrow.StyleFor(ns.Get("nav.arrowStyle")) ~= "ground") and not Nav.HiddenWithGuide() and Nav.GetTarget() ~= nil and not Nav.UsingTomTomArrow() and not Nav.HandedOff()
 end
 
 local function showSeconds(secs)
@@ -636,7 +636,7 @@ function Arrow.StyleFor(v)
 		local Theme = ns.Theme
 		return SKIN_ARROW[Theme and Theme.SkinKey and Theme.SkinKey() or "nolvus"] or "3d"
 	end
-	if v == "flat" or v == "halo" or v == "hearth" then return v end
+	if v == "flat" or v == "halo" or v == "hearth" or v == "ground" then return v end
 	return "3d"
 end
 
