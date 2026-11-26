@@ -62,11 +62,15 @@ local function FontString(inherit)
 		if text == "Pick a guide to start. Steps will show here." then
 			_G._NG_LAST_SUBTITLE = o
 		end
+		if type(text) == "string" and (text:find("Based on RestedXP Guides", 1, true) or text:find("This addon ships with no guide content", 1, true) or text:find("^Version ")) then
+			_G._NG_ABOUT_NOTES = _G._NG_ABOUT_NOTES or {}
+			_G._NG_ABOUT_NOTES[#_G._NG_ABOUT_NOTES + 1] = o
+		end
 	end
 	function o:GetText() return o._text end
 	function o:SetTextColor() end
-	function o:SetJustifyH() end
-	function o:SetJustifyV() end
+	function o:SetJustifyH(h) o._justifyH = h end
+	function o:SetJustifyV(v) o._justifyV = v end
 	function o:SetWordWrap(v) o._wrap = (v ~= false) end
 	function o:ClearAllPoints() o._points = {} end
 	function o:SetPoint(point, ...)
@@ -154,6 +158,10 @@ local function Texture()
 	function o:SetTexCoord() end
 	function o:SetAlpha() end
 	function o:SetRotation() end
+	function o:Show() o._shown = true end
+	function o:Hide() o._shown = false end
+	function o:SetShown(v) if v then o:Show() else o:Hide() end end
+	function o:IsShown() return o._shown ~= false end
 	function o:HasContent() return file ~= nil or colored ~= nil end
 	function o:GetColor() return colored end
 	return o
@@ -327,6 +335,8 @@ local function Frame(kind, name, parent, inherit)
 	function o:SetTexCoord() end
 	function o:SetAllPoints() end
 	function o:Init() end
+	function o:SetValue(v) o._value = v end
+	function o:GetValue() return o._value end
 	function o:RegisterCallback() end
 	function o:SetupMenu() end
 	function o:GenerateMenu() end
@@ -369,7 +379,7 @@ _G.GameFontNormalLarge = GameFontNormal
 _G.GameFontNormalHuge = GameFontNormal
 _G.GameFontDisableSmall = GameFontNormal
 
-_G.C_AddOns = { GetAddOnMetadata = function() return "3.0.3-shell" end }
+_G.C_AddOns = { GetAddOnMetadata = function() return "3.0.4-shell" end }
 _G.C_Timer = { After = function(_, fn) fn() end }
 _G.C_Map = {
 	GetBestMapForUnit = function() return 1 end,
@@ -546,6 +556,63 @@ end
 
 -- 6. Unset-font path is no longer possible on our labels.
 if not _G.NolvusGuidesWindow then fail("window missing") end
+
+-- 11. Settings sidebar: left-aligned rows, each one opens its page.
+do
+	local names = { "General", "Look and Feel", "Guide Window", "Waypoint Arrow", "Advanced", "About" }
+	for i, name in ipairs(names) do
+		local b = _G["NolvusGuidesSettingsNav" .. i]
+		if not b then
+			fail("settings nav row missing: " .. name)
+		else
+			if b._inherit == "UIPanelButtonTemplate" then
+				fail(name .. " still uses the centred game button template")
+			end
+			if not b:CanClick() then fail(name .. " nav row is not registered for clicks") end
+			if b.label then
+				if b.label._justifyH ~= "LEFT" then
+					fail(name .. " nav label is not left-justified")
+				end
+				local hasLeft
+				for _, pt in ipairs(b.label._points or {}) do
+					if pt[1] == "LEFT" or pt[1] == "TOPLEFT" then hasLeft = true end
+				end
+				if not hasLeft then fail(name .. " nav label is not anchored on the left") end
+			else
+				fail(name .. " nav row has no label")
+			end
+			b:Click("LeftButton")
+			local page = _G["NolvusGuidesSettingsPage" .. i]
+			if not page or not page:IsShown() then
+				fail(name .. " page did not open")
+			end
+			for j = 1, #names do
+				local other = _G["NolvusGuidesSettingsPage" .. j]
+				if j ~= i and other and other:IsShown() then
+					fail(names[j] .. " stayed open after clicking " .. name)
+				end
+			end
+		end
+	end
+	-- About body notes must stay left-aligned.
+	local about = _G.NolvusGuidesSettingsPage6
+	if about then
+		-- notes were created as children of the About body; FontStrings set _justifyH
+		local saw
+		-- The last click was About, so any fontstring with the credit line should be left.
+		-- Walk is unnecessary if we captured them at SetText time.
+		if _G._NG_ABOUT_NOTES then
+			for _, fs in ipairs(_G._NG_ABOUT_NOTES) do
+				saw = true
+				if fs._justifyH ~= "LEFT" then
+					fail("About note is not left-aligned: " .. tostring(fs:GetText()))
+				end
+			end
+		end
+		if not saw then fail("About body notes were not found") end
+	end
+end
+
 
 -- 8. Empty-state subtitle must wrap inside the card and grow its height.
 do

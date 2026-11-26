@@ -109,12 +109,29 @@ local function refreshSection(sec)
 	sec.body:SetHeight(y + 10)
 end
 
+local function paintNav(b, state)
+	local accent, highlight, textc = NG:Color("accent"), NG:Color("highlight"), NG:Color("text")
+	if state == "selected" then
+		NG:Fill(b.bg, accent, 0.35)
+		if b.bar then NG:Fill(b.bar, accent, 1); b.bar:Show() end
+		b.label:SetTextColor(accent[1], accent[2], accent[3], 1)
+	elseif state == "hover" then
+		NG:Fill(b.bg, highlight)
+		if b.bar then b.bar:Hide() end
+		b.label:SetTextColor(textc[1], textc[2], textc[3], 1)
+	else
+		NG:Fill(b.bg, { 0, 0, 0, 0 })
+		if b.bar then b.bar:Hide() end
+		b.label:SetTextColor(textc[1], textc[2], textc[3], 1)
+	end
+end
+
 local function showSection(i)
+	current, currentIndex = sections[i], i
 	for j, sec in ipairs(sections) do
 		sec.scroll:SetShown(i == j)
-		if i == j then navButtons[j]:LockHighlight() else navButtons[j]:UnlockHighlight() end
+		paintNav(navButtons[j], i == j and "selected" or "idle")
 	end
-	current, currentIndex = sections[i], i
 	refreshSection(current)
 end
 
@@ -128,20 +145,45 @@ local function build()
 	ver:SetPoint("LEFT", title, "RIGHT", 10, -2)
 	ver:SetText("v" .. NG.version)
 
-	local nav = CreateFrame("Frame", nil, panel)
+	local nav = CreateFrame("Frame", "NolvusGuidesSettingsNav", panel)
 	nav:SetPoint("TOPLEFT", 12, -50)
 	nav:SetPoint("BOTTOMLEFT", 12, 12)
-	nav:SetWidth(140)
+	nav:SetWidth(168)
+	nav.bg = NG:Solid(nav, "BACKGROUND", NG:Color("list"))
+	nav.bg:SetAllPoints()
+	NG:Fill(nav.bg, NG:Color("list"), 0.45)
 
+	local ROW_H = 26
 	for i, def in ipairs(layout) do
-		local b = CreateFrame("Button", nil, nav, "UIPanelButtonTemplate")
-		b:SetSize(136, 24)
-		b:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
-		b:SetText(def.name)
+		local b = CreateFrame("Button", "NolvusGuidesSettingsNav" .. i, nav)
+		b:SetHeight(ROW_H)
+		b:SetPoint("TOPLEFT", 0, -(i - 1) * (ROW_H + 2))
+		b:SetPoint("RIGHT", nav, "RIGHT", 0, 0)
+		b:EnableMouse(true)
+		b:RegisterForClicks("LeftButtonUp")
+		b.bg = NG:Solid(b, "BACKGROUND", { 0, 0, 0, 0 })
+		b.bg:SetAllPoints()
+		b.bar = NG:Solid(b, "ARTWORK", NG:Color("accent"))
+		b.bar:SetPoint("TOPLEFT")
+		b.bar:SetPoint("BOTTOMLEFT")
+		b.bar:SetWidth(3)
+		b.bar:Hide()
+		b.label = NG:CreateText(b, "OVERLAY", 12)
+		b.label:SetPoint("LEFT", 12, 0)
+		b.label:SetPoint("RIGHT", -8, 0)
+		b.label:SetJustifyH("LEFT")
+		b.label:SetWordWrap(false)
+		NG:SetLabel(b.label, def.name, 12)
 		b:SetScript("OnClick", function() showSection(i) end)
+		b:SetScript("OnEnter", function(self)
+			if currentIndex ~= i then paintNav(self, "hover") end
+		end)
+		b:SetScript("OnLeave", function(self)
+			paintNav(self, currentIndex == i and "selected" or "idle")
+		end)
 		navButtons[i] = b
 
-		local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+		local scroll = CreateFrame("ScrollFrame", "NolvusGuidesSettingsPage" .. i, panel, "UIPanelScrollFrameTemplate")
 		scroll:SetPoint("TOPLEFT", nav, "TOPRIGHT", 16, 0)
 		scroll:SetPoint("BOTTOMRIGHT", -30, 12)
 		local body = CreateFrame("Frame", nil, scroll)
@@ -149,11 +191,18 @@ local function build()
 		scroll:SetScrollChild(body)
 		scroll:SetScript("OnSizeChanged", function(_, w) body:SetWidth(w) end)
 		scroll:Hide()
-		sections[i] = { scroll = scroll, body = body, controls = def.build(body) }
+		sections[i] = { scroll = scroll, body = body, name = def.name, controls = def.build(body) }
 	end
 
 	panel:SetScript("OnShow", function() showSection(currentIndex) end)
-	NG:Watch(nil, function() if panel:IsVisible() then refreshSection(current) end end)
+	NG:Watch(nil, function()
+		if not panel:IsVisible() then return end
+		refreshSection(current)
+		for j, b in ipairs(navButtons) do
+			paintNav(b, currentIndex == j and "selected" or "idle")
+		end
+		if nav.bg then NG:Fill(nav.bg, NG:Color("list"), 0.45) end
+	end)
 
 	if Settings and Settings.RegisterCanvasLayoutCategory then
 		local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, "Nolvus Guides")
