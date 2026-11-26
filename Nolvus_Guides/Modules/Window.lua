@@ -113,6 +113,52 @@ local function layoutList(steps, current)
 	list.empty:SetTextColor(tc[1], tc[2], tc[3], 0.6)
 end
 
+local BAR_W = 6
+
+local function scrollBar()
+	if not scroll then return end
+	return scroll.ScrollBar or (scroll.GetName and _G[scroll:GetName() .. "ScrollBar"])
+end
+
+local function styleScrollBar()
+	local sb = scrollBar()
+	if not sb then return end
+	-- Hide the default grey up/down buttons; we draw a thin themed track instead.
+	local up = sb.ScrollUpButton or (sb.GetName and _G[sb:GetName() .. "ScrollUpButton"])
+	local down = sb.ScrollDownButton or (sb.GetName and _G[sb:GetName() .. "ScrollDownButton"])
+	if up then up:Hide(); up:SetAlpha(0) end
+	if down then down:Hide(); down:SetAlpha(0) end
+	if sb.SetWidth then sb:SetWidth(BAR_W) end
+	if not sb.track then
+		sb.track = NG:Solid(sb, "BACKGROUND", NG:Color("list"))
+		sb.track:SetAllPoints()
+	end
+	local thumb = sb.GetThumbTexture and sb:GetThumbTexture()
+	if thumb then
+		NG:Fill(thumb, NG:Color("accent"))
+		if thumb.SetWidth then thumb:SetWidth(BAR_W) end
+	end
+end
+
+local function updateScrollBar()
+	local sb = scrollBar()
+	if not sb or not list:IsShown() then
+		if sb then sb:Hide() end
+		scroll:SetPoint("BOTTOMRIGHT", 0, 0)
+		return
+	end
+	local view = scroll:GetHeight() or 0
+	local need = (content:GetHeight() or 0) > view + 1
+	if need then
+		styleScrollBar()
+		sb:Show()
+		scroll:SetPoint("BOTTOMRIGHT", -(BAR_W + 2), 0)
+	else
+		sb:Hide()
+		scroll:SetPoint("BOTTOMRIGHT", 0, 0)
+	end
+end
+
 local function layoutCard(steps, current)
 	local size = NG:Get("fontSize")
 	local tc = NG:Color("text")
@@ -132,8 +178,11 @@ local function layoutCard(steps, current)
 		NG:SetLabel(card.text, "Pick a guide to start. Steps will show here.")
 		card.check:Hide()
 	end
-	card.text:SetWidth(math.max(120, card:GetWidth() - 44))
-	card:SetHeight(math.max(size + 16, card.text:GetStringHeight() + 14))
+	-- Width comes from LEFT+RIGHT anchors (set at build). Do not rely on
+	-- GetWidth() before arrange() has run; wrap, then grow the card to fit.
+	card.text:SetJustifyV("TOP")
+	card.text:SetWordWrap(true)
+	card:SetHeight(math.max(size + 16, (card.text:GetStringHeight() or size) + 14))
 end
 
 -- Arrange header / card / list / footer for the current anchor and list setting.
@@ -154,26 +203,18 @@ local function arrange()
 	end
 	list:SetShown(showList)
 	grip:SetShown(showList and not NG:Get("lockFrames"))
-	-- Never change width/height here while the list is shown: SetHeight on a
-	-- non-TOPLEFT anchor is what made the window jump. Only collapse height
-	-- when the list is hidden, after pinning the top-left corner.
+	-- Refresh never changes the window size while the list is shown. A
+	-- SetHeight here is what made the grabber feel jumpy. Collapse only
+	-- when the list is hidden, pinning the top-left corner before and after.
 	if not showList then
 		NG:PinFrame(win)
 		win.sizing = true
 		win:SetHeight(HEADER_H + card:GetHeight() + FOOTER_H + PAD * 4)
 		win.sizing = nil
+		NG:PinFrame(win)
 		card:ClearAllPoints()
 		card:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAD)
 		card:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -PAD)
-	else
-		local pos = NG.db.positions.window
-		local want = pos and pos[6]
-		if want and win:GetHeight() < want - 10 then
-			NG:PinFrame(win)
-			win.sizing = true
-			win:SetHeight(want)
-			win.sizing = nil
-		end
 	end
 end
 
@@ -191,6 +232,26 @@ function NG:RefreshColors()
 	header.title:SetTextColor(ac[1], ac[2], ac[3], 1)
 	self:StyleText(footer.text, math.max(8, self:Get("fontSize") - 2))
 	footer.text:SetTextColor(tc[1], tc[2], tc[3], 0.7)
+	local sb = scrollBar()
+	if sb then
+		if sb.track then self:Fill(sb.track, lc, hb and 0 or nil) end
+		local thumb = sb.GetThumbTexture and sb:GetThumbTexture()
+		if thumb then self:Fill(thumb, ac, hb and 0 or 1) end
+	end
+end
+
+local function clampWindow()
+	if not win then return end
+	local w, h = win:GetWidth() or MIN_W, win:GetHeight() or MIN_H
+	local nw = math.min(MAX_W, math.max(MIN_W, w))
+	local nh = math.min(MAX_H, math.max(MIN_H, h))
+	if nw ~= w or nh ~= h then
+		NG:PinFrame(win)
+		win.sizing = true
+		win:SetSize(nw, nh)
+		win.sizing = nil
+		NG:PinFrame(win)
+	end
 end
 
 function NG:RefreshWindow()
@@ -198,13 +259,22 @@ function NG:RefreshWindow()
 	local show = self:Get("showWindow") and not self:IsSuppressed()
 	win:SetShown(show)
 	if not show then return end
+	self:PinFrame(win)
 	win:SetScale(self:Get("windowScale"))
 	self:RefreshColors()
 	self:SetLabel(header.title, guideTitle())
 	local steps, current = visibleSteps()
-	layoutCard(steps, current)
+	-- Anchor the card before measuring text so LEFT+RIGHT wrap uses the real width.
 	arrange()
+	layoutCard(steps, current)
 	if self:Get("showStepList") then layoutList(steps, current) end
+	updateScrollBar()
+	if not self:Get("showStepList") then
+		-- Collapse height now that the card has its wrapped size.
+		arrange()
+	end
+	clampWindow()
+	self:PinFrame(win)
 	local done = 0
 	for _, s in ipairs(steps) do if s.done then done = done + 1 end end
 	self:SetLabel(footer.text, #steps > 0 and string.format("%d / %d", done, #steps) or ("v" .. self.version))
@@ -232,7 +302,12 @@ NG:AddModule("Window", function()
 	win:SetClampedToScreen(true)
 	win:SetFrameStrata("MEDIUM")
 	win:SetResizable(true)
-	if win.SetResizeBounds then win:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H) end
+	if win.SetResizeBounds then
+		win:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
+	else
+		if win.SetMinResize then win:SetMinResize(MIN_W, MIN_H) end
+		if win.SetMaxResize then win:SetMaxResize(MAX_W, MAX_H) end
+	end
 	win:EnableMouse(true)
 	win:RegisterForDrag("LeftButton")
 	win:SetScript("OnDragStart", function(self) if not NG:Get("lockFrames") then self:StartMoving() end end)
@@ -302,11 +377,14 @@ NG:AddModule("Window", function()
 	grip:SetScript("OnMouseUp", function()
 		win:StopMovingOrSizing()
 		NG:PinFrame(win)
+		clampWindow()
 		NG:SavePosition("window", win)
 		win.sizing = nil
 		local steps, current = visibleSteps()
 		layoutCard(steps, current)
 		if NG:Get("showStepList") then layoutList(steps, current) end
+		updateScrollBar()
+		NG:PinFrame(win)
 	end)
 
 	card = CreateFrame("Frame", nil, win)
@@ -327,17 +405,20 @@ NG:AddModule("Window", function()
 	card.num = NG:CreateText(card, "OVERLAY", NG:Get("fontSize") + 1)
 	card.num:SetPoint("TOPRIGHT", -4, -6)
 	card.text = NG:CreateText(card, "OVERLAY", NG:Get("fontSize") + 1)
-	card.text:SetPoint("TOPLEFT", 26, -7)
+	card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 26, -7)
+	card.text:SetPoint("RIGHT", card, "RIGHT", -8, 0)
 	card.text:SetJustifyH("LEFT")
+	card.text:SetJustifyV("TOP")
 	card.text:SetWordWrap(true)
 
 	list = CreateFrame("Frame", nil, win)
 	scroll = CreateFrame("ScrollFrame", "NolvusGuidesStepScroll", list, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", 0, 0)
-	scroll:SetPoint("BOTTOMRIGHT", -22, 0)
+	scroll:SetPoint("BOTTOMRIGHT", 0, 0)
 	content = CreateFrame("Frame", nil, scroll)
 	content:SetSize(1, 1)
 	scroll:SetScrollChild(content)
+	styleScrollBar()
 	list.empty = NG:CreateText(list, "OVERLAY", NG:Get("fontSize"))
 	list.empty:SetPoint("CENTER")
 	NG:SetLabel(list.empty, "No steps")

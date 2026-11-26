@@ -3,7 +3,8 @@
 --   FontString:SetText() errors with "Font not set" if no font has been applied.
 --   SetTexture/SetAtlas of an unknown file is a missing-texture error.
 
-local ADDON_DIR = "/workspace/ng_shell/Nolvus_Guides/"
+local SRC = debug.getinfo(1, "S").source:match("^@(.*)$") or "./tests/harness.lua"
+local ADDON_DIR = SRC:gsub("tests/harness.lua$", "") .. "Nolvus_Guides/"
 
 local VALID_FONTS = {
 	["Fonts\\FRIZQT__.TTF"] = true,
@@ -58,18 +59,54 @@ local function FontString(inherit)
 	function o:SetText(text)
 		if not hasFont() then error("FontString:SetText(): Font not set") end
 		o._text = text
+		if text == "Pick a guide to start. Steps will show here." then
+			_G._NG_LAST_SUBTITLE = o
+		end
 	end
 	function o:GetText() return o._text end
 	function o:SetTextColor() end
 	function o:SetJustifyH() end
-	function o:SetWordWrap() end
-	function o:SetPoint() end
-	function o:SetWidth() end
+	function o:SetJustifyV() end
+	function o:SetWordWrap(v) o._wrap = (v ~= false) end
+	function o:ClearAllPoints() o._points = {} end
+	function o:SetPoint(point, ...)
+		o._points = o._points or {}
+		local args = { point, ... }
+		local found
+		for i, pt in ipairs(o._points) do
+			if pt[1] == point then o._points[i] = args; found = true; break end
+		end
+		if not found then o._points[#o._points + 1] = args end
+	end
+	function o:SetWidth(w) o._width = w end
 	function o:SetShown() end
 	function o:Show() end
 	function o:Hide() end
-	function o:GetStringHeight() return fontHeight or 12 end
-	function o:GetWidth() return 100 end
+	function o:GetWidth()
+		if o._width then return o._width end
+		local parentW = o._parent and o._parent.GetWidth and o._parent:GetWidth() or 100
+		local leftPad, rightPad = 0, 0
+		for _, pt in ipairs(o._points or {}) do
+			if pt[1] == "TOPLEFT" or pt[1] == "LEFT" or pt[1] == "BOTTOMLEFT" then
+				if type(pt[2]) == "number" then leftPad = pt[2]
+				elseif type(pt[4]) == "number" then leftPad = pt[4] end
+			elseif pt[1] == "TOPRIGHT" or pt[1] == "RIGHT" or pt[1] == "BOTTOMRIGHT" then
+				if type(pt[2]) == "number" then rightPad = -pt[2]
+				elseif type(pt[4]) == "number" then rightPad = -pt[4] end
+			end
+		end
+		return math.max(1, parentW - leftPad - rightPad)
+	end
+	function o:GetStringHeight()
+		local h = fontHeight or 12
+		if o._wrap then
+			local text = tostring(o._text or "")
+			local w = o:GetWidth()
+			local need = math.max(1, math.ceil((#text * h * 0.5) / math.max(1, w)))
+			return need * h
+		end
+		return h
+	end
 	if inherit and FONT_OBJECTS[inherit] then
 		fontFile, fontHeight = FONT_OBJECTS[inherit], 12
 	end
@@ -188,7 +225,12 @@ local function Frame(kind, name, parent, inherit)
 		else left, bottom = ox - width/2, oy - height/2 end
 	end
 	function o:SetPoint(point, ...)
-		points[1] = { point, ... }
+		local args = { point, ... }
+		local found
+		for i, p in ipairs(points) do
+			if p[1] == point then points[i] = args; found = true; break end
+		end
+		if not found then points[#points + 1] = args end
 		resolve()
 	end
 	function o:ClearAllPoints() points, left, bottom = {}, nil, nil end
@@ -197,7 +239,16 @@ local function Frame(kind, name, parent, inherit)
 		if not p then return nil end
 		return p[1], p[2], p[3] or p[1], p[4] or p[3] or 0, p[5] or p[4] or 0
 	end
+	function o:SetMinResize(w, h) o._minW, o._minH = w, h end
+	function o:SetMaxResize(w, h) o._maxW, o._maxH = w, h end
+	function o:SetResizeBounds(minW, minH, maxW, maxH)
+		o._minW, o._minH, o._maxW, o._maxH = minW, minH, maxW, maxH
+	end
 	function o:SetSize(w, h)
+		if o._minW then w = math.max(o._minW, w) end
+		if o._minH then h = math.max(o._minH, h) end
+		if o._maxW then w = math.min(o._maxW, w) end
+		if o._maxH then h = math.min(o._maxH, h) end
 		width, height = w, h
 		-- TOPLEFT stays put: if we already have left/top, keep left and top (bottom moves).
 		if left and bottom and points[1] and points[1][1] == "TOPLEFT" then
@@ -246,7 +297,11 @@ local function Frame(kind, name, parent, inherit)
 		end
 		if scripts.OnClick then scripts.OnClick(o, button) end
 	end
-	function o:CreateFontString(_, layer, inheritName) return FontString(inheritName) end
+	function o:CreateFontString(_, layer, inheritName)
+		local fs = FontString(inheritName)
+		fs._parent = o
+		return fs
+	end
 	function o:CreateTexture() return Texture() end
 	function o:SetParent() end
 	function o:SetFrameStrata() end
@@ -254,7 +309,6 @@ local function Frame(kind, name, parent, inherit)
 	function o:GetFrameLevel() return level end
 	function o:SetClampedToScreen() end
 	function o:SetResizable() end
-	function o:SetResizeBounds() end
 	function o:SetMovable() end
 	function o:StartMoving() end
 	function o:StartSizing() end
@@ -282,7 +336,17 @@ local function Frame(kind, name, parent, inherit)
 	function o:GetID() return o._id end
 	function o:RegisterEvent() end
 	if inherit == "MinimalSliderWithSteppersTemplate" then o.Slider = Frame("Slider") end
-	if inherit == "UIPanelScrollFrameTemplate" then o.ScrollBar = Frame("Slider", name and (name .. "ScrollBar")) end
+	if inherit == "UIPanelScrollFrameTemplate" then
+		local sb = Frame("Slider", name and (name .. "ScrollBar"))
+		o.ScrollBar = sb
+		sb.ScrollUpButton = Frame("Button", name and (name .. "ScrollBarScrollUpButton"))
+		sb.ScrollDownButton = Frame("Button", name and (name .. "ScrollBarScrollDownButton"))
+		sb._thumb = Texture()
+		function sb:GetThumbTexture() return sb._thumb end
+		function sb:SetThumbTexture(path)
+			if type(path) == "string" then Texture():SetTexture(path) end
+		end
+	end
 	if kind == "Frame" and name == "WorldMapFrame" then o.ScrollContainer = Frame("Frame") end
 	return o
 end
@@ -305,7 +369,7 @@ _G.GameFontNormalLarge = GameFontNormal
 _G.GameFontNormalHuge = GameFontNormal
 _G.GameFontDisableSmall = GameFontNormal
 
-_G.C_AddOns = { GetAddOnMetadata = function() return "3.0.2-shell" end }
+_G.C_AddOns = { GetAddOnMetadata = function() return "3.0.3-shell" end }
 _G.C_Timer = { After = function(_, fn) fn() end }
 _G.C_Map = {
 	GetBestMapForUnit = function() return 1 end,
@@ -482,6 +546,103 @@ end
 
 -- 6. Unset-font path is no longer possible on our labels.
 if not _G.NolvusGuidesWindow then fail("window missing") end
+
+-- 8. Empty-state subtitle must wrap inside the card and grow its height.
+do
+	NG:Set("preview", false)
+	NG.guide = nil
+	NG:RefreshWindow()
+	local fs
+	for _, fr in ipairs(frames) do
+		-- hunt the card text by walking is hard; match stored points on fontstrings via frames' children
+	end
+	-- FontStrings are not in frames; search by scanning Refresh result through a hook:
+	-- Re-find via temporarily wrapping SetLabel is unnecessary if we keep a hook on FontString SetText.
+	fs = _G._NG_LAST_SUBTITLE
+	if not fs then
+		fail("subtitle fontstring was not found")
+	else
+		if fs._wrap ~= true then fail("subtitle word wrap is not on") end
+		local hasLeft, hasRight
+		for _, pt in ipairs(fs._points or {}) do
+			if pt[1] == "TOPLEFT" or pt[1] == "LEFT" or pt[1] == "BOTTOMLEFT" then hasLeft = true end
+			if pt[1] == "RIGHT" or pt[1] == "TOPRIGHT" or pt[1] == "BOTTOMRIGHT" then hasRight = true end
+		end
+		if not hasLeft or not hasRight then
+			fail("subtitle is not anchored LEFT and RIGHT")
+		end
+		local h = fs:GetStringHeight()
+		local one = 13
+		if h <= one then fail("subtitle did not wrap (height=" .. tostring(h) .. ")") end
+		local card = fs._parent
+		if card and card.GetHeight and card:GetHeight() < h then
+			fail("card did not grow to fit wrapped subtitle")
+		end
+	end
+end
+
+-- 9. Scrollbar is hidden when nothing overflows, shown when the list is long.
+do
+	local scroll = _G.NolvusGuidesStepScroll
+	if not scroll or not scroll.ScrollBar then
+		fail("step scroll bar missing")
+	else
+		NG:Set("preview", false)
+		NG:Set("showStepList", true)
+		NG.guide = { title = "t", current = 1, steps = { { text = "only one", done = false } } }
+		NG:RefreshWindow()
+		if scroll.ScrollBar:IsShown() then fail("scrollbar shown with nothing to scroll") end
+		if scroll.ScrollBar.ScrollUpButton and scroll.ScrollBar.ScrollUpButton:IsShown() then
+			fail("default scroll-up button is still visible")
+		end
+		local many = {}
+		for i = 1, 40 do many[i] = { text = "Step " .. i, done = false } end
+		NG.guide = { title = "t", current = 1, steps = many }
+		NG:RefreshWindow()
+		if not scroll.ScrollBar:IsShown() then fail("scrollbar hidden when the list overflows") end
+		local thumb = scroll.ScrollBar:GetThumbTexture()
+		if not thumb or not thumb:HasContent() then fail("scrollbar thumb is not themed") end
+	end
+end
+
+-- 10. Size is clamped to the min and max after a resize and after refresh.
+do
+	local win = _G.NolvusGuidesWindow
+	if not win then
+		fail("window missing for clamp test")
+	else
+		NG:PinFrame(win)
+		local x0, y0 = win:GetLeft(), win:GetTop()
+		win:SetSize(5000, 5000)
+		if win:GetWidth() > 600 or win:GetHeight() > 900 then
+			fail(string.format("SetSize was not clamped (%.0f x %.0f)", win:GetWidth(), win:GetHeight()))
+		end
+		NG:RefreshWindow()
+		if win:GetWidth() > 600 or win:GetHeight() > 900 then
+			fail("RefreshWindow did not keep the size clamped")
+		end
+		if win:GetLeft() ~= x0 or win:GetTop() ~= y0 then
+			fail(string.format("clamp/refresh moved the window from (%.1f, %.1f) to (%.1f, %.1f)",
+				x0, y0, win:GetLeft() or -1, win:GetTop() or -1))
+		end
+		-- And five more grabber-style resizes after clamp still leave the corner still.
+		for i = 1, 5 do
+			NG:PinFrame(win)
+			win.sizing = true
+			win:StartSizing("BOTTOMRIGHT")
+			win:SetSize(240 + i * 15, 200 + i * 20)
+			win:StopMovingOrSizing()
+			NG:PinFrame(win)
+			NG:SavePosition("window", win)
+			win.sizing = nil
+			NG:RefreshWindow()
+			if win:GetLeft() ~= x0 or win:GetTop() ~= y0 then
+				fail(string.format("post-clamp resize %d moved the window", i))
+				break
+			end
+		end
+	end
+end
 
 if #failures == 0 then
 	print("ok all tests")
