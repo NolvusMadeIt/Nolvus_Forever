@@ -68,6 +68,11 @@ function W.Color(region, name, alpha)
 	local r, g, b, a = Theme.Color(name)
 	local fl = FLARE_TEXT[name]
 	if fl and region:GetObjectType() == "FontString" and inFlareShell(region) then r, g, b = fl[1], fl[2], fl[3] end
+	-- the tracker's second theme (Savanna): its accents and gold titles in the class colour
+	if Theme.SavannaColor then
+		local sr, sg, sb = Theme.SavannaColor(region, name)
+		if sr then r, g, b = sr, sg, sb end
+	end
 	a = (a or 1) * (alpha or 1)
 	if region:GetObjectType() == "Texture" then
 		region:SetVertexColor(r, g, b, a)
@@ -131,7 +136,13 @@ end
 function W.Tooltip(owner, anchor, title, lines)
 	if not GameTooltip then return end
 	GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
-	GameTooltip:SetText(title or "", 1, 1, 1)
+	if Theme.SavannaOwns and Theme.SavannaOwns(owner) then
+		-- the tracker's second theme (Savanna): the title in the class colour
+		local r, g, b = Theme.SavannaAccent()
+		GameTooltip:SetText(title or "", r, g, b)
+	else
+		GameTooltip:SetText(title or "", 1, 1, 1)
+	end
 	if lines then
 		for i = 1, #lines do
 			local l = lines[i]
@@ -1417,6 +1428,24 @@ function W.ShowMenu(anchor, items, opts)
 			depth = depth + 1
 		end
 	end
+	-- the tracker's second theme (Savanna): a menu opened from the tracker wears its frame
+	local savanna = Theme.SavannaOwns and Theme.SavannaOwns(anchor) or false
+	if savanna then flare = false end
+	if not menu.Savanna then
+		menu.Savanna = CreateFrame("Frame", nil, menu)
+		menu.Savanna:SetAllPoints()
+		menu.Savanna:EnableMouse(false)
+	end
+	menu.Savanna:SetFrameLevel(menu:GetFrameLevel() + 1)
+	menu.psSavanna = savanna or nil
+	if savanna then
+		Theme.KitHide(menu, "menuBg")
+		Theme.SavannaDress(menu.Savanna, "menu")
+	elseif menu.psSavannaWorn then
+		Theme.SavannaDress(menu.Savanna, false)
+		Theme.Repaint(menu)
+	end
+	menu.psSavannaWorn = savanna or nil
 	menu.Flare:SetShown(flare)
 	if flare then pad = max(pad, 6) end
 	for i = 1, #items do

@@ -147,6 +147,11 @@ UI.ShowTrackerSettings = TT.ShowSettings
 
 function TT.SettingsShown() return sw ~= nil and sw:IsShown() end
 
+-- the theme choice shows or hides the rows only one theme has (Savanna has no Transparent style)
+ns.On("SETTING_CHANGED", function(path)
+	if path == "ui.theme" and sw and sw:IsShown() then layoutSettings() end
+end)
+
 -- a saved extra tracker look (gone) goes back to the one look
 -- once: solid backgrounds (a saved background or window opacity under 100% goes back to the solid
 -- default; Transparent stays an opt-in style)

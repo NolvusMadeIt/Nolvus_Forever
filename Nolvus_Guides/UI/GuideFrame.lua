@@ -51,7 +51,8 @@ local TAB_MAX_W = 210
 
 local GF = {}
 GF.SIDE_TAB_W = 30
-function GF.TabsLeft() return false end
+-- the guide tabs run down the side in the second theme (Savanna): its header has no room for them
+function GF.TabsLeft() return Theme.Savanna and Theme.Savanna() or false end
 function GF.VTab(b)
 	local title = (b.psTitle or "") .. (b.psRange and (" " .. b.psRange) or "")
 	b.Range:Hide()
@@ -135,7 +136,8 @@ local chrome = {}
 
 local function Engine() return ns.Engine end
 local function compact() return ns.Get("ui.compact") and true or false end
-local function transparent() return ns.Get("ui.style") == "transparent" end
+-- (the second theme, Savanna, is always solid)
+local function transparent() return ns.Get("ui.style") == "transparent" and not (Theme.Savanna and Theme.Savanna()) end
 
 local function T(parent, role, color, layer)
 	local fs = W.Text(parent, role, color, layer)
@@ -2122,6 +2124,8 @@ function GF.Layout()
 	if bannerNotice() and state ~= "noguide" and state ~= "noguides" then
 		y = stack(banner, y, GF.LayoutBanner(width))
 		banner:Show()
+		-- (the second theme, Savanna: the notice in its brown card; the default theme: nothing added)
+		if Theme.SavannaDress then Theme.SavannaDress(banner, "alert") end
 	else
 		banner:Hide()
 		banner.Jump.psDefault = nil
@@ -3216,6 +3220,11 @@ function GF.ApplyStyle()
 	nav.TitleBar:SetShown(not clear and skin == "hearth")
 	Theme.KitStrip(strip, not clear)
 	Theme.KitHeader(person, not clear)
+	if GF.sideTabs then
+		-- the side tabs' frame: the skin's, or the second theme's (Savanna) over it
+		Theme.Repaint(GF.sideTabs)
+		if Theme.SavannaDress then Theme.SavannaDress(GF.sideTabs, "tabs") end
+	end
 	strip.Rule:SetShown(not clear)
 	nav.Rule:SetShown(not clear)
 	foot:SetAlpha(1)
@@ -3359,6 +3368,7 @@ local APPLY = {
 	["ui.opacity"] = function() GF.ApplyAlpha(false) end,
 	["ui.bgOpacity"] = function() GF.ApplyStyle() end,
 	["ui.style"] = function() GF.ApplySkin(); GF.ApplyStyle() end,
+	["ui.theme"] = function() GF.ApplySkin(); GF.ApplyStyle() end,
 	["ui.locked"] = function() GF.ApplyLock() end,
 	["ui.compact"] = function() GF.ApplyCompact() end,
 	["ui.width"] = function() GF.ApplyWidth() end,
@@ -3701,7 +3711,7 @@ local function openMenu(button)
 	end
 	for _, it in ipairs({
 		{ text = L["Compact mode"], icon = "compact", checked = compact(), onClick = function() ns.Set("ui.compact", not compact()) end },
-		{ text = L["Transparent"], icon = "layers", checked = clear, onClick = function() ns.Set("ui.style", clear and "standard" or "transparent") end },
+		{ text = L["Transparent"], icon = "layers", checked = clear, psSolidTheme = true, onClick = function() ns.Set("ui.style", clear and "standard" or "transparent") end },
 		{ text = L["Lock window"], icon = "lock", checked = ns.Get("ui.locked") and true or false, onClick = function() ns.Set("ui.locked", not ns.Get("ui.locked")) end },
 		{ separator = true },
 		{ text = L["Reset guide progress"], icon = "reset", confirm = true, disabled = not hasGuide, tip = L["Clears your manual check-offs and skipped steps for this guide."],
@@ -3712,7 +3722,10 @@ local function openMenu(button)
 			ns.Set("ui.shown", false)
 			ns.Print(L["Guide window hidden. Type /nolvus to bring it back."])
 		end },
-	}) do items[#items + 1] = it end
+	}) do
+		-- (Transparent is not offered in the second theme, Savanna: it is always solid)
+		if not (it.psSolidTheme and Theme.Savanna and Theme.Savanna()) then items[#items + 1] = it end
+	end
 	if type(NolvusRecorder_Command) == "function" then
 		table.insert(items, 5, { text = L["Recorder window"], icon = "record", onClick = function() NolvusRecorder_Command("ui") end })
 	end
@@ -3907,6 +3920,7 @@ local function build()
 	-- every drag of the window (its strips, a skin's title bar) goes through the lock-aware handlers
 	F.psDragStart, F.psDragStop = GF.DragStart, GF.DragStop
 	F.psHeadInside = true   -- the window's name sits inside its frame's top, not above it
+	F.psSavanna = true      -- part of the tracker: the second theme (Savanna) dresses it when chosen
 	Theme.Skin(F, "window")
 	F:SetScript("OnEnter", function() GF.HoverIn() end)
 	GF.frame = F
@@ -3950,6 +3964,7 @@ local function build()
 	GF.sideTabs:SetPoint("TOPRIGHT", F, "TOPLEFT", -2, 0)
 	GF.sideTabs:SetSize(GF.SIDE_TAB_W, TAB_H)
 	Theme.Skin(GF.sideTabs, "panel")
+	GF.sideTabs.psSavanna = true
 	GF.sideTabs:Hide()
 	F.psSideTabs = GF.sideTabs
 
@@ -3957,6 +3972,7 @@ local function build()
 	nav:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", 0, 0)
 	nav:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", 0, 0)
 	nav:SetHeight(NAV_H)
+	F.psSavannaHeadTo = nav  -- (the second theme's header shade ends under the step row)
 	draggable(nav)
 	nav.Rule = W.Divider(nav)
 	nav.Rule:SetPoint("BOTTOMLEFT", nav, "BOTTOMLEFT", 0, 0)

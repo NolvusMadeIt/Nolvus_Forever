@@ -2,6 +2,7 @@
 	<Script file="GameArt.lua"/>
 	<Script file="Theme.lua"/>
 	<Script file="GameSkins.lua"/>
+	<Script file="Savanna.lua"/>
 	<Script file="Anim.lua"/>
 	<Script file="Widgets.lua"/>
 	<Script file="ShellLooks.lua"/>

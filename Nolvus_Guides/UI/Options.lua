@@ -171,7 +171,10 @@ local function npcDocked() return ns.Get("ui.npcPanel") == false or ns.Get("ui.n
 -- main Options no longer does
 O.TRACKER = {
 	{ name = L["Appearance"], controls = {
-		{ kind = "dropdown", key = "ui.style", label = L["Style"], help = L["Transparent drops every background and border; text is outlined and the controls appear when you hover the window."],
+		{ kind = "dropdown", key = "ui.theme", label = L["Theme"], search = "skin, look, savanna, nolvo, layout",
+			help = L["Nolvo is the default look. Savanna is a compact dark-navy look with solid backgrounds, accents in your class colour, the Nolvus logo on the right and the guide tabs down the side. Only the look changes: everything works the same."],
+			choices = { { value = "nolvo", label = "Nolvo" }, { value = "savanna", label = "Savanna" } } },
+		{ kind = "dropdown", key = "ui.style", label = L["Style"], needs = function() return not (ns.Theme.Savanna and ns.Theme.Savanna()) end, help = L["Transparent drops every background and border; text is outlined and the controls appear when you hover the window."],
 			choices = { { value = "standard", label = L["Standard"] }, { value = "transparent", label = L["Transparent"] } } },
 		{ kind = "slider", key = "ui.scale", label = L["Window scale"], min = 0.6, max = 1.6, step = 0.05, format = percent, search = "size, bigger, smaller, zoom" },
 		{ kind = "slider", key = "ui.width", label = L["Width"], min = 260, max = 560, step = 10, format = "%d", search = "wide, wider, size" },

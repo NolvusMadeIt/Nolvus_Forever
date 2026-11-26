@@ -1230,6 +1230,11 @@ function Theme.TrackerPadX()
 end
 function Theme.TrackerBackdrop(f, on)
 	local k = store(f)
+	-- the second theme (Savanna): its own solid frame in place of the metal and stone; look only
+	if on and Theme.SavannaDress and Theme.SavannaDress(f, "panel", { headTo = rawget(f, "head") }) then
+		return true
+	end
+	if Theme.SavannaDress then Theme.SavannaDress(f, false) end
 	if not on then
 		for _, key in ipairs({ "tbNine", "tbFill", "tbShade" }) do hideKey(f, key) end
 		return false
@@ -1313,9 +1318,14 @@ local function citadelGuide(f, kit)
 		local S = Theme.TRACKER_STYLE
 		local tf = _G[S.titleFont]
 		if type(tf) == "table" and tf.GetFont then bar.Text:SetFontObject(tf) end
-		bar.Text:SetTextColor(S.titleColor[1], S.titleColor[2], S.titleColor[3], 1)
+		local tc = Theme.SavannaTitle and Theme.SavannaTitle(S.titleColor) or S.titleColor
+		bar.Text:SetTextColor(tc[1], tc[2], tc[3], 1)
 	end
 	bar:Show()
+	-- the second theme (Savanna) dresses the guide window over this frame; look only
+	if f.psHeadInside and Theme.SavannaDress then
+		Theme.SavannaDress(f, "guide", { titleRow = bar, headTo = rawget(f, "psSavannaHeadTo") })
+	end
 end
 
 GUIDE.foreverclassic = questWatch
@@ -1336,6 +1346,7 @@ local function paints(name)
 				if f.psHeadInside then
 					hideKey(f, "friendsNine"); hideKey(f, "friendsStreaks")
 					f.psGuideHeadH, f.psFrameInset = nil, nil
+					if Theme.SavannaDress then Theme.SavannaDress(f, false) end
 				end
 				return
 			end

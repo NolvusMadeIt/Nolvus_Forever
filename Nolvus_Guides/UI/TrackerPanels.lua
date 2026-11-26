@@ -167,7 +167,8 @@ local function paintHead(p)
 		-- the tracker's own header: its gold name centred in the metal's title row, its icon buttons
 		local tf = fontObj(S.titleFont, "GameFontNormal")
 		if tf then head.Title:SetFontObject(tf) end
-		head.Title:SetTextColor(S.titleColor[1], S.titleColor[2], S.titleColor[3])
+		local tc = Theme.SavannaTitle and Theme.SavannaTitle(S.titleColor) or S.titleColor
+		head.Title:SetTextColor(tc[1], tc[2], tc[3])
 		head.Title:SetJustifyH("CENTER")
 		head.Toggle:SetSize(S.btnSize, S.btnSize)
 		head.Toggle:ClearAllPoints()
@@ -248,6 +249,7 @@ local function newPanel(name, title, openKey)
 	p.openKey = openKey
 	p.psLight = true
 	p.psGuide = true
+	p.psSavanna = true  -- part of the tracker: the second theme (Savanna) dresses it when chosen
 	Theme.Skin(p, "window")
 	local head = CreateFrame("Button", nil, p)
 	head:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
@@ -1435,6 +1437,7 @@ local function build()
 	bp:SetSize(300, 12)
 	bp.psLight = true
 	bp.psGuide = true
+	bp.psSavanna = true  -- part of the tracker (its bars): the second theme (Savanna) dresses it when chosen
 	Theme.Skin(bp, "window")
 	bp.bars = {}
 	bp.onKey, bp.layout, bp.noHead = "ui.xpBar", layoutBars, true
@@ -1591,7 +1594,7 @@ ns.On("SETTING_CHANGED", function(path)
 		or path == "ui" or path == "" or path == "ui.width" or path == "qol.hideQuestTracker" or path == "qol" or path == "qol.xpTracker"
 		or path == "ui.statsTab" or path == "ui.pos" or path == "ui.reduceMotion" or path == "ui.locked"
 		or path == "ui.npcLocked" or path == "ui.npcBg" or path == "ui.npcModel" or path == "ui.npcCombat" or path == "ui.npcInstance"
-		or path == "ui.bgOpacity" or path == "ui.style" then
+		or path == "ui.bgOpacity" or path == "ui.style" or path == "ui.theme" then
 		mark()
 	elseif path == "ui.npcW" or path == "ui.npcH" then
 		-- the width and height sliders: the detached window takes the size now (its corner drag saves the same keys)

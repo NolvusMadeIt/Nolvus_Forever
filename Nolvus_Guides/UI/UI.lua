@@ -14,6 +14,7 @@ ns.RegisterDefaults("ui", {
 	barsBottom = false,
 	compact = false,
 	style = "standard",
+	theme = "nolvo", -- the tracker's theme: "nolvo" (default) or "savanna" (Theme/Savanna.lua)
 	scale = 1,
 	opacity = 1,
 	bgOpacity = 1, -- solid by default (Transparent stays an opt-in style)
