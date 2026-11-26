@@ -154,18 +154,27 @@ local function arrange()
 	end
 	list:SetShown(showList)
 	grip:SetShown(showList and not NG:Get("lockFrames"))
-	win.sizing = true -- our own height changes must not trigger another redraw
-	if showList then
-		local p = NG.db.positions.window
-		win:SetHeight(p and p[6] or 300)
-	else
-		-- Collapse to header + card + footer.
+	-- Never change width/height here while the list is shown: SetHeight on a
+	-- non-TOPLEFT anchor is what made the window jump. Only collapse height
+	-- when the list is hidden, after pinning the top-left corner.
+	if not showList then
+		NG:PinFrame(win)
+		win.sizing = true
 		win:SetHeight(HEADER_H + card:GetHeight() + FOOTER_H + PAD * 4)
+		win.sizing = nil
 		card:ClearAllPoints()
 		card:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -PAD)
 		card:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT", 0, -PAD)
+	else
+		local pos = NG.db.positions.window
+		local want = pos and pos[6]
+		if want and win:GetHeight() < want - 10 then
+			NG:PinFrame(win)
+			win.sizing = true
+			win:SetHeight(want)
+			win.sizing = nil
+		end
 	end
-	win.sizing = nil
 end
 
 function NG:RefreshColors()
@@ -284,11 +293,20 @@ NG:AddModule("Window", function()
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
 	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
 	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-	grip:SetScript("OnMouseDown", function() if not NG:Get("lockFrames") then win:StartSizing("BOTTOMRIGHT") end end)
+	grip:SetScript("OnMouseDown", function()
+		if NG:Get("lockFrames") then return end
+		win.sizing = true
+		NG:PinFrame(win)
+		win:StartSizing("BOTTOMRIGHT")
+	end)
 	grip:SetScript("OnMouseUp", function()
 		win:StopMovingOrSizing()
+		NG:PinFrame(win)
 		NG:SavePosition("window", win)
-		NG:RefreshWindow()
+		win.sizing = nil
+		local steps, current = visibleSteps()
+		layoutCard(steps, current)
+		if NG:Get("showStepList") then layoutList(steps, current) end
 	end)
 
 	card = CreateFrame("Frame", nil, win)
@@ -324,12 +342,19 @@ NG:AddModule("Window", function()
 	list.empty:SetPoint("CENTER")
 	NG:SetLabel(list.empty, "No steps")
 
-	-- Re-wrap text when the window is resized (event-driven, not per frame).
+	-- Re-wrap text when the window is resized. Do not change the frame size
+	-- or its anchor here, or the window will jump.
 	local pending
 	win:SetScript("OnSizeChanged", function()
 		if win.sizing or pending then return end
 		pending = true
-		C_Timer.After(0.05, function() pending = nil; NG:RefreshWindow() end)
+		C_Timer.After(0.05, function()
+			pending = nil
+			if not win:IsShown() then return end
+			local steps, current = visibleSteps()
+			layoutCard(steps, current)
+			if NG:Get("showStepList") then layoutList(steps, current) end
+		end)
 	end)
 
 	setPreview(NG:Get("preview"))
@@ -340,6 +365,7 @@ NG:AddModule("Window", function()
 	NG:Watch({ "position:window" }, function()
 		win:SetSize(260, 300)
 		NG:RestorePosition("window", win, "LEFT", 20, 40, true)
+		NG:PinFrame(win)
 		NG:RefreshWindow()
 	end)
 	NG:On("PLAYER_ENTERING_WORLD", function() NG:RefreshWindow() end)

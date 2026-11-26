@@ -137,21 +137,93 @@ local function Frame(kind, name, parent, inherit)
 		scripts[ev] = prev and function(...) prev(...); fn(...) end or fn
 	end
 	function o:GetScript(ev) return scripts[ev] end
-	function o:SetPoint(p, ...) points[1] = { p, ... } end
-	function o:ClearAllPoints() points = {} end
+	local left, bottom
+	local function resolve()
+		local p = points[1]
+		if not p then return end
+		local rel, relPoint, x, y = p[2], p[3], p[4] or 0, p[5] or 0
+		if type(rel) ~= "table" then rel, relPoint, x, y = UIParent, p[2] or p[1], p[3] or 0, p[4] or 0 end
+		local rl, rb, rr, rt
+		if rel == o then rl, rb, rr, rt = 0, 0, width, height
+		elseif rel.GetLeft and rel:GetLeft() then rl, rb, rr, rt = rel:GetLeft(), rel:GetBottom(), rel:GetRight(), rel:GetTop()
+		else rl, rb, rr, rt = 0, 0, 1920, 1080 end
+		local function pt(name)
+			if name == "TOPLEFT" then return rl, rt
+			elseif name == "TOPRIGHT" then return rr, rt
+			elseif name == "BOTTOMLEFT" then return rl, rb
+			elseif name == "BOTTOMRIGHT" then return rr, rb
+			elseif name == "TOP" then return (rl+rr)/2, rt
+			elseif name == "BOTTOM" then return (rl+rr)/2, rb
+			elseif name == "LEFT" then return rl, (rb+rt)/2
+			elseif name == "RIGHT" then return rr, (rb+rt)/2
+			else return (rl+rr)/2, (rb+rt)/2 end
+		end
+		local ax, ay = pt(p[1])
+		-- ax,ay is where this frame's point should sit: relPoint + offset
+		local rx, ry = pt(relPoint)
+		-- wait, pt() used this frame size when rel==o. For rel frame we already used rel's edges.
+		-- Recompute rel point from rel edges only:
+		local function relpt(name)
+			if name == "TOPLEFT" then return rl, rt
+			elseif name == "TOPRIGHT" then return rr, rt
+			elseif name == "BOTTOMLEFT" then return rl, rb
+			elseif name == "BOTTOMRIGHT" then return rr, rb
+			elseif name == "TOP" then return (rl+rr)/2, rt
+			elseif name == "BOTTOM" then return (rl+rr)/2, rb
+			elseif name == "LEFT" then return rl, (rb+rt)/2
+			elseif name == "RIGHT" then return rr, (rb+rt)/2
+			else return (rl+rr)/2, (rb+rt)/2 end
+		end
+		local ox, oy = relpt(relPoint)
+		ox, oy = ox + x, oy + y
+		local ap = p[1]
+		if ap == "TOPLEFT" then left, bottom = ox, oy - height
+		elseif ap == "TOPRIGHT" then left, bottom = ox - width, oy - height
+		elseif ap == "BOTTOMLEFT" then left, bottom = ox, oy
+		elseif ap == "BOTTOMRIGHT" then left, bottom = ox - width, oy
+		elseif ap == "TOP" then left, bottom = ox - width/2, oy - height
+		elseif ap == "BOTTOM" then left, bottom = ox - width/2, oy
+		elseif ap == "LEFT" then left, bottom = ox, oy - height/2
+		elseif ap == "RIGHT" then left, bottom = ox - width, oy - height/2
+		else left, bottom = ox - width/2, oy - height/2 end
+	end
+	function o:SetPoint(point, ...)
+		points[1] = { point, ... }
+		resolve()
+	end
+	function o:ClearAllPoints() points, left, bottom = {}, nil, nil end
 	function o:GetPoint()
 		local p = points[1]
 		if not p then return nil end
-		return p[1], nil, p[1], p[3] or 0, p[4] or 0
+		return p[1], p[2], p[3] or p[1], p[4] or p[3] or 0, p[5] or p[4] or 0
 	end
-	function o:SetSize(w, h) width, height = w, h end
-	function o:SetWidth(w) width = w end
-	function o:SetHeight(h) height = h end
+	function o:SetSize(w, h)
+		width, height = w, h
+		-- TOPLEFT stays put: if we already have left/top, keep left and top (bottom moves).
+		if left and bottom and points[1] and points[1][1] == "TOPLEFT" then
+			local top = bottom + (height) -- height already updated; need old height
+		end
+		-- Re-resolve from the stored point so TOPLEFT anchors keep their corner.
+		if points[1] then resolve() end
+	end
+	function o:SetWidth(w) o:SetSize(w, height) end
+	function o:SetHeight(h) o:SetSize(width, h) end
 	function o:GetWidth() return width end
 	function o:GetHeight() return height end
+	function o:GetLeft() if not left then resolve() end; return left end
+	function o:GetBottom() if not bottom then resolve() end; return bottom end
+	function o:GetRight() local l = o:GetLeft(); return l and (l + width) end
+	function o:GetTop() local b = o:GetBottom(); return b and (b + height) end
 	function o:SetScale() end
 	function o:GetEffectiveScale() return 1 end
-	function o:GetCenter() return 100, 100 end
+	function o:GetScale() return 1 end
+	function o:GetCenter()
+		local l, b = o:GetLeft(), o:GetBottom()
+		if not l then return 100, 100 end
+		return l + width/2, b + height/2
+	end
+	function o:StartSizing() end
+	function o:StopMovingOrSizing() end
 	function o:Show() shown = true; if scripts.OnShow then scripts.OnShow(o) end end
 	function o:Hide() shown = false end
 	function o:SetShown(v) if v then o:Show() else o:Hide() end end
@@ -218,6 +290,8 @@ end
 -- Globals -----------------------------------------------------------------
 _G.CreateFrame = function(kind, name, parent, inherit) return Frame(kind, name, parent, inherit) end
 _G.UIParent = Frame("Frame", "UIParent")
+UIParent:SetSize(1920, 1080)
+UIParent:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
 _G.Minimap = Frame("Frame", "Minimap")
 _G.WorldMapFrame = Frame("Frame", "WorldMapFrame")
 _G.GameTooltip = Frame("Frame", "GameTooltip")
@@ -231,7 +305,7 @@ _G.GameFontNormalLarge = GameFontNormal
 _G.GameFontNormalHuge = GameFontNormal
 _G.GameFontDisableSmall = GameFontNormal
 
-_G.C_AddOns = { GetAddOnMetadata = function() return "3.0.1-shell" end }
+_G.C_AddOns = { GetAddOnMetadata = function() return "3.0.2-shell" end }
 _G.C_Timer = { After = function(_, fn) fn() end }
 _G.C_Map = {
 	GetBestMapForUnit = function() return 1 end,
@@ -351,7 +425,7 @@ if openedTo ~= 7 then fail("/ng options did not open settings") end
 
 -- 5. Exercise settings that used to crash on first load.
 NG:Set("preview", true)
-NG:Set("theme", "class")
+NG:Set("theme", "savanna")
 NG:Set("font", "skurri")
 NG:Set("customColors", true)
 NG:Set("showStepList", false)
@@ -364,6 +438,46 @@ NG:RefreshArrow()
 if NG.arrow then
 	local on = NG.arrow:GetScript("OnUpdate")
 	if on then on(NG.arrow, 1) end
+end
+
+
+-- 7. Repeated resizes must keep the top-left corner still.
+do
+	local win = _G.NolvusGuidesWindow
+	if not win then
+		fail("window missing for resize test")
+	else
+		NG:PinFrame(win)
+		local x0, y0 = win:GetLeft(), win:GetTop()
+		local grip
+		for _, fr in ipairs(frames) do
+			if fr._kind == "Button" and fr.GetScript and fr:GetScript("OnMouseDown") and fr ~= _G.NolvusGuidesSettingsButton and fr ~= win then
+				-- identify grip as the button with StartSizing in its OnMouseDown via we stored scripts
+			end
+		end
+		-- Drive the same path the grabber uses: pin, change size from bottom-right, pin again, save.
+		for i = 1, 5 do
+			NG:PinFrame(win)
+			win.sizing = true
+			win:StartSizing("BOTTOMRIGHT")
+			win:SetSize(260 + i * 20, 300 + i * 30)
+			win:StopMovingOrSizing()
+			NG:PinFrame(win)
+			NG:SavePosition("window", win)
+			win.sizing = nil
+			if win:GetLeft() ~= x0 or win:GetTop() ~= y0 then
+				fail(string.format("resize %d moved the window from (%.1f, %.1f) to (%.1f, %.1f)",
+					i, x0, y0, win:GetLeft() or -1, win:GetTop() or -1))
+				break
+			end
+		end
+		-- Refresh must not move it either.
+		NG:RefreshWindow()
+		if win:GetLeft() ~= x0 or win:GetTop() ~= y0 then
+			fail(string.format("RefreshWindow moved the window from (%.1f, %.1f) to (%.1f, %.1f)",
+				x0, y0, win:GetLeft() or -1, win:GetTop() or -1))
+		end
+	end
 end
 
 -- 6. Unset-font path is no longer possible on our labels.

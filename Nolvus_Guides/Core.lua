@@ -15,13 +15,13 @@ NG.defaults = {
 	worldMapButton  = true,
 	showArrow       = true,
 	-- Look and feel
-	theme           = "midnight",
+	theme           = "dusk",
 	font            = "default",
 	customColors    = false,
-	colorBackground = { 0.05, 0.06, 0.11, 0.95 },
-	colorList       = { 0.08, 0.09, 0.16, 0.95 },
-	colorHighlight  = { 0.22, 0.27, 0.46, 1 },
-	colorText       = { 0.95, 0.93, 0.86, 1 },
+	colorBackground = { 0.095, 0.115, 0.178, 0.97 },
+	colorList       = { 0.11, 0.133, 0.203, 0.98 },
+	colorHighlight  = { 0.139, 0.166, 0.249, 1 },
+	colorText       = { 0.967, 0.974, 0.991, 1 },
 	preview         = false,
 	-- Guide window
 	windowScale     = 1.0,
@@ -86,10 +86,21 @@ function NG:ResetAll()
 end
 
 -- Positions (window, arrow) ------------------------------------------------
+-- Always re-attach at TOPLEFT so a later width or height change cannot move
+-- the top-left corner (a LEFT or CENTER anchor makes the window jump).
+function NG:PinFrame(frame)
+	if not frame or not frame.GetLeft then return end
+	local left, top = frame:GetLeft(), frame:GetTop()
+	if not left or not top then return end
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
 function NG:SavePosition(name, frame)
-	local point, _, relPoint, x, y = frame:GetPoint(1)
-	if not point then return end
-	self.db.positions[name] = { point, relPoint, x, y, frame:GetWidth(), frame:GetHeight() }
+	self:PinFrame(frame)
+	local left, top = frame:GetLeft(), frame:GetTop()
+	if not left or not top then return end
+	self.db.positions[name] = { "TOPLEFT", "BOTTOMLEFT", left, top, frame:GetWidth(), frame:GetHeight() }
 end
 
 function NG:RestorePosition(name, frame, defPoint, defX, defY, sizable)
@@ -98,8 +109,13 @@ function NG:RestorePosition(name, frame, defPoint, defX, defY, sizable)
 	if p then
 		frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
 		if sizable and p[5] and p[6] then frame:SetSize(p[5], p[6]) end
+		if p[1] ~= "TOPLEFT" or p[2] ~= "BOTTOMLEFT" then
+			self:PinFrame(frame)
+			self:SavePosition(name, frame)
+		end
 	else
 		frame:SetPoint(defPoint, UIParent, defPoint, defX, defY)
+		self:PinFrame(frame)
 	end
 end
 

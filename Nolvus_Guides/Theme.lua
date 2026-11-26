@@ -3,22 +3,21 @@
 -- client never sees "Font not set". Solid fills use SetColorTexture.
 local _, NG = ...
 
+-- Palettes taken from the backed-up Nolvus_Guides theme (Nolvo Dusk / Night /
+-- Graphite schemes, plus Savanna). Accent gold is the Nolvus default.
 NG.themes = {
-	{ id = "midnight", label = "Midnight",
-	  background = { 0.05, 0.06, 0.11, 0.95 }, list = { 0.08, 0.09, 0.16, 0.95 },
-	  highlight = { 0.22, 0.27, 0.46, 1 }, text = { 0.95, 0.93, 0.86, 1 }, accent = { 0.55, 0.65, 1.00, 1 } },
-	{ id = "ember", label = "Ember",
-	  background = { 0.10, 0.03, 0.02, 0.95 }, list = { 0.15, 0.05, 0.03, 0.95 },
-	  highlight = { 0.42, 0.12, 0.06, 1 }, text = { 1.00, 0.90, 0.80, 1 }, accent = { 1.00, 0.55, 0.25, 1 } },
-	{ id = "grove", label = "Grove",
-	  background = { 0.03, 0.08, 0.05, 0.95 }, list = { 0.05, 0.12, 0.07, 0.95 },
-	  highlight = { 0.10, 0.36, 0.20, 1 }, text = { 0.90, 1.00, 0.90, 1 }, accent = { 0.35, 0.90, 0.45, 1 } },
-	{ id = "slate", label = "Slate",
-	  background = { 0.07, 0.07, 0.07, 0.95 }, list = { 0.10, 0.10, 0.10, 0.95 },
-	  highlight = { 0.30, 0.30, 0.30, 1 }, text = { 0.92, 0.92, 0.92, 1 }, accent = { 0.80, 0.80, 0.80, 1 } },
-	{ id = "class", label = "Class colour",
-	  background = { 0.06, 0.06, 0.06, 0.95 }, list = { 0.09, 0.09, 0.09, 0.95 },
-	  highlight = "class", text = { 0.95, 0.95, 0.95, 1 }, accent = "class" },
+	{ id = "dusk", label = "Nolvo Dusk",
+	  background = { 0.095, 0.115, 0.178, 0.97 }, list = { 0.11, 0.133, 0.203, 0.98 },
+	  highlight = { 0.139, 0.166, 0.249, 1 }, text = { 0.967, 0.974, 0.991, 1 }, accent = { 0.90, 0.73, 0.40, 1 } },
+	{ id = "night", label = "Nolvo Night",
+	  background = { 0.039, 0.051, 0.086, 0.97 }, list = { 0.051, 0.066, 0.11, 0.98 },
+	  highlight = { 0.075, 0.094, 0.149, 1 }, text = { 0.96, 0.97, 0.99, 1 }, accent = { 0.90, 0.73, 0.40, 1 } },
+	{ id = "graphite", label = "Nolvo Graphite",
+	  background = { 0.131, 0.137, 0.146, 0.97 }, list = { 0.15, 0.156, 0.165, 0.98 },
+	  highlight = { 0.182, 0.19, 0.202, 1 }, text = { 0.974, 0.974, 0.974, 1 }, accent = { 0.90, 0.73, 0.40, 1 } },
+	{ id = "savanna", label = "Savanna",
+	  background = { 0.118, 0.090, 0.051, 0.95 }, list = { 0.071, 0.055, 0.039, 0.97 },
+	  highlight = { 1.00, 0.82, 0.00, 0.14 }, text = { 0.957, 0.937, 0.902, 1 }, accent = { 1.00, 0.82, 0.00, 1 } },
 }
 
 -- Paths match Forever's Fonts.xml / GameFonts.xml exactly (case included).

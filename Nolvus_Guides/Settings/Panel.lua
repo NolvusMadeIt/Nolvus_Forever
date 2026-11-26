@@ -88,6 +88,12 @@ local layout = {
 		end, "Put every setting back to its default. Frame positions are kept."),
 		W.Note(p, "Settings are saved for your whole account. Commands: /ng (show/hide window), /ng options, /ng standby, /ng lock, /ng arrow, /ng reset, /ng way X Y."),
 	} end },
+	{ name = "About", build = function(p) return {
+		W.Header(p, "Nolvus Guides"),
+		W.Note(p, "Version " .. (NG.version or "?") .. "."),
+		W.Note(p, "Based on RestedXP Guides, CC BY-NC-SA 4.0"),
+		W.Note(p, "This addon ships with no guide content. A content plugin can load steps through the plugin interface."),
+	} end },
 }
 
 local function refreshSection(sec)
