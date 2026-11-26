@@ -2139,6 +2139,7 @@ end
 function P.DockItems(onOptions)
 	return {
 		{ key = "Options", label = L["Options"], icon = "sliders", tip = L["Options"], onClick = onOptions or function() if UI.ShowOptions then UI.ShowOptions() end end },
+		{ key = "Credits", label = L["Credits"], link = true, tip = L["Contributors"], onClick = function() if UI.ShowOptions then UI.ShowOptions("thanks") end end },
 	}
 end
 
