@@ -1,11 +1,19 @@
 -- Nolvus Guides: waypoint arrow.
--- Points at the active target: the guide's next point (Engine.lua), or else the map pin the
--- player placed (the game's own user waypoint). It only redraws while it is on screen
--- and has a target; with nothing to point at, its OnUpdate is removed entirely.
+-- Points at the active target: the guide's next point (Engine.lua), or else the map pin
+-- the player placed (the game's own user waypoint).
+--
+-- Two styles:
+--   "orbit" (default): a chevron that circles the middle of the screen, where your
+--     character stands, on the side the target lies, and turns to point at it. Same
+--     method as the circling "icon arrow" of other guide addons: an ellipse around the
+--     screen centre, because the game gives addons no way to draw on the ground.
+--   "fixed": the chevron stays where you drag it and turns in place.
+-- Art is Blizzard's own tracked-objective chevron at its atlas size (only scaled evenly).
+-- It redraws on a timer only while shown; with nothing to point at, OnUpdate is removed.
 local _, NG = ...
 
-local arrow, tex, label, sub
-local target          -- { mapID, x, y, title }
+local arrow, spin, tex, dot, label, sub
+local target          -- { mapID, x, y, title, radius, key, icon, isUserPin }
 local elapsed = 0
 local axes = {}       -- per-map world axis cache: east/south unit vectors
 
@@ -42,7 +50,8 @@ local function playerPosition()
 end
 
 -- Distance in yards from the player to a map point, or nil when it cannot be told
--- (no position here, or the point is on another continent).
+-- (no position here, or the point is on another continent). World positions come
+-- from C_Map.GetWorldPosFromMapPos for both ends, so different zone maps compare fine.
 function NG:MapDistance(mapID, x, y)
 	local m, px, py = playerPosition()
 	if not m then return end
@@ -61,6 +70,27 @@ local function currentTarget()
 			return { mapID = p.uiMapID, x = p.position.x, y = p.position.y, title = "Map pin", isUserPin = true }
 		end
 	end
+end
+
+local function orbiting() return NG:Get("arrowStyle") ~= "fixed" end
+
+-- Place the arrow on the ellipse around the screen centre. angle 0 = straight ahead
+-- (above the centre), growing counter-clockwise like GetPlayerFacing.
+local function placeOrbit(angle)
+	local size = NG:Get("arrowOrbit")
+	local w, h = UIParent:GetWidth() or 1024, UIParent:GetHeight() or 768
+	local rx = w * size * 0.09 * 0.5
+	local ry = h * size * 0.09 * 0.6 * 0.6
+	local s = arrow:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	if s <= 0 then s = 1 end
+	arrow:ClearAllPoints()
+	arrow:SetPoint("CENTER", UIParent, "CENTER", -rx * math.sin(angle) / s, ry * math.cos(angle) / s)
+end
+
+local function arrived(text)
+	tex:SetAlpha(0.35)
+	NG:SetLabel(sub, text)
+	if orbiting() then placeOrbit(0) end
 end
 
 local function update(_, dt)
@@ -83,14 +113,14 @@ local function update(_, dt)
 	local dx, dy = tx - wx, ty - wy
 	local dist = math.sqrt(dx * dx + dy * dy)
 	if target.isUserPin then
-		local clear = NG:Get("arrowClearDist")
-		if clear > 0 and dist <= clear then C_Map.ClearUserWaypoint(); return end
+		-- Your own map pin is never removed; within the arrival distance we just say so.
+		local near = NG:Get("arrowClearDist")
+		if near > 0 and dist <= near then arrived("You are here"); return end
 	else
 		-- A guide point: within its own arrival distance, say so and tell the guide once.
 		local radius = target.radius or NG:Get("arrowClearDist")
 		if radius > 0 and dist <= radius then
-			tex:SetAlpha(0.35)
-			NG:SetLabel(sub, "You are here")
+			arrived("You are here")
 			if not target.arrived then
 				target.arrived = true
 				if NG.guide and NG.guide.onArrive then NG.guide.onArrive(target) end
@@ -103,8 +133,14 @@ local function update(_, dt)
 	local north = -(dx * a[3] + dy * a[4])
 	-- Bearing counter-clockwise from north (same convention as GetPlayerFacing).
 	local bearing = math.atan2(-east, north)
-	tex:SetRotation(bearing - facing)
+	local angle = bearing - facing
+	tex:SetRotation(angle)
 	tex:SetAlpha(1)
+	if dot:IsShown() then
+		dot:ClearAllPoints()
+		dot:SetPoint("CENTER", spin, "CENTER", -22 * math.sin(angle), 22 * math.cos(angle))
+	end
+	if orbiting() then placeOrbit(angle) end
 	NG:SetLabel(sub, string.format("%d yd", dist + 0.5))
 end
 
@@ -113,13 +149,23 @@ function NG:RefreshArrow()
 	target = currentTarget()
 	local show = self:Get("showArrow") and not self:IsSuppressed() and target ~= nil
 	arrow:SetScale(self:Get("arrowScale"))
-	arrow:SetMovable(not self:Get("lockFrames"))
+	arrow:SetMovable(not self:Get("lockFrames") and not orbiting())
 	local ts = self:Get("arrowTextSize")
 	self:StyleText(label, ts, "OUTLINE")
 	self:StyleText(sub, math.max(8, ts - 1), "OUTLINE")
 	local ac = self:Color("accent")
 	tex:SetVertexColor(ac[1], ac[2], ac[3], 1)
 	self:SetLabel(label, target and target.title or "")
+	local icon, crop
+	if target and target.icon and self.StepIconPath then icon, crop = self.StepIconPath(target.icon) end
+	if icon then
+		dot:SetTexture(icon)
+		if crop then dot:SetTexCoord(0.08, 0.92, 0.08, 0.92) else dot:SetTexCoord(0, 1, 0, 1) end
+		dot:Show()
+	else
+		dot:Hide()
+	end
+	if not orbiting() then NG:RestorePosition("arrow", arrow, "TOP", 0, -120) end
 	if show then
 		arrow:Show()
 		elapsed = 1
@@ -141,21 +187,38 @@ end
 NG:AddModule("Arrow", function()
 	arrow = CreateFrame("Button", "NolvusGuidesArrow", UIParent)
 	arrow:SetSize(64, 64)
+	arrow:SetFrameStrata("MEDIUM")
 	arrow:SetClampedToScreen(true)
 	arrow:EnableMouse(true)
 	arrow:RegisterForDrag("LeftButton")
 	arrow:RegisterForClicks("RightButtonUp")
-	arrow:SetScript("OnDragStart", function(self) if not NG:Get("lockFrames") then self:StartMoving() end end)
-	arrow:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); NG:SavePosition("arrow", self) end)
+	arrow:SetScript("OnDragStart", function(self)
+		if not NG:Get("lockFrames") and not orbiting() then self:StartMoving() end
+	end)
+	arrow:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		if not orbiting() then NG:SavePosition("arrow", self) end
+	end)
 	arrow:SetScript("OnClick", function()
-		-- Right-click clears a map pin target.
+		-- Right-click clears a map pin target (your choice; nothing clears it on its own).
 		if target and target.isUserPin then C_Map.ClearUserWaypoint() end
 	end)
-	tex = arrow:CreateTexture(nil, "ARTWORK")
+	-- The chevron sits in its own frame scaled up evenly, so the atlas keeps its shape.
+	spin = CreateFrame("Frame", nil, arrow)
+	spin:SetSize(32, 32)
+	spin:SetPoint("CENTER")
+	spin:SetScale(1.6)
+	tex = spin:CreateTexture(nil, "ARTWORK")
 	tex:SetAtlas("Navigation-Tracked-Arrow", true) -- native size, never stretched
 	tex:SetPoint("CENTER")
+	dot = arrow:CreateTexture(nil, "OVERLAY")
+	dot:SetSize(18, 18)
+	dot:SetPoint("CENTER", spin, "CENTER", 0, 22)
+	dot:Hide()
 	label = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"), "OUTLINE")
 	label:SetPoint("TOP", arrow, "BOTTOM", 0, -2)
+	label:SetWidth(260)
+	label:SetWordWrap(true)
 	sub = NG:CreateText(arrow, "OVERLAY", math.max(8, NG:Get("arrowTextSize") - 1), "OUTLINE")
 	sub:SetPoint("TOP", label, "BOTTOM", 0, -1)
 	sub:SetTextColor(1, 0.82, 0)
@@ -164,9 +227,9 @@ NG:AddModule("Arrow", function()
 
 	NG:On("USER_WAYPOINT_UPDATED", function() NG:RefreshArrow() end)
 	NG:On("PLAYER_ENTERING_WORLD", function() NG:RefreshArrow() end)
-	NG:Watch({ "showArrow", "arrowScale", "arrowTextSize", "lockFrames", "suppressed", "theme",
-		"customColors", "font" }, function() NG:RefreshArrow() end)
-	NG:Watch({ "position:arrow" }, function() NG:RestorePosition("arrow", arrow, "TOP", 0, -120) end)
+	NG:Watch({ "showArrow", "arrowScale", "arrowTextSize", "arrowStyle", "arrowOrbit", "lockFrames",
+		"suppressed", "theme", "customColors", "font" }, function() NG:RefreshArrow() end)
+	NG:Watch({ "position:arrow" }, function() NG:RefreshArrow() end)
 	NG.arrow = arrow
 	NG:RefreshArrow()
 end)

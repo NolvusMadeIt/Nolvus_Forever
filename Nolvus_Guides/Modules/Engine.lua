@@ -238,6 +238,8 @@ local function goalStatus(goal)
 			if questDone(c) or onQuest(c) then return "done" end
 		end
 		if not preOK(goal) then return "na" end
+		-- Not offered below the quest's level: skip it rather than send you back for it.
+		if goal.minLevel and player.level < goal.minLevel then return "na", nil, nil, true end
 		status = "open"
 	elseif t == "turnin" then
 		if questDone(q) then return "done" end
@@ -338,8 +340,9 @@ local ICON = { accept = "accept", turnin = "turnin", complete = "complete", kill
 local function addLines(step, out)
 	for _, goal in ipairs(step.goals) do
 		if matches(goal.only) then
-			local st, have, need = goalStatus(goal)
+			local st, have, need, lowLevel = goalStatus(goal)
 			local text = goalText(goal)
+			if lowLevel then text = string.format("%s (level %d)", text, goal.minLevel) end
 			if have and need and need > 1 then text = string.format("%s (%d/%d)", text, have, need) end
 			local line = { icon = ICON[goal.t] or "note", text = text }
 			if st == "done" then
@@ -460,7 +463,7 @@ local function updateWaypoint(current)
 	end
 	local kind = AREA[wp.t] and "area" or (wp.t == "goto" and "goto" or "npc")
 	if NG.SetStepWaypoint then
-		NG:SetStepWaypoint(wp.map, wp.x / 100, wp.y / 100, goalText(wp), RADIUS[kind], key)
+		NG:SetStepWaypoint(wp.map, wp.x / 100, wp.y / 100, goalText(wp), RADIUS[kind], key, ICON[wp.t] or "note")
 	end
 end
 Engine.Waypoint = function() return wpKey and byKey[wpKey] end

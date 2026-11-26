@@ -111,6 +111,10 @@ local ICONS = {
 	done     = "Interface\\Buttons\\UI-CheckBox-Check",
 }
 local CROP = { ["goto"] = true, level = true, die = true, note = true }
+-- Shared with the arrow, which shows the next action's icon beside its chevron.
+function NG.StepIconPath(key)
+	return ICONS[key], CROP[key]
+end
 
 local function setIcon(tex, key)
 	local path = key and ICONS[key]

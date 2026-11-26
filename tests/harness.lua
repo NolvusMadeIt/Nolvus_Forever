@@ -1004,6 +1004,64 @@ do
 	_G.UnitRace = function() return "Orc", "Orc" end
 end
 
+-- 15. Arrow 3.0.8: circles the screen centre toward the target; your map pin is never
+-- cleared; a quest offered only above your level does not hold the guide.
+do
+	local W = TEST_WORLD
+	W.level = 3
+	local test = { meta = { id = "t15", title = "T15", faction = "Horde", races = { "Orc" } }, build = function() return {
+		{ title = "Ratchet", goals = { { t = "accept", quest = 865, title = "Raptor Horns", npcName = "Mebok Mizzyrix", minLevel = 13, map = 1, x = 62.37, y = 37.62 },
+			{ t = "accept", quest = 866, title = "Next One", map = 1, x = 44.1, y = 14.4 } } },
+		{ title = "Plains", goals = { { t = "accept", quest = 867, title = "Later", map = 1, x = 40, y = 10 } } },
+	} end }
+	E.Load(test); E.Evaluate()
+	if E.view.current ~= 1 then fail("t15 should start at 1") end
+	if not has("Mebok Mizzyrix (level 13)") then fail("level note missing on the gated accept:\n" .. cardLines()) end
+	local wp = NG.guideWaypoint
+	if not (wp and math.abs(wp.x - 0.441) < 1e-6 and wp.icon == "accept") then fail("arrow should point at the accept you can take, with its icon") end
+	W.onq[866] = true; fire("QUEST_ACCEPTED", 866)
+	if E.view.current ~= 2 then fail("a level-13 accept held a level-3 character (current " .. tostring(E.view.current) .. ")") end
+	-- Map pin only.
+	E.Load(); NG:ClearStepWaypoint()
+	local cleared = 0
+	local oldClear, oldGet = C_Map.ClearUserWaypoint, C_Map.GetUserWaypoint
+	C_Map.ClearUserWaypoint = function() cleared = cleared + 1 end
+	local pin = { x = 0.5, y = 0.4 }
+	C_Map.GetUserWaypoint = function() return { uiMapID = 1, position = pin } end
+	NG:Set("showArrow", true); NG:Set("arrowStyle", "orbit"); NG:Set("arrowClearDist", 5)
+	NG:RefreshArrow()
+	local on = NG.arrow:GetScript("OnUpdate")
+	if not on then fail("arrow has no OnUpdate with a pin set") else
+		local function center()
+			local p = NG.arrow._points and NG.arrow._points[1]
+			if not p then local a, _, _, x, y = NG.arrow:GetPoint(); return a, x, y end
+			return p[1], p[4], p[5]
+		end
+		on(NG.arrow, 1)
+		local a, x, y = center()
+		if a ~= "CENTER" or math.abs(x or 99) > 0.01 or not (y and y > 50) then fail(string.format("pin straight ahead should sit above the centre (%s %s %s)", tostring(a), tostring(x), tostring(y))) end
+		local subText
+		for _, fs in ipairs(ALL_FONTSTRINGS) do if fs._text == "100 yd" then subText = true end end
+		if not subText then fail("distance text 100 yd not shown") end
+		_G.GetPlayerFacing = function() return math.pi / 2 end -- facing west: north is to the right
+		on(NG.arrow, 1)
+		a, x, y = center()
+		if not (x and x > 50) or math.abs(y) > 0.01 then fail(string.format("facing west the arrow should be right of centre (%s %s)", tostring(x), tostring(y))) end
+		_G.GetPlayerFacing = function() return 0 end
+		pin.y = 0.499 -- 1 yard away (the game fires USER_WAYPOINT_UPDATED)
+		NG:RefreshArrow(); on(NG.arrow, 1)
+		local here
+		for _, fs in ipairs(ALL_FONTSTRINGS) do if fs._text == "You are here" then here = true end end
+		if not here then fail("no You are here at the pin") end
+		if cleared ~= 0 then fail("arrival distance cleared the user's map pin") end
+		NG:Set("arrowStyle", "fixed"); NG:RefreshArrow(); on(NG.arrow, 1)
+		a = NG.arrow:GetPoint()
+		if a == "CENTER" then fail("fixed style should restore the saved/top position, got " .. tostring(a)) end
+		NG:Set("arrowStyle", "orbit")
+	end
+	C_Map.ClearUserWaypoint, C_Map.GetUserWaypoint = oldClear, oldGet
+end
+
 if #failures == 0 then
 	print("ok all tests")
 else

@@ -33,7 +33,9 @@ NG.defaults = {
 	-- Waypoint arrow
 	arrowScale      = 1.0,
 	arrowTextSize   = 11,
-	arrowClearDist  = 5,         -- yards; 0 = never auto-clear
+	arrowStyle      = "orbit",   -- "orbit" (circles your character) or "fixed" (stays where dragged)
+	arrowOrbit      = 7,         -- size of the circle around your character, 2-10
+	arrowClearDist  = 5,         -- yards: "You are here" near your own map pin (never removes it); 0 = off
 	-- Advanced
 	updateInterval  = 50,        -- ms between arrow redraws while it is visible
 }
