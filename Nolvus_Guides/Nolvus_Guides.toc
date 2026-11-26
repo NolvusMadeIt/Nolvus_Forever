@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Nolvus Guides
-## Notes: Guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
+## Notes: Starting-zone guides with a step engine, guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.4-shell
+## Version: 3.0.5
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
@@ -17,3 +17,14 @@ Modules\WorldMapButton.lua
 Settings\Widgets.lua
 Settings\Panel.lua
 Plugins\API.lua
+Modules\Engine.lua
+Guides\Alliance_Dwarf_DunMorogh.lua
+Guides\Alliance_Gnome_DunMorogh.lua
+Guides\Alliance_Human_Elwynn.lua
+Guides\Alliance_NightElf_Teldrassil.lua
+Guides\Alliance_Skyborne_Zephras.lua
+Guides\Horde_Orc_Durotar.lua
+Guides\Horde_Skyborne_Zephras.lua
+Guides\Horde_Tauren_Mulgore.lua
+Guides\Horde_Troll_Durotar.lua
+Guides\Horde_Undead_Tirisfal.lua

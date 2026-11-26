@@ -170,7 +170,7 @@ local function layoutCard(steps, current)
 	card.num:SetTextColor(ac[1], ac[2], ac[3], 1)
 	if step then
 		NG:SetLabel(card.num, current, size + 1)
-		NG:SetLabel(card.text, step.text or "", size + 1)
+		NG:SetLabel(card.text, step.detail or step.text or "", size + 1)
 		card.check:Show()
 		card.check:SetChecked(step.done and true or false)
 	else

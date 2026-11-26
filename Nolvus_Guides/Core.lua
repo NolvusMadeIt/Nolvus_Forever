@@ -196,6 +196,8 @@ SlashCmdList.NOLVUSGUIDES = function(msg)
 		NG:Set("lockFrames", not NG:Get("lockFrames"))
 	elseif msg == "arrow" then
 		NG:Set("showArrow", not NG:Get("showArrow"))
+	elseif NG.Engine and NG.Engine.Command and NG.Engine.Command(msg) then
+		return
 	elseif msg == "reset" then
 		NG:ResetPosition("window")
 		NG:ResetPosition("arrow")

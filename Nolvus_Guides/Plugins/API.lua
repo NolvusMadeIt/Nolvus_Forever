@@ -1,9 +1,10 @@
--- Nolvus Guides: plugin interface. This addon ships with no guide content.
+-- Nolvus Guides: plugin interface. The built-in engine (Modules\Engine.lua) uses it too.
 -- A content plugin hands the window its steps and (optionally) a waypoint:
 --
 --   NolvusGuides:LoadGuide({
 --       title = "My guide",
 --       steps = { { text = "Do something" }, { text = "Do the next thing" } },
+--       -- a step may also carry detail = "longer text" shown on the current-step card
 --       current = 1,
 --       onSelect = function(index) end,          -- a step row was clicked
 --       onCheck  = function(index, done) end,    -- the current step's box was ticked

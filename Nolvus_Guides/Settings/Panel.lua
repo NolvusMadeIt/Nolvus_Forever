@@ -86,13 +86,13 @@ local layout = {
 		W.Button(p, "Reset all settings", function()
 			confirm("Reset every Nolvus Guides setting to its default?", function() NG:ResetAll() end)
 		end, "Put every setting back to its default. Frame positions are kept."),
-		W.Note(p, "Settings are saved for your whole account. Commands: /ng (show/hide window), /ng options, /ng standby, /ng lock, /ng arrow, /ng reset, /ng way X Y."),
+		W.Note(p, "Settings are saved for your whole account. Commands: /ng (show/hide window), /ng options, /ng standby, /ng lock, /ng arrow, /ng reset, /ng way X Y, /ng skip (skip the current step), /ng restart (start the guide again)."),
 	} end },
 	{ name = "About", build = function(p) return {
 		W.Header(p, "Nolvus Guides"),
 		W.Note(p, "Version " .. (NG.version or "?") .. "."),
 		W.Note(p, "Based on RestedXP Guides, CC BY-NC-SA 4.0"),
-		W.Note(p, "This addon ships with no guide content. A content plugin can load steps through the plugin interface."),
+		W.Note(p, "Includes the Nolvus Guides starting-zone guide for your race. Steps complete on their own as you accept, finish and turn in quests."),
 	} end },
 }
 
