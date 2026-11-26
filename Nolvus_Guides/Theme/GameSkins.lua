@@ -1324,7 +1324,7 @@ local function citadelGuide(f, kit)
 	bar:Show()
 	-- the second theme (Savanna) dresses the guide window over this frame; look only
 	if f.psHeadInside and Theme.SavannaDress then
-		Theme.SavannaDress(f, "guide", { titleRow = bar, headTo = rawget(f, "psSavannaHeadTo") })
+		Theme.SavannaDress(f, "guide", { headTo = rawget(f, "psSavannaHeadTo") })
 	end
 end
 

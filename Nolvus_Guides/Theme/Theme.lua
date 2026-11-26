@@ -875,6 +875,8 @@ local ROLES = {
 	goal = { "medium", 14 },
 	name = { "semibold", 15 },
 	mono = { "medium", 12 },
+	svHead = { "semibold", 12 }, -- the second theme's (Savanna) header title
+	svTiny = { "medium", 9 },    -- its step and level lines
 }
 
 local FIRA = {

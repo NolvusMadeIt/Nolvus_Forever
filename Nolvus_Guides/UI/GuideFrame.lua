@@ -46,6 +46,12 @@ local function readMetrics()
 	CHECK_MID = Theme.Metric("guideCheckMiddle", false) and true or false
 	UP_ROW = Theme.Metric("guideUpRow", 24)
 	UP_TOGGLE = Theme.Metric("guideUpToggle", 30)
+	-- the second theme (Savanna): its header's height; the progress track sits inside the header, so the
+	-- footer takes no room of its own
+	if Theme.Savanna and Theme.Savanna() then
+		NAV_H = Theme.SAVANNA.headH
+		PROG_H = 0.01
+	end
 end
 local TAB_MAX_W = 210
 
@@ -2204,6 +2210,7 @@ function GF.Layout()
 	if barsBottom() then y0, y1 = y1, y0 end
 	band:SetTexCoord(x0, x1, y0, y1)
 	if showStrip or showSide then GF.RenderTabs() end
+	GF.SavannaHeader()
 	GF.PaintProgress(false)
 	if UI.NameTargets then UI.NameTargets.Refresh() end
 end
@@ -2224,6 +2231,7 @@ function GF.PaintProgress(animate)
 	local frac = total > 0 and min(1, done / total) or 0
 	foot.Pct:SetText(floor(frac * 100 + 0.5) .. "%")
 	local w = F:GetWidth() - PAD * 2 - 44
+	if Theme.Savanna and Theme.Savanna() then w = F:GetWidth() - Theme.SAVANNA.pad - Theme.SAVANNA.rightClear end
 	foot.Line:SetWidth(max(1, w))
 	W.SetProgress(foot.Line, frac, w, animate)
 	GF.PaintStatus(frac, foot.Pct:GetText())
@@ -2410,6 +2418,7 @@ function GF.PaintSkip(shown, enabled)
 	local a = enabled and 1 or 0.35
 	W.Color(b.Icon, "textDim", a)
 	W.Color(b.Label, "textDim", a)
+	if Theme.Savanna and Theme.Savanna() then GF.SavannaHeader() end
 end
 
 local function anchorSkip()
@@ -2418,6 +2427,7 @@ local function anchorSkip()
 end
 
 local function navigatorFor(guide, index)
+	GF.svGuide = guide
 	local count = guide and UI.StepTotal() or 0
 	if guide then
 		if GF.catchingUp ~= "guides" then
@@ -2444,11 +2454,158 @@ local function navigatorFor(guide, index)
 	else
 		nav.Title:SetPoint("LEFT", nav, "LEFT", PAD, 0)
 	end
+	if Theme.Savanna and Theme.Savanna() then GF.SavannaHeader() end
 	if GF.catchingUp == "guides" then return end
 	local cw = max(floor(nav.Steps.Count:GetStringWidth() + 0.5), 40)
 	nav.Steps.Count:SetWidth(cw)
 	nav.Steps:SetWidth(24 + cw + 24)
 end
+
+---------------------------------------------------------------------------
+-- The second theme's (Savanna) header: the same nav row, buttons, texts and progress line, placed
+-- from the style table (Theme.SAVANNA): tools top-left, the title centred between them and prev / next,
+-- "Step X of Y" under it, the level bottom-right, the thin class-coloured track along the bottom, our
+-- round logo on the right with the menu button as its gear badge. Only places things; every button,
+-- tooltip, wheel and click handler is the one the default theme uses. Going back to the default
+-- theme puts every anchor back where the default layout has it.
+---------------------------------------------------------------------------
+function GF.svText(key, role, color, justify)
+	local fs = rawget(nav, key)
+	if not fs then
+		fs = W.Text(nav, role, color)
+		fs:SetWordWrap(false)
+		fs:SetJustifyV("MIDDLE")
+		nav[key] = fs
+	end
+	fs:SetJustifyH(justify)
+	return fs
+end
+
+function GF.svRestore()
+	GF.svLaid = false
+	local guideShown = nav.Steps:IsShown()
+	local gap = Theme.Metric("guideNavGap", 0)
+	nav.Prev:ClearAllPoints()
+	nav.Prev:SetPoint("LEFT", nav.Steps, "LEFT", 0, 0)
+	nav.Steps.Count:ClearAllPoints()
+	nav.Steps.Count:SetPoint("LEFT", nav.Prev, "RIGHT", gap, 0)
+	nav.Steps.Count:Show()
+	nav.Next:ClearAllPoints()
+	nav.Next:SetPoint("LEFT", nav.Steps.Count, "RIGHT", gap, 0)
+	nav.Menu:ClearAllPoints()
+	nav.Menu:SetPoint("RIGHT", nav, "RIGHT", -10, 0)
+	nav.Menu:SetFrameLevel(nav:GetFrameLevel() + 1)
+	W.SetIcon(nav.Menu, "menu")
+	nav.Report:ClearAllPoints()
+	nav.Report:SetPoint("RIGHT", nav.Menu, "LEFT", -4, 0)
+	nav.Nearby:ClearAllPoints()
+	nav.Nearby:SetPoint("RIGHT", guideShown and nav.Report or nav.Menu, "LEFT", -4, 0)
+	anchorSkip()
+	nav.Title:ClearAllPoints()
+	if guideShown then
+		nav.Title:SetPoint("LEFT", nav.Steps, "RIGHT", 12, 0)
+	else
+		nav.Title:SetPoint("LEFT", nav, "LEFT", PAD, 0)
+	end
+	nav.Steps.Hit:ClearAllPoints()
+	nav.Steps.Hit:SetAllPoints(nav.Steps.Count)
+	foot.Line:ClearAllPoints()
+	foot.Line:SetPoint("LEFT", foot, "LEFT", PAD, 0)
+	for _, key in ipairs({ "SvTitle", "SvStep", "SvLevel" }) do
+		local fs = rawget(nav, key)
+		if fs then fs:Hide() end
+	end
+end
+
+function GF.SavannaHeader()
+	if not F then return end
+	if not (Theme.Savanna and Theme.Savanna()) then
+		if GF.svLaid then GF.svRestore() end
+		return
+	end
+	GF.svLaid = true
+	local SV = Theme.SAVANNA
+	local guideShown = nav.Steps:IsShown()
+	local logo = rawget(F, "psSavannaKit") and F.psSavannaKit.logo
+	-- buttons: prev / next top-right, clear of the logo
+	for _, b in ipairs({ nav.Prev, nav.Next, nav.Report, nav.Nearby }) do
+		b:SetSize(SV.btn, SV.btn)
+		b.Icon:SetSize(SV.btnIcon, SV.btnIcon)
+	end
+	nav.Skip:SetHeight(SV.btn)
+	nav.Next:ClearAllPoints()
+	nav.Next:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -SV.rightClear, -SV.btnY)
+	nav.Prev:ClearAllPoints()
+	nav.Prev:SetPoint("RIGHT", nav.Next, "LEFT", -SV.btnGap, 0)
+	-- the menu button is the gear badge on the logo's corner
+	nav.Menu:SetSize(SV.cogBg, SV.cogBg)
+	nav.Menu.Icon:SetSize(SV.cog, SV.cog)
+	W.SetIcon(nav.Menu, "gear")
+	nav.Menu:ClearAllPoints()
+	if logo then
+		nav.Menu:SetPoint("CENTER", logo, "BOTTOMRIGHT", SV.cogX, SV.cogY)
+		nav.Menu:SetFrameLevel(logo:GetFrameLevel() + 5)
+	else
+		nav.Menu:SetPoint("RIGHT", nav, "RIGHT", -10, 0)
+	end
+	-- the tools (skip, nearby, report) in a row at the top-left
+	local x, last = SV.pad, false
+	for _, b in ipairs({ nav.Skip, nav.Nearby, nav.Report }) do
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", nav, "TOPLEFT", x, -SV.btnY)
+		if b:IsShown() then
+			x = x + b:GetWidth() + SV.btnGap
+			last = true
+		end
+	end
+	local left = last and (x - SV.btnGap + SV.clusterGap) or SV.pad
+	-- title (levels and name), centred between the tools and prev
+	local title = GF.svText("SvTitle", "svHead", "accent", "CENTER")
+	title:ClearAllPoints()
+	title:SetPoint("TOPLEFT", nav, "TOPLEFT", left, -SV.titleTop)
+	title:SetPoint("TOPRIGHT", nav.Prev, "TOPLEFT", -SV.titleGap, SV.btnY - SV.titleTop)
+	local sg = GF.svGuide
+	local range = sg and UI.LevelRange(sg.minLevel, sg.maxLevel)
+	title:SetText((range and range ~= "" and (range .. "  ") or "") .. (nav.Title:GetText() or ""))
+	title:Show()
+	nav.Title:Hide()
+	-- "Step X of Y" under it, from the count the navigator already shows
+	local step = GF.svText("SvStep", "svTiny", "textDim", "LEFT")
+	step:ClearAllPoints()
+	step:SetPoint("BOTTOMLEFT", nav, "BOTTOMLEFT", left, SV.stepBottom)
+	step:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", -(SV.rightClear + SV.levelW), SV.stepBottom)
+	local cur, total = (nav.Steps.Count:GetText() or ""):match("(%d+)%s*/%s*(%d+)")
+	step:SetText(cur and string.format(L["Step %d of %d"], tonumber(cur), tonumber(total)) or "")
+	step:SetShown(guideShown)
+	nav.Steps.Count:Hide()
+	nav.Steps.Hit:ClearAllPoints()
+	nav.Steps.Hit:SetAllPoints(step)
+	-- the player's level, bottom-right
+	local lvl = GF.svText("SvLevel", "svTiny", "textDim", "RIGHT")
+	lvl:ClearAllPoints()
+	lvl:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", -SV.rightClear, SV.stepBottom)
+	lvl:SetText(string.format(L["Level %d"], UnitLevel and UnitLevel("player") or 1))
+	lvl:SetShown(guideShown)
+	-- the thin class-coloured track along the header's bottom; the footer is a strip over it
+	-- (so its hover and drag work there), the bar's percent text is left out
+	foot:ClearAllPoints()
+	foot:SetPoint("BOTTOMLEFT", nav, "BOTTOMLEFT", 0, 0)
+	foot:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", 0, 0)
+	foot:SetHeight(SV.footH)
+	foot.Pct:Hide()
+	if rawget(foot, "Status") then foot.Status:Hide() end
+	foot.Line:ClearAllPoints()
+	foot.Line:SetPoint("BOTTOMLEFT", foot, "BOTTOMLEFT", SV.pad, SV.trackBottom)
+	foot.Line:SetHeight(SV.trackH)
+	foot.Line:Show()
+end
+
+ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
+	if F and Theme.Savanna and Theme.Savanna() then
+		local lvl = rawget(nav, "SvLevel")
+		if lvl then lvl:SetText(string.format(L["Level %d"], tonumber(level) or UnitLevel("player") or 1)) end
+	end
+end)
 
 local function fillUpcoming(E, index)
 	for i = 1, #upRows do upRows[i]:Hide() end
@@ -3207,6 +3364,11 @@ function GF.IsHovering() return hovering end
 
 local function paintTrack(t)
 	local r, g, b, a = Theme.Wash("progress")
+	if Theme.Savanna and Theme.Savanna() then
+		-- (the reference's black track at 55%, blended solid onto the header)
+		local h = Theme.SAVANNA.head
+		r, g, b, a = h[1] * 0.45, h[2] * 0.45, h[3] * 0.45, 1
+	end
 	t:SetVertexColor(r, g, b, transparent() and 0.15 or a)
 end
 

@@ -31,9 +31,16 @@ local SV = {
 	text = { 0.91, 0.93, 0.95 }, muted = { 0.58, 0.64, 0.72 }, good = { 0.36, 0.95, 0.65 },
 	-- the menu (Widgets.lua menuFrame/menuRow): row 20, header 22, divider 7, min width 220, pad 5
 	menuRow = 20, menuHead = 22, menuSep = 7, menuW = 220, menuPad = 5,
-	-- our round logo on the right of the header's title row (reference emblem 42; ours fits the row)
-	logo = 22, logoGlyph = 16, logoIn = 6,
+	-- the header (StepPanel.lua HEAD_H 34, HEAD_X 20, TOP 4, EMBLEM 42, PAD 8; collapse/next/prev 12/16/16
+	-- at y -5/-5/-5 + the buttons' own centring, title at -5, step text and level 7 up, track 2 px 3 up,
+	-- the gear badge 17 with a 13 cog at the emblem's corner (-7, 8)). The round portrait is our logo and
+	-- sits on the RIGHT, so the buttons, the track and the level text clear it by emblem / 2 + 6 past HEAD_X.
+	headH = 34, headTop = 4, headX = 20, logo = 42, logoGlyph = 30, pad = 8,
+	titleTop = 5, titleGap = 6, stepBottom = 7, trackBottom = 3, trackH = 2,
+	btn = 16, btnIcon = 11, btnY = 8, btnGap = 3, clusterGap = 6,
+	cogBg = 17, cog = 13, cogX = -7, cogY = 8, levelW = 44, footH = 8,
 }
+SV.rightClear = SV.headX + SV.logo / 2 + 6
 Theme.SAVANNA = SV
 
 local WHITE = "Interface\\Buttons\\WHITE8x8"
@@ -215,11 +222,14 @@ function Theme.SavannaDress(f, kind, opts)
 	elseif k.accent then
 		k.accent:Hide()
 	end
-	-- our logo on the right of the guide window's title row
-	if kind == "guide" and opts.titleRow then
+	-- our logo, the round portrait, on the right of the guide window's header; the window's own name
+	-- row gives way (the header carries the title) and only the header's top margin is left above it
+	if kind == "guide" and headTo then
 		local o = logo(f, k)
 		o:ClearAllPoints()
-		o:SetPoint("RIGHT", opts.titleRow, "RIGHT", -SV.logoIn, 0)
+		o:SetPoint("CENTER", headTo, "RIGHT", -(SV.headX + 2), 0)
+		if Theme.KitHide then Theme.KitHide(f, "citadelBar") end
+		f.psGuideHeadH = SV.headTop
 	elseif k.logo then
 		k.logo:Hide()
 	end
