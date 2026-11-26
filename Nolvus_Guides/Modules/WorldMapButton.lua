@@ -11,6 +11,8 @@ local function build()
 	if btn or not WorldMapFrame then return end
 	btn = CreateFrame("Button", "NolvusGuidesWorldMapButton", WorldMapFrame)
 	btn:SetSize(28, 28)
+	btn:EnableMouse(true)
+	btn:RegisterForClicks("LeftButtonUp")
 	btn:SetFrameStrata("HIGH")
 	local anchor = WorldMapFrame.ScrollContainer or WorldMapFrame
 	btn:SetPoint("TOPRIGHT", anchor, "TOPRIGHT", -8, -8)

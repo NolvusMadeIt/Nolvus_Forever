@@ -58,14 +58,14 @@ local function update(_, dt)
 	local mapID, px, py = playerPosition()
 	local facing = GetPlayerFacing()
 	if not (mapID and facing and target) then
-		tex:SetAlpha(0.25); sub:SetText("No position here")
+		tex:SetAlpha(0.25); NG:SetLabel(sub, "No position here")
 		return
 	end
 	local cp, wx, wy = worldPos(mapID, px, py)
 	local ct, tx, ty = worldPos(target.mapID, target.x, target.y)
 	local a = mapAxes(mapID)
 	if not (cp and ct and a) or cp ~= ct then
-		tex:SetAlpha(0.25); sub:SetText("Different continent")
+		tex:SetAlpha(0.25); NG:SetLabel(sub, "Different continent")
 		return
 	end
 	local dx, dy = tx - wx, ty - wy
@@ -82,7 +82,7 @@ local function update(_, dt)
 	local bearing = math.atan2(-east, north)
 	tex:SetRotation(bearing - facing)
 	tex:SetAlpha(1)
-	sub:SetText(string.format("%d yd", dist + 0.5))
+	NG:SetLabel(sub, string.format("%d yd", dist + 0.5))
 end
 
 function NG:RefreshArrow()
@@ -96,7 +96,7 @@ function NG:RefreshArrow()
 	self:StyleText(sub, math.max(8, ts - 1), "OUTLINE")
 	local ac = self:Color("accent")
 	tex:SetVertexColor(ac[1], ac[2], ac[3], 1)
-	label:SetText(target and target.title or "")
+	self:SetLabel(label, target and target.title or "")
 	if show then
 		arrow:Show()
 		elapsed = 1
@@ -131,9 +131,9 @@ NG:AddModule("Arrow", function()
 	tex = arrow:CreateTexture(nil, "ARTWORK")
 	tex:SetAtlas("Navigation-Tracked-Arrow", true) -- native size, never stretched
 	tex:SetPoint("CENTER")
-	label = arrow:CreateFontString(nil, "OVERLAY")
+	label = NG:CreateText(arrow, "OVERLAY", NG:Get("arrowTextSize"), "OUTLINE")
 	label:SetPoint("TOP", arrow, "BOTTOM", 0, -2)
-	sub = arrow:CreateFontString(nil, "OVERLAY")
+	sub = NG:CreateText(arrow, "OVERLAY", math.max(8, NG:Get("arrowTextSize") - 1), "OUTLINE")
 	sub:SetPoint("TOP", label, "BOTTOM", 0, -1)
 	sub:SetTextColor(1, 0.82, 0)
 	NG:RestorePosition("arrow", arrow, "TOP", 0, -120)
@@ -145,4 +145,5 @@ NG:AddModule("Arrow", function()
 		"customColors", "font" }, function() NG:RefreshArrow() end)
 	NG:Watch({ "position:arrow" }, function() NG:RestorePosition("arrow", arrow, "TOP", 0, -120) end)
 	NG.arrow = arrow
+	NG:RefreshArrow()
 end)

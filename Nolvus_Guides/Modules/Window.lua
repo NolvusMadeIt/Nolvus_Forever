@@ -5,23 +5,20 @@
 -- Nothing here runs per frame; it only redraws when a setting or the steps change.
 local _, NG = ...
 
-local WHITE = "Interface\\Buttons\\WHITE8X8"
 local HEADER_H, FOOTER_H, PAD = 30, 18, 4
 local MIN_W, MIN_H, MAX_W, MAX_H = 220, 90, 600, 900
 
 local win, header, card, list, scroll, content, footer, grip
 local rows, cardLines = {}, {}
 
-local function solid(frame, layer)
-	local t = frame:CreateTexture(nil, layer or "BACKGROUND")
-	t:SetTexture(WHITE)
-	return t
+local function solid(frame, layer, color)
+	return NG:Solid(frame, layer, color or NG:Color("background"))
 end
 
 local function border(frame)
-	-- 1px outline drawn with four Blizzard white textures (never stretched art).
+	-- 1px outline drawn with four colour fills (never stretched art).
 	local edges = {}
-	for i = 1, 4 do edges[i] = solid(frame, "BORDER") end
+	for i = 1, 4 do edges[i] = solid(frame, "BORDER", NG:Color("accent")) end
 	edges[1]:SetPoint("TOPLEFT"); edges[1]:SetPoint("TOPRIGHT"); edges[1]:SetHeight(1)
 	edges[2]:SetPoint("BOTTOMLEFT"); edges[2]:SetPoint("BOTTOMRIGHT"); edges[2]:SetHeight(1)
 	edges[3]:SetPoint("TOPLEFT"); edges[3]:SetPoint("BOTTOMLEFT"); edges[3]:SetWidth(1)
@@ -47,12 +44,12 @@ local function acquireRow(i)
 	local r = rows[i]
 	if r then return r end
 	r = CreateFrame("Button", nil, content)
-	r.bg = solid(r)
+	r.bg = solid(r, "BACKGROUND", NG:Color("list"))
 	r.bg:SetAllPoints()
-	r.num = r:CreateFontString(nil, "OVERLAY")
+	r.num = NG:CreateText(r, "OVERLAY", NG:Get("fontSize"))
 	r.num:SetPoint("TOPLEFT", 4, -3)
 	r.num:SetJustifyH("LEFT")
-	r.text = r:CreateFontString(nil, "OVERLAY")
+	r.text = NG:CreateText(r, "OVERLAY", NG:Get("fontSize"))
 	r.text:SetPoint("TOPLEFT", 28, -3)
 	r.text:SetPoint("RIGHT", -4, 0)
 	r.text:SetJustifyH("LEFT")
@@ -66,7 +63,7 @@ local function acquireRow(i)
 		end
 		NG:RefreshWindow()
 	end)
-	r:SetScript("OnEnter", function(self) self.bg:SetVertexColor(unpack(NG:Color("highlight"))) end)
+	r:SetScript("OnEnter", function(self) NG:Fill(self.bg, NG:Color("highlight")) end)
 	r:SetScript("OnLeave", function(self) NG:PaintRow(self) end)
 	rows[i] = r
 	return r
@@ -74,7 +71,7 @@ end
 
 function NG:PaintRow(r)
 	local c = r.isCurrent and self:Color("highlight") or self:Color("list")
-	r.bg:SetVertexColor(c[1], c[2], c[3], self:Get("hideBackground") and 0 or c[4])
+	self:Fill(r.bg, c, self:Get("hideBackground") and 0 or nil)
 end
 
 local function layoutList(steps, current)
@@ -91,10 +88,10 @@ local function layoutList(steps, current)
 		else
 			shown = shown + 1
 			r.index, r.isCurrent = i, (i == current)
-			NG:StyleText(r.num, size, "")
-			NG:StyleText(r.text, size, "")
-			r.num:SetText(i)
-			r.text:SetText(step.text or "")
+			NG:StyleText(r.num, size)
+			NG:StyleText(r.text, size)
+			NG:SetLabel(r.num, i, size)
+			NG:SetLabel(r.text, step.text or "", size)
 			local a = step.done and 0.5 or 1
 			r.num:SetTextColor(tc[1], tc[2], tc[3], a)
 			r.text:SetTextColor(tc[1], tc[2], tc[3], a)
@@ -112,7 +109,7 @@ local function layoutList(steps, current)
 	for i = #steps + 1, #rows do rows[i]:Hide() end
 	content:SetHeight(math.max(1, y))
 	list.empty:SetShown(shown == 0)
-	NG:StyleText(list.empty, size, "")
+	NG:StyleText(list.empty, size)
 	list.empty:SetTextColor(tc[1], tc[2], tc[3], 0.6)
 end
 
@@ -120,19 +117,19 @@ local function layoutCard(steps, current)
 	local size = NG:Get("fontSize")
 	local tc = NG:Color("text")
 	local step = steps[current]
-	NG:StyleText(card.text, size + 1, "")
+	NG:StyleText(card.text, size + 1)
 	card.text:SetTextColor(tc[1], tc[2], tc[3], tc[4])
-	NG:StyleText(card.num, size + 1, "")
+	NG:StyleText(card.num, size + 1)
 	local ac = NG:Color("accent")
 	card.num:SetTextColor(ac[1], ac[2], ac[3], 1)
 	if step then
-		card.num:SetText(current)
-		card.text:SetText(step.text or "")
+		NG:SetLabel(card.num, current, size + 1)
+		NG:SetLabel(card.text, step.text or "", size + 1)
 		card.check:Show()
 		card.check:SetChecked(step.done and true or false)
 	else
-		card.num:SetText("")
-		card.text:SetText("Pick a guide to start. Steps will show here.")
+		NG:SetLabel(card.num, "")
+		NG:SetLabel(card.text, "Pick a guide to start. Steps will show here.")
 		card.check:Hide()
 	end
 	card.text:SetWidth(math.max(120, card:GetWidth() - 44))
@@ -174,16 +171,16 @@ end
 function NG:RefreshColors()
 	if not win then return end
 	local hb = self:Get("hideBackground")
-	local bg, lc = self:Color("background"), self:Color("list")
-	win.bg:SetVertexColor(bg[1], bg[2], bg[3], hb and 0 or bg[4])
-	for _, e in ipairs(win.edges) do local a = self:Color("accent"); e:SetVertexColor(a[1], a[2], a[3], hb and 0 or 0.5) end
-	header.bg:SetVertexColor(lc[1], lc[2], lc[3], hb and 0 or lc[4])
-	footer.bg:SetVertexColor(lc[1], lc[2], lc[3], hb and 0 or lc[4])
-	card.bg:SetVertexColor(lc[1], lc[2], lc[3], hb and 0 or lc[4])
+	local bg, lc, ac = self:Color("background"), self:Color("list"), self:Color("accent")
+	self:Fill(win.bg, bg, hb and 0 or nil)
+	for _, e in ipairs(win.edges) do self:Fill(e, ac, hb and 0 or 0.5) end
+	self:Fill(header.bg, lc, hb and 0 or nil)
+	self:Fill(footer.bg, lc, hb and 0 or nil)
+	self:Fill(card.bg, lc, hb and 0 or nil)
 	local tc, ac = self:Color("text"), self:Color("accent")
-	self:StyleText(header.title, self:Get("fontSize") + 2, "")
+	self:StyleText(header.title, self:Get("fontSize") + 2)
 	header.title:SetTextColor(ac[1], ac[2], ac[3], 1)
-	self:StyleText(footer.text, math.max(8, self:Get("fontSize") - 2), "")
+	self:StyleText(footer.text, math.max(8, self:Get("fontSize") - 2))
 	footer.text:SetTextColor(tc[1], tc[2], tc[3], 0.7)
 end
 
@@ -194,14 +191,14 @@ function NG:RefreshWindow()
 	if not show then return end
 	win:SetScale(self:Get("windowScale"))
 	self:RefreshColors()
-	header.title:SetText(guideTitle())
+	self:SetLabel(header.title, guideTitle())
 	local steps, current = visibleSteps()
 	layoutCard(steps, current)
 	arrange()
 	if self:Get("showStepList") then layoutList(steps, current) end
 	local done = 0
 	for _, s in ipairs(steps) do if s.done then done = done + 1 end end
-	footer.text:SetText(#steps > 0 and string.format("%d / %d", done, #steps) or ("v" .. self.version))
+	self:SetLabel(footer.text, #steps > 0 and string.format("%d / %d", done, #steps) or ("v" .. self.version))
 	win:SetMovable(not self:Get("lockFrames"))
 end
 
@@ -244,7 +241,7 @@ NG:AddModule("Window", function()
 	header.icon:SetSize(HEADER_H - 6, HEADER_H - 6)
 	header.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	header.icon:SetPoint("LEFT", 3, 0)
-	header.title = header:CreateFontString(nil, "OVERLAY")
+	header.title = NG:CreateText(header, "OVERLAY", NG:Get("fontSize") + 2)
 	header.title:SetPoint("LEFT", header.icon, "RIGHT", 6, 0)
 	header.title:SetPoint("RIGHT", -24, 0)
 	header.title:SetJustifyH("LEFT")
@@ -263,9 +260,12 @@ NG:AddModule("Window", function()
 	footer:SetPoint("BOTTOMLEFT", PAD, PAD); footer:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 	footer:SetHeight(FOOTER_H)
 	footer.bg = solid(footer); footer.bg:SetAllPoints()
-	footer.cog = CreateFrame("Button", nil, footer)
-	footer.cog:SetSize(16, 16)
-	footer.cog:SetPoint("LEFT", 2, 0)
+	footer.cog = CreateFrame("Button", "NolvusGuidesSettingsButton", footer)
+	footer.cog:SetSize(18, 18)
+	footer.cog:SetPoint("LEFT", 1, 0)
+	footer.cog:SetFrameLevel(footer:GetFrameLevel() + 5)
+	footer.cog:EnableMouse(true)
+	footer.cog:RegisterForClicks("LeftButtonUp")
 	footer.cog:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 	footer.cog:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
 	footer.cog:SetScript("OnClick", function() NG:OpenSettings() end)
@@ -273,7 +273,7 @@ NG:AddModule("Window", function()
 		GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Settings"); GameTooltip:Show()
 	end)
 	footer.cog:SetScript("OnLeave", GameTooltip_Hide)
-	footer.text = footer:CreateFontString(nil, "OVERLAY")
+	footer.text = NG:CreateText(footer, "OVERLAY", math.max(8, NG:Get("fontSize") - 2))
 	footer.text:SetPoint("LEFT", footer.cog, "RIGHT", 6, 0)
 	footer.text:SetPoint("RIGHT", -20, 0)
 	footer.text:SetJustifyH("LEFT")
@@ -306,9 +306,9 @@ NG:AddModule("Window", function()
 			NG:RefreshWindow()
 		end
 	end)
-	card.num = card:CreateFontString(nil, "OVERLAY")
+	card.num = NG:CreateText(card, "OVERLAY", NG:Get("fontSize") + 1)
 	card.num:SetPoint("TOPRIGHT", -4, -6)
-	card.text = card:CreateFontString(nil, "OVERLAY")
+	card.text = NG:CreateText(card, "OVERLAY", NG:Get("fontSize") + 1)
 	card.text:SetPoint("TOPLEFT", 26, -7)
 	card.text:SetJustifyH("LEFT")
 	card.text:SetWordWrap(true)
@@ -320,9 +320,9 @@ NG:AddModule("Window", function()
 	content = CreateFrame("Frame", nil, scroll)
 	content:SetSize(1, 1)
 	scroll:SetScrollChild(content)
-	list.empty = list:CreateFontString(nil, "OVERLAY")
+	list.empty = NG:CreateText(list, "OVERLAY", NG:Get("fontSize"))
 	list.empty:SetPoint("CENTER")
-	list.empty:SetText("No steps")
+	NG:SetLabel(list.empty, "No steps")
 
 	-- Re-wrap text when the window is resized (event-driven, not per frame).
 	local pending
@@ -344,4 +344,5 @@ NG:AddModule("Window", function()
 	end)
 	NG:On("PLAYER_ENTERING_WORLD", function() NG:RefreshWindow() end)
 	NG.window = win
+	NG:RefreshWindow()
 end)

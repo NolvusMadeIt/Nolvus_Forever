@@ -150,21 +150,33 @@ local function build()
 	NG:Watch(nil, function() if panel:IsVisible() then refreshSection(current) end end)
 
 	if Settings and Settings.RegisterCanvasLayoutCategory then
-		category = Settings.RegisterCanvasLayoutCategory(panel, "Nolvus Guides")
-		Settings.RegisterAddOnCategory(category)
+		local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, "Nolvus Guides")
+		if ok and cat then
+			pcall(Settings.RegisterAddOnCategory, cat)
+			category = cat
+		end
 	end
 end
 
 function NG:OpenSettings()
 	if not panel then return end
-	if category and Settings and Settings.OpenToCategory then
-		Settings.OpenToCategory(category:GetID())
-	else
-		panel:SetParent(UIParent)
-		panel:SetSize(640, 520)
-		panel:SetPoint("CENTER")
-		panel:SetShown(not panel:IsShown())
+	local id = category and category.GetID and category:GetID()
+	-- Prefer the panel's own Lua API. Settings.OpenToCategory goes through
+	-- C_SettingsUtil.OpenSettingsPanel, which Forever marks as restricted.
+	if id and SettingsPanel and SettingsPanel.OpenToCategory then
+		SettingsPanel:OpenToCategory(id)
+		return
 	end
+	if id and Settings and Settings.OpenToCategory then
+		Settings.OpenToCategory(id)
+		return
+	end
+	panel:SetParent(UIParent)
+	panel:SetFrameStrata("DIALOG")
+	panel:SetSize(640, 520)
+	panel:ClearAllPoints()
+	panel:SetPoint("CENTER")
+	panel:SetShown(not panel:IsShown())
 end
 
 NG:AddModule("Settings", build)

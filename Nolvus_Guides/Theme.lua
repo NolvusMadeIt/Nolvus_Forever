@@ -1,4 +1,6 @@
 -- Nolvus Guides: palettes and fonts. Only Blizzard font files are used.
+-- Every FontString goes through StyleText or CreateText before SetText, so the
+-- client never sees "Font not set". Solid fills use SetColorTexture.
 local _, NG = ...
 
 NG.themes = {
@@ -19,12 +21,13 @@ NG.themes = {
 	  highlight = "class", text = { 0.95, 0.95, 0.95, 1 }, accent = "class" },
 }
 
+-- Paths match Forever's Fonts.xml / GameFonts.xml exactly (case included).
 NG.fonts = {
-	{ id = "default", label = "Game default" },
-	{ id = "friz",    label = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
-	{ id = "arialn",  label = "Arial Narrow",  path = "Fonts\\ARIALN.TTF" },
-	{ id = "morpheus",label = "Morpheus",      path = "Fonts\\MORPHEUS.TTF" },
-	{ id = "skurri",  label = "Skurri",        path = "Fonts\\skurri.ttf" },
+	{ id = "default",  label = "Game default" },
+	{ id = "friz",     label = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
+	{ id = "arialn",   label = "Arial Narrow",  path = "Fonts\\ARIALN.TTF" },
+	{ id = "morpheus", label = "Morpheus",      path = "Fonts\\MORPHEUS.ttf" },
+	{ id = "skurri",   label = "Skurri",        path = "Fonts\\skurri.ttf" },
 }
 
 local function classColor(alpha)
@@ -35,15 +38,14 @@ local function classColor(alpha)
 end
 
 function NG:GetTheme()
-	local id = self:Get("theme")
+	local id = self.db and self:Get("theme")
 	for _, t in ipairs(self.themes) do if t.id == id then return t end end
 	return self.themes[1]
 end
 
--- Resolved colour for a role: "background", "list", "highlight", "text", "accent".
 local customKey = { background = "colorBackground", list = "colorList", highlight = "colorHighlight", text = "colorText" }
 function NG:Color(role)
-	if self:Get("customColors") and customKey[role] then
+	if self.db and self:Get("customColors") and customKey[role] then
 		return self:Get(customKey[role])
 	end
 	local v = self:GetTheme()[role]
@@ -52,16 +54,61 @@ function NG:Color(role)
 end
 
 function NG:FontPath()
-	local id = self:Get("font")
-	for _, f in ipairs(self.fonts) do
-		if f.id == id and f.path then return f.path end
+	if self.db then
+		local id = self:Get("font")
+		for _, f in ipairs(self.fonts) do
+			if f.id == id and f.path then return f.path end
+		end
 	end
-	return (GameFontNormal:GetFont())
+	if GameFontNormal and GameFontNormal.GetFont then
+		return GameFontNormal:GetFont()
+	end
 end
 
--- Apply our font to a FontString at a size.
+-- Establish a working font, then try the chosen face and size.
+-- SetFont returns false on a missing file or a bad height; we then fall back.
+-- Flags are omitted unless the caller asked for them (an empty string is not valid).
 function NG:StyleText(fs, size, flags)
-	if not fs:SetFont(self:FontPath(), size, flags or "") then
-		fs:SetFont((GameFontNormal:GetFont()), size, flags or "")
+	if not fs then return end
+	if GameFontNormal then fs:SetFontObject(GameFontNormal) end
+	size = tonumber(size) or 12
+	if size < 1 then size = 12 end
+	local function apply(path)
+		if type(path) ~= "string" or path == "" then return false end
+		if flags then return fs:SetFont(path, size, flags) end
+		return fs:SetFont(path, size)
 	end
+	if apply(self:FontPath()) then return true end
+	local fallback
+	if GameFontNormal and GameFontNormal.GetFont then fallback = GameFontNormal:GetFont() end
+	if apply(fallback) then return true end
+	-- GameFontNormal remains set, so SetText is always safe.
+	return false
+end
+
+function NG:CreateText(parent, layer, size, flags)
+	local fs = parent:CreateFontString(nil, layer or "OVERLAY")
+	self:StyleText(fs, size, flags)
+	return fs
+end
+
+function NG:SetLabel(fs, text, size, flags)
+	if not fs:GetFont() then self:StyleText(fs, size, flags) end
+	fs:SetText(text or "")
+end
+
+-- Solid colour fill. Forever uses SetColorTexture for this, not a white texture file.
+function NG:Fill(texture, color, alpha)
+	if not texture then return end
+	local c = color or { 0, 0, 0, 1 }
+	local a = alpha
+	if a == nil then a = c[4] end
+	if a == nil then a = 1 end
+	texture:SetColorTexture(c[1], c[2], c[3], a)
+end
+
+function NG:Solid(parent, layer, color)
+	local t = parent:CreateTexture(nil, layer or "BACKGROUND")
+	self:Fill(t, color)
+	return t
 end

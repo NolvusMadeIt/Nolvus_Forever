@@ -2,7 +2,7 @@
 ## Title: Nolvus Guides
 ## Notes: Guide window, waypoint arrow, minimap button and settings for World of Warcraft: Forever.
 ## Author: Nolvus Guides
-## Version: 3.0.0-shell
+## Version: 3.0.1-shell
 ## Category: Nolvus Guides
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: NolvusGuides_OnCompartmentClick
