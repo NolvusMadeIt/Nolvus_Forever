@@ -14,7 +14,13 @@ pub const PACKAGE_PUBKEY_HEX: &str = match option_env!("NOLVUS_PACKAGE_PUBKEY") 
 };
 
 /// Only folders with these prefixes may be written into Interface\AddOns.
-pub const ADDON_PREFIXES: &[&str] = &["Nolvus_"];
+pub const ADDON_PREFIXES: &[&str] = &["Nolvus_", "NolvusQuests"];
+
+/// The main addon folder: NolvusQuests in current builds, Nolvus_Guides in older ones.
+pub const MAIN_FOLDERS: &[&str] = &["NolvusQuests", "Nolvus_Guides"];
+
+/// The folders of the older addon, removed when NolvusQuests is installed.
+pub const LEGACY_PREFIX: &str = "Nolvus_";
 
 /// The file and line the addon reads the license from (Core/Leveling.lua reads NolvusModuleQueue.license).
 pub const SLOT_FILE: &str = "Nolvus_Guides/Core/LevelingGuides.lua";
@@ -32,3 +38,7 @@ pub const UPDATE_LIST_GAMES: &[&str] = &["forever"];
 /// Largest zip the launcher will accept.
 pub const MAX_ZIP_BYTES: u64 = 300 * 1024 * 1024;
 
+
+/// The file and line the addon reads launcher-installed account-locked guides from (Core/Import.lua reads NolvusModuleQueue.lockedGuides).
+pub const INSTALLED_GUIDES_FILE: &str = "Nolvus_Guides/Core/InstalledGuides.lua";
+pub const INSTALLED_GUIDES_PREFIX: &str = "do local Q = NolvusModuleQueue or {}; NolvusModuleQueue = Q; Q.lockedGuides = ";

@@ -480,7 +480,7 @@ GF.Part(function(GF)
 	function GF.ShowMark(r, on)
 		on = on and true or false
 		local mark = r.Mark
-		mark:SetShown(on)
+		mark:Hide()
 		local lit = mark.psLit
 		if on and not lit and litShare() then
 			lit = r:CreateTexture(nil, "BACKGROUND", nil, 1)

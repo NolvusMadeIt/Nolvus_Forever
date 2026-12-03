@@ -1638,7 +1638,7 @@ local function paintRow(r, line, current)
 	end
 	if Theme.KitRowLit then Theme.KitRowLit(r, current and true or false) end
 	local showMark = current and not (Theme.Kit and Theme.Kit())
-	r.Mark:SetShown(showMark and true or false)
+	r.Mark:Hide()
 	if current and W.Color then W.Color(r.Mark, "accent") end
 	r.Icon:SetSize(C_ICON, C_ICON)
 	r.Text:ClearAllPoints()

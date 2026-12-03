@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter};
 pub const GAMES: [&str; 2] = ["retail", "forever"];
 const ROUND_SECS: u64 = 30 * 60;
 const WAIT_WOW_SECS: u64 = 120;
+const GUIDE_SECS: u64 = 5 * 60;
 
 fn wake() -> &'static tokio::sync::Notify { static N: OnceLock<tokio::sync::Notify> = OnceLock::new(); N.get_or_init(tokio::sync::Notify::new) }
 fn last() -> &'static Mutex<Value> { static L: OnceLock<Mutex<Value>> = OnceLock::new(); L.get_or_init(|| Mutex::new(Value::Null)) }
@@ -135,12 +136,71 @@ pub async fn feed() -> Result<Value, String> {
 
 async fn heartbeat(app: &AppHandle) {
     use tauri::Manager;
-    let games: Vec<Value> = GAMES.iter().map(|g| json!({ "game": g, "installed": crate::wow::installed_version(g), "found": crate::wow::game_dir(g).is_some() })).collect();
+    let games: Vec<Value> = GAMES.iter().map(|g| json!({
+        "game": g,
+        "installed": crate::wow::installed_version(g),
+        "clientVersion": crate::wow::client_version(g),
+        "found": crate::wow::game_dir(g).is_some(),
+    })).collect();
     let open = app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
     let _ = crate::api::post("/api/launcher/heartbeat", json!({
         "version": env!("CARGO_PKG_VERSION"), "device": crate::license::device_id(), "games": games, "open": open,
         "wowRunning": crate::wow::is_running(),
     })).await;
+}
+
+pub async fn poll_guides(app: &AppHandle) {
+    use tauri::Manager;
+    let open = app.get_webview_window("main").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
+    let device = crate::license::device_id();
+    let url = format!(
+        "/api/launcher/guides?poll=1&device={}&version={}&wowRunning={}&open={}",
+        url::form_urlencoded::byte_serialize(device.as_bytes()).collect::<String>(),
+        env!("CARGO_PKG_VERSION"),
+        if crate::wow::is_running() { 1 } else { 0 },
+        if open { 1 } else { 0 }
+    );
+    let Ok(r) = crate::api::get(&url).await else { return; };
+    let Some(jobs) = r["jobs"].as_array() else { return; };
+    for job in jobs {
+        let Some(job_id) = job["id"].as_i64() else { continue; };
+        let group_id = job["groupId"].as_str().unwrap_or("");
+        let title = job["title"].as_str().unwrap_or("Nolvus Guides");
+        let count = job["count"].as_u64().unwrap_or(0) as u32;
+        let payload = job["string"].as_str().unwrap_or("");
+        if group_id.is_empty() || payload.is_empty() { continue; }
+        let res = {
+            let gid = group_id.to_string();
+            let t = title.to_string();
+            let s = payload.to_string();
+            tauri::async_runtime::spawn_blocking(move || crate::guides::install_locked("forever", &gid, &t, count, &s))
+                .await
+                .map_err(|e| e.to_string())
+                .and_then(|x| x)
+        };
+        match res {
+            Ok(ir) => {
+                let _ = crate::api::post("/api/launcher/guides", json!({
+                    "action": "ack", "jobId": job_id, "status": "installed", "actionTaken": ir.action, "device": device,
+                })).await;
+                let _ = app.emit("nolvus://guides", json!({
+                    "group": ir.group, "title": ir.title, "count": ir.count, "action": ir.action,
+                    "summary": crate::guides::summary("forever"),
+                }));
+                let msg = match ir.action.as_str() {
+                    "reload" => format!("{} ({} guides) installed. In game, type /reload.", ir.title, ir.count),
+                    _ => format!("{} ({} guides) installed.", ir.title, ir.count),
+                };
+                crate::updates::show_toast(app, "Guides installed", &msg);
+            }
+            Err(e) => {
+                let _ = crate::api::post("/api/launcher/guides", json!({
+                    "action": "ack", "jobId": job_id, "status": "failed", "error": e, "device": device,
+                })).await;
+                let _ = app.emit("nolvus://note", json!({ "error": format!("Guides ({group_id}): {e}") }));
+            }
+        }
+    }
 }
 
 /// Is a newer signed launcher out? (Tauri updater check only, nothing is downloaded.)
@@ -165,20 +225,13 @@ async fn round_inner(app: &AppHandle) {
     heartbeat(app).await;
     crate::updates::sync_credits().await;
     check_launcher(app).await;
-    for g in GAMES {
-        if crate::wow::addons_dir(g).map(|a| a.join("Nolvus_Guides").is_dir()).unwrap_or(false) && crate::license::due(g) {
-            match crate::license::refresh(g).await {
-                Ok(v) => { let _ = app.emit("nolvus://license", v); }
-                Err(e) => { let _ = app.emit("nolvus://note", json!({ "error": format!("License ({g}): {e}") })); }
-            }
-        }
-    }
     if let Ok(st) = check_releases().await {
         let auto = crate::settings::load().auto_update;
         for g in GAMES {
             let s = &st[g];
-            // Auto-install only updates to a newer version of an addon that is already installed.
-            if !(auto && s["available"] == true && s["newer"] == true && s["installed"].is_string()) { continue; }
+            // Installs the addon on its own the first time (game folder found) and every newer version after that.
+            let first = s["installed"].is_null() && s["gameFound"] == true;
+            if !(auto && s["available"] == true && (first || (s["newer"] == true && s["installed"].is_string()))) { continue; }
             if crate::wow::is_running() {
                 if let Ok(mut p) = pending().lock() { p.insert(g.to_string()); }
                 continue;
@@ -215,7 +268,35 @@ async fn install_pending_inner(app: &AppHandle) {
 }
 
 pub fn start(app: AppHandle) {
-    tauri::async_runtime::spawn(async {
+    let app_guides = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+        loop {
+            let mut waiting = false;
+            let st = crate::repo::status(true).await;
+            let _ = app_guides.emit("nolvus://guides", json!({ "summary": st.clone() }));
+            if crate::settings::load().auto_update {
+                for g in st["groups"].as_array().cloned().unwrap_or_default() {
+                    if !(g["installed"] == true && g["update"] == true) { continue; }
+                    if crate::wow::is_running() { waiting = true; continue; }
+                    let id = g["groupId"].as_str().unwrap_or("").to_string();
+                    match crate::repo::sync(&id).await {
+                        Ok(r) => {
+                            let summary = crate::repo::status(false).await;
+                            let _ = app_guides.emit("nolvus://guides", json!({ "group": r.group, "title": r.title, "files": r.files, "action": r.action, "summary": summary, "auto": true }));
+                            crate::updates::show_toast(&app_guides, "Guides updated", &format!("{} guides were updated.", r.title));
+                        }
+                        Err(e) => { let _ = app_guides.emit("nolvus://note", json!({ "error": format!("Guides ({id}): {e}") })); }
+                    }
+                }
+            }
+            let secs = if waiting { WAIT_WOW_SECS } else { GUIDE_SECS };
+            tokio::select! {
+                _ = tokio::time::sleep(std::time::Duration::from_secs(secs)) => {}
+                _ = wake().notified() => {}
+            }
+        }
+    });    tauri::async_runtime::spawn(async {
         tokio::time::sleep(std::time::Duration::from_secs(20)).await;
         loop {
             if crate::secure_store::load_token().is_some() { let _ = crate::feedback::send_new().await; if crate::settings::load().collect_data { let _ = crate::collect::send_new().await; } }
@@ -223,7 +304,7 @@ pub fn start(app: AppHandle) {
         }
     });
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
         let mut last_round: i64 = 0;
         loop {
             if crate::secure_store::load_token().is_some() {

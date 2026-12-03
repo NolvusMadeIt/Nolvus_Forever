@@ -145,3 +145,75 @@ td.mono{font-size:12px}
 .toast.err{background:#1a0e11;border-color:#5a2a33;border-left-color:var(--danger);color:#f0c4ca}
 .sel{height:34px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;color:var(--ink);font:500 13px var(--f-body);padding:0 10px;outline:none;flex:none;cursor:pointer}
 .sel:disabled{opacity:.5;cursor:default}
+
+/* ===== Launcher look: dark navy, teal actions, big banner cards, logo menu ===== */
+:root{--page:#0d1827;--sunken:#09111c;--panel:#101d2e;--card:#13223a;--raised:#1a2b44;--line:rgb(255 255 255 / .07);--line2:#26364d;
+  --acc:#2aa5b5;--acc-soft:#7fd3de;--acc-line:rgb(42 165 181 / .45);--ink3:#9aa8bb;--ink4:#6c7b90}
+.app{background-image:none;background-color:var(--page)}
+.topbar{display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;height:50px;background:#0a1320;border-bottom:1px solid var(--line)}
+.menu-wrap{position:relative;flex:none}
+.logo-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;background:none;border:0;border-radius:6px;color:var(--ink3);cursor:pointer}
+.logo-btn img{width:30px;height:30px;border-radius:6px}
+.logo-btn:hover{background:var(--raised);color:#fff}
+.menu{position:absolute;top:44px;left:0;min-width:210px;padding:6px;background:#0f1b2c;border:1px solid var(--line2);border-radius:8px;box-shadow:0 18px 40px -10px rgba(0,0,0,.8);z-index:20;display:flex;flex-direction:column}
+.menu button{display:block;text-align:left;font:500 14px var(--f-body);color:var(--ink2);background:none;border:0;border-radius:5px;padding:9px 12px;cursor:pointer;box-shadow:none}
+.menu button:hover{background:var(--raised);color:#fff}
+.menu .msep{height:1px;margin:5px 4px;background:var(--line)}
+.tabs{display:flex;gap:4px;margin-left:8px}
+.nav{font:600 13px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#b4c0d0;padding:0 16px;height:50px;display:flex;align-items:center}
+.nav:hover{color:#fff;background:rgb(255 255 255 / .04)}
+.nav.active{color:#fff;box-shadow:inset 0 -3px 0 var(--acc)}
+.menu .nav{height:auto;letter-spacing:0;text-transform:none;font:500 14px var(--f-body);padding:9px 12px;box-shadow:none;background:none}
+.menu .nav.active{background:var(--raised);box-shadow:none}
+.right{margin-left:auto}
+.body{display:block;padding:14px 16px 16px;overflow:auto;min-height:0}
+.content{overflow:visible;padding:0}
+.view{gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px}
+.kick{font-family:var(--f-body);font-weight:600;letter-spacing:.14em;color:var(--acc-soft)}
+h2,h3,h4{font-family:var(--f-body);font-weight:600}
+.btn{border-radius:3px;height:36px;letter-spacing:.1em;font-weight:700;font-size:12.5px}
+.btn-p{background:#1e8d9b;border-color:#26a3b2;box-shadow:none;color:#fff}
+.btn-p:hover:not(:disabled){background:#27a2b1;border-color:#3bb8c7}
+.btn-p:active:not(:disabled){background:#187682}
+.btn-s{background:rgb(255 255 255 / .06);border-color:rgb(255 255 255 / .16);color:#e7eef7}
+.btn-s:hover:not(:disabled){background:rgb(255 255 255 / .12);border-color:rgb(255 255 255 / .28)}
+.pill.upd{background:#1e8d9b;border-color:#26a3b2}
+.seg{border-color:var(--line2)}.seg button{background:var(--panel)}.seg button.on{background:#1e8d9b}
+.sw span{background:var(--panel);border-color:var(--line2)}.sw input:checked+span{background:#1e8d9b;border-color:#26a3b2}
+.form input,.form select,.sel{background:var(--panel)}
+
+.games{display:flex;flex-direction:column;gap:12px}
+.banner{position:relative;height:208px;border-radius:5px;overflow:hidden;background-size:cover;background-position:center;border:1px solid var(--line);display:flex;align-items:center}
+.bshade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,12,22,.35) 0%,rgba(7,12,22,.12) 35%,rgba(7,12,22,.78) 66%,rgba(7,12,22,.92) 100%)}
+.banner.forever .bshade{background:linear-gradient(90deg,rgba(7,12,22,.62) 0%,rgba(7,12,22,.2) 38%,rgba(7,12,22,.8) 66%,rgba(7,12,22,.94) 100%)}
+.blogo{position:absolute;left:5%;top:50%;transform:translateY(-50%);height:158px;width:auto;object-fit:contain;filter:drop-shadow(0 6px 16px rgba(0,0,0,.7))}
+.btext{position:relative;margin-left:auto;width:42%;padding-right:34px;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.bkick{font:600 11px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:#aab6c7}
+.banner h2{font-size:30px;line-height:1.15;margin:4px 0 0;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.bsub,.bver{margin:6px 0 0;font-size:13px;color:#d9e2ee;display:flex;align-items:center;gap:7px;justify-content:flex-end}
+.bver{margin-top:2px;font-size:12px;color:#9eabbd}
+.dotc{width:8px;height:8px;border-radius:50%;background:#7f8da1;flex:none}
+.dotc.ok{background:var(--ok)}.dotc.upd{background:#f2b64b}.dotc.red{background:var(--danger)}
+.bbtns{display:flex;gap:10px;margin-top:14px}
+.bbtns .btn{min-width:112px}
+
+.stabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.stabs button{font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);background:none;border:0;padding:11px 16px;cursor:pointer}
+.stabs button:hover{color:#fff}
+.stabs button.on{color:#fff;box-shadow:inset 0 -3px 0 var(--acc)}
+.status{background:#0a1320;border-top:1px solid var(--line)}
+
+#addon-games{display:flex;flex-direction:column;gap:12px}
+
+.ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.ccard{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--cc);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ctop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cname{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clvl{font-weight:700;color:var(--ink);background:var(--raised);border-radius:6px;padding:1px 8px;font-size:13px}
+.csub{color:var(--ink2);font-size:13px}
+.cmeta{display:flex;flex-wrap:wrap;gap:10px;color:var(--ink4);font-size:12px}
+.cmeta .fa{color:#6aa8ff}.cmeta .fh{color:#ff7a7a}
+.cxp{height:4px;background:var(--sunken);border-radius:2px;overflow:hidden}.cxp i{display:block;height:100%;background:var(--cc)}
+.cguide{color:var(--acc-soft);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cwhere{color:var(--ink4);font-size:12px}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Nolvus Launcher",
-  "version": "0.2.10",
+  "version": "0.2.17",
   "identifier": "gg.nolvus.launcher",
   "build": {
     "frontendDist": "../ui"
@@ -11,10 +11,10 @@
     "windows": [
       {
         "title": "Nolvus Launcher",
-        "width": 1024,
-        "height": 600,
-        "minWidth": 900,
-        "minHeight": 560,
+        "width": 1330,
+        "height": 875,
+        "minWidth": 1100,
+        "minHeight": 720,
         "decorations": false,
         "resizable": true,
         "center": true,

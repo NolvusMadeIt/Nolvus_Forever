@@ -60,7 +60,7 @@ pub struct Removed { pub module: String, pub folders: Vec<String>, pub action: S
 pub fn remove(t: &Target, m: &Manifest, module: &str) -> Result<Removed, String> {
     let all = modules(m);
     let folders = all.get(module).ok_or("That module is not in the signed build")?;
-    let there: Vec<String> = folders.iter().filter(|f| crate::install::folder_ok(f) && f.as_str() != "Nolvus_Guides" && t.addons.join(f).is_dir()).cloned().collect();
+    let there: Vec<String> = folders.iter().filter(|f| crate::install::folder_ok(f) && !crate::config::MAIN_FOLDERS.contains(&f.as_str()) && t.addons.join(f).is_dir()).cloned().collect();
     for f in &there {
         std::fs::remove_dir_all(t.addons.join(f)).map_err(|e| format!("{f}: {e}"))?;
     }

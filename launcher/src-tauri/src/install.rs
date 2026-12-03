@@ -182,9 +182,21 @@ pub fn install(t: &Target, game: &str, version: &str, files: &BTreeMap<PathBuf, 
 
     match result {
         Ok(n) => {
+            let mut legacy = 0usize;
+            if tops.contains("NolvusQuests") {
+                if let Ok(rd) = std::fs::read_dir(addons) {
+                    for e in rd.flatten() {
+                        let name = e.file_name().to_string_lossy().to_string();
+                        if name.starts_with(crate::config::LEGACY_PREFIX) && folder_ok(&name) && !tops.contains(&name) && e.path().is_dir()
+                            && std::fs::remove_dir_all(e.path()).is_ok() { legacy += 1; }
+                    }
+                }
+                if legacy > 0 { restart = true; }
+            }
             let license = crate::license::write_cached(game, addons).unwrap_or(false);
+            let _ = crate::guides::write_cached(game, addons);
             let action = if !crate::wow::is_running() { "none" } else if restart { "restart" } else { "reload" };
-            Ok(InstallResult { version: version.into(), action: action.into(), files: n, removed: gone.len(), license })
+            Ok(InstallResult { version: version.into(), action: action.into(), files: n, removed: gone.len() + legacy, license })
         }
         Err(e) => {
             for (p, before) in undo.iter().rev() {
@@ -234,8 +246,11 @@ pub fn status(addons: &Path, m: &Manifest) -> Vec<FolderStatus> {
                 Err(_) => missing += 1,
                 Ok(md) => {
                     let slot = mf.path == crate::config::SLOT_FILE;
-                    if !slot && md.len() != mf.size { changed += 1; continue; }
-                    let sha = if slot { sha_hex(&normalize_slot(&std::fs::read(&p).unwrap_or_default())) } else { cached_sha(&p, &md) };
+                    let guides_slot = mf.path == crate::config::INSTALLED_GUIDES_FILE;
+                    if !slot && !guides_slot && md.len() != mf.size { changed += 1; continue; }
+                    let sha = if slot { sha_hex(&normalize_slot(&std::fs::read(&p).unwrap_or_default())) }
+                        else if guides_slot { sha_hex(&crate::guides::normalize_slot(&std::fs::read(&p).unwrap_or_default())) }
+                        else { cached_sha(&p, &md) };
                     if !sha.eq_ignore_ascii_case(&mf.sha256) { changed += 1; }
                 }
             }

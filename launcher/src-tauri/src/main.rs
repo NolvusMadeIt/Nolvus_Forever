@@ -1,4 +1,4 @@
-// Nolvus Launcher: Discord sign-in, daily license, signed addon installs and updates, news. Lives in the tray.
+﻿// Nolvus Launcher: Discord sign-in, daily license, signed addon installs and updates, news. Lives in the tray.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
@@ -8,6 +8,9 @@ mod install;
 mod license;
 mod modules;
 mod feedback;
+mod guides;
+mod repo;
+mod chars;
 mod collect;
 mod paths;
 mod secure_store;
@@ -18,7 +21,7 @@ mod worker;
 mod wow;
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 fn check_game(g: &str) -> Result<(), String> { if worker::GAMES.contains(&g) { Ok(()) } else { Err("Unknown game".into()) } }
 
@@ -67,6 +70,7 @@ fn games() -> Value {
             "detected": wow::detect(g),
             "dir": wow::game_dir(g).map(|p| p.to_string_lossy().to_string()),
             "installed": wow::installed_version(g),
+            "clientVersion": wow::client_version(g),
             "playExe": s.play_exe.get(*g),
             "license": license::summary(g),
         })
@@ -85,7 +89,6 @@ async fn update(game: String) -> Result<install::InstallResult, String> {
     check_game(&game)?;
     if wow::is_running() { return Err("Close World of Warcraft first. The launcher installs the update as soon as the game is closed.".into()); }
     let r = worker::update_game(&game).await?;
-    if license::due(&game) || !r.license { let _ = license::refresh(&game).await; }
     Ok(r)
 }
 
@@ -111,6 +114,17 @@ async fn module_remove(game: String, module: String) -> Result<modules::Removed,
 async fn renew_license(game: String) -> Result<Value, String> { check_game(&game)?; license::refresh(&game).await }
 
 #[tauri::command]
+async fn install_guide_group(app: AppHandle, group: String) -> Result<Value, String> {
+    let r = repo::sync(&group).await?;
+    let summary = repo::status(false).await;
+    let _ = app.emit("nolvus://guides", json!({ "group": r.group, "title": r.title, "files": r.files, "action": r.action, "summary": summary }));
+    Ok(json!({ "group": r.group, "title": r.title, "files": r.files, "removed": r.removed, "action": r.action, "summary": summary }))
+}
+
+#[tauri::command]
+async fn installed_guide_groups() -> Value { repo::status(false).await }
+
+#[tauri::command]
 async fn modules(game: String) -> Result<Value, String> { check_game(&game)?; api::get(&format!("/api/modules?game={game}")).await }
 
 #[tauri::command]
@@ -119,10 +133,9 @@ async fn feed() -> Result<Value, String> { worker::feed().await }
 #[tauri::command]
 fn set_game_dir(game: String, dir: String) -> Result<Value, String> {
     check_game(&game)?;
-    let p = std::path::PathBuf::from(&dir);
-    if !(p.join("Interface").is_dir() || p.join("Wow.exe").is_file() || p.join("WTF").is_dir()) {
-        return Err(format!("That doesn't look like a WoW game folder. Pick the {} folder.", wow::folder_for(&game)));
-    }
+    let found = wow::normalize_game_dir(&game, &std::path::PathBuf::from(&dir))
+        .ok_or_else(|| format!("That doesn't look like a WoW game folder. Pick the {} folder.", wow::folder_for(&game)))?;
+    let dir = found.to_string_lossy().to_string();
     let mut s = settings::load();
     s.game_dirs.insert(game, dir);
     settings::save(&s)?;
@@ -221,12 +234,7 @@ fn battle_net() -> Option<std::path::PathBuf> {
 }
 
 #[tauri::command]
-async fn add_character(name: String, realm: String, game: String) -> Result<Value, String> {
-    check_game(&game)?;
-    let r = api::post("/api/codes", json!({ "name": name, "realm": realm, "game": game })).await?;
-    let _ = license::refresh(&game).await;
-    Ok(r)
-}
+fn local_characters() -> Value { chars::list() }
 
 #[tauri::command]
 fn open_link(url: String, app: AppHandle) -> Result<(), String> {
@@ -333,7 +341,7 @@ fn main() {
         let code = selftest::run(args.get(2).map(std::path::PathBuf::from));
         std::process::exit(code);
     }
-    let start_hidden = args.iter().any(|a| a == "--tray");
+    let start_hidden = args.iter().any(|a| a == "--tray") && !args.iter().any(|a| a.starts_with("nolvus:"));
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -341,13 +349,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            session, login, logout, games, releases, last_status, update, module_get, module_remove, renew_license, modules, feed,
-            set_game_dir, set_play_exe, get_settings, set_setting, play, add_character, open_link,
+            session, login, logout, games, releases, last_status, update, module_get, module_remove, renew_license, install_guide_group, installed_guide_groups, modules, feed,
+            set_game_dir, set_play_exe, get_settings, set_setting, play, local_characters, open_link,
             check_self_update, wow_running, check_now, quit, pending_updates, test_toast, collect_now
         ])
         .setup(move |app| {
             if let Ok(e) = std::env::current_exe() { let _ = std::fs::remove_file(e.with_extension("exe.old")); }
             install::drop_old_backups();
+            settings::register_shell();
             tray(app)?;
             if !start_hidden { show_main(app.handle()); }
             worker::start(app.handle().clone());

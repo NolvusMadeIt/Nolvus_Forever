@@ -52,7 +52,7 @@ pub fn build(st: &Value, launcher: Option<&str>) -> Vec<Item> {
             let title = f["title"].as_str().filter(|t| !t.trim().is_empty()).unwrap_or(&folder).to_string();
             let new = f["version"].as_str().filter(|v| !v.is_empty()).unwrap_or(build_v);
             out.push(Item {
-                kind: if folder == "Nolvus_Guides" { "addon".into() } else if optional { "module".into() } else { "plugin".into() },
+                kind: if crate::config::MAIN_FOLDERS.contains(&folder.as_str()) { "addon".into() } else if optional { "module".into() } else { "plugin".into() },
                 name: clean(&title, 48), folder, game: g.to_string(),
                 have: clean(f["installed"].as_str().unwrap_or(""), 20), new: clean(new, 20),
             });

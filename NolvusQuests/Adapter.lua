@@ -678,7 +678,7 @@ function NG:ShowNotice(kind, title, text, opts)
 		card.title:SetWordWrap(false)
 		card.body = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 		card.body:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
-		card.body:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -8)
+		card.body:SetWidth(296)
 		card.body:SetJustifyH("LEFT")
 		card.body:SetJustifyV("TOP")
 		card.body:SetWordWrap(true)
@@ -717,12 +717,19 @@ function NG:ShowNotice(kind, title, text, opts)
 	card.title:SetText(title or "")
 	card.body:SetText(text or "")
 	noticeThemePaint(card)
-	local h = 8 + (card.title:GetStringHeight() or 14) + 4 + (card.body:GetStringHeight() or 14) + 10
-	card:SetHeight(math.max(40, h))
+	local function fit()
+		card.body:SetWidth(math.max(40, (card:GetWidth() or 320) - 24))
+		local h = 8 + (card.title:GetStringHeight() or 14) + 4 + (card.body:GetStringHeight() or 14) + 10
+		card:SetHeight(math.max(40, h))
+	end
+	fit()
 	local dur = tonumber(opts.duration) or 8
 	card.hideAt = (GetTime and GetTime() or 0) + math.max(2, dur)
 	card:Show()
 	layoutNotices()
+	if C_Timer and C_Timer.After then
+		C_Timer.After(0, function() if card:IsShown() then fit(); layoutNotices() end end)
+	end
 	return card
 end
 

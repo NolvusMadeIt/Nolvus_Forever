@@ -2074,7 +2074,7 @@ local function paintPerson(group)
 	person.psPlace = place
 	person.psLabel = UI.GroupName(view, group)
 	person.psPerson = kind ~= "here"
-	person.Mark:SetShown(personMarked(targetOf()))
+	person.Mark:Hide()
 	local hg = person.psHeaderGoal
 	local pdone = group.done or (hg ~= nil and hg.status == "done")
 	person.Dot:SetTexCoord(pdone and 0.25 or 0, pdone and 0.5 or 0.25, 0, 1)
@@ -4580,7 +4580,7 @@ local function fillCard(sameFocus)
 		if party then partySaid[party] = true end
 		if escort then escortSaid = true end
 		if goal.quest and goal.oi and goal.status ~= "skipped" then missingSaid[goal.quest] = true end
-		r.Mark:SetShown(goal.status ~= "done" and goal.status ~= "skipped" and isTarget(goal, t) and not person.Mark:IsShown())
+		r.Mark:Hide()
 		r.psFold = rec
 		if rec then
 			rec.row = r
@@ -4933,11 +4933,11 @@ end
 function GF.UpdateTargets()
 	if not F or state ~= "steps" or not focusGroup then return end
 	local t = targetOf()
-	person.Mark:SetShown(personMarked(t))
+	person.Mark:Hide()
 	for i = 1, #rows do
 		local r = rows[i]
 		if r:IsShown() and r.psGoal then
-			r.Mark:SetShown(r.psGoal.status ~= "done" and r.psGoal.status ~= "skipped" and isTarget(r.psGoal, t) and not person.Mark:IsShown())
+			r.Mark:Hide()
 		end
 	end
 end
