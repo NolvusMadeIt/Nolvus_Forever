@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: Nolvus's QuestsDB
+## Notes: Nolvus's QuestsDB: quest, NPC, object and item data for quest markers and tooltips. Loaded on demand.
+## Notes-deDE: Quest-, NPC-, Objekt- und Gegenstandsdaten für NolvusQuestss Questmarkierungen und Tooltips. Wird bei Bedarf geladen.
+## Notes-esES: Datos de misiones, PNJ y objetos para los marcadores de misión y las descripciones emergentes de Nolvus. Se carga bajo demanda.
+## Notes-esMX: Datos de misiones, PNJ y objetos para los marcadores de misión y las descripciones emergentes de Nolvus. Se carga bajo demanda.
+## Notes-frFR: Données des quêtes, PNJ et objets pour les marqueurs de quête et les infobulles de Nolvus. Chargé à la demande.
+## Notes-koKR: Nolvus 퀘스트 표시와 툴팁에 쓰는 퀘스트, NPC, 물체, 아이템 데이터. 필요할 때 불러옵니다.
+## Notes-ptBR: Dados de missões, PNJs, objetos e itens para os marcadores de missão e as dicas do Nolvus. Carregado sob demanda.
+## Notes-ruRU: Данные заданий, NPC, объектов и предметов для меток заданий и подсказок Nolvus. Загружается по требованию.
+## Notes-zhCN: Nolvus 任务标记和鼠标提示所用的任务、NPC、物体和物品数据。按需加载。
+## Notes-zhTW: Nolvus 任務標記與滑鼠提示所用的任務、NPC、物件與物品資料。按需載入。
+## Author: Nolvus
+## Version: 3.0.61
+## Category: Nolvus
+## Group: Nolvus
+## LoadOnDemand: 1
+## Dependencies: NolvusQuests
+
+MapFrames.lua
+Quests.lua
+Npcs.lua
+Objects.lua
+Items.lua
+Collected.lua

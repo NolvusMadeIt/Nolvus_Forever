@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: NolvusUI
+## Notes: A full interface replacement for WoW Forever. Quiet until it matters.
+## Version: 0.25.0-alpha+04de2ac
+## IconTexture: Interface\AddOns\NolvusUI\Media\Textures\Mark
+## SavedVariables: NolvusUIDB, NolvusUIProbe, NolvusUILedger, NolvusUIPrices
+## AllowLoadGameType: camelot
+## X-Wowlua-Build: release 57776986
+NolvusUI.lua

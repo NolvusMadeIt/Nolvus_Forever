@@ -1,0 +1,1828 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local ADDON, ns = (...), NolvusQuests
+local Gear = ns.Gear or {}
+ns.Gear = Gear
+local L = ns.L
+
+local type, tonumber, tostring, pairs, ipairs, pcall, next = type, tonumber, tostring, pairs, ipairs, pcall, next
+local floor = math.floor
+
+local CLASSES, WEIGHTS, PROFICIENCY = Gear.CLASSES, Gear.WEIGHTS, Gear.PROFICIENCY
+local BANDS = Gear.WEIGHT_BANDS or {}
+
+local FLB = Gear.FLB or { Version = function() return nil end }
+local RACIALS = Gear.RACIALS or {}
+
+
+
+
+
+do
+	local spec = {}
+	for class in pairs(CLASSES) do spec[class] = "auto" end
+	ns.RegisterDefaults("gear", {
+		enabled = true,
+		tooltip = true,
+		rewards = true,
+		pickTooltip = true,
+		bagArrows = true,
+		hideForPawn = false,
+		useFlbis = true,
+		useBags = true,
+		minUpgrade = 1,
+		spec = spec,
+	})
+end
+
+function Gear.IsEnabled()
+	return ns.Get("gear.enabled") and true or false
+end
+
+
+
+
+
+
+local Client = {}
+Gear.Client = Client
+
+local readable = ns.Compat.Readable
+
+function Client.PlayerClass()
+	if not UnitClass then return nil end
+	local _, class, classID = UnitClass("player")
+	return readable(class), readable(classID)
+end
+
+function Client.PlayerLevel()
+	return (UnitLevel and readable(UnitLevel("player"))) or 1
+end
+
+
+function Client.PlayerRace()
+	if not UnitRace then return nil end
+	local _, race, raceID = UnitRace("player")
+	local faction = UnitFactionGroup and readable((UnitFactionGroup("player")))
+	if faction ~= "Alliance" and faction ~= "Horde" then faction = nil end
+	return readable(race), readable(raceID), faction
+end
+
+function Client.InventoryLink(slot)
+	return GetInventoryItemLink and readable(GetInventoryItemLink("player", slot)) or nil
+end
+
+
+function Client.ItemStats(link)
+	local f = C_Item and C_Item.GetItemStats
+	if not f then return nil end
+	local ok, t = pcall(f, link)
+	if ok and type(t) == "table" then return t end
+	return nil
+end
+
+
+function Client.ItemInfo(link)
+	if not C_Item then return nil end
+	if C_Item.GetItemInfo then
+		local ok, name, _, quality, _, minLevel, _, _, _, equipLoc, _, _, classID, subclassID = pcall(C_Item.GetItemInfo, link)
+		if ok and name then return equipLoc, classID, subclassID, readable(minLevel), quality end
+	end
+	if C_Item.GetItemInfoInstant then
+		local ok, id, _, _, equipLoc, _, classID, subclassID = pcall(C_Item.GetItemInfoInstant, link)
+		if ok and id then return equipLoc, classID, subclassID end
+	end
+	return nil
+end
+
+
+
+
+
+
+
+local CLASS_LINE = "^" .. (type(ITEM_CLASSES_ALLOWED) == "string" and ITEM_CLASSES_ALLOWED or "Classes: %s"):gsub("[%%%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%%%s", "(.+)") .. "$"
+local classByName
+local function classNames()
+	if classByName then return classByName end
+	classByName = {}
+	for file, meta in pairs(CLASSES) do
+		classByName[file:sub(1, 1) .. file:sub(2):lower()] = meta.bit
+		for _, names in ipairs({ LOCALIZED_CLASS_NAMES_MALE, LOCALIZED_CLASS_NAMES_FEMALE }) do
+			local name = type(names) == "table" and names[file]
+			if type(name) == "string" then classByName[name] = meta.bit end
+		end
+	end
+	return classByName
+end
+function Client.ItemClasses(link)
+	local T = C_TooltipInfo
+	local get = T and (type(link) == "number" and T.GetItemByID or T.GetHyperlink)
+	if not get then return nil end
+	local ok, data = pcall(get, link)
+	local lines = ok and type(data) == "table" and data.lines
+	if type(lines) ~= "table" then return nil end
+	for _, l in ipairs(lines) do
+		local text = type(l) == "table" and readable(l.leftText)
+		local list = type(text) == "string" and text:match(CLASS_LINE)
+		if list then
+			local mask, names = 0, classNames()
+			for name in list:gmatch("[^,]+") do
+				local bit = names[name:match("^%s*(.-)%s*$")]
+				if bit and mask % (bit * 2) < bit then mask = mask + bit end
+			end
+			return mask > 0 and mask or nil
+		end
+	end
+	return nil
+end
+
+
+
+function Client.SellPrice(link)
+	if not (C_Item and C_Item.GetItemInfo) then return nil end
+	local ok, name, _, _, _, _, _, _, _, _, _, price = pcall(C_Item.GetItemInfo, link)
+	if not (ok and name) then return nil end
+	return tonumber(readable(price)) or 0
+end
+
+function Client.BagSlots(bag)
+	local f = C_Container and C_Container.GetContainerNumSlots
+	return f and f(bag) or 0
+end
+
+function Client.BagLink(bag, slot)
+	local f = C_Container and C_Container.GetContainerItemLink
+	return f and readable(f(bag, slot)) or nil
+end
+
+function Client.NumSpecs(classID)
+	local S = C_SpecializationInfo
+	if classID and S and S.GetNumSpecializationsForClassID then
+		local ok, n = pcall(S.GetNumSpecializationsForClassID, classID)
+		if ok and type(n) == "number" and n > 0 then return n end
+	end
+	return nil
+end
+
+
+
+function Client.SpecInfo(index)
+	local S = C_SpecializationInfo
+	if not (S and S.GetSpecializationInfo) then return nil end
+	local ok, _, name, _, _, _, _, points = pcall(S.GetSpecializationInfo, index)
+	if not ok then return nil end
+	return readable(name), readable(points)
+end
+
+
+
+
+
+
+
+
+
+
+
+
+function Client.TalentConfigs()
+	local C = ns.Compat
+	if C and C.TalentConfigs then return C.TalentConfigs() end
+	return {}
+end
+
+
+
+function Client.TalentsLoaded()
+	local S = C_SpecializationInfo
+	if not (S and S.IsInitialized) then return nil end
+	local ok, v = pcall(S.IsInitialized)
+	v = ok and readable(v)
+	if type(v) ~= "boolean" then return nil end
+	return v
+end
+
+
+
+
+local function treeColumns(config)
+	local T = C_Traits
+	if not (T and T.GetConfigInfo) then return nil end
+	local ok, info = pcall(T.GetConfigInfo, config)
+	local tree = ok and type(info) == "table" and type(info.treeIDs) == "table" and readable(info.treeIDs[1]) or nil
+	if type(tree) ~= "number" then return nil end
+	local cols = {}
+	if T.GetGroupDisplayInfoByTreeID then
+		local ok2, shown = pcall(T.GetGroupDisplayInfoByTreeID, tree)
+		if ok2 and type(shown) == "table" then
+			for i, d in ipairs(shown) do
+				local id = type(d) == "table" and readable(d.groupID) or nil
+				if id ~= nil then
+					local order = readable(d.orderIndex)
+					cols[#cols + 1] = { id = id, name = readable(d.displayName), order = type(order) == "number" and order or i, seq = i }
+				end
+			end
+			table.sort(cols, function(a, b)
+				if a.order ~= b.order then return a.order < b.order end
+				return a.seq < b.seq
+			end)
+		end
+	end
+	return tree, cols
+end
+
+
+
+
+local function columnOfX(xs, n)
+	table.sort(xs)
+	local gaps = {}
+	for i = 2, #xs do
+		if xs[i] > xs[i - 1] then gaps[#gaps + 1] = { at = (xs[i] + xs[i - 1]) / 2, size = xs[i] - xs[i - 1] } end
+	end
+	table.sort(gaps, function(a, b) return a.size > b.size end)
+	local cuts = {}
+	for i = 1, math.min(n - 1, #gaps) do cuts[i] = gaps[i].at end
+	return function(x)
+		local col = 1
+		for _, cut in ipairs(cuts) do
+			if x > cut then col = col + 1 end
+		end
+		return col
+	end
+end
+
+
+
+
+
+
+
+function Client.TalentRanks(config, want)
+	local T = C_Traits
+	if not (T and T.GetTreeNodes and T.GetNodeInfo) then return nil end
+	local tree, cols = treeColumns(config)
+	if not tree then return nil end
+	local ok, ids = pcall(T.GetTreeNodes, tree)
+	if not (ok and type(ids) == "table" and ids[1]) then return nil end
+	local colOf = {}
+	for i, c in ipairs(cols) do colOf[c.id] = i end
+	local n = #cols > 0 and #cols or want or 3
+	local points, xs, loose = {}, {}, {}
+	for i = 1, n do points[i] = 0 end
+	for _, id in ipairs(ids) do
+		local ok2, info = pcall(T.GetNodeInfo, config, id)
+		local nodeID = ok2 and type(info) == "table" and readable(info.ID) or nil
+		if nodeID and nodeID ~= 0 then
+
+
+			local shown = readable(info.isVisible) ~= false
+			local x = readable(info.posX)
+			if type(x) ~= "number" or not shown then x = nil end
+			if x then xs[#xs + 1] = x end
+			local rank = readable(info.ranksPurchased)
+			if type(rank) ~= "number" then rank = readable(info.activeRank) end
+			if type(rank) == "number" and rank > 0 then
+				local col
+				if type(info.groupIDs) == "table" then
+					for _, g in ipairs(info.groupIDs) do
+						g = readable(g)
+						col = g ~= nil and colOf[g] or nil
+						if col then break end
+					end
+				end
+				if col then
+					points[col] = points[col] + rank
+				elseif x then
+					loose[#loose + 1] = { x = x, rank = rank }
+				end
+			end
+		end
+	end
+	if loose[1] then
+		local at = columnOfX(xs, n)
+		for _, l in ipairs(loose) do
+			local col = at(l.x)
+			points[col] = points[col] + l.rank
+		end
+	end
+	local out = {}
+	for i = 1, n do out[i] = { name = cols[i] and cols[i].name, points = points[i] } end
+	return out
+end
+
+
+
+
+
+function Client.TreeColumns(config)
+	local T = C_Traits
+	if not (T and T.GetGroupCurrencyInfo) then return nil end
+	local tree, cols = treeColumns(config)
+	if not (tree and cols[1]) then return nil end
+	local ids = {}
+	for i, c in ipairs(cols) do ids[i] = c.id end
+	local ok, groups = pcall(T.GetGroupCurrencyInfo, config, ids)
+	local spent = {}
+	if ok and type(groups) == "table" then
+		for _, g in ipairs(groups) do
+			local c = type(g) == "table" and type(g.currencyInfos) == "table" and g.currencyInfos[1]
+			if type(c) == "table" then
+				local id = readable(g.traitNodeGroupID)
+				if id ~= nil then spent[id] = readable(c.spent) end
+			end
+		end
+	end
+	local out = {}
+	for i, c in ipairs(cols) do
+		local points = spent[c.id]
+		out[i] = { name = c.name, points = type(points) == "number" and points or 0 }
+	end
+	return out
+end
+
+
+
+local spellOfNode = {}
+local function nodeSpell(T, config, id, info)
+	local spell = spellOfNode[id]
+	if spell ~= nil then return spell or nil end
+	local entry = type(info.activeEntry) == "table" and readable(info.activeEntry.entryID) or nil
+	if entry == nil and type(info.entryIDs) == "table" then entry = readable(info.entryIDs[1]) end
+	local ok, e = pcall(T.GetEntryInfo, config, entry)
+	local def = ok and type(e) == "table" and readable(e.definitionID) or nil
+	local ok2, d = pcall(T.GetDefinitionInfo, def)
+	spell = ok2 and type(d) == "table" and readable(d.spellID) or nil
+	spellOfNode[id] = type(spell) == "number" and spell or false
+	return spellOfNode[id] or nil
+end
+
+
+
+function Client.TalentSpellRanks(config, spells)
+	local T, out = C_Traits, {}
+	if not (T and T.GetTreeNodes and T.GetNodeInfo and T.GetEntryInfo and T.GetDefinitionInfo) then return out end
+	local tree = treeColumns(config)
+	if not tree then return out end
+	local ok, ids = pcall(T.GetTreeNodes, tree)
+	if not (ok and type(ids) == "table") then return out end
+	for _, id in ipairs(ids) do
+		local known = spellOfNode[id]
+		if known == nil or (known and spells[known]) then
+			local ok2, info = pcall(T.GetNodeInfo, config, id)
+			local nodeID = ok2 and type(info) == "table" and readable(info.ID) or nil
+			if nodeID and nodeID ~= 0 then
+				local spell = nodeSpell(T, config, id, info)
+				if spell and spells[spell] then
+					local rank = readable(info.ranksPurchased)
+					if type(rank) ~= "number" then rank = readable(info.activeRank) end
+					if type(rank) == "number" and rank > 0 then out[spell] = (out[spell] or 0) + rank end
+				end
+			end
+		end
+	end
+	return out
+end
+
+
+function Client.SpellName(spellID)
+	local f = C_Spell and C_Spell.GetSpellName
+	if f then
+		local ok, name = pcall(f, spellID)
+		name = ok and readable(name)
+		if type(name) == "string" then return name end
+	end
+	return nil
+end
+
+function Client.KnowsSpell(spellID)
+	local C = ns.Compat
+	return C and C.IsSpellKnown and C.IsSpellKnown(spellID) or false
+end
+
+
+
+function Client.PrimarySpec(classID)
+	local S = C_SpecializationInfo
+	if not (classID and S and S.IsSpecSelectionEnabled and S.GetSpecialization) then return nil end
+	local ok, enabled = pcall(S.IsSpecSelectionEnabled, classID)
+	if not (ok and readable(enabled)) then return nil end
+	local ok2, index = pcall(S.GetSpecialization)
+	index = ok2 and readable(index)
+	if type(index) == "number" and index > 0 then return index end
+	return nil
+end
+
+
+
+
+
+local EQUIP_LOC = {
+	INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_BODY = 4, INVTYPE_CHEST = 5,
+	INVTYPE_WAIST = 6, INVTYPE_LEGS = 7, INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10,
+	INVTYPE_FINGER = 11, INVTYPE_TRINKET = 12, INVTYPE_WEAPON = 13, INVTYPE_SHIELD = 14, INVTYPE_RANGED = 15,
+	INVTYPE_CLOAK = 16, INVTYPE_2HWEAPON = 17, INVTYPE_BAG = 18, INVTYPE_TABARD = 19, INVTYPE_ROBE = 20,
+	INVTYPE_WEAPONMAINHAND = 21, INVTYPE_WEAPONOFFHAND = 22, INVTYPE_HOLDABLE = 23, INVTYPE_AMMO = 24,
+	INVTYPE_THROWN = 25, INVTYPE_RANGEDRIGHT = 26, INVTYPE_QUIVER = 27, INVTYPE_RELIC = 28,
+}
+Gear.EQUIP_LOC = EQUIP_LOC
+
+
+
+local SLOTS_OF = {
+	[1] = { 1 }, [2] = { 2 }, [3] = { 3 }, [5] = { 5 }, [20] = { 5 }, [6] = { 6 }, [7] = { 7 }, [8] = { 8 },
+	[9] = { 9 }, [10] = { 10 }, [11] = { 11, 12 }, [12] = { 13, 14 }, [16] = { 15 },
+	[13] = { 16, 17 }, [21] = { 16 }, [17] = { 16 }, [22] = { 17 }, [14] = { 17 }, [23] = { 17 },
+	[15] = { 18 }, [25] = { 18 }, [26] = { 18 }, [28] = { 18 },
+}
+Gear.SLOTS_OF = SLOTS_OF
+
+local EQUIPPED_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
+local MAIN, OFF = 16, 17
+
+local RANGED_INV = { [15] = true, [25] = true, [26] = true }
+local MELEE_INV = { [13] = true, [17] = true, [21] = true, [22] = true }
+local OFFHAND_INV = { [14] = true, [22] = true, [23] = true }
+
+local ANY_ARMOR_INV = { [2] = true, [11] = true, [12] = true, [16] = true, [23] = true }
+local OFFHAND_DPS = 0.5
+local DUAL_WIELD_SPELL = 674
+
+
+
+local CLIENT_STATS = {
+	ITEM_MOD_STRENGTH_SHORT = "str", ITEM_MOD_AGILITY_SHORT = "agi", ITEM_MOD_STAMINA_SHORT = "sta",
+	ITEM_MOD_INTELLECT_SHORT = "int", ITEM_MOD_SPIRIT_SHORT = "spi", RESISTANCE0_NAME = "armor",
+	ITEM_MOD_HEALTH_SHORT = "health", ITEM_MOD_MANA_SHORT = "mana",
+	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps",
+	ITEM_MOD_ATTACK_POWER_SHORT = "ap", ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap",
+	ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp",
+	ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+
+
+
+	ITEM_MOD_ARCANE_SPELL_DAMAGE_DONE_SHORT = "spArcane", ITEM_MOD_FIRE_SPELL_DAMAGE_DONE_SHORT = "spFire",
+	ITEM_MOD_FROST_SPELL_DAMAGE_DONE_SHORT = "spFrost", ITEM_MOD_HOLY_SPELL_DAMAGE_DONE_SHORT = "spHoly",
+	ITEM_MOD_NATURE_SPELL_DAMAGE_DONE_SHORT = "spNature", ITEM_MOD_SHADOW_SPELL_DAMAGE_DONE_SHORT = "spShadow",
+	ITEM_MOD_MANA_REGENERATION_SHORT = "mp5", ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
+	ITEM_MOD_HEALTH_REGEN_SHORT = "hp5", ITEM_MOD_HEALTH_REGENERATION_SHORT = "hp5",
+	ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "defense",
+	ITEM_MOD_BLOCK_VALUE_SHORT = "blockValue",
+}
+Gear.CLIENT_STATS = CLIENT_STATS
+
+
+
+
+
+
+
+
+local RATINGS = {
+	ITEM_MOD_CRIT_RATING_SHORT = { { "crit", "spellCrit" }, 14 },
+	ITEM_MOD_CRIT_MELEE_RATING_SHORT = { { "crit" }, 14 },
+	ITEM_MOD_CRIT_RANGED_RATING_SHORT = { { "crit" }, 14 },
+	ITEM_MOD_CRIT_SPELL_RATING_SHORT = { { "spellCrit" }, 14 },
+	ITEM_MOD_HIT_RATING_SHORT = { { "hit", "spellHit" }, 10 },
+	ITEM_MOD_HIT_MELEE_RATING_SHORT = { { "hit" }, 10 },
+	ITEM_MOD_HIT_RANGED_RATING_SHORT = { { "hit" }, 10 },
+	ITEM_MOD_HIT_SPELL_RATING_SHORT = { { "spellHit" }, 10 },
+	ITEM_MOD_HASTE_RATING_SHORT = { { "haste" }, 10 },
+	ITEM_MOD_EXPERTISE_RATING_SHORT = { { "expertise" }, 10 },
+	ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT = { { "armorPen" }, 10 },
+	ITEM_MOD_DODGE_RATING_SHORT = { { "dodge" }, 12 },
+	ITEM_MOD_PARRY_RATING_SHORT = { { "parry" }, 15 },
+	ITEM_MOD_BLOCK_RATING_SHORT = { { "block" }, 5 },
+}
+Gear.RATINGS = RATINGS
+
+
+
+local RATING_RATE = {}
+for _, r in pairs(RATINGS) do
+	for _, to in ipairs(r[1]) do RATING_RATE[to] = r[2] end
+end
+Gear.RATING_RATE = RATING_RATE
+
+
+
+local BASE_STATS = { str = true, agi = true, sta = true, int = true, spi = true, armor = true, dps = true, health = true, mana = true }
+
+local function itemID(link)
+	if type(link) == "number" then return link end
+	if type(link) ~= "string" then return nil end
+	return tonumber(link:match("item:(%d+)")) or tonumber(link)
+end
+Gear.ItemID = itemID
+
+
+
+local CACHE_CAP = 400
+local infoCache, infoCount = {}, 0
+local resultCache, resultCount = {}, 0
+
+
+
+
+local ASKED_CAP = 2000
+local asked, askedCount = {}, 0
+
+local function clientStats(link)
+	if type(link) ~= "string" then return nil end
+	local t = Client.ItemStats(link)
+	if not t or next(t) == nil then return nil end
+	local out
+	for k, v in pairs(t) do
+		if type(v) == "number" and readable(v) then
+			local key, rating = CLIENT_STATS[k], RATINGS[k]
+			if key then
+				out = out or {}
+				out[key] = (out[key] or 0) + v
+			elseif rating then
+				out = out or {}
+				for _, to in ipairs(rating[1]) do out[to] = (out[to] or 0) + v / rating[2] end
+			end
+		end
+	end
+
+
+
+
+	local combined = t.ITEM_MOD_SPELL_POWER_SHORT
+	if type(combined) == "number" and readable(combined) then
+		out = out or {}
+		out.sp = (out.sp or 0) + combined
+		out.heal = (out.heal or 0) + combined
+	end
+	return out
+end
+
+
+local function buildInfo(link)
+	local id = itemID(link)
+	if not id then return nil end
+	if not asked[id] then
+		asked[id] = true
+		askedCount = askedCount + 1
+	end
+	local rec = ns.ItemDB and ns.ItemDB.Get(id)
+	local cstats = clientStats(link)
+	local equipLoc, class, subclass, minLevel, quality = Client.ItemInfo(type(link) == "number" and ("item:" .. link) or link)
+	local inv = (rec and rec.inv) or EQUIP_LOC[equipLoc or ""]
+	if not (inv and SLOTS_OF[inv]) then return nil end
+	if not (cstats or rec) then return nil end
+	local stats = {}
+	if cstats then
+		for k, v in pairs(cstats) do stats[k] = v end
+		if rec then
+			for k, v in pairs(rec.stats) do
+				if not BASE_STATS[k] and stats[k] == nil then stats[k] = v end
+			end
+		end
+	else
+		for k, v in pairs(rec.stats) do stats[k] = v end
+	end
+	return {
+		id = id, link = link, inv = inv, quality = (rec and rec.quality) or quality,
+
+		req = minLevel or (rec and rec.req) or 0,
+		class = (rec and rec.class) or class, subclass = (rec and rec.subclass) or subclass,
+		allow = rec and rec.allow or 0, unique = rec and rec.unique or false,
+		stats = stats,
+	}
+end
+
+local function itemInfo(link)
+	local hit = infoCache[link]
+	if hit ~= nil then return hit or nil end
+	if infoCount >= CACHE_CAP then
+		for k in pairs(infoCache) do infoCache[k] = nil end
+		infoCount = 0
+	end
+	local info = buildInfo(link)
+
+
+	if info and (info.allow or 0) == 0 then info.allow = Client.ItemClasses(link) or 0 end
+	infoCache[link] = info or false
+	infoCount = infoCount + 1
+	return info
+end
+Gear.GetItemInfo = itemInfo
+
+
+
+function Gear.SellPrice(link)
+	local id = itemID(link)
+	if not id then return nil end
+	if not asked[id] then
+		asked[id] = true
+		askedCount = askedCount + 1
+	end
+	return Client.SellPrice(type(link) == "number" and ("item:" .. link) or link)
+end
+
+
+
+
+
+local player = { class = nil, classID = nil, level = 1, race = nil, raceID = nil, faction = nil }
+local specKey, specSource, specReport, weights, weightsInfo, customLabel, customName, adjusted
+local scoredBy
+local flbLabel
+local scoredText = {}
+local weightTalents
+local racial
+
+
+
+
+local function racialFor(traits, classID)
+	if type(traits) ~= "table" then return nil end
+	local bit = classID and 2 ^ (classID - 1)
+	local out
+	for _, t in ipairs(traits) do
+		if not t.classMask or (bit and floor(t.classMask / bit) % 2 == 1) then
+			out = out or {}
+			if t.weaponCrit and not out.weaponCrit then out.weaponCrit = t.weaponCrit end
+			for k, m in pairs(t.statMult or {}) do
+				out.statMult = out.statMult or {}
+				out.statMult[k] = (out.statMult[k] or 1) * m
+			end
+		end
+	end
+	return out
+end
+
+local function refreshPlayer()
+	local class, classID = Client.PlayerClass()
+	player.class, player.classID = class, classID
+	player.level = Client.PlayerLevel()
+	player.race, player.raceID, player.faction = Client.PlayerRace()
+	racial = player.raceID and racialFor(RACIALS[player.raceID], classID) or nil
+end
+
+function Gear.GetPlayer()
+	if not player.class then refreshPlayer() end
+	return player
+end
+
+function Gear.GetRacial()
+	if not player.class then refreshPlayer() end
+	return racial
+end
+
+
+function Gear.RefreshPlayer()
+	refreshPlayer()
+	Gear.Invalidate("spec")
+end
+
+local function normalized(name)
+	if type(name) ~= "string" then return nil end
+	return (name:lower():gsub("[^%a]", ""))
+end
+
+local function specByKey(class, key)
+	local meta = CLASSES[class]
+	if not meta then return nil end
+	for i = 1, #meta.specs do
+		if meta.specs[i].key == key then return meta.specs[i] end
+	end
+	return nil
+end
+
+local function specKeyOf(meta, name, index)
+	local n = normalized(name)
+	if n then
+		for _, spec in ipairs(meta.specs) do
+			for _, alias in ipairs(spec.names) do
+				if n == alias then return spec.key end
+			end
+		end
+	end
+	return meta.specs[index] and meta.specs[index].key
+end
+
+
+
+local function mostPoints(meta, list)
+	local best, bestPoints = nil, 0
+	for i, col in ipairs(list) do
+		if type(col.points) == "number" and col.points > bestPoints then
+			local key = specKeyOf(meta, col.name, i)
+			if key then best, bestPoints = key, col.points end
+		end
+	end
+	return best
+end
+
+
+
+
+local TALENT_LEVEL = 10
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function Gear.DetectSpec(class, classID, all)
+	local meta = CLASSES[class]
+	if not meta then return nil, "default", nil end
+	local r = { ranks = {}, headers = {} }
+	r.configs, r.group, r.groupConfig, r.activeConfig = Client.TalentConfigs()
+	r.configs = type(r.configs) == "table" and r.configs or {}
+	r.loaded = Client.TalentsLoaded()
+	local key
+	local function take(reader, list, config)
+		local k = list and mostPoints(meta, list)
+		if k and not key then key, r.reader, r.config = k, reader, config end
+	end
+	for _, config in ipairs(r.configs) do
+		if key and not all then break end
+		r.ranks[config] = Client.TalentRanks(config, #meta.specs)
+		take("ranks", r.ranks[config], config)
+	end
+	for _, config in ipairs(r.configs) do
+		if key and not all then break end
+		r.headers[config] = Client.TreeColumns(config)
+		take("headers", r.headers[config], config)
+	end
+	if all or not key then
+		local tabs = {}
+		for i = 1, Client.NumSpecs(classID) or #meta.specs do
+			local name, points = Client.SpecInfo(i)
+			tabs[i] = { name = name, points = points }
+		end
+		r.tabs = tabs
+		take("tabs", tabs)
+	end
+	if all or not key then
+		r.primary = Client.PrimarySpec(classID)
+		local k = r.primary and specKeyOf(meta, (Client.SpecInfo(r.primary)), r.primary)
+		if k and not key then key, r.reader = k, "primary" end
+	end
+	if key then return key, "talents", r end
+	r.pending = r.loaded == false or (#r.configs == 0 and (player.level or 1) >= TALENT_LEVEL)
+	return meta.default, "default", r
+end
+
+
+
+
+
+
+
+
+local MELEE_DPS = 0.01
+local AP_PER_DPS = 14
+local withMelee = setmetatable({}, { __mode = "k" })
+
+local function withMeleeDps(w, class, key)
+	if not w or w.dps ~= nil then return w end
+	local c = withMelee[w]
+	if not c then
+		c = {}
+		for k, v in pairs(w) do c[k] = v end
+		c.dps = (class == "DRUID" and key == "feral" and w.ap) and AP_PER_DPS * w.ap or MELEE_DPS
+		withMelee[w] = c
+	end
+	return c
+end
+
+
+
+local FOREVER_ONLY = { "haste", "expertise", "armorPen" }
+local withForever = setmetatable({}, { __mode = "k" })
+
+local function withForeverRatings(w, authored)
+	if not (w and authored) then return w end
+	local c = withForever[w]
+	if c then return c end
+	c = w
+	for _, k in ipairs(FOREVER_ONLY) do
+		if w[k] == nil and authored[k] then
+			if c == w then
+				c = {}
+				for kk, v in pairs(w) do c[kk] = v end
+			end
+			c[k] = authored[k]
+		end
+	end
+	withForever[w] = c
+	return c
+end
+
+
+
+
+
+
+
+local withFormula = setmetatable({}, { __mode = "k" })
+
+local function withFormulaStats(w, class, authored, level)
+	if not (w and authored) then return w end
+	local byLevel = withFormula[w]
+	if not byLevel then
+		byLevel = {}
+		withFormula[w] = byLevel
+	end
+	local c = byLevel[level]
+	if c then return c end
+	c = {}
+	for k, v in pairs(w) do c[k] = v end
+	if (c.sta or 0) > 0 then c.health = c.sta / Gear.HEALTH_PER_STA end
+	local perCrit = Gear.IntPerSpellCrit(class, level)
+	if perCrit and (c.int or 0) > 0 then c.mana = math.max(0, c.int - (c.spellCrit or 0) / perCrit) / Gear.MANA_PER_INT end
+
+	local crit, ref = "crit", authored.crit or 0
+	if ref <= 0 then crit, ref = "spellCrit", authored.spellCrit or 0 end
+	if authored.haste and ref > 0 and (c[crit] or 0) > 0 then c.haste = c[crit] * authored.haste / ref end
+	if authored.expertise and (authored.hit or 0) > 0 and (c.hit or 0) > 0 then c.expertise = c.hit * authored.expertise / authored.hit end
+	if (authored.crit or 0) > 0 and (c.crit or 0) > 0 then c.armorPen = c.crit * Gear.ArmorShare(level) end
+	byLevel[level] = c
+	return c
+end
+
+
+
+
+
+
+function Gear.WeightsFor(class, key, level)
+	level = tonumber(level) or 60
+	local authored = WEIGHTS[class] and WEIGHTS[class][key]
+	local bands = BANDS[class] and BANDS[class][key]
+	if bands and #bands > 0 then
+		local pick = bands[#bands]
+		for i = 1, #bands do
+			if level <= bands[i].upTo then
+				pick = bands[i]
+				break
+			end
+		end
+		return withMeleeDps(withFormulaStats(withForeverRatings(pick.weights, authored), class, authored, level), class, key), pick
+	end
+	local w = authored
+	return withMeleeDps(withFormulaStats(w, class, authored, level), class, key), w and { source = "nolvusquests", upTo = 60 } or nil
+end
+
+
+
+
+
+
+
+
+
+
+local TALENT_STATS = {
+	SHAMAN = { { spell = 415140, ranks = 3, from = "int", into = "ap", shares = { 0.33, 0.66, 1 } } },
+}
+Gear.TALENT_STATS = TALENT_STATS
+
+
+
+
+local function withTalentStats(w, class)
+	local list = TALENT_STATS[class]
+	if not (w and list) then return w, nil end
+	local configs = Client.TalentConfigs()
+	local config = type(configs) == "table" and configs[1] or nil
+	if not config then return w, nil end
+	local want = {}
+	for _, t in ipairs(list) do want[t.spell] = true end
+	local ranks = Client.TalentSpellRanks(config, want)
+	local out, added = nil, nil
+	for _, t in ipairs(list) do
+		local r = math.min(ranks[t.spell] or 0, t.ranks)
+		local add = (t.shares[r] or 0) * (w[t.into] or 0)
+		if add > 0 then
+			if not out then
+				out = {}
+				for k, v in pairs(w) do out[k] = v end
+				added = {}
+			end
+			out[t.from] = (out[t.from] or 0) + add
+			added[#added + 1] = { spell = t.spell, ranks = r, max = t.ranks, from = t.from, into = t.into, add = add }
+		end
+	end
+	return out or w, added
+end
+
+local function resolveSpec()
+	if not player.class then refreshPlayer() end
+	local class = player.class
+	specReport, customLabel, customName, weightTalents, adjusted, scoredBy, flbLabel = nil, nil, nil, nil, 0, nil, nil
+	scoredText[true], scoredText[false] = nil, nil
+	if not (class and WEIGHTS[class]) then
+		specKey, specSource, weights, weightsInfo = nil, "default", nil, nil
+		return
+	end
+	local chosen = ns.Get("gear.spec." .. class)
+	local scale = Gear.Scales.FromSetting(class, chosen)
+	if scale then
+		specKey, specSource, weights = "custom:" .. scale.id, "custom", scale.weights
+		weightsInfo = { source = "custom", note = scale.name }
+		customLabel, customName = (L["Custom: %s"]):format(scale.name), scale.name
+		return
+	end
+	if chosen and chosen ~= "auto" and WEIGHTS[class][chosen] then
+		specKey, specSource = chosen, "setting"
+	else
+
+
+		local api = FLB.Version() or 0
+		local picked, itsSpec, setup, itsLabel
+		if api >= 2 then picked, itsSpec, setup, itsLabel = FLB.Spec(class) end
+		if picked then
+			specKey, specSource, flbLabel = picked, "flbis", itsLabel
+		else
+			specKey, specSource, specReport = Gear.DetectSpec(class, player.classID)
+		end
+
+
+
+
+		if api >= 2 then
+			if FLB.HasGain() then scoredBy = "flbis" end
+			local w, info = FLB.Weights(class, itsSpec, player.level, setup)
+			if w then
+				scoredBy = "flbis"
+				weights, weightsInfo = withMeleeDps(w, class, specKey), info
+				return
+			end
+		end
+	end
+	weights, weightsInfo = Gear.WeightsFor(class, specKey, player.level)
+	weights, weightTalents = withTalentStats(weights, class)
+
+	adjusted = Gear.Adjust and Gear.Adjust.Count(class, specKey) or 0
+	if adjusted > 0 and weights then
+		weights = Gear.Adjust.Apply(weights, class, specKey)
+		local info = {}
+		for k, v in pairs(weightsInfo or {}) do info[k] = v end
+		info.adjusted = adjusted
+		weightsInfo = info
+	end
+end
+
+
+
+
+function Gear.UsesFLB(min)
+	if not specSource then resolveSpec() end
+	if specSource == "setting" or specSource == "custom" then return false end
+	return (FLB.Version() or 0) >= (min or 1)
+end
+
+function Gear.GetSpec()
+	if not specSource then resolveSpec() end
+	if specSource == "custom" then return specKey, customLabel, specSource end
+	local spec = specKey and specByKey(player.class, specKey)
+	local label = (specSource == "flbis" and flbLabel) or (spec and spec.label) or nil
+	if label and adjusted > 0 then label = (L["%s (adjusted)"]):format(L[label]) end
+	return specKey, label, specSource
+end
+
+function Gear.GetWeights()
+	if not specSource then resolveSpec() end
+	return weights
+end
+
+function Gear.GetWeightsInfo()
+	if not specSource then resolveSpec() end
+	return weightsInfo
+end
+
+
+
+
+
+
+local function scoredFor(short, key, label, source)
+	if source == "custom" then return (L["Scored with your custom weights: %s"]):format(customName or "") end
+	local name = label and L[label] or key
+	if scoredBy == "flbis" then
+		if short then return L["Scored by Forever Leveling BiS"] end
+		return (L["Scored by Forever Leveling BiS (%s)"]):format(name)
+	end
+	if short then return (L["Scored for %s"]):format(name) end
+	if source == "setting" then return (L["Scored for %s, as chosen in Settings"]):format(name) end
+	if source == "talents" then return (L["Scored for %s, from your talents"]):format(name) end
+	if specReport and specReport.pending then return (L["Scored for %s until your talents load"]):format(name) end
+	return (L["Scored for %s until you spend talent points"]):format(name)
+end
+
+function Gear.ScoredFor(short)
+	local key, label, source = Gear.GetSpec()
+	if not key then return nil end
+	short = short and true or false
+	local text = scoredText[short]
+	if not text then
+		text = scoredFor(short, key, label, source)
+		scoredText[short] = text
+	end
+	return text
+end
+
+
+
+function Gear.ShowWeightsSetting()
+	local UI = ns.UI
+	if not (UI and UI.ShowOptions) then return end
+	UI.ShowOptions("gear")
+	local O = UI.Options
+	if O and O.ShowSection then O.ShowSection("questing", L["Rewards & gear"], L["Gear advice"]) end
+end
+
+function Gear.PlayerLevel()
+	return player.level
+end
+
+
+
+
+
+
+
+
+
+local function weaponShare(info, w)
+	local melee, ranged = w.dps or 0, w.rdps or 0
+	local top = melee > ranged and melee or ranged
+	if top <= 0 then return 1 end
+	return (RANGED_INV[info.inv] and ranged or melee) / top
+end
+
+
+
+
+
+
+local function racialBonus(info, w, asOffhand)
+	local r = racial
+	if not r then return 0 end
+	local s = 0
+	local wc = r.weaponCrit
+	if wc and info.class == 2 and not asOffhand and wc.subclasses[info.subclass] then
+		s = s + ((w.crit or 0) + (w.spellCrit or 0)) * wc.pct * weaponShare(info, w)
+	end
+	local m = r.statMult
+	if m then
+		for k, mult in pairs(m) do
+			local v = info.stats[k]
+			if v then s = s + (w[k] or 0) * v * (mult - 1) end
+		end
+	end
+	return s
+end
+
+local SCHOOLS = { spArcane = true, spFire = true, spFrost = true, spHoly = true, spNature = true, spShadow = true }
+
+
+
+
+
+local function schoolCap(w, top)
+	local wTop = w.sp or 0
+	for k in pairs(SCHOOLS) do
+		local x = w[k] or 0
+		if x > wTop then wTop = x end
+	end
+	return wTop * top
+end
+
+local function scoreWith(info, w, asOffhand)
+	local s, school, top = 0, 0, 0
+	for k, v in pairs(info.stats) do
+		if k == "dps" then
+			if RANGED_INV[info.inv] then
+				s = s + (w.rdps or 0) * v
+			elseif MELEE_INV[info.inv] then
+				s = s + (asOffhand and (w.ohDps or (w.dps or 0) * OFFHAND_DPS) or (w.dps or 0)) * v
+			end
+		elseif SCHOOLS[k] then
+			school = school + (w[k] or 0) * v
+			if v > top then top = v end
+		else
+			s = s + (w[k] or 0) * v
+		end
+	end
+	if school > 0 then
+		local cap = schoolCap(w, top)
+		if school > cap then school = cap end
+	end
+	return s + school + racialBonus(info, w, asOffhand)
+end
+Gear.ScoreWith = scoreWith
+
+local function hasBit(mask, b)
+	return floor(mask / b) % 2 == 1
+end
+
+local function canDualWield()
+	local prof = PROFICIENCY[player.class]
+	if prof and prof.dualWield and player.level >= prof.dualWield then return true end
+	return Client.KnowsSpell(DUAL_WIELD_SPELL) and true or false
+end
+
+
+
+local WEAPON_SKILL = {
+	[0] = 44, [1] = 172, [2] = 45, [3] = 46, [4] = 54, [5] = 160, [6] = 229, [7] = 43,
+	[8] = 55, [10] = 136, [13] = 473, [15] = 173, [16] = 176, [18] = 226, [19] = 228,
+}
+Gear.WEAPON_SKILL = WEAPON_SKILL
+
+
+local weaponSkills
+
+local function knowsWeaponSkill(line)
+
+
+	if line == 473 and (ns.Compat.IsPlayerSpell(15590) or Client.KnowsSpell(15590)) then return true end
+	if weaponSkills == nil then
+		weaponSkills = false
+		local known, any = {}, false
+		for _, id in pairs(WEAPON_SKILL) do
+			if ns.Compat.GetSkillRank(id) then known[id], any = true, true end
+		end
+
+		if any then weaponSkills = known end
+	end
+	return not weaponSkills or weaponSkills[line] == true
+end
+
+
+local function usability(info)
+	local class = player.class
+	local prof, meta = PROFICIENCY[class], CLASSES[class]
+	local minLevel = info.req or 0
+	if not (prof and meta) then return true, nil, minLevel end
+	if info.allow and info.allow > 0 and not hasBit(info.allow, meta.bit) then return false, "class", minLevel end
+	local sub = info.subclass
+	if info.class == 4 and sub and not ANY_ARMOR_INV[info.inv] then
+		if sub >= 1 and sub <= 4 then
+			if sub > prof.armor then
+				if not (prof.armorAt40 and sub <= prof.armorAt40) then return false, "armor", minLevel end
+				if minLevel < 40 then minLevel = 40 end
+			end
+		elseif sub == 6 then
+			if not prof.shield then return false, "armor", minLevel end
+		elseif sub == 7 or sub == 8 or sub == 9 then
+			if prof.relic ~= sub then return false, "armor", minLevel end
+		end
+	elseif info.class == 2 and sub then
+		if sub == 20 then return false, "weapon", minLevel end
+
+
+
+		if sub == 14 then return false, nil, minLevel end
+		if not prof.weapons[sub] then return false, "weapon", minLevel end
+		if WEAPON_SKILL[sub] and not knowsWeaponSkill(WEAPON_SKILL[sub]) then return false, "skill", minLevel end
+		if info.inv == 22 and not canDualWield() then return false, "dualwield", minLevel end
+	end
+	return true, nil, minLevel
+end
+Gear.Usability = usability
+
+function Gear.ScoreItem(link)
+	local info = itemInfo(link)
+	if not info then return nil end
+	local w = Gear.GetWeights()
+	if not w then return nil end
+	if not usability(info) then return nil end
+	local asOff = info.inv == 22 or info.inv == 14 or info.inv == 23
+
+
+	if scoredBy then
+
+		local s, _, answered = FLB.Score(type(link) == "string" and link or info.id, asOff)
+		if answered then return s end
+	end
+	return scoreWith(info, w, asOff)
+end
+
+
+
+
+
+local eqLink, eqInfo, eqScore = {}, {}, {}
+local eqDirty = true
+
+local bagMain, bagOff = {}, {}
+local bagDirty = true
+
+local function refreshEquipped(w)
+	if not eqDirty then return end
+	for i = 1, #EQUIPPED_SLOTS do
+		local slot = EQUIPPED_SLOTS[i]
+		local link = Client.InventoryLink(slot)
+		local info = link and itemInfo(link)
+		eqLink[slot] = link or false
+		eqInfo[slot] = info or false
+		eqScore[slot] = info and scoreWith(info, w, slot == OFF) or 0
+	end
+	eqDirty = false
+end
+
+local function keepBest(t, link, s)
+	if t[1] == nil or s > t[1] then
+		t[3], t[4] = t[1], t[2]
+		t[1], t[2] = s, link
+	elseif t[3] == nil or s > t[3] then
+		t[3], t[4] = s, link
+	end
+end
+
+
+
+local function refreshBags(w)
+	if not bagDirty then return end
+	bagDirty = false
+	for i = 1, 4 do bagMain[i], bagOff[i] = nil, nil end
+	if not ns.Get("gear.useBags") then return end
+	local dw = canDualWield()
+	for b = 0, 4 do
+		for s = 1, Client.BagSlots(b) do
+			local link = Client.BagLink(b, s)
+			local info = link and itemInfo(link)
+			if info then
+				local ok, _, minLevel = usability(info)
+				local inv = info.inv
+				if ok and minLevel <= player.level then
+					if inv == 13 or inv == 21 then keepBest(bagMain, link, scoreWith(info, w, false)) end
+					if (OFFHAND_INV[inv] and (inv ~= 22 or dw)) or (inv == 13 and dw) then
+						keepBest(bagOff, link, scoreWith(info, w, true))
+					end
+				end
+			end
+		end
+	end
+end
+
+
+local function bagBest(t, exceptLink)
+	if t[1] and t[2] ~= exceptLink then return t[1] end
+	return t[3] or 0
+end
+
+
+
+
+
+local function option(r, slot, old, new, empty)
+	local delta = new - old
+	if r.delta == nil or delta > r.delta then
+		r.slot, r.old, r.new, r.delta, r.empty = slot, old, new, delta, empty and true or false
+	end
+end
+
+
+
+local FLB_GAIN = 0.05
+Gear.FLB_GAIN = FLB_GAIN
+
+
+
+
+
+local function flbPlaces(info)
+	local inv = info.inv
+	local main = eqInfo[MAIN]
+	local twoHander = main and main.inv == 17
+	if inv == 17 then return { { slot = MAIN, off = false, worn = { { MAIN, false }, { OFF, true } } } } end
+	local slots = SLOTS_OF[inv]
+	if inv == 11 or inv == 12 then
+		local a, b = slots[1], slots[2]
+		return { { slot = a, off = false, worn = { { a, false } } }, { slot = b, off = false, worn = { { b, false } } } }
+	end
+	if inv == 13 or inv == 21 or OFFHAND_INV[inv] then
+		local out = {}
+		if inv == 13 or inv == 21 then out[#out + 1] = { slot = MAIN, off = false, worn = { { MAIN, false } } } end
+		if OFFHAND_INV[inv] or (inv == 13 and canDualWield()) then
+			out[#out + 1] = { slot = OFF, off = true, worn = { twoHander and { MAIN, false } or { OFF, true } } }
+		end
+		return out
+	end
+	return { { slot = slots[1], off = false, worn = { { slots[1], false } } } }
+end
+
+
+
+
+local function flbAt(link, p)
+	local new, pending, answered = FLB.Score(link, p.off)
+	if not answered then return nil, nil, false, false, false end
+	local old, empty = 0, true
+	for _, w in ipairs(p.worn) do
+		local worn = eqLink[w[1]]
+		if worn then
+			empty = false
+			local s, wp, wa = FLB.Score(worn, w[2])
+			if not wa then return nil, nil, false, false, false end
+			pending = pending or wp
+			old = (old and s) and old + s or nil
+		end
+	end
+	return new, old, empty, pending, true
+end
+
+
+
+local FLB_GAIN = 0.05
+Gear.FLB_GAIN = FLB_GAIN
+
+
+local FLB_MATCH = 0.01
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local function flbCompare(r, info, link)
+	if type(link) ~= "string" then link = info.id end
+	local gain, pending, answered = FLB.Gain(link)
+	if not answered then return end
+	local places = flbPlaces(info)
+	for _, p in ipairs(places) do
+		p.new, p.old, p.empty, p.pending = flbAt(link, p)
+		pending = pending or p.pending
+	end
+	r.flbis = true
+	if pending then
+		r.pending = true
+		r.score, r.old, r.new, r.delta, r.pct = nil, nil, nil, nil, nil
+		return
+	end
+	local at
+	if gain ~= nil then
+		for _, p in ipairs(places) do
+			if p.new and p.old and math.abs(p.new - p.old - gain) < FLB_MATCH and (not at or p.slot == r.slot) then at = p end
+		end
+	elseif (r.minLevel or 0) > player.level then
+		for _, p in ipairs(places) do
+			if p.new and p.old and (not at or p.new - p.old > at.new - at.old) then at = p end
+		end
+		if at then gain = at.new - at.old end
+	end
+	if gain == nil then
+		r.usable, r.reason = false, nil
+		r.score, r.old, r.new, r.delta, r.pct = nil, nil, nil, nil, nil
+		return
+	end
+	if at then
+		r.slot, r.empty, r.score, r.old, r.new = at.slot, at.empty, at.new, at.old, at.old + gain
+	else
+
+		r.score, r.old, r.new = nil, nil, nil
+		for _, p in ipairs(places) do
+			if p.slot == r.slot then r.score = p.new end
+		end
+	end
+	r.delta = gain
+	r.pct = (r.old and r.old > 0 and not r.empty) and gain / r.old * 100 or nil
+end
+
+local function compare(link)
+	local info = itemInfo(link)
+	if not info then return nil end
+	local w = Gear.GetWeights()
+	if not w then return nil end
+	local usable, reason, minLevel = usability(info)
+	local r = { usable = usable, reason = reason, minLevel = minLevel, equipped = false }
+	if not usable then return r end
+	refreshEquipped(w)
+	local inv = info.inv
+	local slots = SLOTS_OF[inv]
+	for i = 1, #slots do
+		if eqLink[slots[i]] == link then
+			r.equipped, r.slot = true, slots[i]
+		end
+	end
+	local asOff = OFFHAND_INV[inv] or false
+	r.score = scoreWith(info, w, asOff)
+	if r.equipped then
+		r.old, r.new, r.delta = eqScore[r.slot], eqScore[r.slot], 0
+	elseif inv == 11 or inv == 12 then
+		local a, b = slots[1], slots[2]
+		local ia, ib = eqInfo[a], eqInfo[b]
+		if info.unique and ia and ia.id == info.id then
+			option(r, a, eqScore[a], r.score, false)
+		elseif info.unique and ib and ib.id == info.id then
+			option(r, b, eqScore[b], r.score, false)
+		else
+
+			local slot = (not eqLink[a] and a) or (not eqLink[b] and b) or (eqScore[b] < eqScore[a] and b or a)
+			option(r, slot, eqScore[slot], r.score, not eqLink[slot])
+		end
+	elseif inv == 17 then
+		option(r, MAIN, eqScore[MAIN] + eqScore[OFF], r.score, not eqLink[MAIN] and not eqLink[OFF])
+	elseif inv == 13 or inv == 21 or OFFHAND_INV[inv] then
+		local main = eqInfo[MAIN]
+		local twoHander = main and main.inv == 17
+		if twoHander then refreshBags(w) end
+		if inv == 13 or inv == 21 then
+			if twoHander then
+				option(r, MAIN, eqScore[MAIN], r.score + bagBest(bagOff, link), false)
+			else
+				option(r, MAIN, eqScore[MAIN], r.score, not eqLink[MAIN])
+			end
+		end
+		if OFFHAND_INV[inv] or (inv == 13 and canDualWield()) then
+			local asOffScore = OFFHAND_INV[inv] and r.score or scoreWith(info, w, true)
+			if twoHander then
+				option(r, OFF, eqScore[MAIN], asOffScore + bagBest(bagMain, link), false)
+			else
+				option(r, OFF, eqScore[OFF], asOffScore, not eqLink[OFF])
+			end
+		end
+	else
+		local slot = slots[1]
+		option(r, slot, eqScore[slot], r.score, not eqLink[slot])
+	end
+	if r.old and r.old > 0 and not r.empty then r.pct = r.delta / r.old * 100 end
+	if scoredBy and not r.equipped then flbCompare(r, info, link) end
+	return r
+end
+
+function Gear.CompareToEquipped(link)
+	if link == nil then return nil end
+	local hit = resultCache[link]
+	if hit ~= nil then return hit or nil end
+	if resultCount >= CACHE_CAP then
+		for k in pairs(resultCache) do resultCache[k] = nil end
+		resultCount = 0
+	end
+	local r = compare(link)
+
+	if not (r and r.pending) then
+		resultCache[link] = r or false
+		resultCount = resultCount + 1
+	end
+	return r
+end
+
+function Gear.IsUpgrade(link)
+	local r = Gear.CompareToEquipped(link)
+	if not (r and r.usable and r.delta) then return false, nil end
+	if r.equipped then return false, 0, 0 end
+
+
+	local up = r.delta >= (r.flbis and FLB_GAIN or 0) and r.delta > 0 and (r.minLevel or 0) <= player.level
+	if up and r.pct then up = r.pct >= (tonumber(ns.Get("gear.minUpgrade")) or 0) end
+	return up and true or false, r.delta, r.pct
+end
+
+function Gear.FillsEmptySlot(link)
+	local r = Gear.CompareToEquipped(link)
+	if not (r and r.usable and r.empty and not r.equipped and r.delta) then return false end
+	return r.delta >= 0 and (r.minLevel or 0) <= player.level
+end
+
+
+
+
+
+local function invalidate(what)
+	if what == "spec" or what == "level" or what == "flbis" then specSource = nil end
+	if what == "items" then
+		for k in pairs(infoCache) do infoCache[k] = nil end
+		infoCount = 0
+		asked, askedCount = {}, 0
+	end
+	weaponSkills = nil
+	if what ~= "bags" then eqDirty = true end
+	bagDirty = true
+	for k in pairs(resultCache) do resultCache[k] = nil end
+	resultCount = 0
+	ns.Fire("GEAR_UPDATED", what)
+end
+Gear.Invalidate = invalidate
+
+local function onLevel(_, level)
+	player.level = tonumber(readable(level)) or Client.PlayerLevel()
+	invalidate("level")
+end
+
+ns.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function() invalidate("equipment") end)
+ns.RegisterEvent("BAG_UPDATE_DELAYED", function() invalidate("bags") end)
+ns.RegisterEvent("PLAYER_LEVEL_UP", onLevel)
+ns.RegisterEvent("SKILL_LINES_CHANGED", function() invalidate("skills") end)
+ns.RegisterEvent("SPELLS_CHANGED", function() invalidate("skills") end)
+
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, id)
+	id = tonumber(readable(id))
+	if not id or asked[id] or askedCount >= ASKED_CAP then invalidate("items") end
+end)
+for _, ev in ipairs({ "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED" }) do
+	ns.RegisterEvent(ev, function() invalidate("spec") end)
+end
+
+
+
+
+
+
+
+local recheckQueued = false
+local function recheck()
+	recheckQueued = false
+	if specSource ~= "talents" and specSource ~= "default" then return end
+	local key, source, report = Gear.DetectSpec(player.class, player.classID)
+	local pending = report and report.pending or false
+	if key ~= specKey or source ~= specSource or pending ~= (specReport and specReport.pending or false) then invalidate("spec") end
+end
+local function queueRecheck()
+	if recheckQueued then return end
+	recheckQueued = true
+	ns.After(0, recheck)
+end
+for _, ev in ipairs({ "TRAIT_CONFIG_LIST_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+	ns.RegisterEvent(ev, queueRecheck)
+end
+
+ns.On("SETTING_CHANGED", function(path)
+	if path == "" or (type(path) == "string" and path:sub(1, 5) == "gear.") then invalidate("spec") end
+end)
+ns.On("ITEMDB_LOADED", function() invalidate("items") end)
+
+
+
+ns.OnLogin(function()
+	refreshPlayer()
+	invalidate("spec")
+
+	ns.After(3, queueRecheck)
+	ns.After(15, queueRecheck)
+end)
+
+
+
+
+
+
+
+
+local BIG = 100
+function Gear.GainText(pct)
+	if pct >= BIG then return L["big upgrade"], true end
+	local n = floor(math.abs(pct) + 0.5)
+	if n == 0 then return pct >= 0 and "+<1%" or "-<1%", false end
+	return (pct >= 0 and "+" or "-") .. n .. "%", false
+end
+
+
+
+
+
+function Gear.PointsText(delta, pct)
+	local text = ("%+.1f"):format(delta)
+	if pct and pct >= BIG then return text .. " " .. L["big upgrade"], true end
+	if pct and math.abs(pct) >= 1 then text = text .. " (" .. (Gear.GainText(pct)) .. ")" end
+	return text, false
+end
+
+
+local SPEC_SOURCE = { setting = L["setting"], talents = L["talents"], default = L["default"], custom = L["custom"], flbis = "Forever Leveling BiS" }
+
+
+
+local READER = { ranks = L["ranks bought"], headers = L["column points"], tabs = L["talent tabs"], primary = L["primary tree"] }
+local STAT_NAME = { int = L["Intellect"], ap = L["Attack power"] }
+
+local function columnsText(meta, list)
+	if not list then return L["nothing"] end
+	local parts = {}
+	for i, c in ipairs(list) do
+		local spec = meta.specs[i]
+		local name = c.name or (spec and L[spec.label]) or ("#" .. i)
+		parts[#parts + 1] = tostring(name) .. " " .. (type(c.points) == "number" and c.points or "?")
+	end
+	return parts[1] and table.concat(parts, ", ") or L["nothing"]
+end
+
+function Gear.PrintSpecReport()
+	local p = Gear.GetPlayer()
+	local meta = p.class and CLASSES[p.class]
+	if not (meta and WEIGHTS[p.class]) then
+		ns.Print(L["Gear advice: no weights for this class"])
+		return
+	end
+	local _, label, source = Gear.GetSpec()
+	if label and source ~= "custom" then label = L[label] end
+	ns.Print(L["Gear weights"] .. ": " .. tostring(label) .. " (" .. (SPEC_SOURCE[source] or tostring(source)) .. ")")
+	local key, how, r = Gear.DetectSpec(p.class, p.classID, true)
+	local function line(s) DEFAULT_CHAT_FRAME:AddMessage("  " .. s) end
+	local none = L["none"]
+	line(("%s: %s %s: %s, %s: %s%s"):format(L["Talent configs"], L["spec group"], tostring(r.group or none),
+		tostring(r.groupConfig or none), L["active config"], tostring(r.activeConfig or none),
+		r.loaded == false and (" (" .. L["not loaded yet"] .. ")") or ""))
+	for _, config in ipairs(r.configs) do
+		line(("%s, %s %s: %s"):format(READER.ranks, L["config"], config, columnsText(meta, r.ranks[config])))
+		line(("%s, %s %s: %s"):format(READER.headers, L["config"], config, columnsText(meta, r.headers[config])))
+	end
+	line(("%s: %s"):format(L["Talent tabs"], columnsText(meta, r.tabs)))
+	line(("%s: %s"):format(L["Primary tree"], r.primary and tostring(r.primary) or none))
+	local spec = specByKey(p.class, key)
+	local name = spec and L[spec.label] or tostring(key)
+	if how == "talents" then
+		local from = READER[r.reader] .. (r.config and (", " .. L["config"] .. " " .. r.config) or "")
+		line((L["Automatic: %s, the most points (%s)"]):format(name, from))
+	elseif r.pending then
+		line((L["Automatic: %s, the class default until the talents load"]):format(name))
+	else
+		line((L["Automatic: %s, the class default (no talent points found)"]):format(name))
+	end
+
+	for _, t in ipairs(weightTalents or {}) do
+		line(("%s: %s %d/%d, %s +%.2f"):format(L["Talents in the weights"], Client.SpellName(t.spell) or ("#" .. t.spell),
+			t.ranks, t.max, STAT_NAME[t.from] or t.from, t.add))
+	end
+
+	if FLB.Installed and FLB.Installed() then
+		local v = FLB.Version()
+		local how = (not v and L["not used: off in Settings"]) or (scoredBy and L["its gains, scores and spec are used"])
+			or (Gear.UsesFLB(1) and L["its bag arrows are used"]) or L["not used while Stat weights names a spec or custom weights"]
+		line(v and (L["Forever Leveling BiS (API version %d): %s"]):format(v, how) or (L["Forever Leveling BiS: %s"]):format(how))
+	end
+end
+
+
+function Gear.PrintScales()
+	local class = Gear.GetPlayer().class
+	local list = class and Gear.Scales.List(class) or {}
+	if #list == 0 then
+		ns.Print(L["No custom scales yet. /nolvusquests gear import adds one."])
+		return
+	end
+	local chosen = class and Gear.Scales.Chosen(class)
+	ns.Print(L["Custom scales"] .. ":")
+	for i, sc in ipairs(list) do
+		DEFAULT_CHAT_FRAME:AddMessage(("  %s%d. %s"):format(chosen == sc and ">" or " ", i, sc.name))
+	end
+end
+
+ns.RegisterCommand("gear", function(rest)
+	rest = rest or ""
+	local sub, arg = rest:match("^(%a+)%s*(.-)%s*$")
+	if sub == "scales" then
+		if ns.UI and ns.UI.ShowScales then ns.UI.ShowScales() else Gear.PrintScales() end
+		return
+	elseif sub == "adjust" then
+		if ns.UI and ns.UI.ShowAdjust then ns.UI.ShowAdjust() end
+		return
+	elseif sub == "import" then
+		if arg ~= "" then
+			local class = Gear.GetPlayer().class
+			local ok, res = Gear.Scales.Import(arg, class)
+			ns.Print(ok and Gear.Scales.Summary(res) or Gear.Scales.ErrorText(res))
+		elseif ns.UI and ns.UI.ShowScaleImport then
+			ns.UI.ShowScaleImport()
+		end
+		return
+	elseif sub == "spec" then
+		Gear.PrintSpecReport()
+		return
+	end
+	local key, label, source = Gear.GetSpec()
+	if not key then
+		ns.Print(L["Gear advice: no weights for this class"])
+		return
+	end
+	if label and source ~= "custom" then label = L[label] end
+	if rest == nil or rest == "" then
+		ns.Print(L["Gear weights"] .. ": " .. tostring(label) .. " (" .. (SPEC_SOURCE[source] or tostring(source)) .. ")")
+		if scoredBy then DEFAULT_CHAT_FRAME:AddMessage("  " .. Gear.ScoredFor()) end
+		DEFAULT_CHAT_FRAME:AddMessage("  " .. L["Choose them in Settings > Questing > Rewards & gear > Stat weights. /nolvusquests gear spec: how Automatic picks them."])
+		return
+	end
+	local r = Gear.CompareToEquipped(rest)
+	if not r or r.pending then
+		ns.Print(L["Not equippable gear, or its stats are not known yet"])
+	elseif not r.usable then
+		ns.Print(r.flbis and L["Forever Leveling BiS gives it no gain now"] or L["Not usable by your class"])
+	elseif r.equipped then
+		ns.Print(L["Equipped"])
+	else
+
+
+		local gain = (r.flbis and (Gear.PointsText(r.delta, r.pct))) or (r.empty and L["empty slot"])
+			or (r.pct and (Gear.GainText(r.pct))) or L["empty slot"]
+		if r.flbis and not r.old then
+			ns.Print(("%s: %s"):format(tostring(label), gain))
+		else
+			ns.Print(("%s: %.1f -> %.1f (%s)"):format(tostring(label), r.old or 0, r.new or 0, gain))
+		end
+	end
+end, L["Gear advice: weights in use, or compare an item link"])

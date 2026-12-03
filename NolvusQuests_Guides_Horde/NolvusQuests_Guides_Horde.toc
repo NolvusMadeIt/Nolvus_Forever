@@ -1,0 +1,28 @@
+## Interface: 16001
+## Title: Nolvus's Horde
+## Notes: Nolvus's Horde: Horde leveling routes. Loaded on demand.
+## Notes-deDE: Guides von Nolvus für Charaktere der Horde, mit den Laufwegen jedes Volkes. Wird bei Bedarf geladen.
+## Notes-esES: Guías de Nolvus para personajes de la Horda, con los recorridos de cada raza. Se carga bajo demanda.
+## Notes-esMX: Guías de Nolvus para personajes de la Horda, con los recorridos de cada raza. Se carga bajo demanda.
+## Notes-frFR: Guides de Nolvus pour les personnages de la Horde, avec les trajets de chaque race. Chargé à la demande.
+## Notes-koKR: 호드 캐릭터를 위한 Nolvus 가이드와 종족별 도보 경로. 필요할 때 불러옵니다.
+## Notes-ptBR: Guias do Nolvus para personagens da Horda, com os trajetos de cada raça. Carregado sob demanda.
+## Notes-ruRU: Гайды Nolvus для персонажей Орды с пешими маршрутами каждой расы. Загружается по требованию.
+## Notes-zhCN: Nolvus 的部落角色指南，含各种族的步行路线。按需加载。
+## Notes-zhTW: Nolvus 的部落角色指南，含各種族的步行路線。按需載入。
+## Author: Nolvus
+## Version: 3.0.61
+## Category: Nolvus
+## Group: Nolvus
+## LoadOnDemand: 1
+## Dependencies: NolvusQuests, NolvusQuests_Guides
+## X-Nolvus-Part: guides
+## X-Nolvus-Faction: Horde
+## X-License: GPL-3.0-only
+
+Guides.lua
+Legs_Orc.lua
+Legs_Scourge.lua
+Legs_Skyborne.lua
+Legs_Tauren.lua
+Legs_Troll.lua

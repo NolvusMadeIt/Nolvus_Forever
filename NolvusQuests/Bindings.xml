@@ -1,0 +1,53 @@
+<Bindings>
+	<Binding name="NOLVUSQUESTS_TOGGLE" category="Nolvus">
+		NolvusQuests.Bindings.Toggle()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_HIDE" category="Nolvus">
+		NolvusQuests.Bindings.Hide()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_NEXT" category="Nolvus">
+		NolvusQuests.Bindings.Next()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_PREV" category="Nolvus">
+		NolvusQuests.Bindings.Prev()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_FOCUS" category="Nolvus">
+		NolvusQuests.Bindings.Focus()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_MENU" category="Nolvus">
+		NolvusQuests.Bindings.Menu()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_OPTIONS" category="Nolvus">
+		NolvusQuests.Bindings.Options()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_REPORT" category="Nolvus">
+		NolvusQuests.Bindings.Report()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_NEXT_WAYPOINT" category="Nolvus">
+		NolvusQuests.Bindings.NextWaypoint()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_PREV_WAYPOINT" category="Nolvus">
+		NolvusQuests.Bindings.PrevWaypoint()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_REOPEN_TAB" category="Nolvus">
+		NolvusQuests.Bindings.ReopenTab()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_PAUSE" category="Nolvus">
+		NolvusQuests.Bindings.Pause()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_MARK_JUNK" category="Nolvus">
+		NolvusQuests.Bindings.MarkJunk()
+	</Binding>
+	<Binding name="NOLVUSQUESTS_MARK_KEEP" category="Nolvus">
+		NolvusQuests.Bindings.MarkKeep()
+	</Binding>
+	<Binding name="CLICK NolvusQuestsQuestItemButton:LeftButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsTargetButton:LeftButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsTargetButton:RightButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsRareButton:LeftButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsHearthButton:LeftButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsStepButton:LeftButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsStepButton:RightButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsTravelButton:LeftButton" category="Nolvus"/>
+	<Binding name="CLICK NolvusQuestsBagButton:LeftButton" category="Nolvus"/>
+</Bindings>

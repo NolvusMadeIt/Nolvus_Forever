@@ -1,3 +1,0 @@
-local ADDON = ...
-
-Nolvus.RegisterPack({ addon = ADDON, id = "guides", format = 8, title = "Nolvus Guides Guides", author = "Nolvus Guides", version = "0.3.5", license = "GPL-3.0-only", notes = "Leveling, profession, reputation and collectible guides for Nolvus Guides." })

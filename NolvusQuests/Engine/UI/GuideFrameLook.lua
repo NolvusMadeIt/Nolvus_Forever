@@ -1,0 +1,554 @@
+
+
+
+local ADDON, ns = (...), NolvusQuests
+ns.UI.GuideFrame.Part(function(GF)
+	local UI, Theme, W, Anim, floor, max, min = ns.UI, ns.Theme, ns.Widgets, ns.Anim, math.floor, math.max, math.min
+	local transparent, placeCheck, CARD, twoLines, rows = GF.Transparent, GF.PlaceCheck, GF.CARD, GF.TwoLines, GF.rows
+
+	local ROW_POOLS = { rows, GF.kindRows }
+	local tabButtons, lines, texts, chrome = GF.tabs, GF.lines, GF.texts, GF.chrome
+
+
+	local F, strip, nav, card, person, after, along, upnext, grip, band
+	local banner, foot
+	local PAD, NAV_H, PROG_H, ICON, TEXT_X, CHECK, ROW_PAD, UP_TOGGLE
+	GF.Bind(function(p, m)
+		F, strip, nav, card, person, after, along, upnext = p.F, p.strip, p.nav, p.card, p.person, p.after, p.along, p.upnext
+		grip, band, banner, foot = p.grip, p.band, p.banner, p.foot
+		PAD, NAV_H, PROG_H, ICON, TEXT_X, CHECK, ROW_PAD = m.PAD, m.NAV_H, m.PROG_H, m.ICON, m.TEXT_X, m.CHECK, m.ROW_PAD
+		UP_TOGGLE = m.UP_TOGGLE
+	end)
+
+
+
+
+
+	local watcher = CreateFrame("Frame")
+	local hovering = false
+
+
+
+	local function chromeAlpha(c)
+		if not transparent() or hovering or not GF.live then return 1 end
+		return (ns.Get("ui.barShown") and c ~= grip) and 1 or 0
+	end
+
+	local function fadeChrome(to)
+		for i = 1, #chrome do
+			local c = chrome[i]
+			if to == 1 then
+				Anim.To(c, "alpha", c:GetAlpha(), 1, Anim.FAST, "out")
+			else
+				Anim.To(c, "alpha", c:GetAlpha(), chromeAlpha(c), Anim.BASE, "out")
+			end
+		end
+	end
+
+
+
+	local function watch()
+
+		if F:IsMouseOver(4, -4, -4, 4) or (GF.grip and GF.grip:IsMouseOver()) then return end
+		hovering = false
+		watcher:SetScript("OnUpdate", nil)
+		if transparent() then fadeChrome(0) end
+		if GF.Num("idleAlpha") < 1 then GF.ApplyAlpha(true) end
+	end
+	GF.Watch = watch
+
+
+	function GF.HoverIn()
+		if not F or hovering then return end
+		hovering = true
+		local fades = GF.Num("idleAlpha") < 1
+		if transparent() then fadeChrome(1) end
+		if transparent() or fades then watcher:SetScript("OnUpdate", ns.Safe(watch)) end
+		if fades then GF.ApplyAlpha(true) end
+	end
+
+	function GF.IsHovering() return hovering end
+
+
+
+
+	local function paintTrack(t)
+		local r, g, b, a = Theme.Wash("progress")
+		t:SetVertexColor(r, g, b, transparent() and 0.15 or a)
+	end
+
+
+
+
+
+
+
+
+	GF.VEIL = { dark = 0.68 }
+	GF.VEIL_FEATHER = 20
+
+	function GF.Backing()
+		local backing = ns.Get("ui.backing")
+		local v = transparent() and GF.VEIL[backing] or nil
+		if v and backing == "dark" then v = GF.Num("veil") end
+		return v
+	end
+	function GF.PaintVeil(s)
+		Theme.PaintScrim(s, GF.Backing() or 0)
+	end
+
+
+
+
+
+
+
+
+
+
+
+
+
+	GF.SHADE = 0.2
+	GF.SHADE_FEATHER = { x = 30, y = 12 }
+	GF.SHADE_INSET = { x = 10, y = 6 }
+	GF.shades, GF.shadeHooked = {}, {}
+	GF.shadeFrame = CreateFrame("Frame")
+	function GF.SoftShade() return transparent() and ns.Get("ui.backing") == "soft" end
+
+	function GF.ShadeText(fs, on)
+		local s = GF.shades[fs]
+		local text = fs:GetText()
+		if not (on and fs:IsShown() and text and text ~= "") then
+			if s and s.shown then
+				s.shown = false
+				for _, p in ipairs(s.parts) do p:Hide() end
+			end
+			return
+		end
+		if not s then
+			s = Theme.TextShade(fs:GetParent(), GF.SHADE_FEATHER.x, GF.SHADE_FEATHER.y)
+			GF.shades[fs] = s
+		end
+
+
+		local w, fw = fs:GetStringWidth(), fs:GetWidth()
+		if fw and fw > 0 then w = min(w, fw) end
+		local ix, iy = GF.SHADE_INSET.x, GF.SHADE_INSET.y
+		local m = s.parts[1]
+		m:ClearAllPoints()
+		m:SetSize(max(1, w - 2 * ix), max(1, fs:GetStringHeight() - 2 * iy))
+		local jh = fs.GetJustifyH and fs:GetJustifyH()
+		local jv = fs.GetJustifyV and fs:GetJustifyV()
+		local x = (jh == "RIGHT" and "RIGHT") or (jh == "CENTER" and "") or "LEFT"
+		local y = (jv == "TOP" and "TOP") or (jv == "BOTTOM" and "BOTTOM") or ""
+		local point = (y .. x ~= "") and (y .. x) or "CENTER"
+		m:SetPoint(point, fs, point, x == "LEFT" and ix or x == "RIGHT" and -ix or 0, y == "TOP" and -iy or y == "BOTTOM" and iy or 0)
+		local a = fs:GetAlpha() or 1
+		Theme.PaintScrim(s, GF.Num("shade") * a)
+		s.shown = true
+		for _, p in ipairs(s.parts) do p:Show() end
+	end
+
+	function GF.QueueShades()
+		if GF.shadesQueued or not (GF.shadesOn or GF.SoftShade()) then return end
+		GF.shadesQueued = true
+		GF.shadeFrame:SetScript("OnUpdate", function(self)
+			self:SetScript("OnUpdate", nil)
+			GF.shadesQueued = nil
+			GF.PaintShades()
+		end)
+	end
+
+	function GF.ShadeAlpha(fs, a)
+		local s = GF.shades[fs]
+		if s and s.shown then Theme.PaintScrim(s, GF.Num("shade") * (a or 1)) end
+	end
+
+	function GF.PaintShades()
+		local on = GF.SoftShade()
+		if not (on or GF.shadesOn) then return end
+		GF.shadesOn = on
+		for i = 1, #texts do
+			local fs = texts[i]
+			if on and not GF.shadeHooked[fs] then
+				GF.shadeHooked[fs] = true
+				for _, m in ipairs({ "SetText", "SetFormattedText", "SetWidth", "Show", "Hide", "SetShown" }) do
+					if fs[m] then hooksecurefunc(fs, m, GF.QueueShades) end
+				end
+				hooksecurefunc(fs, "SetAlpha", GF.ShadeAlpha)
+			end
+			GF.ShadeText(fs, on)
+		end
+	end
+
+
+
+
+	function GF.ApplyGround()
+		if not F then return end
+		local r, g, b = GF.Rgb("bgColor")
+		F.psBgColor = r and { r, g, b } or nil
+		F.psBgAlpha = tonumber(ns.Get("guideWindow.bgOpacity"))
+		Theme.Repaint(F)
+	end
+
+
+
+	function GF.ApplyStyle()
+		if not F then return end
+		local clear = transparent()
+		F.psBare = clear
+
+		F.psNoBorder = not GF.On("border") or nil
+		GF.ApplyGround()
+		local skin = Theme.SkinKey()
+		band:SetShown(not clear and skin == "nolvusquests")
+		local backing = GF.Backing() and true or false
+		GF.veil:SetShown(backing)
+		band.Veil:SetShown(backing)
+		W.Painter(GF.veil, GF.PaintVeil)
+		W.Painter(band.Veil, GF.PaintVeil)
+		nav.TitleBar:SetShown(not clear and skin == "hearth")
+		nav.Close:Hide()
+
+
+
+
+
+		local title = GF.TitleParts(nav.TitleBar, nav.Close, nav.Rule, band)
+		if not clear then GF.Hook("guideTitle", nav, title) end
+		nav.Menu:ClearAllPoints()
+		nav.Menu:SetPoint("RIGHT", nav, "RIGHT", -(tonumber(title.menuRight) or 8), 0)
+		GF.PaintRule(nav.Rule)
+
+		Theme.KitStrip(strip, not clear)
+
+
+		Theme.KitHeader(person, not clear and GF.Shows("kitHeader", true))
+
+
+
+
+
+		local rules = not clear and GF.On("rules")
+		strip.Rule:SetShown(rules)
+		nav.Rule:SetShown(rules)
+		local sections = rules and not Theme.House("openSections")
+		for _, part in ipairs({ after, along, upnext.Toggle, GF.party }) do part.Rule:SetShown(sections) end
+		GF.xp.Rule:SetShown(rules)
+		banner.Rule:SetShown(rules)
+		W.Painter(foot.Line.Track, paintTrack)
+		if GF.here then W.Painter(GF.here.Panel, GF.PaintHerePanel) end
+		if GF.PlayNext then GF.PlayNext.Style() end
+		local outline = clear and GF.Outline()
+		for i = 1, #texts do Theme.SetOutline(texts[i], outline) end
+
+
+		if person.Mark.psLit then GF.PaintMark(person.Mark) end
+		for _, pool in ipairs(ROW_POOLS) do
+			for _, r in ipairs(pool) do
+				r.Check.psOnWorld = clear
+				Theme.Repaint(r.Check)
+				if r.Mark.psLit then GF.PaintMark(r.Mark) end
+			end
+		end
+		if not clear and GF.Num("idleAlpha") >= 1 then
+			watcher:SetScript("OnUpdate", nil)
+			hovering = false
+		end
+		for i = 1, #chrome do
+			Anim.Stop(chrome[i], "alpha")
+			chrome[i]:SetAlpha(chromeAlpha(chrome[i]))
+		end
+		GF.Layout()
+	end
+
+
+
+	GF.LOOK_STYLE = { tabStyle = true, outline = true, bgColor = true, bgOpacity = true, border = true, veil = true, shade = true, rules = true }
+	GF.LOOK_PAINT = { targetBar = true, targetBarColor = true, targetBarWidth = true, progressColor = true }
+	GF.LOOK_LATER = { stepAnim = true, animSpeed = true, foldAnim = true }
+	GF.LOOK_HEADER = { lookupButton = true, settingsButton = true, quickSettingsButton = true, handInButton = true, chooseGuideButton = true }
+	function GF.ApplyLook(key)
+		if not F or (key and GF.LOOK_LATER[key]) then return end
+		if key == "hideTaxi" then return GF.ApplyVisibility() end
+
+		if not key or GF.LOOK_HEADER[key] then GF.ApplyHeader() end
+
+
+
+		if key == "pace" or key == "xpLine" then return GF.UpdateXP() end
+		if not key then GF.UpdateXP() end
+		if key == "idleAlpha" or key == "combatAlpha" then
+
+			if key == "idleAlpha" and hovering and GF.Num("idleAlpha") < 1 then watcher:SetScript("OnUpdate", ns.Safe(watch)) end
+			return GF.ApplyAlpha(false)
+		end
+		if not key or GF.LOOK_PAINT[key] then
+			GF.PaintMark(person.Mark)
+			for _, pool in ipairs(ROW_POOLS) do
+				for _, r in ipairs(pool) do GF.PaintMark(r.Mark) end
+			end
+			GF.PaintProgressFill(foot.Line.Fill)
+			if key then return end
+		end
+		if key and GF.LOOK_STYLE[key] then return GF.ApplyStyle() end
+		GF.ApplySkin()
+		if not key then
+			GF.ApplyStyle()
+			GF.ApplyAlpha(false)
+		end
+		if ns.IsLoggedIn() then GF.Render() end
+	end
+
+
+
+
+
+
+
+
+	local skinShown
+
+
+
+
+
+	function GF.PaintTab(b)
+
+
+
+		b.Close:ClearAllPoints()
+		b.Close:SetPoint("RIGHT", b, "RIGHT", -3 - Theme.Metric("guideTabInset", 0), 0)
+		local kit, mid = Theme.KitTab(b, b.psActive, nil, true, b.Close)
+
+		if not b:IsMouseOver() then b.Close:SetAlpha(GF.TabCloseRest()) end
+		b.Icon:SetPoint("LEFT", b, "LEFT", 9, kit and mid or 0)
+		local hearth = Theme.SkinKey() == "hearth"
+		local f = rawget(b, "psFrameTex")
+		if hearth and not f then
+			f = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+			f:SetTexture(Theme.Media("white"))
+			f:SetAllPoints(b)
+			b.psFrameTex = f
+		end
+		if f then
+			f:SetShown(hearth and b.psActive)
+			local sky = { Theme.Color("sky") }
+			local top, bottom = Theme.Shifted(sky, 0.16), Theme.Shifted(sky, 0.08)
+			if f.SetGradient and CreateColor then
+				f:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+			else
+				f:SetVertexColor(top[1], top[2], top[3], 1)
+			end
+		end
+		if hearth then
+			b.Selected:Hide()
+			b.Bar:SetShown(b.psActive)
+			W.Color(b.Label, b.psActive and "title" or "tabRest")
+		elseif kit then
+			b.Selected:Hide()
+			b.Bar:Hide()
+			W.Color(b.Label, b.psActive and "title" or "tabRest")
+		end
+
+
+		GF.Hook("guideTab", b, b.psParts, b.psActive)
+	end
+
+
+
+
+	local STATUS_BAR = "Interface\\TargetingFrame\\UI-StatusBar"
+	local function footBar()
+		local b = rawget(foot, "Status")
+		if b then return b end
+		b = CreateFrame("StatusBar", nil, foot)
+		b:SetStatusBarTexture(STATUS_BAR)
+		b:SetMinMaxValues(0, 1)
+		b.Bg = b:CreateTexture(nil, "BACKGROUND")
+		b.Bg:SetTexture(Theme.Media("white"))
+		b.Bg:SetAllPoints(b)
+		b.Bg:SetVertexColor(0, 0, 0, 0.75)
+		Theme.Border(b, 0.42, 0.329, 0.125, 1)
+		b.Pct = b:CreateFontString(nil, "OVERLAY")
+		Theme.Font(b.Pct, "small")
+		b.Pct:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.Pct:SetTextColor(1, 1, 1, 1)
+		foot.Status = b
+		return b
+	end
+
+
+	function GF.PaintStatus(frac, pctText)
+		local b = rawget(foot, "Status")
+		if not b or not b:IsShown() then return end
+		b:SetValue(frac or 0)
+		local t = b:GetStatusBarTexture()
+		if Theme.Kit() then
+
+		elseif t and t.SetGradient and CreateColor then
+			t:SetGradient("VERTICAL", CreateColor(0.478, 0.345, 0, 1), CreateColor(0.91, 0.722, 0, 1))
+		elseif t then
+			t:SetVertexColor(0.91, 0.722, 0, 1)
+		end
+		b.Pct:SetText(pctText or "")
+		b.Pct:SetShown(GF.On("progressPct"))
+	end
+
+
+	function GF.TitleParts(bar, close, rule, band)
+		return { bar = bar, close = close, rule = rule, band = band, menuRight = 8 }
+	end
+
+
+
+	function GF.PaintRule(t)
+		local k = Theme.SkinKey()
+		if k == "halo" then
+			t:SetVertexColor(Theme.Color("accentLine"))
+		elseif k == "hearth" or nav.TitleBar:IsShown() then
+			t:SetVertexColor(Theme.Color("titleLine"))
+		elseif Theme.Kit() then
+			t:SetVertexColor(Theme.Color("separator"))
+		else
+			t:SetVertexColor(Theme.Wash("divider"))
+		end
+		t:SetHeight(Theme.Pixel(nav))
+	end
+
+	function GF.ApplySkin()
+		if not F then return end
+		GF.ReadMetrics()
+		GF.ApplyFonts()
+		local skin = Theme.SkinKey()
+		skinShown = Theme.SkinId() .. "/" .. skin
+		Theme.Repaint(F)
+		strip:SetHeight(GF.StripH())
+		nav:SetHeight(NAV_H)
+		foot:SetHeight(PROG_H)
+
+		local nb, ni = Theme.Metric("guideNavBtn", 24), Theme.Metric("guideNavIcon", 14)
+		for _, b in ipairs({ nav.Prev, nav.Next }) do
+			b:SetSize(nb, nb)
+			b.Icon:SetSize(ni, ni)
+			W.SetFramed(b, "red")
+		end
+
+		local gap = Theme.Metric("guideNavGap", 0)
+		nav.Steps.Count:SetPoint("LEFT", nav.Prev, "RIGHT", gap, 0)
+		nav.Next:SetPoint("LEFT", nav.Steps.Count, "RIGHT", gap, 0)
+		local iw, ih, ig = Theme.Metric("guideIconBtnW", 24), Theme.Metric("guideIconBtnH", 24), Theme.Metric("guideIcon", 14)
+
+		for _, key in ipairs({ "Menu", "Lookup", "Report", "Nearby", "AllSteps", "Settings", "QuickSettings", "HandIn", "ChooseGuide" }) do
+			local b = rawget(nav, key)
+			if b then
+				b:SetSize(iw, ih)
+				b.Icon:SetSize(ig, ig)
+				W.SetFramed(b, "icon")
+			end
+		end
+
+
+
+		local kit = Theme.Kit()
+		banner.Close:SetSize(kit and iw or 24, kit and ih or 24)
+		banner.Close.Icon:SetSize(kit and ig or 12, kit and ig or 12)
+		Theme.KitIconButton(banner.Close)
+		nav.Skip:SetHeight(nb)
+
+		W.SetPlated(nav.Skip, "icon")
+		nav.Steps:SetHeight(nb)
+		nav.Steps:SetPoint("LEFT", nav, "LEFT", PAD - 6, 0)
+
+
+		W.Painter(nav.Rule, GF.PaintRule)
+
+		person.Rule:SetShown(skin == "hearth")
+
+		person.Icon:SetSize(ICON + 1, ICON + 1)
+		person.Icon:SetPoint("TOPLEFT", person, "TOPLEFT", PAD - 1, -(11 + floor((GF.Num("titleSize") - 1) * 7 + 0.5)))
+		person.Name:SetPoint("TOPLEFT", person, "TOPLEFT", TEXT_X, -10)
+		card.Tip.Text:SetPoint("TOPLEFT", card.Tip, "TOPLEFT", TEXT_X, -6)
+		card.Tip.Toggle:SetPoint("TOPLEFT", card.Tip, "TOPLEFT", PAD - 2, -3)
+		for _, part in ipairs({ after, upnext.Toggle, GF.xp }) do
+			part.Rule:SetPoint("TOPLEFT", part, "TOPLEFT", PAD, 0)
+			part.Rule:SetPoint("TOPRIGHT", part, "TOPRIGHT", -PAD, 0)
+		end
+		after.Text:SetPoint("LEFT", after, "LEFT", PAD, 0)
+		after.Count:SetPoint("RIGHT", after, "RIGHT", -PAD, 0)
+		upnext.Toggle:SetHeight(UP_TOGGLE)
+		upnext.Toggle.Label:SetPoint("LEFT", upnext.Toggle, "LEFT", PAD, 0)
+		upnext.Toggle.Icon:SetPoint("RIGHT", upnext.Toggle, "RIGHT", -PAD, 0)
+		GF.xp.Icon:SetPoint("LEFT", GF.xp, "LEFT", PAD, GF.xp.psRest and GF.XPROW.iconY or -1)
+		GF.party.Icon:SetPoint("LEFT", GF.party, "LEFT", PAD, -1)
+		banner.Icon:SetPoint("TOPLEFT", banner, "TOPLEFT", PAD, -10)
+		banner.Text:SetPoint("TOPLEFT", banner, "TOPLEFT", PAD + 21, -9)
+		for _, l in ipairs(lines) do
+			local lh = CARD.lineH
+			l.Icon:SetPoint("CENTER", l, "TOPLEFT", PAD + ICON / 2, -lh / 2)
+			l.Text:SetPoint("TOPLEFT", l, "TOPLEFT", TEXT_X, -twoLines(l.Text, lh))
+			l.Chevron:SetPoint("CENTER", l, "TOPRIGHT", -PAD - 5, -lh / 2)
+		end
+		for _, pool in ipairs(ROW_POOLS) do
+			for _, r in ipairs(pool) do
+				r.Icon:SetPoint("CENTER", r, "TOPLEFT", PAD + ICON / 2, -GF.GlyphY())
+				r.Text:SetPoint("TOPLEFT", r, "TOPLEFT", TEXT_X, -4 - ROW_PAD)
+				r.Check:SetSize(CHECK, CHECK)
+				placeCheck(r)
+				Theme.Repaint(r.Check)
+			end
+		end
+
+		local bliz = Theme.GameSkin()
+		foot.Line:SetHeight(GF.Num("progressHeight"))
+		foot.Line:SetPoint("LEFT", foot, "LEFT", PAD, 0)
+		foot.Pct:SetPoint("RIGHT", foot, "RIGHT", -PAD, 0)
+		foot.Line:SetShown(not bliz)
+		foot.Pct:SetShown(not bliz and GF.On("progressPct"))
+		if bliz then
+			local b = footBar()
+			b:ClearAllPoints()
+			local inset = Theme.Kit() and 10 or 0
+			b:SetPoint("LEFT", foot, "LEFT", PAD + inset, 0)
+			b:SetPoint("RIGHT", foot, "RIGHT", -PAD - inset, 0)
+			b:SetHeight(Theme.Kit() and 12 or 14)
+			b:Show()
+			if Theme.KitStatus(b) then
+				b.psKitDrawn = true
+			elseif b.psKitDrawn then
+
+				b:SetStatusBarTexture(STATUS_BAR)
+				b:GetStatusBarTexture():SetTexCoord(0, 1, 0, 1)
+				b.Bg:SetTexture(Theme.Media("white"))
+				b.Bg:SetTexCoord(0, 1, 0, 1)
+				b.Bg:SetVertexColor(0, 0, 0, 0.75)
+				Theme.Border(b, 0.42, 0.329, 0.125, 1)
+				b.psKitDrawn = nil
+			end
+		elseif rawget(foot, "Status") then
+			foot.Status:Hide()
+		end
+
+		for _, b in ipairs(tabButtons) do
+			b:SetHeight(GF.StripH())
+			GF.PaintTab(b)
+		end
+
+
+		nav.Skip:SetWidth(floor(7 + 11 + 5 + nav.Skip.Label:GetStringWidth() + 8 + 0.5))
+		along.Label:SetPoint("LEFT", along, "TOPLEFT", PAD, -UP_TOGGLE / 2)
+	end
+
+
+
+	if GF.live then
+		Theme.OnChanged(function()
+			if F and skinShown and skinShown ~= Theme.SkinId() .. "/" .. Theme.SkinKey() then
+				GF.ApplySkin()
+				GF.ApplyStyle()
+			end
+		end)
+	end
+end)

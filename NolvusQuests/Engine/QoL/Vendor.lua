@@ -1,0 +1,171 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+local ADDON, ns = (...), NolvusQuests
+local L = ns.L
+local QoL = ns.QoL
+local Client = QoL.Client
+
+local format = string.format
+
+local Vendor = {}
+QoL.Vendor = Vendor
+
+local PER_TICK = 6
+local INTERVAL = 0.2
+
+local open = false
+local queue = {}
+local qi, qn = 1, 0
+local sold, earned = 0, 0
+local ticker
+
+
+
+
+
+local function junkAt(bag, slot)
+	local info = Client.SlotInfo(bag, slot)
+	if not info or info.isLocked or info.hasNoValue then return nil end
+	local id = info.itemID
+	if not id then return nil end
+	local Marks = QoL.Marks
+	if Marks.Protected(id) then return nil end
+	local Q = ns.QuestDB
+	if Q and Q.IsItemNeeded and Q.IsItemNeeded(id) then return nil end
+	if Client.SlotQuest(bag, slot) then return nil end
+	if info.quality ~= Client.QUALITY_POOR and not Marks.Junk(id) then return nil end
+	local price = Client.SlotSellPrice(bag, slot, id, info.stackCount or 1)
+	if not price or price <= 0 then return nil end
+	return id, info.stackCount or 1, price
+end
+Vendor.JunkAt = junkAt
+
+local function stop()
+	if ticker then
+		ticker:Cancel()
+		ticker = nil
+	end
+end
+
+
+
+function Vendor.RepairPlan(cost, money, guild)
+	if guild then return "guild" end
+	if money >= cost then return "own" end
+	return nil
+end
+
+local function repair()
+	if not (QoL.On("autoRepair") and CanMerchantRepair and CanMerchantRepair()) then return end
+	if not (GetRepairAllCost and RepairAllItems) then return end
+	local cost, canRepair = GetRepairAllCost()
+	if not canRepair or not cost or cost <= 0 then return end
+	local guild = QoL.On("repairGuild") and CanGuildBankRepair and CanGuildBankRepair() and true or false
+	local plan = Vendor.RepairPlan(cost, Client.Money(), guild)
+	if not plan then
+		ns.Print(format(L["Not enough money to repair (%s)."], QoL.Money(cost)))
+		return
+	end
+	RepairAllItems(plan == "guild")
+	ns.Notice(format(plan == "guild" and L["Repaired for %s, guild bank first."] or L["Repaired for %s."], QoL.Money(cost)))
+end
+
+local function finish()
+	stop()
+	if sold > 0 then
+		ns.Notice(format(sold == 1 and L["Sold %d grey item for %s."] or L["Sold %d grey items for %s."], sold, QoL.Money(earned)))
+	end
+	sold, earned = 0, 0
+	qi, qn = 1, 0
+	if open and not QoL.Shift() then
+		repair()
+		QoL.Buy.Run()
+	end
+end
+
+local function step()
+	if not open then
+		stop()
+		return
+	end
+	if not QoL.On("sellJunk") or QoL.Shift() then
+		finish()
+		return
+	end
+	local done = 0
+	while qi <= qn and done < PER_TICK do
+		local bag, slot, want = queue[qi], queue[qi + 1], queue[qi + 2]
+		qi = qi + 3
+		local id, count, price = junkAt(bag, slot)
+		if id and id == want then
+			Client.UseSlot(bag, slot)
+			sold = sold + count
+			earned = earned + count * price
+			done = done + 1
+		end
+	end
+	if qi > qn then finish() end
+end
+
+function Vendor.OnMerchantShow()
+	stop()
+	open = true
+	sold, earned, qi, qn = 0, 0, 1, 0
+	if QoL.Shift() then return end
+	if QoL.On("sellJunk") then
+		for bag = 0, Client.NumBags() do
+			for slot = 1, Client.NumSlots(bag) do
+				local id = junkAt(bag, slot)
+				if id then
+					queue[qn + 1], queue[qn + 2], queue[qn + 3] = bag, slot, id
+					qn = qn + 3
+				end
+			end
+		end
+	end
+	if qn == 0 then
+		repair()
+		QoL.Buy.Run()
+		return
+	end
+	step()
+	if qi <= qn and C_Timer and C_Timer.NewTicker then
+		stop()
+		ticker = ns.NewTicker(INTERVAL, step)
+	end
+end
+
+function Vendor.OnMerchantClosed()
+	open = false
+	if qn > 0 and sold > 0 then finish() else stop() end
+	qi, qn = 1, 0
+end
+
+ns.RegisterEvent("MERCHANT_SHOW", Vendor.OnMerchantShow)
+ns.RegisterEvent("MERCHANT_CLOSED", Vendor.OnMerchantClosed)
+ns.RegisterEvent("PLAYER_LOGOUT", Vendor.OnMerchantClosed)
+ns.On("SETTING_CHANGED", function(path)
+	if (path == "qol.sellJunk" or path == "qol" or path == "") and not QoL.On("sellJunk") and qn > 0 then
+		finish()
+	end
+end)
