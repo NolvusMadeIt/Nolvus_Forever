@@ -3905,8 +3905,8 @@ local function setEmpty(kind)
 		empty.Primary.psAction = function() UI.ShowOptions("guidepacks") end
 		empty.Primary:Show()
 	elseif kind == "noguides" then
-		empty.Title:SetText(L["No guides installed"])
-		empty.Text:SetText(L["Enable Nolvus Guides Guides or a community addon in the AddOns list on the character screen, then reload."])
+		empty.Title:SetText(L["Choose your guides"])
+		empty.Text:SetText(L["No guides are chosen yet. Open the Nolvus launcher, go to the Addons tab, install the Alliance or Horde guides, then type /reload."])
 	elseif kind == "noguide" then
 		local id = E and E.StartingGuide and E.StartingGuide() or (G and G.Suggest and G.Suggest())
 		local suggested = id and G.Get(id)

@@ -2995,7 +2995,7 @@ renderHub = function()
 				elseif Pk and Pk.AnySwitchedOff() then
 					empty = L["No guides shown: the community addons are switched off. Turn one on under Options, Community guides (/nolvus packs)."]
 				else
-					empty = L["No guides installed. Enable Nolvus Guides Guides or a community addon in the AddOns list on the character screen, then reload."]
+					empty = L["No guides are chosen yet. Open the Nolvus launcher, go to the Addons tab, install the Alliance or Horde guides, then type /reload."]
 				end
 			elseif query ~= "" then
 				empty = string.format(L["No guides match \226\128\156%s\226\128\157."], query)
