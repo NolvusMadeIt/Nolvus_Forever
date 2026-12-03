@@ -16,7 +16,6 @@
 ## Group: Nolvus
 ## LoadOnDemand: 1
 ## Dependencies: NolvusQuests
-## X-License: GPL-3.0-or-later
 
 Nav\Nav.xml
 Trails\Trails.lua

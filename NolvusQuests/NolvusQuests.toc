@@ -9,7 +9,6 @@
 ## SavedVariables: NolvusGuidesDB, NolvusRecorderDB, NolvusCollectorDB, NolvusErrorLogDB, NolvusQuestsDB, NolvusQuestsLanguage, NolvusQuestsFlightsDB
 ## SavedVariablesPerCharacter: NolvusRecorderCharDB, NolvusQuestsCharDB
 ## OptionalDeps: EllesmereUI, TomTom, OpenMap, ErgoBars, ForeverLevelingBiS, Auctionator
-## X-License: GPL-3.0-only
 
 Nolvus_Plugins\ErrorLog\Capture.lua
 Nolvus_Plugins\ErrorLog\Window.lua

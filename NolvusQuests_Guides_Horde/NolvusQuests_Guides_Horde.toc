@@ -18,7 +18,6 @@
 ## Dependencies: NolvusQuests, NolvusQuests_Guides
 ## X-Nolvus-Part: guides
 ## X-Nolvus-Faction: Horde
-## X-License: GPL-3.0-only
 
 Guides.lua
 Legs_Orc.lua

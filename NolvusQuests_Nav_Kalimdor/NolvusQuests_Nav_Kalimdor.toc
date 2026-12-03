@@ -16,7 +16,6 @@
 ## Group: Nolvus
 ## LoadOnDemand: 1
 ## Dependencies: NolvusQuests_Nav
-## X-License: GPL-3.0-or-later
 
 Nav1_1.lua
 Nav1_2.lua

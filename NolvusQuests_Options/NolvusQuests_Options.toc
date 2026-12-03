@@ -16,7 +16,6 @@
 ## Group: Nolvus
 ## LoadOnDemand: 1
 ## Dependencies: NolvusQuests
-## X-License: GPL-3.0-only
 
 UI\Kit.lua
 UI\Controls.lua

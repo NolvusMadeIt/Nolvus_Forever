@@ -18,7 +18,6 @@
 ## X-Nolvus-Pack: guides
 ## X-Nolvus-Format: 12
 ## X-Nolvus-Needs: 0.4.4
-## X-License: GPL-3.0-only
 
 Pack.lua
 MapFrames.lua
